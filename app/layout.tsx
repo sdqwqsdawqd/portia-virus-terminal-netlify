@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Script from "next/script";
 import { Golos_Text, IBM_Plex_Mono, IBM_Plex_Serif } from "next/font/google";
 import { accentBootScript } from "@/lib/accent-boot";
 import "./globals.css";
@@ -33,7 +32,10 @@ export default function RootLayout({
   return (
     <html lang="ru" data-motion="full" className={`${golos.variable} ${plexSerif.variable} ${plexMono.variable}`} suppressHydrationWarning>
       <head>
-        <Script id="portia-accent-boot" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: accentBootScript }} />
+        {/* Owner 2026-11-22, item 3: a plain inline script that the browser runs itself while parsing <head>, before the static access gate.
+            The former next/script form only queued it in self.__next_s until Next's chunks loaded, so a slow first load painted the gate teal.
+            React hydrates this element from the server HTML and never creates it on the client. The string is build-time constants only (D-11). */}
+        <script id="portia-accent-boot" dangerouslySetInnerHTML={{ __html: accentBootScript }} suppressHydrationWarning />
       </head>
       <body suppressHydrationWarning>{children}</body>
     </html>
