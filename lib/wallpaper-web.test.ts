@@ -66,7 +66,8 @@ test("the wallpaper spider starts randomly beside threads and relocates after an
   assert.match(source, /document\.hidden[\s\S]*cancelAnimationFrame\(frame\)/);
   assert.match(source, /element\.style\.opacity = "0"/);
   assert.match(source, /rest = 6 \+ rand\(\) \* 4/g);
-  assert.ok(source.includes('attributeFilter: ["data-motion", "data-spider"]'));
+  // 26.2-03 (owner 2026-11-22 item 12): the desktop covered by a window also wakes sync(), which waits as on a hidden tab (lib/desktop-covered.test.ts).
+  assert.ok(source.includes('attributeFilter: ["data-motion", "data-spider", "data-desktop-covered"]'));
   // The mode comes only from html[data-motion]; a missing attribute means full (D-10).
   assert.ok(!source.includes("matchMedia("));
   assert.ok(source.includes('const motionOn = () => root.dataset.motion !== "reduced" && root.dataset.motion !== "off";'));

@@ -11,6 +11,7 @@ import { accentTokenNames, deriveAccentTokens } from "@/lib/accent-custom";
 import { CustomColorPicker } from "@/components/custom-color-picker";
 import { fitGeometry, refitGeometry, titlebarReachable, type WindowGeometry } from "@/lib/window-geometry";
 import { exitedWindow, openedWindow, originOf, visibleWindowCount, windowAppears, type OpenOrigin, type WindowState } from "@/lib/window-open";
+import { desktopCovered } from "@/lib/desktop-covered";
 import { acceptFetchedContent, isNewerAnswer, normalizeDocumentLinks, viewerKeyOf } from "@/lib/content-sync";
 import { CONTENT_CACHE_KEY, EMPLOYEES_CACHE_KEY, cacheMatchesSource, cacheMatchesViewer, clearDeviceContentCaches, deviceCacheSource, stampCacheSource } from "@/lib/device-cache";
 import { networkSaveError, parseRefusedSections, SaveConflictError, SectionClosedError } from "@/lib/editor-save-status";
@@ -874,7 +875,8 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
       setToday(localDateKey(now));
     };
     tick();
-    const clockTimer = window.setInterval(tick, 1000);
+    // Owner 2026-11-22 item 12: a hidden tab shows no clock, so it skips its seconds and catches up in onVisible.
+    const clockTimer = window.setInterval(() => { if (!document.hidden) tick(); }, 1000);
     const initialFetchTimer = window.setTimeout(() => { void fetchContent(); void fetchAccess(); }, 0);
     const initialEmployeesTimer = window.setTimeout(() => void fetchEmployees(), 0);
     // /api/content is answered per viewer and no-store; the tab list is still polled separately and only for someone who may edit.
@@ -887,7 +889,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
       }, canEditRef.current ? editorContentSyncMs : contentSyncMs);
     };
     scheduleSync();
-    const onVisible = () => { if (document.visibilityState === "visible") { void fetchContent(); if (canEditRef.current || accessFailedRef.current) void fetchAccess(); } };
+    const onVisible = () => { if (document.visibilityState === "visible") { tick(); void fetchContent(); if (canEditRef.current || accessFailedRef.current) void fetchAccess(); } };
     document.addEventListener("visibilitychange", onVisible);
     // Cheap: answered by the CDN, so other visitors see profile edits within minutes.
     const employeeSyncTimer = window.setInterval(fetchEmployees, 5 * 60 * 1000);
@@ -1165,6 +1167,15 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
     if (!desktopSettingsLoaded) return;
     document.documentElement.dataset.motion = desktopSettings.motion === "off" ? "off" : desktopSettings.motion === "reduced" ? "reduced" : "full";
   }, [desktopSettings, desktopSettingsLoaded]);
+
+  // Owner 2026-11-22 item 12: a window that hides the whole desktop pauses the wallpaper, the spider and Vivian behind it (portia.css, portia-wallpaper-spider.tsx).
+  const covered = desktopCovered({ windows, phone: infoPhone });
+  useEffect(() => {
+    if (!covered) return;
+    const root = document.documentElement;
+    root.dataset.desktopCovered = "true";
+    return () => { delete root.dataset.desktopCovered; };
+  }, [covered]);
 
   const showSettingsSaved = useCallback(() => {
     setSettingsSavedVisible(true);

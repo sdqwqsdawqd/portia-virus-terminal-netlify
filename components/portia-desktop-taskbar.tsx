@@ -165,6 +165,7 @@ export function TaskbarPreview({ app, label, icon, geometry, bounds, minimized, 
       thumb.style.height = "";
     };
     const paint = () => {
+      if (document.hidden) return; // owner 2026-11-22 item 12: nobody sees the preview of a hidden tab, so it copies no window
       try {
         const source = document.querySelector<HTMLElement>(`.app-window[data-window-app="${app}"]`);
         if (source && source.offsetWidth > 0 && source.offsetHeight > 0) {

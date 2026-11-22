@@ -3089,6 +3089,17 @@ span.live-editable:empty::before { content: attr(data-placeholder); opacity: .55
   .color-options > button > span, .wallpaper-options > button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
   .color-options > :not(button), .wallpaper-options > :not(button) { grid-column: 1 / -1; }
 }
+/* Owner 2026-11-22 item 12 (26.2-03): a window that hides the whole desktop (lib/desktop-covered.ts) pauses the wallpaper and Vivian behind it;
+   uncovered, they go on from the same frame. A pause, not an animation switched off (D-10). !important: the motion-mode rules set the shorthand with a higher specificity. */
+html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assistant), html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assistant) * { animation-play-state: paused !important; }
+/* Owner 2026-11-22 item 12: on a phone the blurs under the bars and the qualification backdrop are a near-opaque fill of the same shade, the window shadows short. */
+@media (max-width: 900px) {
+  .system-bar { backdrop-filter: none; background: oklch(.171 calc(.016 * var(--accent-chroma)) var(--accent-hue) / .98); }
+  .taskbar { backdrop-filter: none; background: oklch(.168 calc(.014 * var(--accent-chroma)) var(--accent-hue) / .98); }
+  .qualification-focus-backdrop { backdrop-filter: none; background: rgba(1,5,5,.94); }
+  .app-window { box-shadow: 0 8px 24px rgba(0,0,0,.48), 0 0 0 1px rgba(255,255,255,.02); }
+  .app-window.is-active { box-shadow: 0 8px 24px rgba(0,0,0,.58), 0 0 0 1px rgba(var(--desktop-glow), .08); }
+}
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }

@@ -723,7 +723,8 @@ test("the spider has an independent saved switch and stays visible and still whe
   assert.match(css, /html\[data-spider="off"\] \.wallpaper-spider\s*\{\s*display:\s*none;/);
   assert.doesNotMatch(css, /data-motion="(reduced|off)"\][^{]*\.wallpaper-spider\s*(,[^{]*)?\{[^}]*display:\s*none/);
   assert.match(css, /\.wallpaper-spider\s*\{[^}]*opacity:\s*1;/);
-  assert.match(spiderSource, /attributeFilter:\s*\["data-motion", "data-spider"\]/);
+  // 26.2-03 (owner 2026-11-22 item 12): plus the covered desktop, which only pauses the frames (lib/desktop-covered.test.ts).
+  assert.match(spiderSource, /attributeFilter:\s*\["data-motion", "data-spider", "data-desktop-covered"\]/);
 });
 
 // D-53 (20-37) отменяет S1-А из D-50: без канта, без ободка, без токена канта (уточнение владельца 2026-11-07).

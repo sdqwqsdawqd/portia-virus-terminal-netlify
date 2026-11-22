@@ -350,6 +350,8 @@ export function WallpaperSpider() {
 
     const motionOn = () => root.dataset.motion !== "reduced" && root.dataset.motion !== "off";
     const spiderOn = () => root.dataset.spider !== "off";
+    // Owner 2026-11-22 item 12: a window hides the whole desktop (lib/desktop-covered.ts); the spider waits as on a hidden tab.
+    const covered = () => root.dataset.desktopCovered === "true";
     let wasSpiderOn = spiderOn();
     if (wasSpiderOn) {
       relocateVisible();
@@ -378,7 +380,7 @@ export function WallpaperSpider() {
         legsNeutral = true; clean = true;
         return;
       }
-      if (!document.hidden) {
+      if (!document.hidden && !covered()) {
         if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
         return;
       }
@@ -386,7 +388,7 @@ export function WallpaperSpider() {
       frame = 0;
     };
     const watcher = new MutationObserver(sync);
-    watcher.observe(root, { attributes: true, attributeFilter: ["data-motion", "data-spider"] });
+    watcher.observe(root, { attributes: true, attributeFilter: ["data-motion", "data-spider", "data-desktop-covered"] });
     document.addEventListener("visibilitychange", sync);
     sync();
     return () => {
