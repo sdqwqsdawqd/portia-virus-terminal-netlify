@@ -761,6 +761,38 @@ test("26.2-03 owner item 4: the desktop glow stands on a fixed screen-sized laye
   assert.ok(![...styles.matchAll(/(?:^|\n)\s*((?:[^{}\n]*[\s,>])?body)\s*\{([^}]*)\}/g)].some((rule) => rule[1].trim() !== "body" && /background/.test(rule[2])), "no other body background");
 });
 
+// Owner 2026-11-22 item 8 (26.2-03): on a phone the employees list was a row of big two-line buttons that took the screen.
+// It is one strip of tabs on top (only the nickname, the chosen one marked, as the editor tabs), the profile right under it. The PC is untouched.
+test("26.2-03 owner item 8: on a phone «Сотрудники» is one strip of nickname tabs with the profile right under it", () => {
+  const start = source.indexOf('<AppWindow app="employees"');
+  const pane = source.slice(start, source.indexOf("</AppWindow>", start));
+  assert.ok(pane.includes('<div className="personnel-list" ref={personnelListRef}>'), "the strip has a ref");
+  assert.ok(pane.includes('aria-current={employee.id === selectedEmployee?.id ? "true" : undefined} {...hitAttrs("employee", employee.id)}'), "the chosen tab is the current one; a search hit still marks its row");
+  assert.ok(pane.includes("<header><h1>Сотрудники</h1></header>"), "the heading stays for a screen reader");
+  // the chosen tab scrolls into the strip on a phone, without smoothness unless motion is full.
+  const effect = source.slice(source.indexOf("const personnelListRef = useRef<HTMLDivElement>(null);"), source.indexOf("}, [infoPhone, selectedEmployeeKey]);"));
+  assert.ok(effect.includes("if (!infoPhone || !selectedEmployeeKey) return;"));
+  assert.ok(effect.includes('personnelListRef.current?.querySelector<HTMLElement>(":scope > button.active")?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: document.documentElement.dataset.motion === "full" ? "smooth" : "auto" });'));
+
+  // the phone rules in place: one row that scrolls sideways.
+  const phone = styles.slice(styles.lastIndexOf("@media (max-width: 900px) {", styles.indexOf("\n  .personnel-index footer { display: none; }")), styles.indexOf("\n  .personnel-index footer { display: none; }"));
+  assert.ok(phone.includes("\n  .personnel-index header { padding: 12px 15px 0; }"));
+  assert.ok(phone.includes("\n  .personnel-list { display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: 12px; padding: 0 12px 12px; }"));
+  assert.ok(phone.includes("\n  .personnel-list > button { flex: 0 0 auto; }"), "a tab is as wide as its nickname");
+  assert.ok(styles.includes("\n  .personnel-profile { overflow: visible; padding: 16px 16px 46px; }"), "the profile follows the strip without a big gap");
+  // the new phone rules: a compact tab with only the nickname, the chosen one framed and underlined in the accent.
+  const block = styles.match(/\n@media \(max-width: 900px\) \{\n {2}\.personnel-index h1 \{[\s\S]*?\n\}\n/)?.[0] ?? "";
+  assert.ok(block && styles.indexOf(block) < styles.indexOf("users-tab:start"), "one phone block before the users-tab block");
+  assert.ok(block.includes("\n  .personnel-index h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }"), "the heading is hidden to the eye only");
+  assert.ok(block.includes("\n  .personnel-index .personnel-list > button { width: auto; max-width: 240px; min-height: var(--tap-target); display: flex; align-items: center; padding: 0 14px; border-color: oklch(.368 calc(.033 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-tab); white-space: nowrap; scroll-snap-align: start; }"));
+  assert.ok(block.includes("\n  .personnel-index .personnel-list > button > :is(span, small) { display: none; }"), "the number, the mark and the second line live in the profile");
+  assert.ok(block.includes("\n  .personnel-index .personnel-list > button.active { border-color: var(--teal-dim); box-shadow: inset 0 -3px 0 var(--teal); }"), "the chosen tab: frame and bottom line in the accent");
+  assert.doesNotMatch(block, /font/, "the font sizes of the row stay (ui-unify)");
+  // the PC keeps its list of rows.
+  assert.match(styles, /\n\.personnel-list > button \{ width: 100%; display: grid; grid-template-columns: 28px minmax\(0,1fr\);/);
+  assert.match(styles, /\n\.personnel-index h1 \{ margin: 6px 0 0;/);
+});
+
 // owner 2026-11-20 OWN-11: the figure fades as one layer, so the items no longer show the body through.
 test("OWN-11: the offended Vivian fades as one figure", () => {
   const lines = styles.split("\n");

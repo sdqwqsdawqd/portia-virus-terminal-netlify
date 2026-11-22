@@ -1725,6 +1725,13 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
   const closeTrashFile = () => { setActiveTrashFileId(null); setTrashLost(null); };
   const filteredEmployees = employees.filter((employee) => normalizeSearch(`${employee.nickname} ${employee.callsign} ${employee.title} ${employee.rank}`).includes(normalizeSearch(employeeQuery)));
   const selectedEmployee = employees.find((employee) => employee.id === selectedEmployeeId) ?? employees[0] ?? null;
+  // Owner 2026-11-22 item 8: on a phone the list is one strip of tabs; the chosen tab scrolls into the strip.
+  const personnelListRef = useRef<HTMLDivElement>(null);
+  const selectedEmployeeKey = selectedEmployee?.id ?? "";
+  useEffect(() => {
+    if (!infoPhone || !selectedEmployeeKey) return;
+    personnelListRef.current?.querySelector<HTMLElement>(":scope > button.active")?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: document.documentElement.dataset.motion === "full" ? "smooth" : "auto" });
+  }, [infoPhone, selectedEmployeeKey]);
 
   const openTrashFile = (file: RecycleFile) => {
     setActiveTrashFileId(file.id);
@@ -2149,9 +2156,9 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
               <aside className="personnel-index">
                 <header><h1>Сотрудники</h1></header>
                 <label className="search-box"><span aria-hidden="true">⌕</span><span className="sr-only">Поиск сотрудника</span><input type="search" value={employeeQuery} onChange={(event) => setEmployeeQuery(event.target.value)} placeholder="Ник, позывной, звание" /></label>
-                <div className="personnel-list">
+                <div className="personnel-list" ref={personnelListRef}>
                   {employeesView === "loading" ? <AppSkeleton shape="employees" /> : <>
-                  {filteredEmployees.map((employee, index) => <button key={employee.id} type="button" className={`${employee.id === selectedEmployee?.id ? "active" : ""}${hitClass("employee", employee.id)}`} {...hitAttrs("employee", employee.id)} onClick={() => setSelectedEmployeeId(employee.id)}><span>{String(index + 1).padStart(2, "0")}</span><strong>{employee.nickname}</strong>{employee.source === "manual" && <small className="manual-mark">ВНЕ ТАБЛИЦЫ</small>}<small>{[employee.callsign, employee.title, employee.rank].filter(Boolean).join(" · ")}</small></button>)}
+                  {filteredEmployees.map((employee, index) => <button key={employee.id} type="button" className={`${employee.id === selectedEmployee?.id ? "active" : ""}${hitClass("employee", employee.id)}`} aria-current={employee.id === selectedEmployee?.id ? "true" : undefined} {...hitAttrs("employee", employee.id)} onClick={() => setSelectedEmployeeId(employee.id)}><span>{String(index + 1).padStart(2, "0")}</span><strong>{employee.nickname}</strong>{employee.source === "manual" && <small className="manual-mark">ВНЕ ТАБЛИЦЫ</small>}<small>{[employee.callsign, employee.title, employee.rank].filter(Boolean).join(" · ")}</small></button>)}
                   {!filteredEmployees.length && employees.length > 0 && <div className="list-empty">Сотрудники не найдены</div>}
                   </>}
                 </div>
