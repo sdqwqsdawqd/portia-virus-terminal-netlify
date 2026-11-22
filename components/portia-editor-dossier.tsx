@@ -15,7 +15,7 @@ import { passesTarget, type Box } from "@/lib/sort-order";
 import { HOLD_MS, hasPlaceToGo, holdStep, holdTargetAllowed, idleHold, type HoldState, type HoldTarget } from "@/lib/hold-gesture";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import { CardTabs, cardTabsCopy, useCardTabSelection } from "@/components/portia-editor-card-tabs";
-import { TRANSMISSION_CHOICES, formatTransmissionRoutes, parseTransmissionRoutes, toggleTransmissionRoute, transmissionDescription } from "@/lib/transmission-routes";
+import { TRANSMISSION_CHOICES, formatTransmissionRoutes, parseTransmissionRoutes, shownTransmissionRoutes, toggleTransmissionRoute, transmissionDescription } from "@/lib/transmission-routes";
 import { ROUTE_PANEL_WIDTH, routeAnchorVisible, routePanelPlacement, type RoutePanelPlace } from "@/lib/route-dropdown-position";
 
 type ImagePlacement = "dossier" | "mutation" | "recycle" | "guide" | "employee";
@@ -463,6 +463,9 @@ export function TransmissionRoutesField({ label, value, onChange }: { label: str
     if (foot.current) foot.current.textContent = hintFor(name ?? parseTransmissionRoutes(value)[0] ?? null);
   };
   const selected = parseTransmissionRoutes(value);
+  // O22-05 (owner 2026-11-22): nothing chosen is shown as «Неизвестно», on the button with its icon and as its checked box. The value itself
+  // stays as it is; a press on another route still goes through toggleTransmissionRoute, which takes «Неизвестно» away.
+  const shown = shownTransmissionRoutes(value);
   const known = new Set(TRANSMISSION_CHOICES.map((choice) => choice.name));
   const extras = selected.filter((item) => !known.has(item));
   // The button and the panel are one drop-down for the press and the focus, though the panel lives elsewhere in the page.
@@ -545,7 +548,7 @@ export function TransmissionRoutesField({ label, value, onChange }: { label: str
     <div className="route-dropdown-anchor">
       <button type="button" className="route-dropdown-toggle" ref={toggle} aria-haspopup="true" aria-expanded={open} aria-controls={open ? panelId : undefined} aria-labelledby={`${labelId} ${valueId}`} onClick={() => { pointed.current = null; setOpen((was) => !was); }}>
         <span className="route-dropdown-value" id={valueId}>
-          {selected.length === 0 ? <em>Не указан</em> : selected.map((name) => {
+          {shown.map((name) => {
             const icon = classificationIconFor(name);
             return <span className="route-dropdown-chosen" key={name}>{icon && <PortiaIcon name={icon} className="route-icon" />}{name}</span>;
           })}
@@ -557,7 +560,7 @@ export function TransmissionRoutesField({ label, value, onChange }: { label: str
           {TRANSMISSION_CHOICES.map((choice) => {
             const icon = classificationIconFor(choice.name);
             return <label key={choice.name} className="route-option" onMouseEnter={() => describe(choice.name)}>
-              <input type="checkbox" checked={selected.includes(choice.name)} aria-describedby={footId} onFocus={() => describe(choice.name)} onChange={() => onChange(toggleTransmissionRoute(value, choice.name))} />
+              <input type="checkbox" checked={shown.includes(choice.name)} aria-describedby={footId} onFocus={() => describe(choice.name)} onChange={() => onChange(toggleTransmissionRoute(value, choice.name))} />
               {icon && <PortiaIcon name={icon} className="route-icon" />}
               <span className="route-option-text"><strong>{choice.name}</strong></span>
             </label>;

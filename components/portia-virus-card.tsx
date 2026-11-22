@@ -5,7 +5,7 @@ import { classificationOptions, portiaTextKey, type PortiaContent, type RichText
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import { useLiveEdit, type LiveEditApi, type LiveVirusField } from "@/components/portia-live-edit";
 import { splitEmbeddedMedia } from "@/lib/rich-text-media";
-import { parseTransmissionRoutes, transmissionDescription } from "@/lib/transmission-routes";
+import { shownTransmissionRoutes, transmissionDescription } from "@/lib/transmission-routes";
 
 /**
  * The virus card of the archive (header, classification, sections 01-05, footer), drawn once for two places: the public dossier
@@ -119,9 +119,9 @@ export type VirusCardBodyProps = {
 // OWN-03 (owner 2026-11-20): a virus has several routes of transmission. Each is a line with its own icon; a press opens the owner's text for it.
 // Closed by default, so the captured card of the template file has no open description. A value the table does not know is plain text without an icon.
 function TransmissionCell({ value, still = false }: { value: string; still?: boolean }) {
-  const routes = parseTransmissionRoutes(value);
+  // O22-05 (owner 2026-11-22): nothing chosen is drawn as the route «Неизвестно», with its icon and its description.
+  const routes = shownTransmissionRoutes(value);
   const [open, setOpen] = useState<string | null>(null);
-  if (routes.length === 0) return <strong><em className="formatted-empty">Не указан</em></strong>;
   // Owner 2026-11-22: in the template (preview and file) a route is its icon and name, not a button.
   if (still) return <strong className="route-list">
     {routes.map((name) => {

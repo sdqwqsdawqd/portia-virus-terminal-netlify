@@ -68,6 +68,14 @@ export function parseTransmissionRoutes(value: string): string[] {
   return result.length === 0 && unknown ? [TRANSMISSION_UNKNOWN.name] : result;
 }
 
+// O22-05 (owner 2026-11-22, item 5): what the screens show. Nothing chosen (an empty value, blanks, commas only) reads as «Неизвестно», so
+// the card, the template, its file, the editor's drop-down and the live mode all draw that route with its icon. Only the shown list: the
+// stored value is never rewritten here (an empty value stays empty). Everything else is the parser's own list, with its guards.
+export function shownTransmissionRoutes(value: string): string[] {
+  const routes = parseTransmissionRoutes(value);
+  return routes.length === 0 ? [TRANSMISSION_UNKNOWN.name] : routes;
+}
+
 export function formatTransmissionRoutes(routes: readonly string[]): string {
   return parseTransmissionRoutes(routes.join(TRANSMISSION_SEPARATOR)).join(TRANSMISSION_SEPARATOR);
 }

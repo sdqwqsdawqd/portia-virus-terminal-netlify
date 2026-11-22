@@ -20,6 +20,7 @@ import {
 } from "@/lib/live-edit";
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
 import { findGuide, findInfo, type PortiaContent, type RichTextDocument } from "@/lib/portia-content";
+import { TRANSMISSION_SEPARATOR, shownTransmissionRoutes } from "@/lib/transmission-routes";
 
 // LIVE-01..05 (26.1-10): the seam of the live editing mode. The editor shows the visitor's own app on the draft; here lives everything that edits it.
 // The visitor's components ask components/portia-live-edit.tsx for these tools; they exist only inside the provider that LiveSurface sets.
@@ -913,7 +914,10 @@ export function LiveImage({ bridge, target, value, framing, children, label, fie
 export function LiveChoice({ bridge, target, value, label, options }: { bridge: LiveEditorBridge; target: LiveChoiceTarget; value: string; label: string; options?: readonly { value: string; label: string }[] }) {
   const [open, setOpen] = useState(false);
   const write = (next: string) => bridge.changeDraft((draft) => { applyLiveChoice(draft, target, next); });
-  const shown = options?.find((option) => option.value === value)?.label ?? (value || liveCopy.choiceEmpty);
+  // O22-05 (owner 2026-11-22): the routes of transmission show «Неизвестно» when nothing is chosen; every other choice keeps «Не указан».
+  const shown = target.kind === "virus-class" && target.axis === "transmission"
+    ? shownTransmissionRoutes(value).join(TRANSMISSION_SEPARATOR)
+    : options?.find((option) => option.value === value)?.label ?? (value || liveCopy.choiceEmpty);
   return <span className="live-tools live-choice">
     <button type="button" className="live-choice-button" aria-haspopup="true" aria-expanded={open} aria-label={`${label}: ${shown}`} onClick={() => setOpen((current) => !current)}>{shown}</button>
     {open && <LivePopover onClose={() => setOpen(false)}>
