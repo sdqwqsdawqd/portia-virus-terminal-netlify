@@ -96,6 +96,75 @@ function columnsAt(panel: number) {
   return columns;
 }
 
+// O22-05 (б) (owner 2026-11-22, item 5): «on a phone the cell of the routes, the whole width, is open at the top and there are empty holes on the right».
+// A pure model of the grid's auto placement: the cells fill rows in their (order, markup) sequence; a cell over the whole width starts a new row and
+// leaves the rest of the row before it empty. The order of each cell is read from the CSS rules that apply at the panel's width.
+const cellTones = [...cardSource.matchAll(/\["(\w+)", "[^"]+", virus\.classification\.\w+, "(\w+)"\]/g)].map((match) => match[2]);
+
+function orderAt(selector: string, panel: number, phone430 = false) {
+  let order = 0;
+  for (const rule of rules) {
+    if (!rule.selectors.includes(selector)) continue;
+    const applies = rule.context === null
+      || (containerWidth(rule.context) !== null && panel <= (containerWidth(rule.context) as number))
+      || (phone430 && rule.context === "@media (max-width: 430px)");
+    if (!applies) continue;
+    for (const [name, text] of declarations(rule.body)) if (name === "order") order = Number(text);
+  }
+  return order;
+}
+
+function placement(panel: number, useOrder = true) {
+  const columns = columnsAt(panel);
+  const fullWidth = (tone: string) => columns > 1 && last(`.class-cell.${tone}`, "grid-column") === "1 / -1";
+  const cells = cellTones.map((tone, index) => ({ tone, index, order: useOrder ? orderAt(`.class-cell.${tone}`, panel) : 0 }))
+    .sort((a, b) => a.order - b.order || a.index - b.index);
+  let rows = 0;
+  let holes = 0;
+  let column = 0;
+  for (const cell of cells) {
+    if (fullWidth(cell.tone)) {
+      if (column > 0) { holes += columns - column; rows += 1; column = 0; }
+      rows += 1;
+      continue;
+    }
+    column += 1;
+    if (column === columns) { rows += 1; column = 0; }
+  }
+  if (column > 0) { holes += columns - column; rows += 1; }
+  return { columns, rows, holes, sequence: cells.map((cell) => cell.tone) };
+}
+
+test("O22-05 the two-column grid is even: the routes cell is the last row over the whole width, no empty place; without the order there are two holes", () => {
+  assert.deepEqual(cellTones, ["danger", "spread", "escape", "transmission", "mind", "appearance", "behavior"], "the markup order of the card (and of a screen reader) is unchanged");
+  const two = placement(300);
+  assert.equal(two.columns, 2);
+  assert.deepEqual({ rows: two.rows, holes: two.holes }, { rows: 4, holes: 0 }, "six cells in three full rows, then the routes");
+  assert.equal(two.sequence.at(-1), "transmission", "the routes cell comes last");
+  const before = placement(300, false);
+  assert.deepEqual({ rows: before.rows, holes: before.holes }, { rows: 5, holes: 2 }, "the markup order alone leaves two holes: the fix is what closes them");
+  // The order is a declaration of the two-column container rule, not a word somewhere in the file.
+  const twoColumnRules = rules.filter((rule) => rule.context !== null && containerWidth(rule.context) === 380);
+  assert.ok(twoColumnRules.some((rule) => rule.selectors.includes(".classification-grid")), "the two-column rule is found");
+  assert.ok(twoColumnRules.some((rule) => rule.selectors.includes(".class-cell.transmission") && declarations(rule.body).some(([name, value]) => name === "order" && value === "1")), "order: 1 in the two-column rule");
+  assert.equal(last(".class-cell.transmission", "grid-column"), "1 / -1", "the routes cell still spans the whole width");
+});
+
+test("O22-05 three columns (PC, the template file of 1060px) and one column keep the markup order", () => {
+  const three = placement(600);
+  assert.equal(three.columns, 3);
+  assert.deepEqual(three.sequence, cellTones, "PC: unchanged");
+  assert.deepEqual({ rows: three.rows, holes: three.holes }, { rows: 3, holes: 0 });
+  const one = placement(200);
+  assert.equal(one.columns, 1);
+  assert.deepEqual(one.sequence, cellTones, "one column: unchanged");
+  // A phone of 430px and narrower is one column by the media rule, which comes after the container rules: the order goes back there too.
+  assert.equal(orderAt(".class-cell.transmission", 300, true), 0, "the phone's one-column rule resets the order");
+  const containerRule = rules.find((rule) => rule.context !== null && containerWidth(rule.context) === 380 && rule.selectors.includes(".class-cell.transmission"));
+  const phoneRule = rules.find((rule) => rule.context === "@media (max-width: 430px)" && rule.selectors.includes(".class-cell.transmission"));
+  assert.ok(containerRule && phoneRule && phoneRule.index > containerRule.index, "the phone rule wins over the container rule");
+});
+
 test("the longest unbreakable class name is 14 glyphs and a cell needs 126px to hold it at 12px", () => {
   assert.ok(names.includes("Предупреждение"));
   assert.equal(longest, 14);
