@@ -53,9 +53,10 @@ export function AccessGateScreen({ layout, checking, form, onNickname, onOrigin,
       {desktop && onClose && <button type="button" className="access-close corner-close" onClick={onClose} aria-label="Закрыть заявку">×</button>}
       <span className="access-eyebrow">PORTIA // ДОСТУП</span>
       <h1 id={`${prefix}-title`}>{checking ? "Проверяем доступ…" : "Заявка на доступ"}</h1>
-      {checking && <p className="access-loading" role="status">Проверяем доступ<span className="access-dots" aria-hidden="true">…</span></p>}
+      {/* Owner 2026-11-22, item 2: three dots hop in turn while the check or the request waits; hidden from the screen reader, the words say it. */}
+      {checking && <p className="access-loading" role="status">Проверяем доступ<span className="access-dots" aria-hidden="true"><span /><span /><span /></span></p>}
       {layout.showError && <div ref={statusRef} tabIndex={-1} role="alert"><p>Не удалось проверить доступ. Повторите проверку; содержимое сайта пока недоступно.</p><button type="button" onClick={onRetry}>ПОВТОРИТЬ ПРОВЕРКУ</button></div>}
-      {statusText && <div ref={statusRef} tabIndex={-1} className="access-status" role="status">{statusText}</div>}
+      {statusText && <div ref={statusRef} tabIndex={-1} className="access-status" role="status">{statusText}{layout.status === "pending" && <span className="access-dots" aria-hidden="true"><span /><span /><span /></span>}</div>}
       {showForm && <form onSubmit={onSubmit} noValidate>
         <label className="access-label" htmlFor={`${prefix}-nickname`}>НИК ROBLOX</label>
         <input id={`${prefix}-nickname`} name="nickname" value={form.nickname} maxLength={20} autoComplete="nickname" aria-invalid={fieldErrors.nickname} aria-describedby={fieldErrors.nickname ? `${prefix}-nickname-error` : undefined} onChange={(event) => onNickname(event.target.value)} />

@@ -449,3 +449,30 @@ test("gate layout: closed mode keeps the rejected and revoked statuses and the f
   assert.deepEqual(accessGateLayout({ kind: "decision", decision: closedDenied({ state: "rejected", nickname: "Visitor_1", retryAt: null }) }, true), { desktop: false, showCard: true, showForm: true, showReopen: false, showError: false, status: "rejected", approvedNotice: false });
   assert.deepEqual(accessGateLayout({ kind: "decision", decision: closedDenied({ state: "revoked", nickname: "Visitor_1", retryAt: null }) }, true), { desktop: false, showCard: true, showForm: true, showReopen: false, showError: false, status: "revoked", approvedNotice: false });
 });
+
+// Owner 2026-11-22, phase 26.2 item 2: while the check or the request waits, three dots hop in turn. They stand still in
+// «Анимации: Уменьшены» and «Выключены»; the system motion setting is not read (D-10, STAB-MOTION-01).
+test("waiting dots: three hopping dots on the check and the pending screens, still under «Уменьшены» and «Выключены» (26.2 item 2)", () => {
+  const screen = readFileSync(fileURLToPath(new URL("../components/portia-access-gate-screen.tsx", import.meta.url)), "utf8");
+  const dots = '<span className="access-dots" aria-hidden="true"><span /><span /><span /></span>';
+  assert.equal(screen.split(dots).length - 1, 2, "exactly two dot rows: the check and the pending status");
+  assert.equal(screen.split("access-dots").length - 1, 2, "no other dot markup");
+  assert.ok(screen.includes(`{checking && <p className="access-loading" role="status">Проверяем доступ${dots}</p>}`), "the check line ends with the dots");
+  assert.ok(screen.includes(`{statusText}{layout.status === "pending" && ${dots}}</div>}`), "only the pending status ends with the dots");
+  assert.ok(screen.includes('layout.status === "pending" ? "Заявка отправлена. Ожидайте решения проверяющего."'), "the pending text is unchanged");
+
+  const css = readFileSync(fileURLToPath(new URL("../app/portia.css", import.meta.url)), "utf8");
+  const dot = /(^|\n)\.access-dots > span \{([^}]*)\}/.exec(css)?.[2] ?? "";
+  for (const part of ["width: 6px;", "height: 6px;", "border-radius: var(--radius-round);", "background: var(--teal);", "animation: access-dot-hop 1.1s ease-in-out infinite;"]) assert.ok(dot.includes(part), part);
+  assert.match(css, /(^|\n)\.access-dots > span:nth-child\(2\) \{ animation-delay: \.15s; \}/);
+  assert.match(css, /(^|\n)\.access-dots > span:nth-child\(3\) \{ animation-delay: \.3s; \}/);
+  const frames = /@keyframes access-dot-hop \{(.*)\}\r?\n/.exec(css)?.[1] ?? "";
+  assert.match(frames, /0%, 60%, 100% \{ transform: translateY\(0\); opacity: \.55; \}/);
+  assert.match(frames, /30% \{ transform: translateY\(-6px\); opacity: 1; \}/);
+  for (const declaration of frames.matchAll(/([a-z-]+):/g)) assert.ok(["transform", "opacity"].includes(declaration[1]), `only transform and opacity animate, got ${declaration[1]}`);
+  assert.match(css, /(^|\n)html:is\(\[data-motion="reduced"\], \[data-motion="off"\]\) \.access-dots > span \{ animation: none; transform: none; opacity: 1; \}/);
+  // The former blinking ellipsis is gone, and the rules stay with the gate at the top of the file (before users-tab).
+  assert.doesNotMatch(css, /@keyframes access-dots\b|animation: access-dots\b/);
+  const at = css.indexOf(".access-dots > span {");
+  assert.ok(at > -1 && at < css.indexOf("/* Shortcut cycle") && at < css.indexOf("/* users-tab:start"), "the dot rules sit with the gate rules");
+});

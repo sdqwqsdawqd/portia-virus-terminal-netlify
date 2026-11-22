@@ -17,10 +17,13 @@
 .access-status { margin-bottom: 20px; line-height: 1.5; }
 .access-close { position: absolute; right: 12px; top: 12px; width: 44px; height: 44px; border: 0; background: transparent; color: var(--paper); font-size: 28px; cursor: pointer; }
 .access-reopen { position: fixed; z-index: 1000; top: 16px; right: 16px; background: linear-gradient(var(--teal-soft), var(--teal-soft)), var(--panel); }
-.access-dots { display: inline-block; animation: access-dots 1200ms infinite; }
-@keyframes access-dots { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
-html:is([data-motion="reduced"], [data-motion="off"]) .access-dots { animation: none; opacity: 1; }
-html[data-motion=off] .access-dots { animation: none; opacity: 1; }
+/* Owner 2026-11-22, item 2: three dots hop in turn (0 / .15 / .3s); still in «Уменьшены» and «Выключены», the OS setting is not read (D-10). */
+.access-dots { display: inline-flex; align-items: flex-end; gap: 4px; height: 1em; margin-left: 6px; }
+.access-dots > span { width: 6px; height: 6px; border-radius: var(--radius-round); background: var(--teal); animation: access-dot-hop 1.1s ease-in-out infinite; }
+.access-dots > span:nth-child(2) { animation-delay: .15s; }
+.access-dots > span:nth-child(3) { animation-delay: .3s; }
+@keyframes access-dot-hop { 0%, 60%, 100% { transform: translateY(0); opacity: .55; } 30% { transform: translateY(-6px); opacity: 1; } }
+html:is([data-motion="reduced"], [data-motion="off"]) .access-dots > span { animation: none; transform: none; opacity: 1; }
 @media (max-width: 480px) { .access-card { padding: 22px 18px; } .access-gate-open { top: 16px; right: 16px; } }
 
 /* Shortcut cycle (18-MOTION-APPROVAL item 1): 560ms per part, offsets up to 90ms, --ease-out on the action and --ease-in on the return, last frame = resting frame.
