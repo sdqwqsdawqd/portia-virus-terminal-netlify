@@ -3069,15 +3069,16 @@ span.live-editable:empty::before { content: attr(data-placeholder); opacity: .55
 .access-gate-live .access-card { box-shadow: none; }
 .access-gate-live .access-card button:disabled { cursor: not-allowed; }
 @media (max-width: 900px) { .access-live-state { min-height: var(--tap-target); } .access-live-bar, .access-live { padding-left: 12px; padding-right: 12px; } }
-/* Owner 2026-11-22: the links to the privacy policy and the terms (Google Cloud verification). Quiet, in the empty middle of the system bar on a PC
-   (never over a shortcut or a window); on a phone they follow the page. */
-.legal-links { position: fixed; z-index: 21; top: 0; left: 50%; height: 44px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; font: 500 11px/1 var(--sans); opacity: .55; }
-.legal-links a { color: oklch(.72 calc(.03 * var(--accent-chroma)) var(--accent-hue)); text-decoration: none; }
-.legal-links a:hover, .legal-links a:focus-visible { text-decoration: underline; opacity: 1; }
-.legal-about { color: oklch(.72 calc(.03 * var(--accent-chroma)) var(--accent-hue)); white-space: nowrap; }
-@media (max-width: 1279px) { .legal-about { display: none; } }
+/* Owner 2026-11-22 item 1 (variant A, 26.2-02): «О приложении» moved from the system bar to the very bottom of «Настройки», under the footer.
+   A thin line on top, quiet 12px text, the links in the accent; on a phone each link is one tap target high. */
+.settings-about { margin-top: 24px; padding-top: 16px; border-top: 1px solid oklch(.38 calc(.031 * var(--accent-chroma)) var(--accent-hue)); color: oklch(.632 calc(.029 * var(--accent-chroma)) var(--accent-hue)); font-size: 12px; line-height: 1.55; }
+.settings-about p { margin: 0; }
+.settings-about strong { color: oklch(.85 calc(.02 * var(--accent-chroma)) var(--accent-hue)); font-weight: 700; }
+.settings-about .settings-about-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; }
+.settings-about a { color: var(--teal); text-decoration: none; overflow-wrap: anywhere; }
+.settings-about a:hover, .settings-about a:focus-visible { text-decoration: underline; }
 @media (max-width: 900px) {
-  .legal-links { position: static; height: auto; transform: none; justify-content: center; padding: 12px 16px 72px; }
+  .settings-about a { display: inline-flex; align-items: center; min-height: var(--tap-target); }
 }
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
@@ -3224,7 +3225,7 @@ span.live-editable:empty::before { content: attr(data-placeholder); opacity: .55
      Запись/документ «Базы вирусов» — на всю панель; запись привязана к .archive-grid, шаблон «Повышения»
      (.template-card-preview, файл 1060px, D-55) не затронут. «Информация», «Сводка», «Сотрудники», «Корзина» не менялись: жалобы не было (D-10). */
   .app-window.is-maximized .settings-app { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(var(--card-min), calc((100% - 48px) / 3)), 1fr)); column-gap: 24px; align-content: start; }
-  .app-window.is-maximized .settings-app > header, .app-window.is-maximized .settings-app > .content-control-entry, .app-window.is-maximized .settings-app > .settings-footer { grid-column: 1 / -1; }
+  .app-window.is-maximized .settings-app > header, .app-window.is-maximized .settings-app > .content-control-entry, .app-window.is-maximized .settings-app > .settings-footer, .app-window.is-maximized .settings-app > .settings-about { grid-column: 1 / -1; }
   /* Владелец 2026-11-18: «Шаблон» в развёрнутом окне — на всю ширину (пустые поля по бокам владелец не принимает). */
   .app-window.is-maximized .template-shell { width: auto; margin: 0; }
   .app-window.is-maximized .archive-grid .record-document { width: auto; }

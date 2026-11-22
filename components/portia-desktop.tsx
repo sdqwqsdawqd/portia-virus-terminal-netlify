@@ -2322,6 +2322,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
                 {!canEdit && <p className="setting-hint">Войдите в разрешённый аккаунт редактора.</p>}
               </SettingsCategory>
               <div className="settings-footer"><button className="factory-reset" type="button" onClick={resetDesktopSettings}>СБРОСИТЬ ДО ЗАВОДСКИХ</button><span className={`settings-saved-status${settingsSavedVisible ? " is-visible" : ""}`} role="status" aria-live="polite">Настройки сохранены</span></div>
+              <SettingsAbout />
             </div>
           </AppWindow>
 
@@ -2472,6 +2473,15 @@ function PromotionRetakeToast({ onDismiss }: { onDismiss: (openPromotion: boolea
 /** Owner 2026-11-21 item 28: one markup for every group of «Настройки» — the heading, then one row of options and actions; `className` marks only the row content, `sectionClassName` only the place of the group in the pane. */
 function SettingsCategory({ title, children, className, sectionClassName }: { title: string; children: React.ReactNode; className?: string; sectionClassName?: string }) {
   return <section className={`settings-section${sectionClassName ? ` ${sectionClassName}` : ""}`}><h2>{title}</h2><div className={`setting-options${className ? ` ${className}` : ""}`}>{children}</div></section>;
+}
+
+/** Owner 2026-11-22 item 1 (variant A, 26.2-02): what the app is and the links to the policy, at the very bottom of «Настройки» (moved from the system bar).
+    Not a settings group: no heading and no row of options. The pages open in a new tab, so the desktop stays as it is. */
+function SettingsAbout() {
+  return <section className="settings-about" aria-label="О приложении">
+    <p><strong>PORTIA</strong> — некоммерческое веб-приложение игрового сообщества: вымышленный архив вирусов, справочник, заявки на доступ и редактор. Вход через Google — только для входа в аккаунт.</p>
+    <p className="settings-about-links"><a href="/privacy" target="_blank" rel="noopener noreferrer">Конфиденциальность</a><a href="/terms" target="_blank" rel="noopener noreferrer">Условия</a><a href="mailto:anuargovni@gmail.com">anuargovni@gmail.com</a></p>
+  </section>;
 }
 
 function SettingGroup({ title, values, current, onSelect, children }: { title: string; values: [string, string][]; current: string; onSelect: (value: string) => void; children?: React.ReactNode }) {

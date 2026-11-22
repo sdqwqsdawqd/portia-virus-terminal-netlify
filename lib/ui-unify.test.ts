@@ -867,7 +867,8 @@ const MAXIMIZED_WINDOWS: { app: string; outcome: "fixed" | "already conformant";
     assert.equal(lastDeclaration(portiaCss, at(".settings-app"), "grid-template-columns", DESKTOP), "repeat(auto-fill, minmax(max(var(--card-min), calc((100% - 48px) / 3)), 1fr))");
     assert.equal(lastDeclaration(portiaCss, at(".settings-app"), "column-gap", DESKTOP), "24px");
     assert.equal(lastDeclaration(portiaCss, at(".settings-app"), "align-content", DESKTOP), "start");
-    for (const whole of ["header", ".content-control-entry", ".settings-footer"]) {
+    // 26.2-02 (owner 2026-11-22 items 1 and 11): «О приложении» stands under the groups over the whole width.
+    for (const whole of ["header", ".content-control-entry", ".settings-footer", ".settings-about"]) {
       assert.equal(lastDeclaration(portiaCss, at(`.settings-app > ${whole}`), "grid-column", DESKTOP), "1 / -1", whole);
     }
     assert.equal(lastDeclaration(portiaCss, at(".settings-app"), "grid-template-columns", R3), undefined, "no R3 rule is left on the settings pane");

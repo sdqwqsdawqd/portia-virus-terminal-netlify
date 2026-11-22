@@ -675,6 +675,40 @@ test("OWN-13 owner item 28: every settings group is a SettingsCategory, in one o
   assert.doesNotMatch(styles, groupRule);
 });
 
+// Owner 2026-11-22 item 1 (variant A, 26.2-02): the line «О приложении» leaves the system bar; the text and the links stand at the very bottom of «Настройки».
+test("26.2-02 owner item 1: «О приложении» is the last block of «Настройки», the home page draws only the access gate", () => {
+  const page = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /<PortiaAccessGate \/>/);
+  for (const gone of ["/privacy", "/terms", "legal-links", "legal-about", "Некоммерческий"]) assert.ok(!page.includes(gone), `«${gone}» is gone from the home page`);
+  assert.ok(!styles.includes(".legal-links") && !styles.includes(".legal-about"), "the rules of the system-bar line are gone");
+
+  const start = source.indexOf('<AppWindow app="settings"');
+  const pane = source.slice(start, source.indexOf("</AppWindow>", start));
+  const footer = pane.indexOf('<div className="settings-footer">');
+  const about = pane.indexOf("<SettingsAbout />");
+  assert.ok(footer > 0 && about > footer, "the block stands under the footer");
+  assert.match(pane.slice(about), /^<SettingsAbout \/>\s*<\/div>\s*$/, "it is the last child of the settings pane");
+
+  const fn = source.slice(source.indexOf("function SettingsAbout()"), source.indexOf("\n}\n", source.indexOf("function SettingsAbout()")));
+  assert.ok(fn.includes('<section className="settings-about" aria-label="О приложении">'));
+  assert.ok(fn.includes("<strong>PORTIA</strong> — некоммерческое веб-приложение игрового сообщества: вымышленный архив вирусов, справочник, заявки на доступ и редактор. Вход через Google — только для входа в аккаунт."), "the owner's text, word for word");
+  assert.ok(fn.includes('<a href="/privacy" target="_blank" rel="noopener noreferrer">Конфиденциальность</a>'));
+  assert.ok(fn.includes('<a href="/terms" target="_blank" rel="noopener noreferrer">Условия</a>'));
+  assert.ok(fn.includes('<a href="mailto:anuargovni@gmail.com">anuargovni@gmail.com</a>'));
+  for (const link of fn.matchAll(/<a [^>]*target="_blank"[^>]*>/g)) assert.match(link[0], /rel="noopener noreferrer"/, "a new tab never gets the opener (T-26.2-04)");
+
+  const body = (selector: string) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return styles.match(new RegExp(`\\n${escaped} \\{([^}]*)\\}`))?.[1] ?? "";
+  };
+  assert.match(body(".settings-about"), /border-top: 1px solid [^;]+;/, "a thin line on top");
+  assert.match(body(".settings-about"), /font-size: 12px;/);
+  assert.match(body(".settings-about a"), /color: var\(--teal\);/, "the links in the accent");
+  assert.ok(styles.indexOf("\n.settings-about {") > 0 && styles.indexOf("\n.settings-about {") < styles.indexOf("users-tab:start"), "the rules stand before the users-tab block");
+  // a maximized window: the block spans every column, under the groups.
+  assert.match(styles, /\.app-window\.is-maximized \.settings-app > \.settings-footer, \.app-window\.is-maximized \.settings-app > \.settings-about \{ grid-column: 1 \/ -1; \}/);
+});
+
 // owner 2026-11-20 OWN-11: the figure fades as one layer, so the items no longer show the body through.
 test("OWN-11: the offended Vivian fades as one figure", () => {
   const lines = styles.split("\n");
