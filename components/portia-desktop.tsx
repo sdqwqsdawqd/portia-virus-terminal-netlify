@@ -2294,7 +2294,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
             <div className="settings-app">
               <header><h1>Настройки рабочего стола</h1></header>
               <SettingGroup title="Цвет интерфейса" values={[['teal','Portia'],['ice','Холодный'],['amber','Янтарный'],['red','Тревога']]} current={desktopSettings.accent} onSelect={(value) => { closeAccentPicker(); updateDesktopSetting("accent", value); }}>
-                <button type="button" ref={customAccentButton} className={desktopSettings.accent === "custom" ? "selected" : ""} aria-pressed={desktopSettings.accent === "custom"} onClick={chooseCustomAccent} onKeyDown={(event) => {
+                <button type="button" ref={customAccentButton} title="Свой" className={desktopSettings.accent === "custom" ? "selected" : ""} aria-pressed={desktopSettings.accent === "custom"} onClick={chooseCustomAccent} onKeyDown={(event) => {
                   // The picker opens without taking the focus, so Escape is also heard on the button that opened it; the focus is already there.
                   if (event.key === "Escape" && accentPickerOpen) { event.preventDefault(); closeAccentPicker(); }
                 }}><i className="swatch custom" style={customTokens ? { background: customTokens["--teal"] } : undefined} /><span>Свой</span></button>
@@ -2484,7 +2484,11 @@ function SettingsAbout() {
   </section>;
 }
 
+/** Owner 2026-11-22 item 7 (26.2-02): the two rows that become a 2-3 column grid on a phone; their one-line labels may be cut, so the button keeps the full name in its title. */
+const settingRowClass: Record<string, string> = { "Цвет интерфейса": "color-options", "Фон рабочего стола": "wallpaper-options" };
+
 function SettingGroup({ title, values, current, onSelect, children }: { title: string; values: [string, string][]; current: string; onSelect: (value: string) => void; children?: React.ReactNode }) {
-  return <SettingsCategory title={title} className={title === "Цвет интерфейса" ? "color-options" : undefined}>{values.map(([value, label]) => <button key={value} type="button" className={current === value ? "selected" : ""} aria-pressed={current === value} onClick={() => onSelect(value)}>{title === "Цвет интерфейса" && <i className={`swatch ${value}`} />}<span>{label}</span></button>)}{children}</SettingsCategory>;
+  const rowClass = settingRowClass[title];
+  return <SettingsCategory title={title} className={rowClass}>{values.map(([value, label]) => <button key={value} type="button" title={rowClass ? label : undefined} className={current === value ? "selected" : ""} aria-pressed={current === value} onClick={() => onSelect(value)}>{title === "Цвет интерфейса" && <i className={`swatch ${value}`} />}<span>{label}</span></button>)}{children}</SettingsCategory>;
 }
 

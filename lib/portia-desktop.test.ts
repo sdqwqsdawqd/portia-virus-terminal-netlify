@@ -671,7 +671,8 @@ test("OWN-13 owner item 28: every settings group is a SettingsCategory, in one o
   assert.match(body(".content-control-actions button, .content-control-actions a"), /min-height: var\(--control-height-compact\);/, "the same height as the other buttons");
   assert.ok(styles.indexOf("\n.setting-options {") < styles.indexOf("users-tab:start"), "the rules stand before the users-tab block");
   // a group class touches only the content of its row: no own margin, frame, heading or row layout.
-  const groupRule = /(?:^|\n)\s*\.(?:content-control-entry|companion-settings|companion-settings-buttons|icon-layout-options|color-options)(?: h2| > div[^{,]*)? \{/;
+  // The one exception is the owner's 2026-11-22 item 7: on a phone the colour and wallpaper rows are a grid (checked by the 26.2-02 item 7 test).
+  const groupRule = /(?:^|\n)\s*\.(?:content-control-entry|companion-settings|companion-settings-buttons|icon-layout-options|color-options|wallpaper-options)(?: h2| > div[^{,]*)? \{/;
   assert.doesNotMatch(styles, groupRule);
 });
 
@@ -707,6 +708,30 @@ test("26.2-02 owner item 1: «О приложении» is the last block of «�
   assert.ok(styles.indexOf("\n.settings-about {") > 0 && styles.indexOf("\n.settings-about {") < styles.indexOf("users-tab:start"), "the rules stand before the users-tab block");
   // a maximized window: the block spans every column, under the groups.
   assert.match(styles, /\.app-window\.is-maximized \.settings-app > \.settings-footer, \.app-window\.is-maximized \.settings-app > \.settings-about \{ grid-column: 1 \/ -1; \}/);
+});
+
+// Owner 2026-11-22 item 7 (26.2-02): on a phone «Цвет интерфейса» and «Фон рабочего стола» were 5-6 buttons a row with the label letter by letter.
+test("26.2-02 owner item 7: on a phone the colour and wallpaper buttons stand 2-3 a row with a one-line label", () => {
+  const start = source.indexOf("function SettingGroup(");
+  const group = source.slice(start, source.indexOf("\n}\n", start));
+  assert.ok(source.includes('const settingRowClass: Record<string, string> = { "Цвет интерфейса": "color-options", "Фон рабочего стола": "wallpaper-options" };'), "the wallpaper row has its class, like the colour row");
+  assert.ok(group.includes("className={rowClass}") && group.includes("title={rowClass ? label : undefined}"), "a cut label keeps the full name in the title");
+  assert.ok(group.includes('{title === "Цвет интерфейса" && <i className={`swatch ${value}`} />}<span>{label}</span>'), "the swatch stands first");
+  assert.ok(source.includes('title="Свой" className={desktopSettings.accent === "custom" ? "selected" : ""}'), "«Свой» has its title too");
+  assert.ok(source.includes("<SettingGroup title=\"Фон рабочего стола\" values={[['radar','Паутина'],['grid','Спирали ДНК'],['gel','Гель'],['cells','Клетки'],['flasks','Лабораторные колбы'],['quiet','Чистый']]}"), "the labels and values are the same");
+
+  const media = styles.match(/\n@media \(max-width: 900px\) \{\n {2}\.color-options, \.wallpaper-options \{[\s\S]*?\n\}\n/)?.[0] ?? "";
+  assert.ok(media, "one phone block for the two rows");
+  assert.match(media, /\n {2}\.color-options, \.wallpaper-options \{ display: grid; grid-template-columns: repeat\(auto-fill, minmax\(118px, 1fr\)\); gap: 6px; \}/);
+  assert.match(media, /\n {2}\.color-options > button, \.wallpaper-options > button \{ min-width: 0; justify-content: flex-start; \}/);
+  assert.match(media, /\n {2}\.color-options > button > span, \.wallpaper-options > button > span \{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; \}/);
+  assert.match(media, /\n {2}\.color-options > :not\(button\), \.wallpaper-options > :not\(button\) \{ grid-column: 1 \/ -1; \}/, "the picker and the hint keep the whole row");
+  assert.doesNotMatch(media, /font|min-height|height:/, "the button height and the font sizes stay");
+  assert.match(styles, /\n\.swatch \{ flex: none;/, "the swatch never shrinks");
+  // a PC is not touched: every rule that names the two rows is in that phone block.
+  const outside = styles.replace(media, "\n");
+  assert.ok(!outside.includes(".color-options") && !outside.includes(".wallpaper-options"), "no PC rule for the two rows");
+  assert.ok(styles.indexOf(media) > 0 && styles.indexOf(media) < styles.indexOf("users-tab:start"), "the rules stand before the users-tab block");
 });
 
 // owner 2026-11-20 OWN-11: the figure fades as one layer, so the items no longer show the body through.

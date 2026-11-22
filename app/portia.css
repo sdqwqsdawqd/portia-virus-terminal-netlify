@@ -3080,6 +3080,14 @@ span.live-editable:empty::before { content: attr(data-placeholder); opacity: .55
 @media (max-width: 900px) {
   .settings-about a { display: inline-flex; align-items: center; min-height: var(--tap-target); }
 }
+/* Owner 2026-11-22 item 7 (26.2-02): on a phone the rows «Цвет интерфейса» and «Фон рабочего стола» were 5-6 buttons a row with the label letter by letter.
+   Now 2-3 a row, the swatch first, the label on one line (cut with an ellipsis, the full name is in the title); the height and the font sizes stay. The PC is not touched. */
+@media (max-width: 900px) {
+  .color-options, .wallpaper-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+  .color-options > button, .wallpaper-options > button { min-width: 0; justify-content: flex-start; }
+  .color-options > button > span, .wallpaper-options > button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+  .color-options > :not(button), .wallpaper-options > :not(button) { grid-column: 1 / -1; }
+}
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }
