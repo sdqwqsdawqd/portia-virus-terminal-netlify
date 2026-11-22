@@ -73,6 +73,14 @@ test("a new template classification equals the classification of a new editor vi
   }
 });
 
+// O22-05 (owner 2026-11-22, item 5): a new virus of the editor and a new template start with the route «Неизвестно».
+test("O22-05 a new template and a new editor virus start with the route of transmission «Неизвестно»", () => {
+  assert.equal(emptyTemplateDossier().virus.classification.transmission, "Неизвестно");
+  const block = /const blankVirus = \(\): Virus => \(\{[\s\S]*?classification: \{([\s\S]*?)\}/.exec(editorSource());
+  assert.ok(block, "blankVirus is found in the editor source");
+  assert.match(block[1], /\r?\n {4}transmission: "Неизвестно",\r?\n/);
+});
+
 test("two empty templates share nothing", () => {
   const a = emptyTemplateDossier();
   const b = emptyTemplateDossier();

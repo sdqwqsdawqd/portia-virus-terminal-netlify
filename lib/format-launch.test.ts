@@ -132,6 +132,8 @@ test("D-57 (20-37): the template builder uses the shared launch button", () => {
 //  28. PORTIA-Q261122-GUIDEOPEN (quick 261122-ws3; D-21) — разделы и карточки вкладки «Справочник» в редакторе открыты по умолчанию (applyGuideOpenHunk): набор guideFolded
 //      и guideOpenByDefault рядом с прежним expanded, isOpen/setOpen учитывают оба. Русских строк не добавлено. Источник одобрения: владелец 2026-11-22 («разделы и основные карточки
 //      развёртывались сами», ответ «1»).
+//  29. PORTIA-26.2-ROUTE-UNKNOWN (26.2-04; O22-05, D-21) — новый вирус редактора получает путь «Неизвестно» вместо «Контактно-бытовой» (applyRouteUnknownHunk): замена одного
+//      значения данных в blankVirus, подсказки и тексты не тронуты. Источник одобрения: 26.2-OWNER-REQUEST, пункт 5 (владелец 2026-11-22), план 26.2-04.
 // D-58 запрещает в этом файле правки подсказок и текстов: набор русских строк файла равен набору образца после одобренных правок.
 // Любая будущая одобренная правка файла обязана расширить реестр: новый коммит-образец или новая разрешённая замена здесь, иначе тест упадёт.
 const SAMPLE_COMMIT = "449c756200b3db32f9cfaf4b3ca36b47822b395b";
@@ -1442,6 +1444,18 @@ function applyGuideOpenHunk(text: string): string {
   return replaceOnce(text, GUIDE_OPEN_OLD, GUIDE_OPEN_NEW, "guide open by default: isOpen and setOpen");
 }
 
+/** PORTIA-26.2-ROUTE-UNKNOWN (owner 2026-11-22, item 5): a new virus of the editor starts with the route «Неизвестно». One data value of blankVirus, no hint or text. */
+const ROUTE_UNKNOWN_OLD = '    spread: "Номос",\n    transmission: "Контактно-бытовой",\n    escapeRisk: "Предупреждение",';
+const ROUTE_UNKNOWN_NEW = '    spread: "Номос",\n    transmission: "Неизвестно",\n    escapeRisk: "Предупреждение",';
+function applyRouteUnknownHunk(text: string): string {
+  const start = text.indexOf("const blankVirus = (): Virus => ({");
+  assert.ok(start >= 0, "route unknown: blankVirus is in the sample");
+  const end = text.indexOf("\n});", start);
+  assert.ok(end > start, "route unknown: blankVirus ends");
+  const body = replaceOnce(text.slice(start, end), ROUTE_UNKNOWN_OLD, ROUTE_UNKNOWN_NEW, "route unknown: the transmission of blankVirus");
+  return text.slice(0, start) + body + text.slice(end);
+}
+
 function applyAddTabs2Hunk(text: string): string {
   let next = replaceOnce(
     text,
@@ -1493,6 +1507,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.1-ADDTABS", apply: applyAddTabsHunk },
   { id: "PORTIA-26.1-ADDTABS2", apply: applyAddTabs2Hunk },
   { id: "PORTIA-Q261122-GUIDEOPEN", apply: applyGuideOpenHunk },
+  { id: "PORTIA-26.2-ROUTE-UNKNOWN", apply: applyRouteUnknownHunk },
 ];
 
 function expectedEditor(sample: string): string {
@@ -1582,6 +1597,20 @@ test("D-58: the set of Russian texts of the editor file equals the sample's afte
   const expected = russianTexts(expectedEditor(sample));
   assert.ok(expected.size > 100, `the sample holds many Russian texts (${expected.size})`);
   assert.equal(textSetDifference(expected, russianTexts(currentEditor())), null, "D-58 forbids changing hints and texts in the editor file");
+});
+
+test("PORTIA-26.2-ROUTE-UNKNOWN (O22-05, D-21): one data value of blankVirus changes, nothing else; without the hunk the file is a difference", () => {
+  const sample = readSampleEditor();
+  const expected = expectedEditor(sample);
+  const withoutRouteUnknown = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.2-ROUTE-UNKNOWN").reduce((text, edit) => edit.apply(text), sample);
+  assert.notEqual(firstDifference(expected, withoutRouteUnknown), null, "a file without the PORTIA-26.2-ROUTE-UNKNOWN hunk is a difference");
+  assert.throws(() => applyRouteUnknownHunk(expected), /exactly one approved anchor/, "the route unknown hunk cannot be applied twice");
+  assert.throws(() => applyRouteUnknownHunk("const other = 1;\n"), /blankVirus is in the sample/, "the hunk fails without blankVirus");
+  const before = withoutRouteUnknown.split("\n");
+  const after = expected.split("\n");
+  assert.equal(before.length, after.length, "no line added or removed");
+  const changed = after.map((line, index) => [before[index], line] as const).filter(([was, now]) => was !== now);
+  assert.deepEqual(changed, [['    transmission: "Контактно-бытовой",', '    transmission: "Неизвестно",']], "exactly the one line of blankVirus");
 });
 
 test("D-64: the guard notices any other edit, a missing hunk, a changed text and an unreadable sample", () => {

@@ -423,7 +423,7 @@ const blankVirus = (): Virus => ({
   classification: {
     danger: "Гефест",
     spread: "Номос",
-    transmission: "Контактно-бытовой",
+    transmission: "Неизвестно",
     escapeRisk: "Предупреждение",
     mind: "Транзитиум",
     appearance: "Изоморф",
