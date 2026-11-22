@@ -928,3 +928,19 @@ test("owner 2026-11-18 (round 4): the grid wallpaper has only its vertical helic
   assert.doesNotMatch(source, /tiltedHelices|WallpaperTiltedHelices|desktop-wallpaper-tilted|wallpaper-helix-drift/);
   assert.doesNotMatch(css, /helix-drift|desktop-wallpaper-tilted/);
 });
+
+// Owner 2026-11-22 items 4 and 12 (26.2-03): `inset: 0` tied the bottom of the fixed frame to the visible height, which changes with the address bar,
+// so every cqh drawing and the spider's ResizeObserver recomputed on a scroll. The frame is now as tall as the large screen and does not change.
+test("26.2-03 owner items 4 and 12: the wallpaper frame is as tall as the large screen and ignores the address bar", () => {
+  const css = readFileSync(new URL("../app/portia.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const rules = [...css.matchAll(/(?:^|\n)\.desktop-wallpaper-frame \{([^}]*)\}/g)];
+  assert.equal(rules.length, 1, "one top-level rule for the frame");
+  const declarations = new Map([...rules[0][1].matchAll(/([\w-]+):\s*([^;]+);/g)].map((match) => [match[1], match[2].trim()]));
+  for (const [property, value] of [["position", "fixed"], ["top", "0"], ["left", "0"], ["width", "100%"], ["height", "100lvh"], ["z-index", "0"], ["pointer-events", "none"]]) {
+    assert.equal(declarations.get(property), value, `.desktop-wallpaper-frame ${property}`);
+  }
+  assert.ok(!declarations.has("inset") && !declarations.has("bottom"), "the bottom is not tied to the visible height");
+  assert.ok(!/\.desktop-wallpaper-frame[^{]*\{[^}]*\b(?:inset|bottom|height):/.test(css.replace(rules[0][0], "")), "no other rule moves the frame's bottom");
+  // the layers inside fill the frame, so their size queries read the same large height.
+  assert.match(css, /\n\.wallpaper-layer \{ position: absolute; inset: 0; overflow: hidden; container-type: size; \}/);
+});

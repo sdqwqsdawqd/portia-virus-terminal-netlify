@@ -734,6 +734,33 @@ test("26.2-02 owner item 7: on a phone the colour and wallpaper buttons stand 2-
   assert.ok(styles.indexOf(media) > 0 && styles.indexOf(media) < styles.indexOf("users-tab:start"), "the rules stand before the users-tab block");
 });
 
+// The final value of `property` among the top-level rules written exactly as `selector { … }` (rules inside @media are indented and do not count).
+function finalDeclaration(selector: string, property: string) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  let value: string | undefined;
+  for (const rule of styles.matchAll(new RegExp(`(?:^|\\n)${escaped} \\{([^}]*)\\}`, "g"))) {
+    for (const declaration of rule[1].matchAll(new RegExp(`(?:^|[;{\\s])${property}:\\s*([^;]+);`, "g"))) value = declaration[1].replace(/\s+/g, " ").trim();
+  }
+  return value;
+}
+
+// Owner 2026-11-22 item 4 (26.2-03): the glow was painted on `body`, so it was measured from the page height, which changes with the address bar,
+// an opened window and the content: the spot crawled. It now stands on a fixed layer the size of the large screen. This replaces the old `body` background.
+test("26.2-03 owner item 4: the desktop glow stands on a fixed screen-sized layer, not on the page", () => {
+  assert.equal(finalDeclaration("html", "background"), "var(--desktop-base)", "the base colour of the desktop is on the root");
+  assert.equal(finalDeclaration("body", "background"), "transparent", "the page paints nothing over the layer");
+  for (const [property, value] of [["content", '""'], ["position", "fixed"], ["top", "0"], ["left", "0"], ["width", "100%"], ["height", "100lvh"], ["z-index", "-1"], ["pointer-events", "none"]]) {
+    assert.equal(finalDeclaration("body::before", property), value, `body::before ${property}`);
+  }
+  assert.equal(finalDeclaration("body::before", "background"), "radial-gradient(circle at 85% 12%, rgba(var(--desktop-glow), 0.12), transparent 30rem)", "the same glow in the same place");
+  // «Чистый» keeps its gradient, on the same layer.
+  assert.equal(finalDeclaration('html[data-wallpaper="quiet"] body::before', "background"), "linear-gradient(145deg, var(--desktop-base), var(--desktop-deep))");
+  assert.ok(!/\nhtml\[data-wallpaper="quiet"\] body \{/.test(styles), "no page-sized gradient is left");
+  assert.ok(styles.indexOf("\nbody::before {") > 0 && styles.indexOf("\nbody::before {") < styles.indexOf("users-tab:start"), "the layer stands before the users-tab block");
+  // nothing else paints the page: no other rule gives `body` a background.
+  assert.ok(![...styles.matchAll(/(?:^|\n)\s*((?:[^{}\n]*[\s,>])?body)\s*\{([^}]*)\}/g)].some((rule) => rule[1].trim() !== "body" && /background/.test(rule[2])), "no other body background");
+});
+
 // owner 2026-11-20 OWN-11: the figure fades as one layer, so the items no longer show the body through.
 test("OWN-11: the offended Vivian fades as one figure", () => {
   const lines = styles.split("\n");
