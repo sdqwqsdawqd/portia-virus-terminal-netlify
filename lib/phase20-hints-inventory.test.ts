@@ -176,6 +176,8 @@ export function validateRegistry(rows: HintRow[], env: SourceEnv, applied: strin
     for (const hit of longTexts(path, env.read(path))) {
       const recorded = own.some((row) => {
         const kept = row.decision.startsWith("оставлено");
+        // 26.2-02: an applied removed hint has no new text, only «—»; without this line that dash matched every long text with a dash in the file.
+        if (isApplied && row.decision === removed) return false;
         const text = norm(kept || !isApplied ? row.was : row.now);
         if (overlaps(text, hit.text)) return true;
         return !isApplied && !kept ? overlaps(norm(row.was), hit.text) : false;
@@ -228,9 +230,7 @@ test("D-56 (20-37): the register and the sources agree (old texts gone, new text
   const historicEnv = {
     ...realEnv,
     sourcePaths: () => realEnv.sourcePaths().filter((path) => !replacedCopy.has(path) && path !== movedSeam),
-    // Owner 2026-11-22: the home page carries the app's description for the Google Cloud app verification (what the app is for, how Google sign-in is
-    // used); it is a required statement asked for by the owner, not a hint of the interface, so the long-text search leaves app/page.tsx out.
-    hintPaths: () => realEnv.hintPaths().filter((path) => !replacedCopy.has(path) && path !== movedSeam && path !== "app/page.tsx"),
+    hintPaths: () => realEnv.hintPaths().filter((path) => !replacedCopy.has(path) && path !== movedSeam),
     read: (path: string) => (path === "components/portia-desktop.tsx" ? `${realEnv.read(path)}\n${realEnv.read(movedSeam)}` : realEnv.read(path)),
   };
   const errors = validateRegistry(registry().filter((row) => !replacedCopy.has(row.file)), historicEnv, appliedFiles.filter((path) => !replacedCopy.has(path)));
@@ -267,6 +267,8 @@ test("D-56 (20-37): the check catches a text that is still there, a too long new
     ["components/a.tsx", `export const A = () => <p>${longOld}</p>;`],
     [editorFile, "export const E = () => <p>Подсказка редактора остаётся на месте как есть сейчас</p>;"],
     ["components/b.tsx", "export const B = () => <p>Новая неучтённая подсказка которой нет в реестре сейчас</p>;"],
+    // 26.2-02: a long text with a dash in an applied file that has a removed row («—» in «Стало») is still unrecorded.
+    ["components/d.tsx", "export const D = () => <p><b>X</b> — длинный неучтённый текст рядом с убранной подсказкой</p>;"],
   ]);
   const env: SourceEnv = {
     sourcePaths: () => [...files.keys()],
@@ -277,12 +279,14 @@ test("D-56 (20-37): the check catches a text that is still there, a too long new
   const errors = validateRegistry([
     row("h-01", "components/a.tsx", longOld, fifteen, shortened),
     row("h-02", editorFile, "Подсказка редактора остаётся на месте как есть сейчас", "коротко", shortened),
-  ], env, ["components/a.tsx"]);
+    row("h-03", "components/d.tsx", "Убранная подсказка, которой больше нет в файле", "—", removed),
+  ], env, ["components/a.tsx", "components/d.tsx"]);
   const text = errors.join("\n");
   assert.match(text, /h-01.*is still in the sources/, "an old text that is still in the code");
   assert.match(text, /h-01.*the new text has 15 words/, "a new text of 15 words");
   assert.match(text, /h-02.*the editor file keeps its hints/, "a shortened editor hint");
   assert.match(text, /components\/b\.tsx:1: a long explanation is not in the register/, "an explanation that is not in the register");
+  assert.match(text, /components\/d\.tsx:1: a long explanation is not in the register/, "the «—» of a removed row records nothing");
   assert.deepEqual(validateRegistry([], { ...env, sourcePaths: () => ["components/c.tsx"], hintPaths: () => [], read: () => "Здесь осталась фраза Локальный черновик в тексте" }, []), ["components/c.tsx: the owner's sample phrase «локальный черновик» is still there"]);
 });
 
