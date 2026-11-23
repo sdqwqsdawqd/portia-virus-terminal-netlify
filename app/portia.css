@@ -3119,6 +3119,11 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
    The box is capped where the picture used to be capped, so the text under it stays where it was drawn. */
 .portia-image[data-box="fixed"] img { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; max-width: none; max-height: none; }
 .guide-photo .portia-image[data-box="fixed"] { max-height: min(45svh, 400px); }
+.subject-media .portia-image[data-box="fixed"] { max-height: min(64vh, 620px); }
+.mutation-card .subject-media .portia-image[data-box="fixed"] { max-height: 360px; }
+@media (max-width: 900px) {
+  .subject-media .portia-image[data-box="fixed"] { max-height: 72svh; }
+}
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }

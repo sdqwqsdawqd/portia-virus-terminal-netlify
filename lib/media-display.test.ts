@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { MEDIA_SLOW_MS, mediaLoadingAttrs, mediaSource, visibleTimerRunning } from "./media-display.ts";
 
 test("visible media alone runs its pending timeout", () => {
@@ -24,7 +25,39 @@ test("mediaSource passes the exact trimmed string through, without re-encoding",
 
 test("mediaLoadingAttrs separates the active hero from collections", () => {
   assert.deepEqual(mediaLoadingAttrs("hero"), { loading: "eager", decoding: "async", fetchPriority: "high" });
-  assert.deepEqual(mediaLoadingAttrs("lazy"), { loading: "lazy", decoding: "async", fetchPriority: "auto" });
+  // 26.2-05 (O22-12 г): a picture that is not the active hero loads lazily, decodes off the main thread and asks for a low priority.
+  assert.deepEqual(mediaLoadingAttrs("lazy"), { loading: "lazy", decoding: "async", fetchPriority: "low" });
+});
+
+// Owner 2026-11-22 item 6 (26.2-05, O22-06): the other wide window pictures take their box before loading too.
+const lf = (text: string) => text.replace(/\r\n/g, "\n");
+const read = (path: string) => lf(readFileSync(new URL(path, import.meta.url), "utf8"));
+
+test("the information photo and the dossier pictures pass their box", () => {
+  const info = read("../components/portia-desktop-info.tsx");
+  assert.ok(info.includes('box={mediaBox("info-photo", { framing: block.framing })}'));
+  const dossier = read("../components/portia-desktop-dossier.tsx");
+  const loading = dossier.slice(dossier.indexOf("function LoadingMedia("), dossier.indexOf("export function LoadingState("));
+  assert.ok(loading.includes('box={mediaBox("virus-photo", { framing })}'), "the photo after infection and the mutation screenshots");
+});
+
+test("a dossier box is capped where the picture was capped, so the caption under it stays put", () => {
+  const styles = read("../app/portia.css");
+  assert.match(styles, /\.subject-media \.portia-image\[data-box="fixed"\] \{ max-height: min\(64vh, 620px\); \}/);
+  assert.match(styles, /\.mutation-card \.subject-media \.portia-image\[data-box="fixed"\] \{ max-height: 360px; \}/);
+  assert.match(styles, /@media \(max-width: 900px\) \{\n {2}\.subject-media \.portia-image\[data-box="fixed"\] \{ max-height: 72svh; \}/);
+  // The place keeps its proportion through --portia-image-ratio and keeps it after loading; the placeholder of a failed picture fills the same box.
+  assert.match(styles, /\.portia-image \{[^}]*aspect-ratio: var\(--portia-image-ratio, 4 \/ 3\)/);
+  assert.match(styles, /\.portia-image\.is-loaded:not\(\[data-box="fixed"\]\) \{ aspect-ratio: auto; \}/);
+  assert.match(styles, /\.portia-image-skeleton, \.portia-image-placeholder \{ position: absolute; inset: 0; \}/);
+});
+
+test("bands, tile covers and avatars fill a box their parent holds (is-fill), so they never jump", () => {
+  const documents = read("../components/portia-desktop-documents.tsx");
+  assert.equal((documents.match(/className="guide-section-band is-fill is-quiet"/g) ?? []).length, 2);
+  assert.ok(documents.includes('className="is-fill is-compact"'), "the tile cover");
+  const styles = read("../app/portia.css");
+  assert.match(styles, /\.portia-image\.is-fill \{ position: absolute; inset: 0;/);
 });
 
 test("a slow image gives up after 15 seconds", () => {

@@ -17,8 +17,9 @@ export function mediaSource(src: string | undefined): MediaSource {
 }
 
 // Only the active hero is fetched eagerly and with high priority; collections stay lazy so the first frame has no request burst.
-export function mediaLoadingAttrs(priority: "hero" | "lazy"): { loading: "eager" | "lazy"; decoding: "async"; fetchPriority: "high" | "auto" } {
+// 26.2-05 (O22-12 г): a lazy picture also asks for a low priority, so pictures below the screen never compete with the hero and the code.
+export function mediaLoadingAttrs(priority: "hero" | "lazy"): { loading: "eager" | "lazy"; decoding: "async"; fetchPriority: "high" | "low" } {
   return priority === "hero"
     ? { loading: "eager", decoding: "async", fetchPriority: "high" }
-    : { loading: "lazy", decoding: "async", fetchPriority: "auto" };
+    : { loading: "lazy", decoding: "async", fetchPriority: "low" };
 }

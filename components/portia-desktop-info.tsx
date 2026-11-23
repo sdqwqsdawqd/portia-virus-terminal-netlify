@@ -7,6 +7,7 @@ import type { InfoNextTarget } from "@/lib/info-phone-nav";
 import { FormattedText } from "@/components/portia-desktop-dossier";
 import { YoutubeFigure } from "@/components/portia-desktop-documents";
 import { PortiaImage } from "@/components/portia-desktop-media";
+import { mediaBox } from "@/lib/media-box";
 import { useLiveEdit } from "@/components/portia-live-edit";
 
 // The visitor's view of «Информация» (the article) as one component, shared by the desktop window and the editor's live mode (LIVE-02, 26.1-11).
@@ -72,7 +73,7 @@ function InfoBlockView({ block, subsection, formattedText }: { block: InfoBlock;
     return live ? <>{live.video({ kind: "info-video-url", subsectionId: subsection.id, blockId: block.id }, block.videoId)}{figure}</> : figure;
   }
   // The picture is the visitor's PortiaImage in both views, so a GIF plays in the live mode as it does for a visitor (LIVE-05); the live mode only adds the way to change it.
-  const picture = block.url ? <PortiaImage src={block.url} alt={`Иллюстрация: ${subsection.title}`} recordId={block.id} priority="lazy" icon="info" framing={block.framing} /> : null;
+  const picture = block.url ? <PortiaImage src={block.url} alt={`Иллюстрация: ${subsection.title}`} recordId={block.id} priority="lazy" icon="info" framing={block.framing} box={mediaBox("info-photo", { framing: block.framing })} /> : null;
   if (live) return <figure className="info-block-photo">{live.image({ kind: "info-photo-url", subsectionId: subsection.id, blockId: block.id }, { value: block.url, framing: block.framing, children: picture })}</figure>;
   return picture ? <figure className="info-block-photo">{picture}</figure> : null;
 }

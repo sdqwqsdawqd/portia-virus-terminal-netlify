@@ -1,6 +1,7 @@
 "use client";
 
 import { type ImageFraming } from "@/lib/image-framing";
+import { mediaBox } from "@/lib/media-box";
 import { scientistLogPlainText, type PortiaContent, type RichTextDocument, type ScientistLog, type Virus } from "@/lib/portia-content";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import { PortiaImage } from "@/components/portia-desktop-media";
@@ -92,7 +93,7 @@ function ScientistRichText({ log }: { log: ScientistLog }) {
 function LoadingMedia({ src, alt, label, recordId, priority, framing }: { src: string; alt: string; label: string; recordId: string; priority: "hero" | "lazy"; framing?: ImageFraming }) {
   // A failed, blocked or slow picture becomes the «Изображение недоступно» placeholder of the same size; the label stays readable (STAB-MEDIA-05).
   return <figure className="subject-media">
-    <PortiaImage src={src} alt={alt} recordId={recordId} priority={priority} icon="virus" framing={framing} />
+    <PortiaImage src={src} alt={alt} recordId={recordId} priority={priority} icon="virus" framing={framing} box={mediaBox("virus-photo", { framing })} />
     <figcaption>{label}</figcaption>
   </figure>;
 }
