@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { findGuide, portiaTextKey, type GuideBlock, type GuideSection, type PortiaContent, type RedactedSlot } from "@/lib/portia-content";
 import { mergePlaceholders } from "@/lib/level-placeholders";
 import { levelCopy } from "@/lib/level-copy";
-import { guideTileTitleFit } from "@/lib/guide-tile";
+import { guideTileColumns, guideTileTitleFit } from "@/lib/guide-tile";
 import { RedactedPlaceholder } from "@/components/portia-redacted";
 import { PortiaIcon, PortiaIllustration } from "@/components/portia-icons";
 import { emptyCopy, iframeLoadTimeoutMs } from "@/lib/app-state";
@@ -109,6 +109,7 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
   const live = useLiveEdit("guide");
   const scroller = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLElement>(null);
+  const guideColumns = useGuideColumns();
   // Folded sections live on this device only (D-08): a first visit shows every section open.
   const [foldedIds, setFoldedIds] = useState<string[]>([]);
   const [foldedLoaded, setFoldedLoaded] = useState(false);
@@ -226,7 +227,7 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
           <span className="guide-section-chevron" aria-hidden="true" />
         </button>}
         {live && <div className="live-section-tools">{live.image({ kind: "guide-section-photo", sectionId: section.id }, { value: section.photo, framing: section.photoFraming })}</div>}
-        <div className="guide-grid" id={gridId} hidden={shut}>
+        <div className="guide-grid" id={gridId} hidden={shut} ref={guideColumns}>
           {!cardRows.length && <p className="guide-section-empty">В разделе пока нет карточек</p>}
           {cardRows.map((cardRow, cardIndex) => {
             if (cardRow.kind === "redacted") return <RedactedPlaceholder key={cardRow.slot} variant="tile" level={cardRow.requiredLevel} />;
@@ -241,6 +242,31 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
     </>}
   </div>;
 }
+
+// Owner 2026-11-22, item 9 (variant Б): a tile grid counts its columns by its own width and by the width of its window (the nearest .app-window, the
+// editor's window in the live mode; none — the viewport), lib/guide-tile.ts. The number goes straight into --guide-cols on the element: no React
+// state, so a resize never re-renders the window (T-26.2-13). The callback ref returns its cleanup (React 19), which disconnects the observer.
+function observeGuideColumns(grid: HTMLDivElement | null) {
+  if (!grid || typeof ResizeObserver === "undefined") return;
+  const frame = grid.closest<HTMLElement>(".app-window");
+  let shown = "";
+  const apply = () => {
+    const columns = String(guideTileColumns({ gridWidth: grid.clientWidth, windowWidth: frame ? frame.offsetWidth : window.innerWidth }));
+    if (columns === shown) return;
+    shown = columns;
+    grid.style.setProperty("--guide-cols", columns);
+  };
+  apply();
+  const observer = new ResizeObserver(apply);
+  observer.observe(grid);
+  if (frame) observer.observe(frame); // a grid with its own cap does not change width with the window, the target does
+  else window.addEventListener("resize", apply);
+  return () => {
+    observer.disconnect();
+    if (!frame) window.removeEventListener("resize", apply);
+  };
+}
+const useGuideColumns = () => useCallback((grid: HTMLDivElement | null) => observeGuideColumns(grid), []);
 
 // Owner 2026-11-18 (round 2): one tile for the section grid and for the block «Карточки». A tile is always 4:3, so a cover keeps the position and zoom
 // the editor saved but never the free proportions of its frame (an old frame with its own ratio cropped some covers differently from the rest).

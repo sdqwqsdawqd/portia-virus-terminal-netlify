@@ -838,7 +838,10 @@ const MAXIMIZED_WINDOWS: { app: string; outcome: "fixed" | "already conformant";
     assert.doesNotMatch(portiaCss, /\.guide-index|\.guide-layout/, "no sections column");
     assert.equal(lastDeclaration(portiaCss, ".guide-app", "height"), "calc(100% - 46px)");
     assert.equal(lastDeclaration(portiaCss, at(".guide-grid"), "grid-template-columns", DESKTOP), undefined, "no maximized rule changes the tiles");
-    assert.equal(lastDeclaration(portiaCss, ".guide-grid", "grid-template-columns", DESKTOP), "repeat(auto-fill, minmax(max(132px, calc((100% - 4 * 12px) / 5)), 1fr))");
+    // Owner 2026-11-22, item 9 (variant Б «ступенями») supersedes the 5-a-row grid: --guide-cols comes from lib/guide-tile.ts by the window width,
+    // every track is minmax(0, 1fr), so a row reaches the right edge; the maximized window still has no rule of its own for the columns.
+    assert.equal(lastDeclaration(portiaCss, ".guide-grid", "grid-template-columns", DESKTOP), "repeat(var(--guide-cols, 4), minmax(0, 1fr))");
+    assert.equal(lastDeclaration(portiaCss, ".guide-grid", "grid-auto-rows", DESKTOP), "1fr", "the rows are one height");
     assert.equal(lastDeclaration(portiaCss, ".guide-grid", "gap", DESKTOP), "12px");
     // The open card and the nested «Карточки» grid fill the window (OWN-02): no reading column, a lower photo (OWN-01).
     assert.ok([undefined, "none"].includes(lastDeclaration(portiaCss, ".guide-page", "max-width")), "the open card has no column");

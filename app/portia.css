@@ -2199,8 +2199,8 @@ html[data-motion="off"] .assistant-button:active img { transform: none; }
 .guide-section + .guide-section { margin-top: 24px; }
 .guide-section-head { display: flex; align-items: center; width: 100%; min-height: 48px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--line); background: var(--panel-2); color: #f0f5f3; font: 700 16px/1.3 var(--mono); letter-spacing: .04em; text-align: left; cursor: pointer; }
 .guide-section-title { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* owner 2026-11-20 (OWN-01): up to 5 tiles a row over the whole width (a narrow window gets fewer columns, 132px a tile at least), so a full row leaves no empty tail on the right; a long title gets a smaller size, never an ellipsis (lib/guide-tile.ts) */
-.guide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(132px, calc((100% - 4 * 12px) / 5)), 1fr)); grid-auto-rows: 1fr; gap: 12px; align-items: start; margin-top: 16px; }
+/* owner 2026-11-22, item 9 (variant Б «ступенями», supersedes OWN-01 «up to 5 a row»): the columns come from --guide-cols, which lib/guide-tile.ts counts by the window width (190 / 150 / 122px a tile) and the grid sets; every track is minmax(0, 1fr), so a row reaches the right edge; a long title gets a smaller size, never an ellipsis */
+.guide-grid { display: grid; grid-template-columns: repeat(var(--guide-cols, 4), minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 12px; align-items: start; margin-top: 16px; }
 .guide-grid[hidden] { display: none; }
 /* owner 2026-11-21 item 23: equal tiles — a 16:10 cover area (the guide icon when there is no cover) and a title field of a fixed three lines; the font shrinks first, the third line is the last resort */
 .guide-tile { display: flex; flex-direction: column; min-width: 0; padding: 0; border: 1px solid var(--line); background: var(--panel-2); color: oklch(.919 calc(.012 * var(--accent-chroma)) var(--accent-hue)); text-align: left; cursor: pointer; }

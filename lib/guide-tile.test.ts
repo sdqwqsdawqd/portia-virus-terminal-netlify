@@ -1,9 +1,37 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GUIDE_TILE_COLUMNS, GUIDE_TILE_TITLE_LINES, guideTileTitleFit, guideTileTitleLines } from "./guide-tile.ts";
+import { GUIDE_TILE_TITLE_LINES, guideTileColumns, guideTileTarget, guideTileTitleFit, guideTileTitleLines } from "./guide-tile.ts";
 
-test("owner 2026-11-20 OWN-01: the tiles stand up to 5 in a row", () => {
-  assert.equal(GUIDE_TILE_COLUMNS, 5);
+// Owner 2026-11-22, item 9 (variant Б «ступенями») supersedes OWN-01 (up to 5 a row): the wider the window, the smaller each tile and the more of them a row.
+test("owner 2026-11-22 item 9: the tile target steps down with the window width: ≤ 900px — 190px, ≤ 1400px — 150px, wider — 122px", () => {
+  assert.equal(guideTileTarget(521), 190);
+  assert.equal(guideTileTarget(900), 190);
+  assert.equal(guideTileTarget(901), 150);
+  assert.equal(guideTileTarget(1400), 150);
+  assert.equal(guideTileTarget(1401), 122);
+  assert.equal(guideTileTarget(2560), 122);
+});
+
+test("owner 2026-11-22 item 9: the columns are round(grid width / target), at least 2; a phone window (≤ 520px) has 2", () => {
+  // The owner's example: the grid is the window less its 32px margins.
+  assert.equal(guideTileColumns({ gridWidth: 836, windowWidth: 900 }), 4);
+  assert.equal(guideTileColumns({ gridWidth: 1336, windowWidth: 1400 }), 9);
+  assert.equal(guideTileColumns({ gridWidth: 1536, windowWidth: 1600 }), 13);
+  assert.equal(guideTileColumns({ gridWidth: 1856, windowWidth: 1920 }), 15);
+  assert.equal(guideTileColumns({ gridWidth: 536, windowWidth: 600 }), 3);
+  assert.equal(guideTileColumns({ gridWidth: 368, windowWidth: 400 }), 2);
+  assert.equal(guideTileColumns({ gridWidth: 1800, windowWidth: 520 }), 2, "a phone window is 2 a row, whatever the grid");
+  for (const gridWidth of [0, -10, Number.NaN]) assert.equal(guideTileColumns({ gridWidth, windowWidth: 1600 }), 2, String(gridWidth));
+  assert.equal(guideTileColumns({ gridWidth: 1536, windowWidth: Number.NaN }), 2, "an unknown window falls back to 2");
+});
+
+test("owner 2026-11-22 item 9: the columns are a whole number of 2 or more for any input (T-26.2-13)", () => {
+  for (let windowWidth = 300; windowWidth <= 2600; windowWidth += 37) {
+    for (const gridWidth of [0, windowWidth - 64, windowWidth / 2, windowWidth * 3]) {
+      const columns = guideTileColumns({ gridWidth, windowWidth });
+      assert.ok(Number.isInteger(columns) && columns >= 2, `${windowWidth}/${gridWidth}: ${columns}`);
+    }
+  }
 });
 
 test("owner 2026-11-21 item 23: the title field of every tile is three lines high, always", () => {

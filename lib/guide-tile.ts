@@ -3,9 +3,28 @@
 // and a tile never grows. A long title shrinks its font first (the three tiers below); the third line is cut only as the last resort, and the full
 // title stays in the tile's `title` and in the button's name.
 // The rule is one pure function: the CSS only reads the data-title-fit attribute it produces.
+// Owner 2026-11-22, item 9 (variant Б «ступенями») supersedes OWN-01 (up to 5 tiles a row): the tile target steps down with the width of the window
+// (≤ 900px — 190px, ≤ 1400px — 150px, wider — 122px), the columns are round(grid width / target) and at least 2, and a phone window (≤ 520px) has 2.
+// The CSS reads the number from --guide-cols (repeat(N, minmax(0, 1fr))), so a row always reaches the right edge. The window is not a size
+// container (that would move its fixed layers), so the columns are counted here and set by an observer in components/portia-desktop-documents.tsx.
 
-export const GUIDE_TILE_COLUMNS = 5;
 export const GUIDE_TILE_TITLE_LINES = 3;
+export const GUIDE_TILE_GAP_PX = 12; // the gap of .guide-grid
+export const GUIDE_TILE_PHONE_PX = 520;
+const MIN_COLUMNS = 2;
+
+/** The tile width a window aims at: three steps by the window width. */
+export function guideTileTarget(windowWidth: number): number {
+  if (windowWidth <= 900) return 190;
+  if (windowWidth <= 1400) return 150;
+  return 122;
+}
+
+/** The columns of a tile grid: 2 on a phone window, otherwise round(grid width / target), never fewer than 2. Any odd input gives 2. */
+export function guideTileColumns({ gridWidth, windowWidth }: { gridWidth: number; windowWidth: number }): number {
+  if (!Number.isFinite(gridWidth) || !Number.isFinite(windowWidth) || gridWidth <= 0 || windowWidth <= GUIDE_TILE_PHONE_PX) return MIN_COLUMNS;
+  return Math.max(MIN_COLUMNS, Math.round(gridWidth / guideTileTarget(windowWidth)));
+}
 
 export type GuideTileTitleFit = "regular" | "small" | "smaller";
 

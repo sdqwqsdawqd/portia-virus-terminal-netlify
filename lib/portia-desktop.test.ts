@@ -349,12 +349,22 @@ test("window tiles keep their own size and the search shows the picked recommend
   assert.match(styles, /\.broadcast-grid\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(min\(100%,\s*340px\),\s*340px\)\)/);
   assert.match(styles, /\.broadcast-grid\s*\{[^}]*align-items:\s*start/);
   assert.match(styles, /\.broadcast-grid > \.broadcast-empty\s*\{[^}]*grid-column:\s*1 \/ -1/);
-  // Owner 2026-11-20 (OWN-01) supersedes the 176px tiles of 2026-11-18 round 2: up to 5 a row over the whole width, 132px at least.
-  assert.match(styles, /\.guide-grid\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(max\(132px,\s*calc\(\(100% - 4 \* 12px\) \/ 5\)\),\s*1fr\)\)/);
+  // Owner 2026-11-22, item 9 (variant Б «ступенями») supersedes OWN-01 (up to 5 a row, 132px at least): the columns are counted by the window
+  // width in lib/guide-tile.ts and set as --guide-cols on every grid; each track is minmax(0, 1fr), so a row reaches the right edge.
+  assert.match(styles, /\.guide-grid\s*\{[^}]*grid-template-columns:\s*repeat\(var\(--guide-cols,\s*4\),\s*minmax\(0,\s*1fr\)\)/);
   assert.match(styles, /\.guide-grid\s*\{[^}]*gap:\s*12px/);
+  assert.match(styles, /@media \(max-width: 520px\) \{\s*\.guide-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 8px; \}/, "a phone keeps 2 a row as a safety net");
+  const documents = lf(readFileSync(new URL("../components/portia-desktop-documents.tsx", import.meta.url), "utf8"));
+  const observer = documents.slice(documents.indexOf("function observeGuideColumns("), documents.indexOf("const useGuideColumns = "));
+  assert.ok(observer.includes("guideTileColumns({ gridWidth: grid.clientWidth, windowWidth: frame ? frame.offsetWidth : window.innerWidth })"), "the columns come from the pure function: the grid width and the nearest window");
+  assert.ok(observer.includes('grid.closest<HTMLElement>(".app-window")'));
+  assert.ok(observer.includes('grid.style.setProperty("--guide-cols", columns)'), "written straight to the element");
+  assert.ok(observer.includes("new ResizeObserver(apply)") && observer.includes("observer.disconnect()"), "observed, and disconnected when the grid goes");
+  assert.ok(!/useState|setState/.test(observer), "no React state: a resize never re-renders the window");
+  assert.ok(documents.includes('<div className="guide-grid" id={gridId} hidden={shut} ref={guideColumns}>'), "every section grid is observed");
   // Phase 26 (UI-06, D-01): a maximized window turns the broadcast tiles into a card grid, but only under the maximized hook; the
   // normal window keeps the fixed 340px tiles above. No rule outside the hook gives them a stretched track.
-  // Owner 2026-11-20 supersedes 2026-11-18 round 2: the guide tiles fill the row (up to 5) in any window; still no maximized rule touches their columns.
+  // Owner 2026-11-22, item 9: the guide tiles fill the row in any window, the step comes from --guide-cols; still no maximized rule touches their columns.
   assert.ok(!/\.app-window\.is-maximized[^{}]*\.guide-grid[^{}]*\{/.test(styles), "guide-grid: no maximized rule changes the tiles");
   for (const tiles of ["broadcast-grid", "guide-grid"]) {
     const rules = [...styles.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(new RegExp(String.raw`([^{}]*\.${tiles}\s*)\{([^}]*)\}`, "g"))];
@@ -1602,7 +1612,8 @@ test("owner 2026-11-18: «Справочник» draws every tile through GuideT
 // line-clamp, and a tile without a cover was a thin row of its own height; both are replaced: every tile is one size.)
 test("owner 2026-11-21 (OWN-01, item 23): a tile title gets a size from lib/guide-tile.ts, in a field of a fixed three lines; the font shrinks first, the third line is the last resort", () => {
   const documents = lf(readFileSync(new URL("../components/portia-desktop-documents.tsx", import.meta.url), "utf8"));
-  assert.match(documents, /import \{ guideTileTitleFit \} from "@\/lib\/guide-tile"/);
+  // Owner 2026-11-22, item 9: the same import also brings guideTileColumns (the grid's columns).
+  assert.match(documents, /import \{ guideTileColumns, guideTileTitleFit \} from "@\/lib\/guide-tile"/);
   assert.match(documents, /data-title-fit=\{guideTileTitleFit\(/, "GuideTile sets data-title-fit; both renderings go through GuideTile");
   const title = styles.match(/\.guide-tile-title\s*\{([^}]*)\}/)?.[1] ?? "";
   assert.ok(title.length > 0, "the title rule exists");
