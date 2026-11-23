@@ -28,9 +28,12 @@ export function guideTileColumns({ gridWidth, windowWidth }: { gridWidth: number
 
 export type GuideTileTitleFit = "regular" | "small" | "smaller";
 
-// The estimate is made on the narrowest tile of a PC (132px: the grid's minimum), as classification-fit does it: a monospace-like width,
-// characters a line = text width / (font size * 0.55). The sizes are the CSS tiers of .guide-tile-title (13px, 12px, 11px).
-const NARROWEST_TILE_PX = 132;
+// The estimate is made on the narrowest tile of a PC, as classification-fit does it: a monospace-like width, characters a line = text width /
+// (font size * 0.55). The sizes are the CSS tiers of .guide-tile-title (13px, 12px, 11px).
+// Owner 2026-11-22, item 9: the narrowest tile is the one the stepped grid gives (was 132px, the minimum of the old grid): over windows of
+// 521–2560px, the grid being the window less its 32px margins, the least is 105.9px (a 1467px window: 12 tiles of a 1403px grid), so 105px.
+// lib/guide-tile.test.ts proves it by trying every width.
+export const GUIDE_TILE_MIN_PX = 105;
 const TILE_BORDER_PX = 2;
 const TILE_TEXT_PADDING_PX = 6; // each side; the same in .guide-tile-title
 const GLYPH_WIDTH = 0.55;
@@ -40,7 +43,7 @@ const REGULAR_MAX_LINES = 2;
 
 /** The lines a title needs at a tier's size on the narrowest tile: a greedy wrap, a word longer than a line is broken and starts a line of its own. */
 export function guideTileTitleLines(title: string, fit: GuideTileTitleFit): number {
-  const perLine = Math.max(1, Math.floor((NARROWEST_TILE_PX - TILE_BORDER_PX - 2 * TILE_TEXT_PADDING_PX) / (FONT_PX[fit] * GLYPH_WIDTH)));
+  const perLine = Math.max(1, Math.floor((GUIDE_TILE_MIN_PX - TILE_BORDER_PX - 2 * TILE_TEXT_PADDING_PX) / (FONT_PX[fit] * GLYPH_WIDTH)));
   let lines = 1;
   let used = 0;
   for (const word of title.trim().split(/\s+/u).filter(Boolean)) {

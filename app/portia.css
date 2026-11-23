@@ -2232,6 +2232,8 @@ html[data-motion="off"] .assistant-button:active img { transform: none; }
 .guide-section-head.has-photo { position: relative; min-height: 64px; overflow: hidden; }
 .guide-section-band { position: absolute; inset: 0; width: 100%; height: 100%; }
 .guide-section-band img { object-fit: cover; }
+/* owner 2026-11-22, item 9 (variant 1): the photo is not stretched over a wide band: it stands on the left, at most 760px wide, and fades into the colour of the band; the band keeps its height and its shade (also in the live mode, the same head) */
+.guide-section-head.has-photo .guide-section-band { right: auto; width: min(100%, 760px); -webkit-mask-image: linear-gradient(90deg, #000 60%, transparent); mask-image: linear-gradient(90deg, #000 60%, transparent); }
 .guide-section-head.has-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, oklch(.14 calc(.02 * var(--accent-chroma)) var(--accent-hue) / .88), oklch(.14 calc(.02 * var(--accent-chroma)) var(--accent-hue) / .55)); }
 .guide-section-head.has-photo .guide-section-title, .guide-section-head.has-photo .guide-section-chevron { position: relative; z-index: 1; }
 .guide-section-head.has-photo .guide-section-title { color: #f0f5f3; }

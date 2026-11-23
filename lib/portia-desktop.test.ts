@@ -362,6 +362,8 @@ test("window tiles keep their own size and the search shows the picked recommend
   assert.ok(observer.includes("new ResizeObserver(apply)") && observer.includes("observer.disconnect()"), "observed, and disconnected when the grid goes");
   assert.ok(!/useState|setState/.test(observer), "no React state: a resize never re-renders the window");
   assert.ok(documents.includes('<div className="guide-grid" id={gridId} hidden={shut} ref={guideColumns}>'), "every section grid is observed");
+  assert.ok(documents.includes('<div className="guide-grid guide-nested-cards" ref={guideColumns}>'), "the block «Карточки» follows the same standard by its own width");
+  assert.equal(documents.match(/className="guide-grid[^"]*"/g)?.length, 2, "no tile grid outside the observer");
   // Phase 26 (UI-06, D-01): a maximized window turns the broadcast tiles into a card grid, but only under the maximized hook; the
   // normal window keeps the fixed 340px tiles above. No rule outside the hook gives them a stretched track.
   // Owner 2026-11-22, item 9: the guide tiles fill the row in any window, the step comes from --guide-cols; still no maximized rule touches their columns.

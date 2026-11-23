@@ -842,6 +842,15 @@ const MAXIMIZED_WINDOWS: { app: string; outcome: "fixed" | "already conformant";
     // every track is minmax(0, 1fr), so a row reaches the right edge; the maximized window still has no rule of its own for the columns.
     assert.equal(lastDeclaration(portiaCss, ".guide-grid", "grid-template-columns", DESKTOP), "repeat(var(--guide-cols, 4), minmax(0, 1fr))");
     assert.equal(lastDeclaration(portiaCss, ".guide-grid", "grid-auto-rows", DESKTOP), "1fr", "the rows are one height");
+    // Owner 2026-11-22, item 9 (variant 1): the photo of a section band is at most 760px wide, on the left, and fades into the colour of the band;
+    // the band keeps its height and its shade.
+    const band = ".guide-section-head.has-photo .guide-section-band";
+    assert.equal(lastDeclaration(portiaCss, band, "right"), "auto");
+    assert.equal(lastDeclaration(portiaCss, band, "width"), "min(100%, 760px)");
+    assert.equal(lastDeclaration(portiaCss, band, "mask-image"), "linear-gradient(90deg, #000 60%, transparent)");
+    assert.equal(lastDeclaration(portiaCss, band, "-webkit-mask-image"), "linear-gradient(90deg, #000 60%, transparent)");
+    assert.equal(lastDeclaration(portiaCss, at(band), "width", DESKTOP), undefined, "no maximized rule widens it");
+    assert.equal(lastDeclaration(portiaCss, ".guide-section-head.has-photo", "min-height"), "64px", "the band keeps its height");
     assert.equal(lastDeclaration(portiaCss, ".guide-grid", "gap", DESKTOP), "12px");
     // The open card and the nested «Карточки» grid fill the window (OWN-02): no reading column, a lower photo (OWN-01).
     assert.ok([undefined, "none"].includes(lastDeclaration(portiaCss, ".guide-page", "max-width")), "the open card has no column");

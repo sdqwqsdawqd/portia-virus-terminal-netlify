@@ -289,11 +289,12 @@ const blockName = (block: GuideBlock) => (block.type === "heading" ? block.text 
 
 function GuideBlockView({ block, cardId, formattedText, cardTitle, sections, onOpenCard }: { block: GuideBlock; cardId: string; formattedText: PortiaContent["formattedText"]; cardTitle: string; sections: GuideSection[]; onOpenCard: (id: string) => void }) {
   const live = useLiveEdit("guide");
+  const guideColumns = useGuideColumns();
   const richKey = { kind: "guide-block-text", cardId, blockId: block.id } as const;
   if (block.type === "cards") {
     // Only cards this visitor has: a closed or deleted card is left out, and an empty block draws nothing.
     const cards = block.cardIds.map((id) => findGuide(sections, id)?.card).filter((item): item is NonNullable<typeof item> => !!item);
-    const grid = cards.length ? <div className="guide-grid guide-nested-cards">{cards.map((item) => <GuideTile key={item.id} item={item} hit={false} onOpen={onOpenCard} />)}</div> : null;
+    const grid = cards.length ? <div className="guide-grid guide-nested-cards" ref={guideColumns}>{cards.map((item) => <GuideTile key={item.id} item={item} hit={false} onOpen={onOpenCard} />)}</div> : null;
     return live ? <>{grid}{live.cards({ kind: "guide-cards-block", cardId, blockId: block.id }, block.cardIds)}</> : grid;
   }
   if (block.type === "heading") return live ? <h2 className="guide-heading">{live.text({ kind: "guide-heading", cardId, blockId: block.id }, block.text)}</h2> : block.text.trim() ? <h2 className="guide-heading">{block.text}</h2> : null;
