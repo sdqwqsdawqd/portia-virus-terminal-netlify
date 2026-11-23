@@ -494,7 +494,9 @@ test("PortiaImage sizes the box before the picture and keeps motion under the mo
   assert.match(styles, /\.portia-image-skeleton \{[^}]*animation: loader-appear 1ms linear 150ms forwards/);
   assert.match(styles, /html\[data-motion="full"\] \.portia-image-skeleton \{[^}]*personnel-image-loading/);
   assert.doesNotMatch(styles.replace(/html\[data-motion="full"\] \.portia-image-skeleton \{[^}]*\}/, ""), /\.portia-image-skeleton[^{]*\{[^}]*personnel-image-loading/, "shimmer only under data-motion=full");
-  assert.match(styles, /html\[data-motion\]:not\(\[data-motion="off"\]\) \.portia-image img \{ transition: opacity var\(--motion-fast\)/);
+  // 26.2-05: ~240ms under «Включены», short under «Уменьшены», none under «Выключены».
+  assert.match(styles, /html\[data-motion="full"\] \.portia-image img \{ transition: opacity var\(--motion-base\)/);
+  assert.match(styles, /html\[data-motion="reduced"\] \.portia-image img \{ transition: opacity var\(--motion-fast\)/);
 });
 
 // Owner 2026-11-20 OWN-06 supersedes 18-04 variant A (the symmetric 8px inset): windows may leave the screen.

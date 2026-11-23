@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { preconnect, preload } from "react-dom";
 import { imageFramingStyles, normalizeImageFraming, type ImageFraming } from "@/lib/image-framing";
+import { type MediaBox } from "@/lib/media-box";
 import { MEDIA_SLOW_MS, mediaLoadingAttrs, mediaSource, visibleTimerRunning } from "@/lib/media-display";
 import { PortiaIcon, PortiaIllustration, type PortiaIconName, type PortiaIllustrationName } from "@/components/portia-icons";
 
@@ -64,6 +65,8 @@ type PortiaImageProps = {
   style?: CSSProperties;
   // D-63: the visible part chosen by the editor. Without it the picture and its markup are exactly as before.
   framing?: ImageFraming;
+  // Owner 2026-11-22 item 6 (26.2-05): the box of a wide window picture (mediaBox), the same before and after loading. Without it the frame is as before.
+  box?: MediaBox;
 };
 
 // Every record picture goes through here: link check before any request, a quiet skeleton, the PORTIA placeholder on error, block or 15 seconds.
@@ -73,7 +76,7 @@ export function PortiaImage({ src, recordId, ...rest }: PortiaImageProps) {
   return <PortiaImageFrame key={`${recordId}|${link}`} link={link} {...rest} />;
 }
 
-function PortiaImageFrame({ link, alt, priority, icon = "microscopeGuide", className, caption, style, framing }: Omit<PortiaImageProps, "src" | "recordId"> & { link: string }) {
+function PortiaImageFrame({ link, alt, priority, icon = "microscopeGuide", className, caption, style, framing, box }: Omit<PortiaImageProps, "src" | "recordId"> & { link: string }) {
   const [state, setState] = useState<ImageState>(link ? "loading" : "failed");
   const image = useRef<HTMLImageElement>(null);
   const frameRef = useRef<HTMLSpanElement>(null);
@@ -92,15 +95,19 @@ function PortiaImageFrame({ link, alt, priority, icon = "microscopeGuide", class
   const trimmedCaption = caption?.trim() ?? "";
   // Second line of defence: whatever arrives here is normalized again, and only numbers reach the style (the server already did it once).
   const framed = imageFramingStyles(normalizeImageFraming(framing));
+  // A fixed box: its size is in the frame style (a ratio or a height, numbers checked by mediaBox) or the place's --portia-image-ratio,
+  // and the style sheet keeps it after loading ([data-box="fixed"]); the picture fills it with the fit of the box.
+  const frameStyle = box ? { ...framed.frame, ...(box.ratio ? { aspectRatio: box.ratio } : {}), ...(box.height ? { height: `${box.height}px` } : {}) } : framed.frame;
+  const imageStyle = box ? { ...style, ...framed.image, objectFit: box.fit } : framed.image ? { ...style, ...framed.image } : style;
   return <>
-    <span ref={frameRef} className={`portia-image is-${state}${className ? ` ${className}` : ""}`} data-media-state={state} data-media-armed={String(visible && state === "loading")} data-framing={framed.frame ? "true" : undefined} style={framed.frame}>
+    <span ref={frameRef} className={`portia-image is-${state}${className ? ` ${className}` : ""}`} data-media-state={state} data-media-armed={String(visible && state === "loading")} data-framing={framed.frame ? "true" : undefined} data-box={box ? "fixed" : undefined} style={frameStyle}>
       {state !== "failed" && <>
         <span className="portia-image-skeleton" aria-hidden="true" />
         <img
           ref={image}
           src={link}
           alt={alt}
-          style={framed.image ? { ...style, ...framed.image } : style}
+          style={imageStyle}
           {...mediaLoadingAttrs(priority)}
           referrerPolicy="no-referrer"
           onLoad={() => setState("loaded")}

@@ -463,13 +463,17 @@ a.personnel-portrait:focus-visible { outline: 2px solid var(--teal); outline-off
    The frame owns the size before the picture arrives: skeleton and placeholder fill the same box, so an error never moves the layout.
    Natural mode keeps the ratio until the picture is loaded; is-fill takes its parent's box. Skeleton shows after 150ms; shimmer only under data-motion="full". */
 .portia-image { position: relative; display: block; width: 100%; min-width: 0; overflow: hidden; aspect-ratio: var(--portia-image-ratio, 4 / 3); background: var(--panel-2); }
-.portia-image.is-loaded { aspect-ratio: auto; background: transparent; }
+.portia-image.is-loaded { background: transparent; }
+/* 26.2-05 (O22-06): a frame without a fixed box takes the picture's own proportion after loading; a fixed box (data-box, mediaBox) keeps its size. */
+.portia-image.is-loaded:not([data-box="fixed"]) { aspect-ratio: auto; }
 .portia-image.is-fill { position: absolute; inset: 0; width: auto; aspect-ratio: auto; }
 .portia-image.is-fill.is-loaded { background: var(--panel-2); }
 .portia-image img { display: block; opacity: 0; }
 .portia-image.is-loaded img { opacity: 1; }
 .portia-image.is-fill img { position: absolute; inset: 0; width: 100%; height: 100%; }
-html[data-motion]:not([data-motion="off"]) .portia-image img { transition: opacity var(--motion-fast) linear; }
+/* 26.2-05: the picture fades in over ~240ms under «Включены», briefly under «Уменьшены», at once under «Выключены» (no rule; D-10). */
+html[data-motion="full"] .portia-image img { transition: opacity var(--motion-base) ease-out; }
+html[data-motion="reduced"] .portia-image img { transition: opacity var(--motion-fast) linear; }
 .portia-image-skeleton, .portia-image-placeholder { position: absolute; inset: 0; }
 .portia-image-skeleton { background: var(--panel-2); opacity: 0; animation: loader-appear 1ms linear 150ms forwards; }
 html[data-motion="full"] .portia-image-skeleton { background: linear-gradient(105deg, var(--panel-2) 24%, oklch(.287 calc(.033 * var(--accent-chroma)) var(--accent-hue)) 39%, var(--panel-2) 55%); background-size: 220% 100%; animation: personnel-image-loading 1.05s linear infinite, loader-appear 1ms linear 150ms forwards; }
@@ -3110,6 +3114,11 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
   .personnel-index .personnel-list > button > :is(span, small) { display: none; }
   .personnel-index .personnel-list > button.active { border-color: var(--teal-dim); box-shadow: inset 0 -3px 0 var(--teal); }
 }
+/* Owner 2026-11-22 item 6 (26.2-05, O22-06): a wide window picture stands in its box with the shimmer before it loads and keeps the box after
+   (lib/media-box.ts, PortiaImage box): the picture fills the box (cover or contain from the box), a failed one shows the placeholder in the same box.
+   The box is capped where the picture used to be capped, so the text under it stays where it was drawn. */
+.portia-image[data-box="fixed"] img { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; max-width: none; max-height: none; }
+.guide-photo .portia-image[data-box="fixed"] { max-height: min(45svh, 400px); }
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }

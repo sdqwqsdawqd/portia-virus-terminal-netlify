@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { mediaBox } from "./media-box.ts";
+
+// Owner 2026-11-22 item 6 (26.2-05, O22-06): a wide picture of a window takes its place before it loads and keeps it after, so the text under it never jumps.
+
+const lf = (text: string) => text.replace(/\r\n/g, "\n");
+const styles = lf(readFileSync(new URL("../app/portia.css", import.meta.url), "utf8"));
+const media = lf(readFileSync(new URL("../components/portia-desktop-media.tsx", import.meta.url), "utf8"));
+const documents = lf(readFileSync(new URL("../components/portia-desktop-documents.tsx", import.meta.url), "utf8"));
+
+test("a frame with its own proportions keeps them and covers the box", () => {
+  assert.deepEqual(mediaBox("guide-photo", { framing: { x: 40, y: 60, zoom: 120, ratio: 1778 }, height: 300 }), { ratio: "1.778", fit: "cover" });
+  assert.deepEqual(mediaBox("info-photo", { framing: { x: 50, y: 50, zoom: 100, ratio: 500 } }), { ratio: "0.5", fit: "cover" });
+  assert.deepEqual(mediaBox("virus-photo", { framing: { x: 50, y: 50, zoom: 100, ratio: 1333 } }), { ratio: "1.333", fit: "cover" });
+});
+
+test("a card photo without a frame: its height when it has one, otherwise 16:9 with the whole picture inside", () => {
+  assert.deepEqual(mediaBox("guide-photo", { height: 280 }), { height: 280, fit: "cover" });
+  assert.deepEqual(mediaBox("guide-photo", { height: 279.6 }), { height: 280, fit: "cover" });
+  assert.deepEqual(mediaBox("guide-photo", {}), { ratio: "16 / 9", fit: "contain" });
+  // A frame of a place without proportions (position and zoom only) does not set the box.
+  assert.deepEqual(mediaBox("guide-photo", { framing: { x: 20, y: 30, zoom: 150 }, height: 200 }), { height: 200, fit: "cover" });
+});
+
+test("an information photo is boxed as a card photo", () => {
+  assert.deepEqual(mediaBox("info-photo", {}), { ratio: "16 / 9", fit: "contain" });
+  assert.deepEqual(mediaBox("info-photo", { framing: { x: 20, y: 30, zoom: 150 } }), { ratio: "16 / 9", fit: "contain" });
+});
+
+test("a virus photo without a frame keeps the proportion of its place (--portia-image-ratio) and shows the whole picture", () => {
+  assert.deepEqual(mediaBox("virus-photo", {}), { fit: "contain" });
+  assert.deepEqual(mediaBox("virus-photo", { framing: { x: 10, y: 90, zoom: 200 } }), { fit: "contain" });
+});
+
+test("garbage numbers never reach the style (T-26.2-11)", () => {
+  for (const height of [Number.NaN, 0, -5, Number.POSITIVE_INFINITY, 601, 1e9, "300" as unknown as number, null as unknown as number]) {
+    assert.deepEqual(mediaBox("guide-photo", { height }), { ratio: "16 / 9", fit: "contain" }, String(height));
+  }
+  for (const ratio of [Number.NaN, Number.POSITIVE_INFINITY, "1778" as unknown as number]) {
+    assert.deepEqual(mediaBox("guide-photo", { framing: { x: 50, y: 50, zoom: 100, ratio } }), { ratio: "16 / 9", fit: "contain" }, String(ratio));
+  }
+  // Out of range ratios are clamped as normalizeImageFraming clamps them, never passed through raw.
+  assert.deepEqual(mediaBox("guide-photo", { framing: { x: 50, y: 50, zoom: 100, ratio: 1e9 } }), { ratio: "5", fit: "cover" });
+  assert.deepEqual(mediaBox("guide-photo", { framing: { x: 50, y: 50, zoom: 100, ratio: -3 } }), { ratio: "0.2", fit: "cover" });
+  assert.deepEqual(mediaBox("guide-photo", { framing: "x" as never }), { ratio: "16 / 9", fit: "contain" });
+  const box = mediaBox("guide-photo", { framing: { x: 50, y: 50, zoom: 100, ratio: 1500 } });
+  assert.match(box.ratio ?? "", /^[0-9.]+$/);
+});
+
+test("PortiaImage holds a fixed box: data-box, the size in the frame style, the fit on the picture; without a box nothing changes", () => {
+  assert.match(media, /import \{ type MediaBox \} from "@\/lib\/media-box"/);
+  assert.match(media, /box\?: MediaBox;/);
+  assert.ok(media.includes('data-box={box ? "fixed" : undefined}'));
+  assert.ok(media.includes("box.ratio ? { aspectRatio: box.ratio } : {}"));
+  assert.ok(media.includes("box.height ? { height: `${box.height}px` } : {}"));
+  assert.ok(media.includes("objectFit: box.fit"));
+});
+
+test("the card photo of «Справочник» passes its box", () => {
+  const guidePhoto = documents.slice(documents.indexOf("function GuidePhoto("), documents.indexOf("export function YoutubeFigure("));
+  assert.ok(guidePhoto.includes('mediaBox("guide-photo", { framing: block.framing, height: block.height })'));
+  assert.equal((guidePhoto.match(/box=\{box\}/g) ?? []).length, 2, "the framed and the plain picture both get the box");
+  assert.ok(!guidePhoto.includes("height: block.height ? `${block.height}px`"), "the height is the box's, not the picture's");
+  // The cap of the photo height stays.
+  assert.match(styles, /\.guide-photo \.portia-image\[data-box="fixed"\] \{ max-height: min\(45svh, 400px\); \}/);
+});
+
+test("the box keeps its size after loading and the picture fills it (CSS)", () => {
+  assert.match(styles, /\.portia-image\.is-loaded \{ background: transparent; \}/);
+  assert.match(styles, /\.portia-image\.is-loaded:not\(\[data-box="fixed"\]\) \{ aspect-ratio: auto; \}/);
+  assert.doesNotMatch(styles, /\.portia-image\.is-loaded \{[^}]*aspect-ratio: auto/);
+  assert.match(styles, /\.portia-image\[data-box="fixed"\] img \{ position: absolute; inset: 0; width: 100%; height: 100%;/);
+  // A failed picture draws its placeholder inside the same box (absolute, inset 0), no jump.
+  assert.match(styles, /\.portia-image-skeleton, \.portia-image-placeholder \{ position: absolute; inset: 0; \}/);
+  // The box rules come before the users-tab block.
+  assert.ok(styles.indexOf('.portia-image[data-box="fixed"] img') < styles.indexOf("/* users-tab:start"));
+});
+
+test("the picture fades in under the motion setting: ~240ms when on, short when reduced, at once when off; shimmer only when on", () => {
+  assert.match(styles, /html\[data-motion="full"\] \.portia-image img \{ transition: opacity var\(--motion-base\)/);
+  assert.match(styles, /html\[data-motion="reduced"\] \.portia-image img \{ transition: opacity var\(--motion-fast\)/);
+  assert.doesNotMatch(styles, /html\[data-motion="off"\] \.portia-image img \{ transition/);
+  assert.match(styles, /html\[data-motion="full"\] \.portia-image-skeleton \{[^}]*personnel-image-loading/);
+});

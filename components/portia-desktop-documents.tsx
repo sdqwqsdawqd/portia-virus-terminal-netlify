@@ -9,6 +9,7 @@ import { RedactedPlaceholder } from "@/components/portia-redacted";
 import { PortiaIcon, PortiaIllustration } from "@/components/portia-icons";
 import { emptyCopy, iframeLoadTimeoutMs } from "@/lib/app-state";
 import type { ImageFraming } from "@/lib/image-framing";
+import { mediaBox } from "@/lib/media-box";
 import { FormattedText } from "@/components/portia-desktop-dossier";
 import { PortiaImage, useVisibleTimeout } from "@/components/portia-desktop-media";
 import { AppFatalPanel, AppSkeleton } from "@/components/portia-desktop-states";
@@ -293,8 +294,12 @@ function GuidePhoto({ block, cardId }: { block: Extract<GuideBlock, { type: "pho
   const live = useLiveEdit("guide");
   const alignment = block.align ?? "left";
   const framed = !!block.framing;
-  const picture = framed ? <PortiaImage src={block.url} alt={block.caption} recordId={block.id} priority="lazy" icon="guide" framing={block.framing} />
-    : <PortiaImage src={block.url} alt={block.caption} recordId={block.id} priority="lazy" icon="guide" style={{ height: block.height ? `${block.height}px` : undefined, objectFit: block.height ? "cover" : "contain", objectPosition: `${block.focusX ?? 50}% ${block.focusY ?? 50}%` }} />;
+  // Owner 2026-11-22 item 6 (26.2-05): the box stands before the photo loads and keeps its size after (the frame's proportions, the block's height,
+  // otherwise 16:9 with the whole photo inside, at the side the block stands), so the text under it never jumps.
+  const box = mediaBox("guide-photo", { framing: block.framing, height: block.height });
+  const position = box.fit === "cover" ? `${block.focusX ?? 50}% ${block.focusY ?? 50}%` : `${alignment === "left" ? 0 : alignment === "right" ? 100 : 50}% 50%`;
+  const picture = framed ? <PortiaImage src={block.url} alt={block.caption} recordId={block.id} priority="lazy" icon="guide" framing={block.framing} box={box} />
+    : <PortiaImage src={block.url} alt={block.caption} recordId={block.id} priority="lazy" icon="guide" style={{ objectPosition: position }} box={box} />;
   return <figure className={`info-block-photo guide-photo guide-photo-${alignment}${framed ? " is-framed" : ""}`} style={{ width: `${block.width ?? 100}%`, ...(block.framing?.ratio ? { maxWidth: `min(100%, calc(min(45svh, 400px) * ${block.framing.ratio / 1000}))` } : {}) }}>
     {live ? live.image({ kind: "guide-photo-url", cardId, blockId: block.id }, { value: block.url, framing: block.framing, children: block.url ? picture : null }) : picture}
     {live ? <figcaption>{live.text({ kind: "guide-photo-caption", cardId, blockId: block.id }, block.caption)}</figcaption> : block.caption.trim() && <figcaption>{block.caption}</figcaption>}
