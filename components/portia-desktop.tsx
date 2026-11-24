@@ -375,6 +375,25 @@ function trapQualificationTab(event: KeyboardEvent) {
   }
 }
 
+// Owner 2026-11-24 (items 13 and 20): on a phone a window stands in the flow of the page. When it leaves, the shortcuts come back at once and the
+// window plays its exit pinned to the rectangle it had on the screen (inline !important beats the phone layout rules), so it neither slides down
+// under the shortcuts nor hides them. The window unmounts at the end of the exit and takes the pin with it; a minimised one has the pin taken off.
+function pinLeavingPhoneWindow(app: string) {
+  if (typeof window === "undefined" || !window.matchMedia("(max-width: 900px)").matches) return;
+  const element = document.querySelector<HTMLElement>(`.app-window[data-window-app="${app}"]`);
+  if (!element) return;
+  const box = element.getBoundingClientRect();
+  const pin: [string, string][] = [["position", "fixed"], ["top", `${Math.round(box.top)}px`], ["left", `${Math.round(box.left)}px`], ["width", `${Math.round(box.width)}px`], ["height", `${Math.round(box.height)}px`], ["min-height", "0"], ["z-index", "60"]];
+  for (const [name, value] of pin) element.style.setProperty(name, value, "important");
+  element.dataset.exitPinned = "true";
+}
+function unpinPhoneWindow(app: string) {
+  const element = typeof document === "undefined" ? null : document.querySelector<HTMLElement>(`.app-window[data-window-app="${app}"][data-exit-pinned]`);
+  if (!element) return;
+  for (const name of ["position", "top", "left", "width", "height", "min-height", "z-index"]) element.style.removeProperty(name);
+  delete element.dataset.exitPinned;
+}
+
 const subscribeNothing = () => () => {};
 const pageRecommendationSeed = () => (recommendationSeedOfPage ??= newRecommendationSeed());
 const serverRecommendationSeed = () => null;
@@ -1529,11 +1548,13 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
     // The picture a minimised window shows in the taskbar preview is taken now, while the window is still on the screen; a closed window keeps none (26.1-REVIEW-2 WR-04).
     if (kind === "minimize") rememberWindowPicture(appId);
     else forgetWindowPicture(appId);
+    pinLeavingPhoneWindow(appId);
     setWindows((state) => ({ ...state, [appId]: { ...state[appId], exiting: kind } }));
     // A timer, not animationend: in a hidden tab the animation event may never fire.
     exitTimers.current[appId] = window.setTimeout(() => {
       delete exitTimers.current[appId];
       finishExit(appId, kind);
+      unpinPhoneWindow(appId);
     }, duration);
   };
 
@@ -1910,9 +1931,6 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
   // Owner 2026-11-22, item 11 («Глобальный поиск», approved): plaques and the filter exist only in a wide maximized window; a filter whose type
   // is no longer found, or any filter outside that window, is «Всё», so a hidden filter never hides results.
   const searchWide = windows.search.maximized && wideViewport;
-  // Owner 2026-11-24 (item 13): while a window plays its exit, the phone keeps the window layout (no shortcuts pop in above it) and shows only the
-  // leaving window, so it closes from where it stands instead of first sliding down under the desktop icons.
-  const windowExiting = (Object.keys(windows) as AppId[]).some((id) => windows[id].exiting);
   // Owner 2026-11-22, item 11 (variant 2 «Главная новость»): a wide maximized «Сводка» with 2+ records — the first large on the left, the rest in 2 columns.
   const broadcastList = broadcastFeed(content.broadcasts, broadcastTab, today);
   const broadcastSplit = windows.broadcasts.maximized && wideViewport && broadcastList.length > 1 ? broadcastLead(broadcastList) : null;
@@ -2142,7 +2160,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
           <div className="system-status" aria-label="Состояние системы"><span className="status-item"><i className="status-dot" />В СЕТИ</span><time>{clock}</time></div>
         </header>
 
-        <main className={`workspace${(windows[activeApp].open && !windows[activeApp].minimized) || windowExiting ? " mobile-app-open" : ""}${windowExiting ? " has-exiting" : ""}`} style={shortcutPlacement ? { "--shortcut-content-height": `${shortcutPlacement.contentHeight}px` } as React.CSSProperties : undefined}>
+        <main className={`workspace${windows[activeApp].open && !windows[activeApp].minimized ? " mobile-app-open" : ""}`} style={shortcutPlacement ? { "--shortcut-content-height": `${shortcutPlacement.contentHeight}px` } as React.CSSProperties : undefined}>
           <nav className="desktop-icons" ref={desktopIconsRef} aria-label="Рабочий стол PORTIA" style={desktopSettingsLoaded && shortcutPositionsLoaded ? undefined : { visibility: "hidden" }}>
             <ShortcutGridContext.Provider value={desktopSettings.iconGrid === "on"}>
             <DesktopIcon app="search" onOpen={openApp} position={shortcutPositions.search} placed={placedShortcut(shortcutPlacement, "search")} onMove={moveDesktopShortcut} onAnnounce={announceLayout} />
