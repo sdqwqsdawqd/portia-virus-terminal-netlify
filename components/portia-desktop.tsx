@@ -20,7 +20,7 @@ import { flattenPlaceholders, guideSlotChain, infoSlotChain, isViewerShapedConte
 import { levelCopy } from "@/lib/level-copy";
 import { RedactedPlaceholder } from "@/components/portia-redacted";
 import { splitEmbeddedMedia } from "@/lib/rich-text-media";
-import { broadcastFeed, broadcastTabOf, formatQuestDay, localDateKey, markQuestsSeen, parseSeenQuestIds, questPopup, type BroadcastTab } from "@/lib/broadcasts";
+import { broadcastFeed, broadcastLead, broadcastTabOf, formatQuestDay, localDateKey, markQuestsSeen, parseSeenQuestIds, questPopup, type BroadcastTab } from "@/lib/broadcasts";
 import { AppWindow, appMeta, minimumWindowSize, nodWindow, type AppId } from "@/components/portia-desktop-window";
 import { PREVIEW_HIDE_MS, PREVIEW_SHOW_MS, TaskbarPreview, forgetWindowPicture, forgetWindowPictures, rememberWindowPicture, useTaskbarPreview } from "@/components/portia-desktop-taskbar";
 import { DesktopIcon, ShortcutGridContext, StartPanelButton, alignedShortcutPositions, desktopShortcutOrder, placedShortcut, useShortcutPlacement, type DesktopShortcutId, type ShortcutPosition } from "@/components/portia-desktop-shortcuts";
@@ -1900,6 +1900,9 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
   // Owner 2026-11-22, item 11 («Глобальный поиск», approved): plaques and the filter exist only in a wide maximized window; a filter whose type
   // is no longer found, or any filter outside that window, is «Всё», so a hidden filter never hides results.
   const searchWide = windows.search.maximized && wideViewport;
+  // Owner 2026-11-22, item 11 (variant 2 «Главная новость»): a wide maximized «Сводка» with 2+ records — the first large on the left, the rest in 2 columns.
+  const broadcastList = broadcastFeed(content.broadcasts, broadcastTab, today);
+  const broadcastSplit = windows.broadcasts.maximized && wideViewport && broadcastList.length > 1 ? broadcastLead(broadcastList) : null;
   const searchFilters = useMemo(() => searchTypeFilters(searchResults), [searchResults]);
   const activeSearchType = searchWide && searchFilters.some((filter) => filter.type === searchType) ? searchType : "all";
   const searchShown = useMemo(() => filterSearchByType(searchResults, activeSearchType), [searchResults, activeSearchType]);
@@ -2298,10 +2301,13 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
               <div className="editor-tabs broadcast-tabs">
                 {broadcastTabs.map(([tab, label]) => <button key={tab} type="button" className={broadcastTab === tab ? "active" : ""} aria-pressed={broadcastTab === tab} onClick={() => setBroadcastTab(tab)}>{label} {broadcastFeed(content.broadcasts, tab, today).length}</button>)}
               </div>
-              <div className="broadcast-grid">
-                {broadcastFeed(content.broadcasts, broadcastTab, today).map((item) => <BroadcastCard key={item.id} item={item} today={today} formattedText={content.formattedText} hit={isSearchHit("broadcast", item.id)} />)}
-                {!broadcastFeed(content.broadcasts, broadcastTab, today).length && <div className="broadcast-empty empty-state"><PortiaIllustration name="flaskEmpty" /><strong>{emptyCopy[broadcastTab].heading}</strong><span>{emptyCopy[broadcastTab].body}</span></div>}
-              </div></>}
+              {broadcastSplit ? <div className="broadcast-grid has-lead">
+                <div className="broadcast-lead">{broadcastSplit.lead && <BroadcastCard item={broadcastSplit.lead} today={today} formattedText={content.formattedText} hit={isSearchHit("broadcast", broadcastSplit.lead.id)} lead />}</div>
+                <div className="broadcast-rest">{broadcastSplit.rest.map((item) => <BroadcastCard key={item.id} item={item} today={today} formattedText={content.formattedText} hit={isSearchHit("broadcast", item.id)} />)}</div>
+              </div> : <div className="broadcast-grid">
+                {broadcastList.map((item) => <BroadcastCard key={item.id} item={item} today={today} formattedText={content.formattedText} hit={isSearchHit("broadcast", item.id)} />)}
+                {!broadcastList.length && <div className="broadcast-empty empty-state"><PortiaIllustration name="flaskEmpty" /><strong>{emptyCopy[broadcastTab].heading}</strong><span>{emptyCopy[broadcastTab].body}</span></div>}
+              </div>}</>}
             </div>
           </AppWindow>
 

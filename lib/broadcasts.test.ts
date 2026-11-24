@@ -146,3 +146,25 @@ test("categoryChange finds the first card that moved between news and quests", (
   assert.equal(categoryChange(from, from), null);
   assert.deepEqual(categoryChange(from, [item("a", "news"), item("b", "news")]), { id: "b", tab: "news" });
 });
+
+// Owner 2026-11-22, item 11 (variant 2 «Главная новость»): a wide maximized «Сводка» shows the first record of the feed large on the left.
+test("26.2-08: broadcastLead takes the first record of the feed and keeps the order of the rest", async () => {
+  const { broadcastLead } = await import("./broadcasts.ts");
+  assert.deepEqual(broadcastLead([]), { lead: null, rest: [] });
+  const one = item("a", "news");
+  assert.deepEqual(broadcastLead([one]), { lead: one, rest: [] });
+  const feed = [item("a", "news", true, true), item("b", "news"), item("c", "news")];
+  const split = broadcastLead(feed);
+  assert.equal(split.lead?.id, "a");
+  assert.deepEqual(split.rest.map((entry) => entry.id), ["b", "c"]);
+});
+
+test("26.2-08: the lead layout is a style of a wide maximized «Сводка» only (owner 2026-11-22, item 11, variant 2)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../app/portia.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const B = ".app-window.is-maximized.broadcasts-window";
+  assert.ok(css.includes(`${B} .broadcast-grid.has-lead { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.6fr); gap: 14px; align-items: start; }`));
+  assert.ok(css.includes(`${B} .broadcast-grid.has-lead .broadcast-rest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }`));
+  assert.ok(css.includes(`${B} .broadcast-card.is-lead h2 { font-size: 22px; }`));
+  assert.ok(css.includes(`${B} .broadcast-card.is-lead .broadcast-card-copy { font-size: 16px; }`));
+});

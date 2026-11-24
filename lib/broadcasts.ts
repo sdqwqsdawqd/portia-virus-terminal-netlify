@@ -50,6 +50,12 @@ export function broadcastFeed(broadcasts: Broadcast[], tab: BroadcastTab, today:
   return list.sort((a, b) => rank(a) - rank(b));
 }
 
+// Owner 2026-11-22, item 11 (variant 2 «Главная новость»): a wide maximized «Сводка» shows the first record of the feed large on the left and the
+// rest in two columns. A record has no publishing date: the editor puts a new one on top and «Важно» news are pinned first, so the first is the lead.
+export function broadcastLead<T>(feed: readonly T[]): { lead: T | null; rest: T[] } {
+  return { lead: feed[0] ?? null, rest: feed.slice(1) };
+}
+
 // Seen quest ids come from visitor-editable storage: only an array of strings counts, anything else is "nothing seen".
 export function parseSeenQuestIds(raw: string | null): string[] {
   if (!raw) return [];

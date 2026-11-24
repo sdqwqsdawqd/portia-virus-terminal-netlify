@@ -91,20 +91,22 @@ export const broadcastTabs = [["news", "Новости"], ["quests", "Квест
  * The window draws it as it always did; the editor's live mode draws it inside the provider and puts the places of the entry in place (LIVE-02):
  * the title, the dates, the conditions and the text are edited in the card, «Показывать посетителям» and «Важно» are switches in it, and a card not yet shown to visitors says so.
  */
-export function BroadcastCard({ item, today, formattedText, hit = false }: {
+export function BroadcastCard({ item, today, formattedText, hit = false, lead = false }: {
   item: Broadcast;
   /** The visitor's local day (YYYY-MM-DD): the state of a quest comes from it. */
   today: string;
   formattedText: PortiaContent["formattedText"];
   /** The card a search result named: marked, as the window marks a hit. */
   hit?: boolean;
+  /** Owner 2026-11-22, item 11 (variant 2): the lead record of a wide maximized «Сводка»; absent in the live mode. */
+  lead?: boolean;
 }) {
   const live = useLiveEdit("broadcasts");
   const state = item.type === "quest" ? questState(item, today) : null;
   // D-19: a quest or task never shows ВАЖНО, whatever the stored data says.
   const important = item.type === "news" && item.important;
   const badge = state === "active" ? "АКТИВЕН" : state === "upcoming" ? `СКОРО · с ${formatQuestDay(item.startsAt).slice(0, 5)}` : "ЗАВЕРШЁН";
-  return <article className={`broadcast-card ${item.type}${important ? " important" : ""}${state ? ` state-${state}` : ""}${hit ? " search-hit" : ""}${live && !item.published ? " live-draft" : ""}`} {...(hit ? { "data-search-hit": "true", "aria-current": "true" as const } : {})}>
+  return <article className={`broadcast-card ${item.type}${important ? " important" : ""}${state ? ` state-${state}` : ""}${hit ? " search-hit" : ""}${lead ? " is-lead" : ""}${live && !item.published ? " live-draft" : ""}`} {...(hit ? { "data-search-hit": "true", "aria-current": "true" as const } : {})}>
     <span>{broadcastType(item.type)}{important ? " · ВАЖНО" : ""}</span>
     {state && <em className="quest-badge">{badge}</em>}
     <h2>{live ? live.text({ kind: "broadcast-title", broadcastId: item.id }, item.title) : item.title || "БЕЗ НАЗВАНИЯ"}</h2>

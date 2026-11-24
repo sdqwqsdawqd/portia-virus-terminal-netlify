@@ -995,7 +995,10 @@ test("UI-06 / D-19: two columns only for flat forms; editor cards keep their 340
     for (const rule of rulesOf(css)) {
       if (!rule.selectors.some((selector) => selector.includes("is-maximized"))) continue;
       for (const [name, value] of declarations(rule.body)) {
-        if (name === "grid-template-columns" && value === R3_COLUMNS) r3Hosts.push(...rule.selectors);
+        // Owner 2026-11-22, item 11 (variant 2 «Главная новость», approved): the records beside the lead of a wide maximized «Сводка» are 2 columns
+        // from 1000px — an approved layout of that window, not a form column; it has its own check in lib/broadcasts.test.ts.
+        const broadcastRest = rule.selectors.every((selector) => selector === ".app-window.is-maximized.broadcasts-window .broadcast-grid.has-lead .broadcast-rest");
+        if (name === "grid-template-columns" && value === R3_COLUMNS && !broadcastRest) r3Hosts.push(...rule.selectors);
         if (rule.selectors.some((selector) => /editor-(?:card|section)-columns/u.test(selector)) && name === "grid-template-columns") {
           assert.doesNotMatch(value, /1fr/u, `${file}: ${rule.selectors.join(", ")} must not stretch editor cards`);
         }

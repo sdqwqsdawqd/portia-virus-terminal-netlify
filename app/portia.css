@@ -3170,6 +3170,15 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
   .app-window.is-maximized.global-search-window .global-search-app.is-wide .search-type-filters button:hover { border-color: oklch(.528 calc(.068 * var(--accent-chroma)) var(--accent-hue)); color: oklch(.843 calc(.021 * var(--accent-chroma)) var(--accent-hue)); }
   .app-window.is-maximized.global-search-window .global-search-app.is-wide .search-type-filters button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-soft); color: oklch(.961 calc(.008 * var(--accent-chroma)) var(--accent-hue)); }
 }
+/* Owner 2026-11-22, item 11 (26.2-08, «Сводка», variant 2 «Главная новость»): a maximized window on a screen of 1000px or wider with 2+ records —
+   the first record of the feed large on the left, the rest in 2 columns on the right. Only under .has-lead (set by the desktop). */
+@media (width > 900px) {
+  .app-window.is-maximized.broadcasts-window .broadcast-grid.has-lead { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.6fr); gap: 14px; align-items: start; }
+  .app-window.is-maximized.broadcasts-window .broadcast-grid.has-lead .broadcast-rest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+  .app-window.is-maximized.broadcasts-window .broadcast-card.is-lead { padding: 22px 24px; }
+  .app-window.is-maximized.broadcasts-window .broadcast-card.is-lead h2 { font-size: 22px; }
+  .app-window.is-maximized.broadcasts-window .broadcast-card.is-lead .broadcast-card-copy { font-size: 16px; }
+}
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }
