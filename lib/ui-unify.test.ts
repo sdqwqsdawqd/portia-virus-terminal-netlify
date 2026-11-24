@@ -888,7 +888,10 @@ const MAXIMIZED_WINDOWS: { app: string; outcome: "fixed" | "already conformant";
     const panel = `${MAXIMIZED}.guide-window .guide-app.is-panel`;
     assert.equal(lastDeclaration(portiaCss, `${panel} .guide-panel`, "grid-template-columns", DESKTOP), "340px minmax(0, 1fr)");
     assert.equal(lastDeclaration(portiaCss, `${panel} .guide-panel-side`, "position", DESKTOP), "sticky");
-    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-panel-lead`, "height", DESKTOP), "260px", "the lead picture has a fixed frame, it never grows");
+    // Owner 2026-11-24 (items 1-2): the lead frame hugs the picture, at most 260px high, and never enlarges it.
+    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-panel-lead .portia-image img`, "max-height", DESKTOP), "260px");
+    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-panel-lead .portia-image img`, "width", DESKTOP), "auto", "never stretched to the column");
+    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-photo:not(.is-framed) .portia-image.is-loaded img`, "width", DESKTOP), "auto");
     for (const rule of rulesOf(portiaCss)) {
       for (const selector of rule.selectors) if (/guide-panel/u.test(selector)) assert.ok(selector.startsWith(panel), `${selector} is a panel rule only`);
     }

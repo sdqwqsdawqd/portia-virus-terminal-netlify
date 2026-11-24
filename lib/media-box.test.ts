@@ -70,7 +70,9 @@ test("the card photo of «Справочник» passes its box", () => {
 test("the box keeps its size after loading and the picture fills it (CSS)", () => {
   assert.match(styles, /\.portia-image\.is-loaded \{ background: transparent; \}/);
   assert.match(styles, /\.portia-image\.is-loaded:not\(\[data-box="fixed"\]\) \{ aspect-ratio: auto; \}/);
-  assert.doesNotMatch(styles, /\.portia-image\.is-loaded \{[^}]*aspect-ratio: auto/);
+  // The general rule never frees a fixed box; owner 2026-11-24 (26.2-11) frees it only for a photo of the wide «Панель», scoped under .is-panel.
+  assert.doesNotMatch(styles, /(?:^|\n)\.portia-image\.is-loaded \{[^}]*aspect-ratio: auto/);
+  for (const match of styles.matchAll(/^[^\n{]*\.portia-image\.is-loaded \{[^}]*aspect-ratio: auto[^}]*\}/gmu)) assert.match(match[0], /\.guide-app\.is-panel \.guide-photo:not\(\.is-framed\)/u, match[0]);
   assert.match(styles, /\.portia-image\[data-box="fixed"\] img \{ position: absolute; inset: 0; width: 100%; height: 100%;/);
   // A failed picture draws its placeholder inside the same box (absolute, inset 0), no jump.
   assert.match(styles, /\.portia-image-skeleton, \.portia-image-placeholder \{ position: absolute; inset: 0; \}/);

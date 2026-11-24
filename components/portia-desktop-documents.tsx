@@ -199,8 +199,9 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
         {backBar}
         <div className="guide-panel-lead">
           {lead.kind === "cover"
-            ? <PortiaImage src={card.cover} alt="" recordId={`${card.id}:cover`} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(card.coverFraming)} />
-            : leadPhoto?.type === "photo" && <PortiaImage src={leadPhoto.url} alt={leadPhoto.caption} recordId={leadPhoto.id} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(leadPhoto.framing)} />}
+            // Owner 2026-11-24 (items 1-2): the lead picture keeps its own size and proportion (never enlarged past it); the frame hugs it.
+            ? <PortiaImage src={card.cover} alt="" recordId={`${card.id}:cover`} priority="lazy" icon="guide" />
+            : leadPhoto?.type === "photo" && <PortiaImage src={leadPhoto.url} alt={leadPhoto.caption} recordId={leadPhoto.id} priority="lazy" icon="guide" />}
         </div>
         {panel.side.map((id) => {
           const block = blockById.get(id);
