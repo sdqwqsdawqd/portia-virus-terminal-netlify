@@ -3220,6 +3220,10 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 /* Owner 2026-11-24 (26.2-11, item 9): in «Шаблон» and its file a route of transmission is a span, and the label rule `.class-cell span` (grey,
    11px, capitals) took it over; a route keeps the look of the value — the colour of the cell, the size and the case of the value. */
 .class-cell .route-item.is-still { min-height: 0; display: inline-flex; align-items: center; color: inherit; font: inherit; letter-spacing: normal; text-transform: none; }
+/* Owner 2026-11-24 (26.2-13, item 15): a list item of formatted text — a block with a hanging indent, so a wrapped line stands under the text,
+   not under the marker. The same rule reaches the «Шаблон» file (lib/portia-template-export.ts carries rich-list-item). */
+.rich-list-item { display: block; padding-left: 1.5em; text-indent: -1.5em; }
+.rich-list-item[data-list="number"] { padding-left: 1.9em; text-indent: -1.9em; }
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }

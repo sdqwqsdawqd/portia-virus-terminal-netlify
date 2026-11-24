@@ -62,3 +62,13 @@ test("26.2-13: the format panel has the two list buttons and the field continues
   assert.ok(field.includes("removeEmptyMarker(currentDocument, selection.start)"), "Backspace");
   assert.ok(field.includes("toggleList(documentRef.current, listSelection, kind)"), "the buttons");
 });
+
+test("26.2-13: a list item is drawn as a block with a hanging indent on the site, in the live mode and in the «Шаблон» file", async () => {
+  const { readFileSync } = await import("node:fs");
+  const card = readFileSync(new URL("../components/portia-virus-card.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../app/portia.css", import.meta.url), "utf8");
+  const exporter = readFileSync(new URL("./portia-template-export.ts", import.meta.url), "utf8");
+  assert.ok(card.includes('className="rich-list-item" data-list={marker[0].startsWith("•") ? "bullet" : "number"}'));
+  assert.ok(css.includes(".rich-list-item { display: block; padding-left: 1.5em; text-indent: -1.5em; }"));
+  assert.ok(exporter.includes('"rich-list-item"'), "the file carries the rule");
+});

@@ -240,7 +240,7 @@ const cardClasses: ReadonlySet<string> = new Set([
   "route-list", "route-item", "route-description", "is-still",
   "danger", "spread", "escape", "transmission", "mind", "appearance", "behavior", "level-1", "level-2", "level-3",
   "section-kicker", "dossier-section", "lead-copy", "metric-grid", "mutation-grid", "mutation-card", "mutation-index", "mutation-copy",
-  "subject-media", "media-empty", "portia-image", "is-loaded", "is-fill", "formatted-content", "formatted-empty",
+  "subject-media", "media-empty", "portia-image", "is-loaded", "is-fill", "formatted-content", "formatted-empty", "rich-list-item",
   "template-card-preview", "template-export-card", "template-export",
 ]);
 

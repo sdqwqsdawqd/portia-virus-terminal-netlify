@@ -53,12 +53,33 @@ export function FormattedText({ text, document, className = "", trimLeadingBlank
   });
   const nodes: ReactNode[] = [];
 
+  // Owner 2026-11-24 (26.2-13, item 15): a line that starts with «• » or «N. » is a list item, drawn as a block with a hanging indent
+  // (the marker stands out, wrapped lines align with the text). Its own line break is the block's edge, so it is not drawn again.
   const appendStyledText = (start: number, end: number, key: string) => {
+    let lineStart = start;
+    while (lineStart < end) {
+      const newline = fullText.indexOf("\n", lineStart);
+      const lineEnd = newline === -1 || newline >= end ? end : newline;
+      const marker = /^(?:• |\d{1,3}\. )/u.exec(fullText.slice(lineStart, lineEnd));
+      if (marker) {
+        const item: ReactNode[] = [];
+        appendStyledRange(lineStart, lineEnd, `${key}-li-${lineStart}`, item);
+        nodes.push(<span key={`${key}-list-${lineStart}`} className="rich-list-item" data-list={marker[0].startsWith("•") ? "bullet" : "number"}>{item}</span>);
+        lineStart = lineEnd < end ? lineEnd + 1 : end;
+      } else {
+        const next = lineEnd < end ? lineEnd + 1 : end;
+        appendStyledRange(lineStart, next, `${key}-${lineStart}`, nodes);
+        lineStart = next;
+      }
+    }
+  };
+
+  const appendStyledRange = (start: number, end: number, key: string, into: ReactNode[]) => {
     runRanges.forEach(({ run, start: runStart, end: runEnd }, runIndex) => {
       const from = Math.max(start, runStart);
       const to = Math.min(end, runEnd);
       if (from >= to) return;
-      nodes.push(<span key={`${key}-${runIndex}-${from}`} style={{
+      into.push(<span key={`${key}-${runIndex}-${from}`} style={{
         color: run.style?.color,
         fontSize: run.style?.fontSize ? `${run.style.fontSize}px` : undefined,
         fontWeight: run.style?.fontWeight,
