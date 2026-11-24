@@ -9,6 +9,7 @@ import { makeId } from "@/lib/editor-items";
 import { formatLaunchLabels } from "@/lib/format-launch";
 import type { RichTextDocument, RichTextStyle } from "@/lib/portia-content";
 import { applyRichTextStyle, fieldSelectionStep, rangeHasStyle, rangeIsPlain, removeRichTextStyleKeys, replaceRichTextRuns, resetRichTextStyle, resolveRange, richTextStyleAt, stylePresets, togglePreset, type FieldSelectionEvent, type FieldSelectionState } from "@/lib/rich-text-style";
+import { clipboardStyleKeys, insertRuns, PORTIA_RUNS_TYPE, runsForClipboard, runsFromClipboard } from "@/lib/rich-text-clipboard";
 import { continueList, listMarker, removeEmptyMarker, toggleList, type ListKind } from "@/lib/rich-text-lists";
 import { clampPanelOffset, clampPanelSize, initialPanelOffset, parsePanelPlacement, type PanelOffset, type PanelPlacement } from "@/lib/panel-position";
 
@@ -319,11 +320,40 @@ export function FormattedTextarea({ label, area, value, document, formatKey, onC
         track({ type: "up", at: Date.now() });
         if (event.key !== "Enter") activate(event.currentTarget);
       }}
+      onCopy={(event) => {
+        // 26.2-13 (owner 2026-11-24, item 16): the copied text carries its style for another field of the editor; other programs get the text.
+        const text = currentDocument.runs.map((run) => run.text).join("");
+        const selection = editorSelection(event.currentTarget, text);
+        if (selection.start === selection.end) return;
+        event.preventDefault();
+        event.clipboardData.setData("text/plain", text.slice(Math.min(selection.start, selection.end), Math.max(selection.start, selection.end)));
+        event.clipboardData.setData(PORTIA_RUNS_TYPE, runsForClipboard(currentDocument, selection.start, selection.end));
+      }}
+      onCut={(event) => {
+        const editor = event.currentTarget;
+        const text = currentDocument.runs.map((run) => run.text).join("");
+        const selection = editorSelection(editor, text);
+        if (selection.start === selection.end) return;
+        event.preventDefault();
+        const from = Math.min(selection.start, selection.end);
+        const to = Math.max(selection.start, selection.end);
+        event.clipboardData.setData("text/plain", text.slice(from, to));
+        event.clipboardData.setData(PORTIA_RUNS_TYPE, runsForClipboard(currentDocument, from, to));
+        commitEditorDocument(editor, insertRuns(currentDocument, from, to, []).document, { start: from, end: from });
+      }}
       onPaste={(event) => {
         event.preventDefault();
         const editor = event.currentTarget;
         const text = currentDocument.runs.map((run) => run.text).join("");
         const selection = editorSelection(editor, text);
+        // Our own payload first: the style comes along where this field can show it (never HTML from the clipboard).
+        const runs = runsFromClipboard(event.clipboardData.getData(PORTIA_RUNS_TYPE), clipboardStyleKeys(area));
+        if (runs) {
+          const from = Math.min(selection.start, selection.end);
+          const out = insertRuns(currentDocument, from, Math.max(selection.start, selection.end), runs);
+          commitEditorDocument(editor, out.document, { start: out.caret, end: out.caret });
+          return;
+        }
         const pastedText = event.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ");
         const nextValue = `${text.slice(0, selection.start)}${pastedText}${text.slice(selection.end)}`;
         const caretPosition = selection.start + pastedText.length;
