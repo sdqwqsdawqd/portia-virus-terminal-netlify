@@ -30,6 +30,7 @@ import {
   setTemplateImageFraming,
   templateDossierSnapshotKey,
   templateFieldRuns,
+  templateLayout,
   templateVirusId,
   type TemplateDossier,
 } from "@/lib/portia-template-dossier";
@@ -243,11 +244,12 @@ async function measureCardPage(page: string): Promise<number> {
  * TemplateDossier kept in React state; every edit goes through the model's functions, so nothing here can reach the site, the
  * archive, an upload or browser storage. The finished work leaves only as a downloaded HTML or PNG file.
  */
-export function PortiaTemplateBuilder({ onClose, standalone = false }: { onClose: () => void; standalone?: boolean }) {
+export function PortiaTemplateBuilder({ onClose, standalone = false, wide = false }: { onClose: () => void; standalone?: boolean; /** Owner 2026-11-22, item 11: the «Шаблон» window is maximized on a screen of 1000px or wider. */ wide?: boolean }) {
   const [dossier, setDossier] = useState<TemplateDossier>(() => emptyTemplateDossier());
   const [dossierTab, setDossierTab] = useState<DossierTab>("main");
   const cardTabs = useCardTabSelection();
   const [view, setView] = useState<BuilderView>("fields");
+  const layout = templateLayout({ wide, view });
   const [formatTarget, setFormatTarget] = useState<FormatTarget | null>(null);
   const [formatterOpen, setFormatterOpen] = useState(false);
   const [previewSurface, setPreviewSurface] = useState<EditorPreviewSurface | null>(null);
@@ -409,7 +411,7 @@ export function PortiaTemplateBuilder({ onClose, standalone = false }: { onClose
     : phase === "done" ? "Файл скачан на устройство." : "";
 
   return <div
-    className={`template-builder promotion-app${standalone ? " is-standalone" : ""}`}
+    className={`template-builder promotion-app${standalone ? " is-standalone" : ""}${wide ? " is-wide" : ""}`}
     onKeyDown={(event) => { if (event.key === "Escape" && confirmClose) { event.stopPropagation(); dismissConfirm(); } }}
   >
     <div className="template-shell">
@@ -435,11 +437,11 @@ export function PortiaTemplateBuilder({ onClose, standalone = false }: { onClose
       <ActiveFormatContext.Provider value={{ key: formatTarget?.key ?? null, surface: previewSurface, phonePanelOpen: formatterOpen && window.matchMedia("(max-width: 900px)").matches }}>
       <div className="template-grid" inert={confirmClose || undefined}>
         <div ref={toolbarRef} className="template-toolbar">
-          <div className="template-view" role="group" aria-labelledby={`${idPrefix}-view`}>
+          {layout.showViewToggle && <div className="template-view" role="group" aria-labelledby={`${idPrefix}-view`}>
             <span id={`${idPrefix}-view`}>Вид</span>
             <button type="button" aria-pressed={view === "fields"} onClick={() => selectView("fields")}>Поля</button>
             <button type="button" aria-pressed={view === "preview"} onClick={() => selectView("preview")}>Предпросмотр</button>
-          </div>
+          </div>}
           <div className="template-actions">
             <button type="button" className="promotion-action" disabled={!hasContent || busy} aria-describedby={`${idPrefix}-hint`} onClick={() => { void runExport("png"); }}>Скачать PNG</button>
             <button type="button" className="promotion-action" disabled={!hasContent || busy} aria-describedby={`${idPrefix}-hint`} onClick={() => { void runExport("html"); }}>Скачать HTML</button>
@@ -452,7 +454,7 @@ export function PortiaTemplateBuilder({ onClose, standalone = false }: { onClose
           {phase === "error" && <p className="promotion-error" role="alert">{templateExportError}</p>}
           {phase === "too-large" && <p className="promotion-error" role="alert">{templatePngTooLargeError}</p>}
         </div>
-        <div className="template-form" aria-label="Поля шаблона" role="group" hidden={view !== "fields"}>
+        <div className="template-form" aria-label="Поля шаблона" role="group" hidden={!layout.showForm}>
           <FormatLaunchButton target={formatTarget} open={formatterOpen} onToggle={() => setFormatterOpen((current) => !current)} />
 
           <div className="editor-form virus-editor-form">
@@ -499,7 +501,7 @@ export function PortiaTemplateBuilder({ onClose, standalone = false }: { onClose
           </div>
 
         </div>
-        {view === "preview" && <TemplatePreview dossier={dossier} />}
+        {wide ? <div className="template-wide-pane"><TemplatePreview dossier={dossier} /></div> : layout.showPreview && <TemplatePreview dossier={dossier} />}
       </div>
       </ActiveFormatContext.Provider>
       {formatterOpen && formatTarget && createPortal(<FloatingTextFormatPanel key={formatTarget.key} target={formatTarget} previewSurface={previewSurface} onPreviewSurface={setPreviewSurface} onUpdate={setFormatTarget} onBatch={(_id, run) => run()} onClose={() => setFormatterOpen(false)} positionStorageKey={null} />, document.getElementById("desktop") ?? document.body)}

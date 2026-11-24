@@ -492,3 +492,27 @@ test("a whole editing session with every edit function and both exports makes no
   assert.ok(result.key.length > 0);
   assert.ok(fake.loaded.length === 1 && fake.loaded[0].startsWith("data:image/svg+xml"), "only the assembled SVG was loaded");
 });
+
+// Owner 2026-11-22, item 11 («Шаблон», variant 2 «Предпросмотр главный» with the owner's note: the form keeps every text and picture).
+test("26.2-09: templateLayout — a wide window shows the whole form and the preview together without the «Вид» switch", async () => {
+  const { templateLayout } = await import("./portia-template-dossier.ts");
+  assert.deepEqual(templateLayout({ wide: true, view: "fields" }), { showForm: true, showPreview: true, showViewToggle: false });
+  assert.deepEqual(templateLayout({ wide: true, view: "preview" }), { showForm: true, showPreview: true, showViewToggle: false });
+  assert.deepEqual(templateLayout({ wide: false, view: "fields" }), { showForm: true, showPreview: false, showViewToggle: true });
+  assert.deepEqual(templateLayout({ wide: false, view: "preview" }), { showForm: false, showPreview: true, showViewToggle: true });
+});
+
+test("26.2-09: the builder follows templateLayout; only the «Шаблон» window passes wide, «Повышение» keeps its layout", () => {
+  const builder = readFileSync(path.join(here, "..", "components", "portia-template-builder.tsx"), "utf8").replace(/\r\n/g, "\n");
+  const desktop = readFileSync(path.join(here, "..", "components", "portia-desktop.tsx"), "utf8").replace(/\r\n/g, "\n");
+  const css = readFileSync(path.join(here, "..", "app", "portia.css"), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(builder.includes("const layout = templateLayout({ wide, view });"));
+  assert.ok(builder.includes('${wide ? " is-wide" : ""}'));
+  assert.ok(builder.includes("{layout.showViewToggle && <div className=\"template-view\""), "the «Вид» switch is hidden in a wide window");
+  assert.ok(builder.includes('hidden={!layout.showForm}'));
+  assert.ok(builder.includes('<div className="template-wide-pane"><TemplatePreview dossier={dossier} /></div>'), "the preview stands beside the form");
+  assert.ok(desktop.includes("<PortiaTemplateBuilder standalone wide={windows.template.maximized && wideViewport}"));
+  const T = ".app-window.is-maximized.template-window .template-builder.is-wide";
+  assert.ok(css.includes(`${T} .template-grid { grid-template-columns: clamp(360px, 28vw, 420px) minmax(0, 1fr); gap: 22px; align-items: start; }`));
+  assert.ok(css.includes(`${T} .template-wide-pane { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 0; min-width: 0; }`));
+});

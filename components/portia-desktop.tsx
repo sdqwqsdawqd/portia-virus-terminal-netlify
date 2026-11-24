@@ -2290,7 +2290,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
 
           {/* Owner 2026-11-18: «Шаблон» is a window of its own; like every window it unmounts when closed, so closing it ends the draft (the builder asks first when nothing was downloaded). */}
           <AppWindow app="template" state={windows.template} active={activeApp === "template"} onFocus={focusApp} onMinimize={minimizeApp} onMaximize={toggleMaximize} onClose={closeApp} onGeometry={updateWindowGeometry} className="utility-window template-window" meta="Шаблон досье">
-            <PortiaTemplateBuilder standalone onClose={() => closeApp("template")} />
+            <PortiaTemplateBuilder standalone wide={windows.template.maximized && wideViewport} onClose={() => closeApp("template")} />
           </AppWindow>
 
           <AppWindow app="broadcasts" state={windows.broadcasts} active={activeApp === "broadcasts"} onFocus={focusApp} onMinimize={minimizeApp} onMaximize={toggleMaximize} onClose={closeApp} onGeometry={updateWindowGeometry} className="utility-window broadcasts-window" meta="КАНАЛ СТАНЦИИ">

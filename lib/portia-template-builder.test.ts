@@ -292,7 +292,8 @@ test("the desktop renders the builder once, as the app «Шаблон», and «�
   expectMatch(promotion, /onClick=\{\(\) => onOpenTemplate\?\.\(\)\}/);
   const desktop = read("components/portia-desktop.tsx");
   const uses = [...desktop.matchAll(/<PortiaTemplateBuilder\b(.*?) \/>/g)].map((match) => match[1].trim());
-  assert.deepEqual(uses, ['standalone onClose={() => closeApp("template")}']);
+  // Owner 2026-11-22, item 11 (26.2-09): the «Шаблон» window also says whether it is maximized on a wide screen; «Повышение» still only opens it.
+  assert.deepEqual(uses, ['standalone wide={windows.template.maximized && wideViewport} onClose={() => closeApp("template")}']);
 });
 
 test("the builder keeps its draft in the 20-38 model and changes it only through the model's functions", () => {
@@ -352,8 +353,11 @@ test("D-55 (20-43): the builder shows the form or the card through a view switch
   const code = stripComments(subjectSource());
   expectMatch(code, /aria-pressed=\{view === "fields"\}/);
   expectMatch(code, /aria-pressed=\{view === "preview"\}/);
-  expectMatch(code, /className="template-form"[^>]*\bhidden=\{view !== "fields"\}/, "the form stays mounted and is only hidden");
-  expectMatch(code, /\{view === "preview" && <TemplatePreview\b/, "the card is drawn only in its own view");
+  // Owner 2026-11-22, item 11 (26.2-09, variant 2 «Предпросмотр главный»): templateLayout decides; a wide maximized «Шаблон» shows the form and the
+  // card at once without the switch, elsewhere the switch shows one of them as before (lib/portia-template-dossier.test.ts checks the rule).
+  expectMatch(code, /const layout = templateLayout\(\{ wide, view \}\);/);
+  expectMatch(code, /className="template-form"[^>]*\bhidden=\{!layout\.showForm\}/, "the form stays mounted and is only hidden");
+  expectMatch(code, /: layout\.showPreview && <TemplatePreview\b/, "outside a wide window the card is drawn only in its own view");
   expectMatch(code, /closeFormatter\(\);\s*setView\(next\)/, "a view change closes the format panel as a tab change does");
   const toolbar = /<div ref=\{toolbarRef\} className="template-toolbar">[\s\S]*?<div className="template-form"/.exec(code)?.[0] ?? "";
   expectMatch(toolbar, /Скачать PNG/, "the download buttons sit outside the form, so both views have them");

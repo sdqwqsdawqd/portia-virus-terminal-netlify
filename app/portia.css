@@ -3179,6 +3179,14 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
   .app-window.is-maximized.broadcasts-window .broadcast-card.is-lead h2 { font-size: 22px; }
   .app-window.is-maximized.broadcasts-window .broadcast-card.is-lead .broadcast-card-copy { font-size: 16px; }
 }
+/* Owner 2026-11-22, item 11 (26.2-09, «Шаблон», variant 2 «Предпросмотр главный»): a maximized window on a screen of 1000px or wider — the whole
+   form (every tab, text and picture) in a narrow left column under the download buttons, the preview large on the right over the rest of the width.
+   Only under .is-wide (set by the «Шаблон» window; the builder inside «Повышение» never gets it). */
+@media (width > 900px) {
+  .app-window.is-maximized.template-window .template-builder.is-wide .template-grid { grid-template-columns: clamp(360px, 28vw, 420px) minmax(0, 1fr); gap: 22px; align-items: start; }
+  .app-window.is-maximized.template-window .template-builder.is-wide .template-toolbar, .app-window.is-maximized.template-window .template-builder.is-wide .template-form { grid-column: 1; min-width: 0; }
+  .app-window.is-maximized.template-window .template-builder.is-wide .template-wide-pane { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 0; min-width: 0; }
+}
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }

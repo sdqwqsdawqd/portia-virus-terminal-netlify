@@ -275,3 +275,11 @@ export function templateDossierSnapshotKey(dossier: TemplateDossier) {
     images.mutations.map(imageKey),
   ]);
 }
+
+// Owner 2026-11-22, item 11 («Шаблон», variant 2 «Предпросмотр главный»): a maximized «Шаблон» window on a screen of 1000px or wider shows the
+// whole form (every text and picture, the same tabs) on the left and the preview large on the right at once, so the «Вид» switch is not needed.
+// Elsewhere (a normal window, a narrow screen, the builder inside «Повышение») the switch shows one of them, as before.
+export function templateLayout({ wide, view }: { wide: boolean; view: "fields" | "preview" }): { showForm: boolean; showPreview: boolean; showViewToggle: boolean } {
+  if (wide) return { showForm: true, showPreview: true, showViewToggle: false };
+  return { showForm: view === "fields", showPreview: view === "preview", showViewToggle: true };
+}
