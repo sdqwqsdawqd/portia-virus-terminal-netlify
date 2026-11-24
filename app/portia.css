@@ -1480,7 +1480,9 @@ html[data-icon-size="large"] .desktop-icon-symbol { width: 62px; height: 62px; }
   html[data-icon-size="large"] .desktop-icon-symbol { width: 60px; height: 60px; }
   .mobile-app-open .desktop-icons { display: none; }
   .app-window, .archive-window, .global-search-window { position: relative; inset: auto !important; width: 100% !important; height: auto !important; min-height: calc(100svh - 98px); transform: none !important; border-radius: var(--radius-window); }
-  .mobile-app-open .app-window:not(.is-active) { display: none !important; }
+  .mobile-app-open .app-window:not(.is-active, .is-closing, .is-minimizing) { display: none !important; }
+  /* Owner 2026-11-24 (item 13): during an exit only the leaving window is drawn, in its place; it shrinks into its top-right corner (the cross). */
+  .workspace.has-exiting .app-window:not(.is-closing, .is-minimizing) { display: none !important; }
   /* During a qualification check the window covers the whole phone screen. The desktop centring above (top/left 50% + translate -50%)
      shifted an in-flow phone window up by half its height and narrowed it; here it is pinned to the screen and scrolls inside .promotion-app. */
   .app-window.promotion-window.is-modal-locked { position: fixed !important; inset: 0 !important; width: auto !important; height: auto !important; min-height: 0 !important; transform: none !important; border-radius: 0; }
@@ -1961,6 +1963,11 @@ html[data-motion="reduced"] .app-window:is(.is-closing, .is-minimizing) { animat
 @keyframes window-open { from { opacity: 0; scale: .97; } }
 @keyframes window-restore { from { opacity: 0; scale: .08; } 45% { opacity: 1; } }
 @keyframes window-close { to { opacity: 0; scale: .97; } }
+@keyframes window-close-phone { to { opacity: 0; scale: .2; } }
+/* Owner 2026-11-24 (item 13): on a phone a closing window shrinks into its top-right corner (the cross); after the general close rule so it wins. */
+@media (max-width: 900px) {
+  html[data-motion="full"] .app-window.is-closing { transform-origin: 100% 0; animation: window-close-phone 180ms var(--ease-in) forwards; }
+}
 @keyframes window-minimize { 45% { opacity: 1; } to { opacity: 0; scale: .08; } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }

@@ -957,6 +957,15 @@ test("owner 2026-11-22 item 12 (26.2-09): the parts of windows that were never o
   }
 });
 
+test("owner 2026-11-24 item 13: a phone window closes from where it stands, not after sliding down under the shortcuts", () => {
+  assert.ok(source.includes("const windowExiting = (Object.keys(windows) as AppId[]).some((id) => windows[id].exiting);"));
+  assert.ok(source.includes('|| windowExiting ? " mobile-app-open" : ""}${windowExiting ? " has-exiting" : ""}'), "the window layout stays during the exit");
+  assert.ok(styles.includes(".mobile-app-open .app-window:not(.is-active, .is-closing, .is-minimizing) { display: none !important; }"), "the leaving window stays drawn");
+  assert.ok(styles.includes(".workspace.has-exiting .app-window:not(.is-closing, .is-minimizing) { display: none !important; }"), "nothing else takes its place meanwhile");
+  assert.ok(styles.includes('html[data-motion="full"] .app-window.is-closing { transform-origin: 100% 0; animation: window-close-phone 180ms var(--ease-in) forwards; }'));
+  assert.match(styles, /@keyframes window-close-phone \{ to \{ opacity: 0; scale: \.2; \} \}/u);
+});
+
 // ---- Shortcut cycle system (Phase 18-03, 18-MOTION-APPROVAL.md item 1) ----
 const shortcutCycleMs = 560; // approved cycle
 const shortcutStaggerMs = 90; // max offset between parts
