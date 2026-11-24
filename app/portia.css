@@ -3238,6 +3238,14 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .info-index .info-section-row > button:first-child { min-width: 0; }
 .info-index .info-section-row > button:first-child span { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
 .info-document h1 { overflow-wrap: break-word; hyphens: auto; }
+/* Owner 2026-11-25: on the site only the information itself can be selected — the records, articles, cards, posts, profiles and found results —
+   never the chrome around it (window titles, buttons, labels, the shortcuts, «Вивьян // помощник»). Fields to type in and the editor stay free. */
+body { -webkit-user-select: none; user-select: none; }
+:is(.record-view, .info-document, .guide-page, .broadcast-card, .personnel-profile, .trash-text-document, .trash-formatted-text, .global-result-main, .promotion-app),
+:is(.record-view, .info-document, .guide-page, .broadcast-card, .personnel-profile, .trash-text-document, .trash-formatted-text, .global-result-main, .promotion-app) *,
+:is(input, textarea, select, [contenteditable="true"], [contenteditable=""]),
+:is(.app-window[data-window-app="editor"], .content-editor, .live-surface) * { -webkit-user-select: text; user-select: text; }
+:is(.record-view, .info-document, .guide-page, .broadcast-card, .personnel-profile, .global-result-main) :is(button, [role="button"]) { -webkit-user-select: none; user-select: none; }
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }

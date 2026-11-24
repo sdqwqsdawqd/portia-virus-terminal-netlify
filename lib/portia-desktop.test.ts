@@ -977,6 +977,14 @@ test("26.2-14: in a narrow «Информация» a long section title and a l
   assert.ok(styles.includes(".info-document h1 { overflow-wrap: break-word; hyphens: auto; }"));
 });
 
+test("owner 2026-11-25: only the information can be selected on the site, the chrome cannot; fields and the editor stay free", () => {
+  assert.ok(styles.includes("body { -webkit-user-select: none; user-select: none; }"));
+  for (const part of [".record-view", ".info-document", ".guide-page", ".broadcast-card", ".personnel-profile", "input, textarea, select", '.app-window[data-window-app="editor"]']) {
+    const rule = styles.slice(styles.indexOf("body { -webkit-user-select: none;"), styles.indexOf("/* users-tab:start"));
+    assert.ok(rule.includes(part), part);
+  }
+});
+
 // ---- Shortcut cycle system (Phase 18-03, 18-MOTION-APPROVAL.md item 1) ----
 const shortcutCycleMs = 560; // approved cycle
 const shortcutStaggerMs = 90; // max offset between parts
