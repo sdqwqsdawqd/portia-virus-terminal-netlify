@@ -1447,6 +1447,12 @@ function applyGuideOpenHunk(text: string): string {
 /** PORTIA-26.2-ROUTE-UNKNOWN (owner 2026-11-22, item 5): a new virus of the editor starts with the route «Неизвестно». One data value of blankVirus, no hint or text. */
 const ROUTE_UNKNOWN_OLD = '    spread: "Номос",\n    transmission: "Контактно-бытовой",\n    escapeRisk: "Предупреждение",';
 const ROUTE_UNKNOWN_NEW = '    spread: "Номос",\n    transmission: "Неизвестно",\n    escapeRisk: "Предупреждение",';
+/** PORTIA-26.2-11 (владелец 24.11, пункт 6): загрузка сообщает папку по вкладке редактора, из которой идёт картинка. */
+function applyUploadFolderHunk(text: string): string {
+  const next = replaceOnce(text, 'import { compressImageForUpload } from "@/lib/image-compress";\n', 'import { compressImageForUpload } from "@/lib/image-compress";\nimport { mediaFolderOfTab } from "@/lib/media-path";\n', "upload folder: import");
+  return replaceOnce(next, '      body.set("file", prepared);\n', '      body.set("file", prepared);\n      body.set("folder", mediaFolderOfTab(tab));\n', "upload folder: the folder field");
+}
+
 function applyRouteUnknownHunk(text: string): string {
   const start = text.indexOf("const blankVirus = (): Virus => ({");
   assert.ok(start >= 0, "route unknown: blankVirus is in the sample");
@@ -1508,6 +1514,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.1-ADDTABS2", apply: applyAddTabs2Hunk },
   { id: "PORTIA-Q261122-GUIDEOPEN", apply: applyGuideOpenHunk },
   { id: "PORTIA-26.2-ROUTE-UNKNOWN", apply: applyRouteUnknownHunk },
+  { id: "PORTIA-26.2-UPLOAD-FOLDER", apply: applyUploadFolderHunk },
 ];
 
 function expectedEditor(sample: string): string {

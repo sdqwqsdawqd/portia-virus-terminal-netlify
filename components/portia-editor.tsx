@@ -14,6 +14,7 @@ import {
   trimRecommendationSections,
 } from "@/lib/editor-outline";
 import { compressImageForUpload } from "@/lib/image-compress";
+import { mediaFolderOfTab } from "@/lib/media-path";
 import { uploadRefusal } from "@/lib/image-upload";
 import { dropFields, mergeFragments, removeFragmentAt } from "@/lib/format-fragments";
 import { historyReducer, initHistory, type EditorHistory, type HistoryAction } from "@/lib/editor-history";
@@ -930,6 +931,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
     try {
       const body = new FormData();
       body.set("file", prepared);
+      body.set("folder", mediaFolderOfTab(tab));
       response = await fetch("/api/uploads", { method: "POST", body });
     } catch {
       refuse(uploadRefusal.network);
