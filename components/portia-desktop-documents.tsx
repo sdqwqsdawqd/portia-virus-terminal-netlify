@@ -203,6 +203,10 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
             ? <PortiaImage src={card.cover} alt="" recordId={`${card.id}:cover`} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(card.coverFraming)} />
             : leadPhoto?.type === "photo" && <PortiaImage src={leadPhoto.url} alt={leadPhoto.caption} recordId={leadPhoto.id} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(leadPhoto.framing)} />}
         </div>
+        {panel.gallery.length > 0 && <div className="guide-panel-gallery">{panel.gallery.map((id) => {
+          const block = blockById.get(id);
+          return block ? <GuideBlockView key={id} block={block} cardId={card.id} formattedText={formattedText} cardTitle={card.title} sections={sections} onOpenCard={openNested} /> : null;
+        })}</div>}
         {panel.side.map((id) => {
           const block = blockById.get(id);
           return block ? <GuideBlockView key={id} block={block} cardId={card.id} formattedText={formattedText} cardTitle={card.title} sections={sections} onOpenCard={openNested} labelled /> : null;

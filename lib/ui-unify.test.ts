@@ -886,7 +886,7 @@ const MAXIMIZED_WINDOWS: { app: string; outcome: "fixed" | "already conformant";
     // Owner 2026-11-22, items 10-11 (variant 3 «Панель») — reason for the change: in a wide maximized window an open card with a picture is two columns,
     // and only under .guide-app.is-panel (GuideApp sets it), so a normal window, a card without a picture, a phone and the live mode stay one column.
     const panel = `${MAXIMIZED}.guide-window .guide-app.is-panel`;
-    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-panel`, "grid-template-columns", DESKTOP), "340px minmax(0, 1fr)");
+    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-panel`, "grid-template-columns", DESKTOP), "clamp(340px, 28vw, 520px) minmax(0, 1fr)", "owner 2026-11-24 item 17: a wider left column for the photos");
     assert.equal(lastDeclaration(portiaCss, `${panel} .guide-panel-side`, "position", DESKTOP), "sticky");
     // Owner 2026-11-24 (items 1-2): the lead frame hugs the picture, at most 260px high, and never enlarges it.
     // Owner 2026-11-24 (item 18): the lead shows the part cut for the card (16:10 with the framing); every guide photo hugs its picture.

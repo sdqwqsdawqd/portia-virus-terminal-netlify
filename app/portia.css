@@ -3145,7 +3145,7 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
    «Карточки» blocks; right: the title and the blocks in the editor's order. Only under .is-panel, which GuideApp sets for a card with a picture:
    a card without one, a normal window, a phone and the live mode keep the one column. */
 @media (width > 900px) {
-  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; align-items: start; }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel { display: grid; grid-template-columns: clamp(340px, 28vw, 520px) minmax(0, 1fr); gap: 24px; align-items: start; }
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-side { display: grid; gap: 12px; position: sticky; top: 0; min-width: 0; }
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-side .guide-back-bar { margin: 0; }
   /* Owner 2026-11-24 (items 1-2): the lead picture is never enlarged past its own size; until it loads a 200px box holds its place, then the frame
@@ -3228,6 +3228,12 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .guide-photo:not(.is-framed):has(.portia-image.is-loaded) { width: fit-content !important; } /* before loading the box keeps its place with the shimmer */
 .guide-photo:not(.is-framed) .portia-image.is-loaded { aspect-ratio: auto !important; width: fit-content; max-width: 100%; }
 .guide-photo:not(.is-framed) .portia-image.is-loaded img { position: static; width: auto; height: auto; max-width: 100%; max-height: var(--guide-photo-cap, min(45svh, 400px)); object-fit: contain; }
+/* Owner 2026-11-24 (26.2-14, item 17): the photos of a card stand in the left column of the «Панель» under the lead, as large as the column
+   (never enlarged past their own size, at most 480px high), so they are seen without scrolling past the text. */
+@media (width > 900px) {
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-gallery { display: grid; gap: 12px; --guide-photo-cap: 480px; }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-gallery .guide-photo { margin: 0; }
+}
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }

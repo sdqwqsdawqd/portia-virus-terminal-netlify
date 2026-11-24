@@ -13,7 +13,8 @@ test("26.2-07: a card with a cover leads with the cover; the «Карточки�
   assert.deepEqual(guideCardPanel(card("https://example.test/c.jpg", [text("a"), cards("k"), photo("p"), text("b")])), {
     lead: { kind: "cover" },
     side: ["k"],
-    main: ["a", "p", "b"],
+    gallery: ["p"],
+    main: ["a", "b"],
   });
 });
 
@@ -21,14 +22,15 @@ test("26.2-07: without a cover the first photo with an address leads and is not 
   assert.deepEqual(guideCardPanel(card("", [text("a"), photo("empty", " "), photo("p1"), text("b"), photo("p2")])), {
     lead: { kind: "photo", blockId: "p1" },
     side: [],
-    main: ["a", "empty", "b", "p2"],
+    gallery: ["p2"],
+    main: ["a", "empty", "b"],
   });
 });
 
 test("26.2-07: a card without pictures is one column: no lead, no side, the «Карточки» block keeps its place", () => {
-  assert.deepEqual(guideCardPanel(card("  ", [text("a"), cards("k"), text("b")])), { lead: null, side: [], main: ["a", "k", "b"] });
+  assert.deepEqual(guideCardPanel(card("  ", [text("a"), cards("k"), text("b")])), { lead: null, side: [], gallery: [], main: ["a", "k", "b"] });
 });
 
 test("26.2-07: an empty card is one column with nothing in it", () => {
-  assert.deepEqual(guideCardPanel(card("", [])), { lead: null, side: [], main: [] });
+  assert.deepEqual(guideCardPanel(card("", [])), { lead: null, side: [], gallery: [], main: [] });
 });
