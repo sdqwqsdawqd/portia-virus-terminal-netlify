@@ -67,6 +67,8 @@ type PortiaImageProps = {
   framing?: ImageFraming;
   // Owner 2026-11-22 item 6 (26.2-05): the box of a wide window picture (mediaBox), the same before and after loading. Without it the frame is as before.
   box?: MediaBox;
+  /** Owner 2026-11-25: called once the picture has loaded, with its own pixels (the «Панель» lead caps its frame by it). */
+  onNaturalSize?: (size: { width: number; height: number }) => void;
 };
 
 // Every record picture goes through here: link check before any request, a quiet skeleton, the PORTIA placeholder on error, block or 15 seconds.
@@ -76,7 +78,7 @@ export function PortiaImage({ src, recordId, ...rest }: PortiaImageProps) {
   return <PortiaImageFrame key={`${recordId}|${link}`} link={link} {...rest} />;
 }
 
-function PortiaImageFrame({ link, alt, priority, icon = "microscopeGuide", className, caption, style, framing, box }: Omit<PortiaImageProps, "src" | "recordId"> & { link: string }) {
+function PortiaImageFrame({ link, alt, priority, icon = "microscopeGuide", className, caption, style, framing, box, onNaturalSize }: Omit<PortiaImageProps, "src" | "recordId"> & { link: string }) {
   const [state, setState] = useState<ImageState>(link ? "loading" : "failed");
   const image = useRef<HTMLImageElement>(null);
   const frameRef = useRef<HTMLSpanElement>(null);
@@ -90,6 +92,13 @@ function PortiaImageFrame({ link, alt, priority, icon = "microscopeGuide", class
       setState("loaded");
       return;
     }
+  }, [state]);
+
+  const reportSize = useRef(onNaturalSize);
+  useEffect(() => { reportSize.current = onNaturalSize; }, [onNaturalSize]);
+  useEffect(() => {
+    const element = image.current;
+    if (state === "loaded" && element && element.naturalWidth > 0) reportSize.current?.({ width: element.naturalWidth, height: element.naturalHeight });
   }, [state]);
 
   const trimmedCaption = caption?.trim() ?? "";

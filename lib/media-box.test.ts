@@ -60,7 +60,9 @@ test("PortiaImage holds a fixed box: data-box, the size in the frame style, the 
 
 test("the card photo of «Справочник» passes its box", () => {
   const guidePhoto = documents.slice(documents.indexOf("function GuidePhoto("), documents.indexOf("export function YoutubeFigure("));
-  assert.ok(guidePhoto.includes('mediaBox("guide-photo", { framing: block.framing, height: block.height })'));
+  // Owner 2026-11-25: the author's width, side and height are no longer read; the place sets one thumbnail height.
+  assert.ok(guidePhoto.includes('mediaBox("guide-photo", { framing: block.framing })'));
+  assert.ok(!guidePhoto.includes("block.width") && !guidePhoto.includes("block.align"));
   assert.equal((guidePhoto.match(/box=\{box\}/g) ?? []).length, 2, "the framed and the plain picture both get the box");
   assert.ok(!guidePhoto.includes("height: block.height ? `${block.height}px`"), "the height is the box's, not the picture's");
   // The cap of the photo height stays.

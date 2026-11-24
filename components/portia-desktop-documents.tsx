@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { findGuide, portiaTextKey, type GuideBlock, type GuideSection, type PortiaContent, type RedactedSlot } from "@/lib/portia-content";
 import { mergePlaceholders } from "@/lib/level-placeholders";
 import { levelCopy } from "@/lib/level-copy";
 import { guideTileColumns, guideTileTitleFit } from "@/lib/guide-tile";
-import { guideCardPanel } from "@/lib/guide-card-panel";
+import { guideBlockRuns, guideCardPanel, guideLeadMaxWidth } from "@/lib/guide-card-panel";
 import { RedactedPlaceholder } from "@/components/portia-redacted";
 import { PortiaIcon, PortiaIllustration } from "@/components/portia-icons";
 import { emptyCopy, iframeLoadTimeoutMs } from "@/lib/app-state";
@@ -127,6 +127,9 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
   const sectionRows = mergePlaceholders(sections, placeholders?.sections);
   const card = found?.card ?? null;
   const shownId = card?.id ?? "";
+  // Owner 2026-11-25: the photo viewer of the open card (null: closed) and the natural size of the «Панель» lead picture, keyed by that picture.
+  const [viewing, setViewing] = useState<{ cardId: string; index: number } | null>(null);
+  const [leadSize, setLeadSize] = useState<{ key: string; width: number; height: number } | null>(null);
 
   useLayoutEffect(() => {
     const root = scroller.current;
@@ -191,34 +194,43 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
   const lead = panel?.lead ?? null;
   const blockById = new Map((card?.blocks ?? []).map((block) => [block.id, block]));
   const leadPhoto = lead?.kind === "photo" ? blockById.get(lead.blockId) : undefined;
+  const leadKey = lead?.kind === "cover" ? `cover|${card?.cover ?? ""}` : leadPhoto?.type === "photo" ? `${leadPhoto.id}|${leadPhoto.url}` : "";
+  const leadZoom = lead?.kind === "cover" ? card?.coverFraming?.zoom : leadPhoto?.type === "photo" ? leadPhoto.framing?.zoom : undefined;
+  const leadWidth = leadSize && leadSize.key === leadKey ? guideLeadMaxWidth(leadSize, leadZoom) : undefined;
+  // The viewer walks through the pictures the visitor sees on this page: the «Панель» cover (whole, not the cut) and every photo with an address.
+  const viewItems: GuideViewItem[] = !card || live ? [] : [
+    ...(lead?.kind === "cover" ? [{ key: "cover", src: card.cover, caption: "" }] : []),
+    ...card.blocks.flatMap((block) => (block.type === "photo" && block.url.trim() ? [{ key: block.id, src: block.url, caption: block.caption }] : [])),
+  ];
+  const openView = (key: string) => {
+    const index = viewItems.findIndex((item) => item.key === key);
+    if (card && index >= 0) setViewing({ cardId: card.id, index });
+  };
+  const viewer = viewing && card && viewing.cardId === card.id && viewItems.length ? viewing : null;
+  const renderBlock = (id: string, labelled = false) => {
+    const block = blockById.get(id);
+    return block && card ? <GuideBlockView key={id} block={block} cardId={card.id} formattedText={formattedText} cardTitle={card.title} sections={sections} onOpenCard={openNested} onViewPhoto={openView} labelled={labelled} /> : null;
+  };
   const backBar = <div className="guide-back-bar"><button type="button" aria-label={parentCards.length ? "Назад к предыдущей карточке" : "Назад к списку карточек"} onClick={goBack}><span aria-hidden="true">←</span><span className="guide-back-label">Назад</span></button></div>;
   return <div className={`guide-app${lead ? " is-panel" : ""}`} ref={scroller} tabIndex={-1}>
     {banner}
     {found && card && panel && lead ? <div className="guide-panel">
       <aside className="guide-panel-side">
         {backBar}
-        <div className="guide-panel-lead">
+        <button type="button" className="guide-panel-lead" aria-label="Открыть фото целиком" onClick={() => openView(lead.kind === "cover" ? "cover" : lead.blockId)} style={leadWidth ? ({ "--guide-lead-max": `${leadWidth}px` } as CSSProperties) : undefined}>
           {lead.kind === "cover"
-            // Owner 2026-11-24 (item 18): the lead picture shows the part cut for the card (its framing, the 16:10 of a tile), not the whole picture.
-            ? <PortiaImage src={card.cover} alt="" recordId={`${card.id}:cover`} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(card.coverFraming)} />
-            : leadPhoto?.type === "photo" && <PortiaImage src={leadPhoto.url} alt={leadPhoto.caption} recordId={leadPhoto.id} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(leadPhoto.framing)} />}
-        </div>
-        {panel.gallery.length > 0 && <div className="guide-panel-gallery">{panel.gallery.map((id) => {
-          const block = blockById.get(id);
-          return block ? <GuideBlockView key={id} block={block} cardId={card.id} formattedText={formattedText} cardTitle={card.title} sections={sections} onOpenCard={openNested} /> : null;
-        })}</div>}
-        {panel.side.map((id) => {
-          const block = blockById.get(id);
-          return block ? <GuideBlockView key={id} block={block} cardId={card.id} formattedText={formattedText} cardTitle={card.title} sections={sections} onOpenCard={openNested} labelled /> : null;
-        })}
+            // Owner 2026-11-24 (item 18): the lead picture shows the part cut for the card. Owner 2026-11-25: never distorted (cover) and never enlarged (--guide-lead-max).
+            ? <PortiaImage src={card.cover} alt="" recordId={`${card.id}:cover`} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(card.coverFraming)} onNaturalSize={(size) => setLeadSize({ key: leadKey, ...size })} />
+            : leadPhoto?.type === "photo" && <PortiaImage src={leadPhoto.url} alt={leadPhoto.caption} recordId={leadPhoto.id} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(leadPhoto.framing)} onNaturalSize={(size) => setLeadSize({ key: leadKey, ...size })} />}
+        </button>
+        {leadPhoto?.type === "photo" && leadPhoto.caption.trim() && <p className="guide-panel-lead-caption">{leadPhoto.caption}</p>}
+        {panel.gallery.length > 0 && <div className="guide-panel-gallery guide-photo-strip">{panel.gallery.map((id) => renderBlock(id))}</div>}
+        {panel.side.map((id) => renderBlock(id, true))}
       </aside>
       <article className="guide-page" tabIndex={-1} ref={page}>
         <span className="eyebrow">{found.section.title || "Без названия"}</span>
         <h1 className={hitId === card.id ? "search-hit" : undefined} {...(hitId === card.id ? { "data-search-hit": "true", "aria-current": "true" as const } : {})}>{card.title || "Без названия"}</h1>
-        <div className="guide-blocks">{panel.main.map((id) => {
-          const block = blockById.get(id);
-          return block ? <GuideBlockView key={id} block={block} cardId={card.id} formattedText={formattedText} cardTitle={card.title} sections={sections} onOpenCard={openNested} /> : null;
-        })}</div>
+        <div className="guide-blocks">{panel.main.map((id) => renderBlock(id))}</div>
       </article>
     </div> : found && card ? <>
       {backBar}
@@ -227,12 +239,14 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
         {/* The title carries the mark: a long page centred as a whole would hide its top. */}
         <h1 className={hitId === card.id ? "search-hit" : undefined} {...(hitId === card.id ? { "data-search-hit": "true", "aria-current": "true" as const } : {})}>{live ? live.text({ kind: "guide-card-title", cardId: card.id }, card.title) : card.title || "Без названия"}</h1>
         {!card.blocks.length && <p className="guide-section-empty">В карточке пока нет содержимого</p>}
-        <div className="guide-blocks">{card.blocks.map((block, blockIndex) => {
+        <div className="guide-blocks">{live ? card.blocks.map((block, blockIndex) => {
           const view = <GuideBlockView key={block.id} block={block} cardId={card.id} formattedText={formattedText} cardTitle={card.title} sections={sections} onOpenCard={openNested} />;
-          if (!live) return view;
           const order = live.order({ kind: "guide-blocks", cardId: card.id }, blockIndex, blockName(block));
           return <div className="live-block" key={block.id} {...order.rowProps}>{order.handle}{view}{live.remove({ kind: "guide-block", cardId: card.id, blockId: block.id }, blockName(block))}</div>;
-        })}</div>
+        }) : guideBlockRuns(card.blocks).map((run) => run.kind === "photos"
+          // Owner 2026-11-25: photos that follow each other form one strip of thumbnails; text stays above or below, never beside them.
+          ? <div className="guide-photo-strip" key={`strip-${run.ids[0]}`}>{run.ids.map((id) => renderBlock(id))}</div>
+          : renderBlock(run.id))}</div>
         {live && live.addBar({ kind: "guide-card", cardId: card.id })}
       </article>
     </> : lostLevel !== null ? <>
@@ -277,6 +291,7 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
     })}
     {live && live.addBar({ kind: "guide-root" })}
     </>}
+    {viewer && card && <GuidePhotoViewer items={viewItems} index={Math.min(viewer.index, viewItems.length - 1)} title={card.title || "Без названия"} onIndex={(index) => setViewing({ cardId: card.id, index })} onClose={() => setViewing(null)} />}
   </div>;
 }
 
@@ -324,7 +339,7 @@ function GuideTile({ item, hit, onOpen, live }: { item: GuideSection["cards"][nu
 // A short name of a block for the live mode's labels: the text the visitor would see first, if the block has one; never a Russian word.
 const blockName = (block: GuideBlock) => (block.type === "heading" ? block.text : block.type === "callout" ? block.label : "").slice(0, 40);
 
-function GuideBlockView({ block, cardId, formattedText, cardTitle, sections, onOpenCard, labelled = false }: { block: GuideBlock; cardId: string; formattedText: PortiaContent["formattedText"]; cardTitle: string; sections: GuideSection[]; onOpenCard: (id: string) => void; /** «Панель»: a «Карточки» block in the left column carries a small label. */ labelled?: boolean }) {
+function GuideBlockView({ block, cardId, formattedText, cardTitle, sections, onOpenCard, labelled = false, onViewPhoto }: { block: GuideBlock; cardId: string; formattedText: PortiaContent["formattedText"]; cardTitle: string; sections: GuideSection[]; onOpenCard: (id: string) => void; /** «Панель»: a «Карточки» block in the left column carries a small label. */ labelled?: boolean; /** Owner 2026-11-25: a click on a photo opens it whole. */ onViewPhoto?: (blockId: string) => void }) {
   const live = useLiveEdit("guide");
   const guideColumns = useGuideColumns();
   const richKey = { kind: "guide-block-text", cardId, blockId: block.id } as const;
@@ -344,7 +359,7 @@ function GuideBlockView({ block, cardId, formattedText, cardTitle, sections, onO
     </div>)}</dl>{live.addBar({ kind: "guide-table", cardId, blockId: block.id })}</div>;
     return <div className="guide-table"><dl className="info-ledger info-classification">{block.rows.filter((row) => row.key || row.value).map((row) => <div key={row.id}><dt>{row.key}</dt><dd>{row.value}</dd></div>)}</dl></div>;
   }
-  if (block.type === "photo") return block.url || live ? <GuidePhoto block={block} cardId={cardId} /> : null;
+  if (block.type === "photo") return block.url || live ? <GuidePhoto block={block} cardId={cardId} onView={onViewPhoto} /> : null;
   if (block.type === "video") return live ? <>{live.video({ kind: "guide-video-url", cardId, blockId: block.id }, block.videoId)}{block.videoId ? <YoutubeFigure videoId={block.videoId} title={cardTitle || "Без названия"} /> : null}</> : block.videoId ? <YoutubeFigure videoId={block.videoId} title={cardTitle || "Без названия"} /> : null;
   return <aside className="guide-callout">
     {live ? <span className="guide-callout-label">{live.text({ kind: "guide-callout-label", cardId, blockId: block.id }, block.label)}</span> : block.label.trim() && <span className="guide-callout-label">{block.label}</span>}
@@ -352,23 +367,63 @@ function GuideBlockView({ block, cardId, formattedText, cardTitle, sections, onO
   </aside>;
 }
 
-// A page photo is full width, not a link and has no zoom; a failed image is said so in words by the placeholder, never a broken icon (A11Y-03).
-// Owner 2026-11-18: a photo without a chosen position stands on the left (it used to centre itself), and its height is capped in the style sheet (min(45svh, 400px), owner 2026-11-20), so a maximized
-// window no longer blows it up. A block framed in «Видимая часть» shows exactly that frame; an older block keeps its height and focus numbers.
-function GuidePhoto({ block, cardId }: { block: Extract<GuideBlock, { type: "photo" }>; cardId: string }) {
+// Owner 2026-11-25: a card photo is a thumbnail of one height, the --guide-photo-cap of its place (a strip in a normal window, 140px in the
+// «Панель»), at its own proportions: never wider than its place, never enlarged past its own pixels, the frame hugs it. The author's width and
+// side are no longer read. A frame «Видимая часть» keeps its cut at the same height. A click opens the whole picture (GuidePhotoViewer).
+function GuidePhoto({ block, cardId, onView }: { block: Extract<GuideBlock, { type: "photo" }>; cardId: string; onView?: (blockId: string) => void }) {
   const live = useLiveEdit("guide");
-  const alignment = block.align ?? "left";
   const framed = !!block.framing;
-  // Owner 2026-11-22 item 6 (26.2-05): the box stands before the photo loads and keeps its size after (the frame's proportions, the block's height,
-  // otherwise 16:9 with the whole photo inside, at the side the block stands), so the text under it never jumps.
-  const box = mediaBox("guide-photo", { framing: block.framing, height: block.height });
-  const position = box.fit === "cover" ? `${block.focusX ?? 50}% ${block.focusY ?? 50}%` : `${alignment === "left" ? 0 : alignment === "right" ? 100 : 50}% 50%`;
+  // The box stands before the photo loads (the frame's proportions, otherwise 16:9 with the whole photo inside), so the text under it never jumps.
+  const box = mediaBox("guide-photo", { framing: block.framing });
   const picture = framed ? <PortiaImage src={block.url} alt={block.caption} recordId={block.id} priority="lazy" icon="guide" framing={block.framing} box={box} />
-    : <PortiaImage src={block.url} alt={block.caption} recordId={block.id} priority="lazy" icon="guide" style={{ objectPosition: position }} box={box} />;
-  return <figure className={`info-block-photo guide-photo guide-photo-${alignment}${framed ? " is-framed" : ""}`} style={{ width: `${block.width ?? 100}%`, ...(block.framing?.ratio ? { maxWidth: `min(100%, calc(var(--guide-photo-cap, min(45svh, 400px)) * ${block.framing.ratio / 1000}))` } : {}) }}>
-    {live ? live.image({ kind: "guide-photo-url", cardId, blockId: block.id }, { value: block.url, framing: block.framing, children: block.url ? picture : null }) : picture}
-    {live ? <figcaption>{live.text({ kind: "guide-photo-caption", cardId, blockId: block.id }, block.caption)}</figcaption> : block.caption.trim() && <figcaption>{block.caption}</figcaption>}
+    : <PortiaImage src={block.url} alt={block.caption} recordId={block.id} priority="lazy" icon="guide" box={box} />;
+  const width = block.framing?.ratio ? `min(100%, calc(var(--guide-photo-cap, min(45svh, 400px)) * ${block.framing.ratio / 1000}))` : "min(100%, calc(var(--guide-photo-cap, min(45svh, 400px)) * 16 / 9))";
+  const caption = block.caption.trim();
+  return <figure className={`info-block-photo guide-photo${framed ? " is-framed" : ""}`} style={{ width }}>
+    {live ? live.image({ kind: "guide-photo-url", cardId, blockId: block.id }, { value: block.url, framing: block.framing, children: block.url ? picture : null })
+      : onView ? <button type="button" className="guide-photo-open" aria-label={caption ? `Открыть фото: ${caption}` : "Открыть фото"} onClick={() => onView(block.id)}>{picture}</button> : picture}
+    {live ? <figcaption>{live.text({ kind: "guide-photo-caption", cardId, blockId: block.id }, block.caption)}</figcaption> : caption && <figcaption>{block.caption}</figcaption>}
   </figure>;
+}
+
+type GuideViewItem = { key: string; src: string; caption: string };
+
+// Owner 2026-11-25: the whole picture at its own size (limited only by the screen), over the 32px grid. A native modal dialog: focus stays
+// inside, Esc / × / a click on the backdrop close it, ← → step through the card's photos, focus returns to the thumbnail that opened it.
+function GuidePhotoViewer({ items, index, title, onIndex, onClose }: { items: GuideViewItem[]; index: number; title: string; onIndex: (index: number) => void; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (element && !element.open) element.showModal();
+    return () => {
+      if (element?.open) element.close();
+      opener?.focus({ preventScroll: true });
+    };
+  }, []);
+  const item = items[index];
+  if (!item) return null;
+  const many = items.length > 1;
+  const step = (direction: 1 | -1) => onIndex((index + direction + items.length) % items.length);
+  return <dialog ref={dialog} className="portia-dialog guide-viewer" aria-label={`${title}: фото ${index + 1} из ${items.length}`}
+    onCancel={(event) => { event.preventDefault(); onClose(); }}
+    onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    onKeyDown={(event) => {
+      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); }
+      else if (many && event.key === "ArrowRight") { event.preventDefault(); step(1); }
+      else if (many && event.key === "ArrowLeft") { event.preventDefault(); step(-1); }
+    }}>
+    <div className="guide-viewer-body">
+      <div className="guide-viewer-stage"><PortiaImage src={item.src} alt={item.caption || title} recordId={`${item.key}:view`} priority="lazy" icon="guide" /></div>
+      <div className="guide-viewer-bar">
+        <span className="guide-viewer-caption">{item.caption.trim() || title}</span>
+        {many && <span className="guide-viewer-count">{index + 1} / {items.length}</span>}
+        {many && <button type="button" onClick={() => step(-1)} aria-label="Предыдущее фото">←</button>}
+        {many && <button type="button" onClick={() => step(1)} aria-label="Следующее фото">→</button>}
+        <button type="button" onClick={onClose} aria-label="Закрыть">×</button>
+      </div>
+    </div>
+  </dialog>;
 }
 
 // The one YouTube figure for «Информация» and «Справочник»: nocookie embed, id validated by normalizePortiaContent (D-09); default referrer policy, YouTube refuses embeds without a Referer.

@@ -27,3 +27,25 @@ export function guideCardPanel(card: GuideCard): GuideCardPanel {
   }
   return { lead, side, gallery, main };
 }
+
+/** Owner 2026-11-25: a one-column card shows photos that follow each other as one strip of thumbnails; every other block stands alone, in the editor's order. */
+export type GuideBlockRun = { kind: "block"; id: string } | { kind: "photos"; ids: string[] };
+export function guideBlockRuns(blocks: GuideCard["blocks"]): GuideBlockRun[] {
+  const runs: GuideBlockRun[] = [];
+  for (const block of blocks) {
+    if (block.type === "photo" && block.url.trim()) {
+      const last = runs[runs.length - 1];
+      if (last?.kind === "photos") last.ids.push(block.id);
+      else runs.push({ kind: "photos", ids: [block.id] });
+    } else runs.push({ kind: "block", id: block.id });
+  }
+  return runs;
+}
+
+/** Owner 2026-11-25: the widest a lead frame of `ratio` (16:10) can be without enlarging the cut past the picture's own pixels:
+ *  the cover scale times the zoom stays ≤ 1, i.e. W ≤ min(naturalW, ratio·naturalH)·100/zoom. Undefined for an unknown size. */
+export function guideLeadMaxWidth(natural: { width: number; height: number }, zoom?: number, ratio = 16 / 10): number | undefined {
+  if (!(natural.width > 0 && natural.height > 0)) return undefined;
+  const z = typeof zoom === "number" && Number.isFinite(zoom) ? Math.min(300, Math.max(100, zoom)) : 100;
+  return Math.floor((Math.min(natural.width, natural.height * ratio) * 100) / z);
+}

@@ -34,3 +34,24 @@ test("26.2-07: a card without pictures is one column: no lead, no side, the «К
 test("26.2-07: an empty card is one column with nothing in it", () => {
   assert.deepEqual(guideCardPanel(card("", [])), { lead: null, side: [], gallery: [], main: [] });
 });
+
+// Owner 2026-11-25 (layout by a UI review): photos that follow each other form one strip; the lead frame is never wider than its own pixels allow.
+test("26.2-14: guideBlockRuns groups photos that follow each other and keeps every other block alone, in order", async () => {
+  const { guideBlockRuns } = await import("./guide-card-panel.ts");
+  assert.deepEqual(guideBlockRuns([text("a"), photo("p1"), photo("p2"), text("b"), photo("e", " "), photo("p3")]), [
+    { kind: "block", id: "a" },
+    { kind: "photos", ids: ["p1", "p2"] },
+    { kind: "block", id: "b" },
+    { kind: "block", id: "e" },
+    { kind: "photos", ids: ["p3"] },
+  ]);
+});
+
+test("26.2-14: guideLeadMaxWidth never lets the 16:10 cut grow past the picture's own pixels", async () => {
+  const { guideLeadMaxWidth } = await import("./guide-card-panel.ts");
+  assert.equal(guideLeadMaxWidth({ width: 1600, height: 1000 }), 1600);
+  assert.equal(guideLeadMaxWidth({ width: 400, height: 300 }), 400);
+  assert.equal(guideLeadMaxWidth({ width: 800, height: 400 }, 200), 320);
+  assert.equal(guideLeadMaxWidth({ width: 400, height: 300 }, 50), 400, "a zoom under 100 counts as 100");
+  assert.equal(guideLeadMaxWidth({ width: 0, height: 10 }), undefined);
+});

@@ -3151,7 +3151,11 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
      hugs the picture (at most the column wide and 260px high). */
   /* Owner 2026-11-24 (item 18) replaces the frame by the picture for the lead: it shows the part cut for the card — the 16:10 frame of a tile with
      the editor's framing, the whole column wide. */
-  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); }
+  /* Owner 2026-11-25: never distorted (cover) and never wider than the cut's own pixels (--guide-lead-max from the natural size); a click opens it whole. */
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead { position: relative; display: block; width: min(100%, var(--guide-lead-max, 100%)); aspect-ratio: 16 / 10; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); color: inherit; cursor: zoom-in; }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead img { object-fit: cover; }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead-caption { margin: -4px 0 0; color: oklch(.603 calc(.029 * var(--accent-chroma)) var(--accent-hue)); font: 400 11px/1.5 var(--sans); overflow-wrap: anywhere; }
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-page { min-width: 0; }
   /* The look (Task 2): a faint 32px technical grid over the window's own shade; text up to 880px at 16px; text, tables and callouts in thin
      half-transparent frames, headings between them without one; photos and videos on the right at most 220px high; small tiles under «КАРТОЧКИ». */
@@ -3227,12 +3231,35 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .guide-photo:not(.is-framed):has(.portia-image.is-loaded) { width: fit-content !important; } /* before loading the box keeps its place with the shimmer */
 .guide-photo:not(.is-framed) .portia-image.is-loaded { aspect-ratio: auto !important; width: fit-content; max-width: 100%; }
 .guide-photo:not(.is-framed) .portia-image.is-loaded img { position: static; width: auto; height: auto; max-width: 100%; max-height: var(--guide-photo-cap, min(45svh, 400px)); object-fit: contain; }
-/* Owner 2026-11-24 (26.2-14, item 17): the photos of a card stand in the left column of the «Панель» under the lead, as large as the column
-   (never enlarged past their own size, at most 480px high), so they are seen without scrolling past the text. */
+/* Owner 2026-11-25 (layout by a UI review, replaces 26.2-14 item 17): the other photos of a «Панель» card are a strip of 140px thumbnails under
+   the lead (two 16:9 side by side in a 520px column), each at its own proportions, never enlarged; captions in two lines, the whole one in the viewer. */
 @media (width > 900px) {
-  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-gallery { display: grid; gap: 12px; --guide-photo-cap: 480px; }
-  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-gallery .guide-photo { margin: 0; }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-gallery { --guide-photo-cap: 140px; gap: 8px; }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-gallery .guide-photo figcaption { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 4px; overflow: hidden; }
 }
+/* Owner 2026-11-25: card photos are strips of thumbnails of one height (--guide-photo-cap of the place), each hugging its picture; the caption is
+   never wider than the picture (width 0 + min-width 100%), a tiny picture with a caption keeps 140px so the caption stays readable. */
+.guide-page { --guide-photo-cap: min(36svh, 280px); }
+.guide-photo-strip { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; min-width: 0; }
+.guide-photo-strip > .guide-photo { flex: none; margin: 0; }
+.guide-photo-strip > .guide-photo:has(figcaption) { min-width: min(100%, 140px); }
+.guide-photo-strip .guide-photo figcaption { width: 0; min-width: 100%; }
+.guide-photo-open { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: zoom-in; }
+.guide-photo-open:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+@media (hover: hover) { .guide-photo-open:hover img { filter: brightness(1.1); } }
+@media (width > 900px) { .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead:hover img { filter: brightness(1.1); } }
+/* Owner 2026-11-25: the photo viewer — the whole picture at its own size (never enlarged), limited by the screen, over the 32px grid. */
+.portia-dialog.guide-viewer { width: fit-content; max-width: calc(100vw - 24px); max-height: calc(100svh - 24px); overflow: hidden; }
+.portia-dialog.guide-viewer > .guide-viewer-body { grid-template-columns: minmax(min(320px, calc(100vw - 26px)), min-content); gap: 0; padding: 0; }
+.guide-viewer-stage { display: grid; place-items: center; min-height: 160px; background: linear-gradient(color-mix(in oklch, var(--line) 30%, transparent) 1px, transparent 1px) 0 0 / 32px 32px, linear-gradient(90deg, color-mix(in oklch, var(--line) 30%, transparent) 1px, transparent 1px) 0 0 / 32px 32px, var(--panel-2); }
+.guide-viewer-stage .portia-image { width: min(640px, calc(100vw - 26px)); }
+.guide-viewer-stage .portia-image.is-loaded { width: auto; background: transparent; }
+.guide-viewer-stage .portia-image img { width: auto; height: auto; max-width: calc(100vw - 26px); max-height: calc(100svh - 90px); }
+.guide-viewer-bar { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; border-top: 1px solid var(--line); }
+.guide-viewer-caption { flex: 1 1 auto; min-width: 0; color: oklch(.745 calc(.022 * var(--accent-chroma)) var(--accent-hue)); font: 400 12px/1.5 var(--sans); overflow-wrap: anywhere; }
+.guide-viewer-count { flex: none; color: oklch(.603 calc(.029 * var(--accent-chroma)) var(--accent-hue)); font: 600 11px var(--sans); }
+.guide-viewer-bar button { flex: none; min-width: 32px; min-height: 32px; padding: 0 8px; border: 1px solid var(--line); background: var(--panel); color: inherit; font: 700 14px/1 var(--sans); cursor: pointer; }
+.guide-viewer-bar button:hover, .guide-viewer-bar button:focus-visible { border-color: var(--teal); }
 /* Owner 2026-11-24 (26.2-14, «Информация» in a narrow window): a section title of one long word no longer runs under the subsection counter, and a long
    heading of an article no longer runs out of the window — they break by syllables (the page is lang="ru"), only where a word does not fit. */
 .info-index .info-section-row > button:first-child { min-width: 0; }
