@@ -3160,6 +3160,16 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
   .app-window.is-maximized.info-window .info-toc button span { font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
   .app-window.is-maximized.info-window .info-toc button:hover, .app-window.is-maximized.info-window .info-toc button.active { border-color: oklch(.388 calc(.041 * var(--accent-chroma)) var(--accent-hue)); background: var(--teal-soft); color: oklch(.961 calc(.008 * var(--accent-chroma)) var(--accent-hue)); }
 }
+/* Owner 2026-11-22, item 11 (26.2-08, «Глобальный поиск», approved): a maximized window on a screen of 1000px or wider — the field over the whole
+   width, type plaques under it, results in 3 columns. Only under .is-wide (set by the desktop); a maximized window of 901–999px keeps R1/R2. */
+@media (width > 900px) {
+  .app-window.is-maximized.global-search-window .global-search-app.is-wide .global-search-header, .app-window.is-maximized.global-search-window .global-search-app.is-wide .global-search-box { max-width: none; }
+  .app-window.is-maximized.global-search-window .global-search-app.is-wide .global-search-results { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .app-window.is-maximized.global-search-window .global-search-app.is-wide .search-type-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 16px; }
+  .app-window.is-maximized.global-search-window .global-search-app.is-wide .search-type-filters button { padding: 5px 10px; border: 1px solid oklch(.342 calc(.032 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-plaque); background: rgba(255,255,255,.015); color: oklch(.702 calc(.023 * var(--accent-chroma)) var(--accent-hue)); font: 600 12px var(--sans); cursor: pointer; }
+  .app-window.is-maximized.global-search-window .global-search-app.is-wide .search-type-filters button:hover { border-color: oklch(.528 calc(.068 * var(--accent-chroma)) var(--accent-hue)); color: oklch(.843 calc(.021 * var(--accent-chroma)) var(--accent-hue)); }
+  .app-window.is-maximized.global-search-window .global-search-app.is-wide .search-type-filters button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-soft); color: oklch(.961 calc(.008 * var(--accent-chroma)) var(--accent-hue)); }
+}
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }

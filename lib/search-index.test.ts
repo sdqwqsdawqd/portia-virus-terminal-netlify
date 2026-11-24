@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildSearchIndex, matchSearch, normalizeSearch, searchFirstPage, searchKeyAction, searchMaxShown, searchShownCount, type SearchIndexInput, type SearchKeyContext } from "./search-index.ts";
+import { buildSearchIndex, matchSearch, normalizeSearch, searchFirstPage, searchKeyAction, searchMaxShown, searchShownCount, type SearchIndexInput, type SearchItemType, type SearchKeyContext } from "./search-index.ts";
 import { globalSearchKeyAction } from "./search-index.ts";
 
 const virus = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
@@ -191,4 +191,26 @@ test("D-37 a record with a stressed word is found with or without the accent, an
 test("D-37 only U+0301 is removed: й and и + breve stay as they are", () => {
   assert.equal(normalizeSearch("\u0439"), "\u0439");
   assert.equal(normalizeSearch("\u0438\u0306"), "\u0438\u0306");
+});
+
+// Owner 2026-11-22, item 11 («Глобальный поиск», approved): a wide maximized window filters the found records by type with plaques.
+test("26.2-08: searchTypeFilters lists «Всё» and only the types found, in a fixed order, with counts", async () => {
+  const { searchTypeFilters } = await import("./search-index.ts");
+  assert.deepEqual(searchTypeFilters([]), [{ type: "all", label: "Всё", count: 0 }]);
+  const item = (type: SearchItemType, id: string) => ({ key: `${type}:${id}`, id, type, title: id, meta: "", body: "" });
+  assert.deepEqual(searchTypeFilters([item("info", "a"), item("virus", "b"), item("info", "c"), item("app", "d")]), [
+    { type: "all", label: "Всё", count: 4 },
+    { type: "virus", label: "Вирусы", count: 1 },
+    { type: "info", label: "Информация", count: 2 },
+    { type: "app", label: "Приложения", count: 1 },
+  ]);
+});
+
+test("26.2-08: filterSearchByType keeps the order; «all» and an unknown type keep every result", async () => {
+  const { filterSearchByType } = await import("./search-index.ts");
+  const item = (type: SearchItemType, id: string) => ({ key: `${type}:${id}`, id, type, title: id, meta: "", body: "" });
+  const results = [item("guide", "a"), item("virus", "b"), item("guide", "c")];
+  assert.deepEqual(filterSearchByType(results, "guide").map((entry) => entry.id), ["a", "c"]);
+  assert.deepEqual(filterSearchByType(results, "all"), results);
+  assert.deepEqual(filterSearchByType(results, "nonsense"), results);
 });

@@ -317,7 +317,8 @@ test("search keyboard follows owner verdict 3: one window handler and one Ctrl/C
   assert.ok(!handler.includes('"Tab"'), "Tab keeps the native order");
   for (const action of ["focus-input", "next", "prev", "clear", "close"]) assert.ok(handler.includes(`"${action}"`), action);
   assert.ok(handler.includes('closeApp("search")'), "Escape on an empty field closes the window");
-  assert.ok(source.includes('className="global-search-app" onKeyDown={onSearchKeyDown}'));
+  // Owner 2026-11-22, item 11: the one root gains is-wide in a wide maximized window; the handler is the same.
+  assert.ok(source.includes('className={`global-search-app${searchWide ? " is-wide" : ""}`} onKeyDown={onSearchKeyDown}'));
   assert.equal((source.match(/searchKeyAction\(searchKeyContext\(event, \{/g) ?? []).length, 1, "only the window handler reads the arrows");
   assert.equal((source.match(/globalSearchKeyAction\(event\)/g) ?? []).length, 1, "the global shortcut opens the search on Ctrl/Cmd+K alone (D-44, D-46)");
   assert.ok(source.includes('if (window.matchMedia("(max-width: 900px)").matches) return;'), "a phone intercepts no Ctrl+K");

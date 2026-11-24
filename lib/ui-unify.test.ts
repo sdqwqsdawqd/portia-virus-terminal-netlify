@@ -644,6 +644,17 @@ test("UI-06 / D-01: «Доступные записи» are a card grid in a max
   assert.match(desktopSource, /<div className="global-search-results"[^>]*>[\s\S]*?\{!searchRows\.length && <div className="global-search-empty/u, "the empty state lives inside the result grid");
 });
 
+test("owner 2026-11-22 item 11 («Глобальный поиск», approved): a wide maximized search window — the field over the whole width, plaques, 3 columns", () => {
+  const wide = `${MAXIMIZED}.global-search-window .global-search-app.is-wide`;
+  for (const selector of [`${wide} .global-search-header`, `${wide} .global-search-box`]) assert.equal(lastDeclaration(portiaCss, selector, "max-width", DESKTOP), "none", selector);
+  assert.equal(lastDeclaration(portiaCss, `${wide} .global-search-results`, "grid-template-columns", DESKTOP), "repeat(3, minmax(0, 1fr))");
+  assert.equal(lastDeclaration(portiaCss, `${wide} .search-type-filters button`, "border-radius", DESKTOP), "var(--radius-plaque)");
+  assert.ok(desktopSource.includes("const searchWide = windows.search.maximized && wideViewport;"), "the plaques and the filter are only in a wide maximized window");
+  assert.ok(desktopSource.includes('<div className="search-type-filters" role="group" aria-label="Фильтр результатов">'));
+  assert.ok(desktopSource.includes("filterSearchByType(searchResults, activeSearchType)"));
+  assert.ok(desktopSource.includes('const activeSearchType = searchWide && searchFilters.some((filter) => filter.type === searchType) ? searchType : "all";'), "a hidden or stale filter is «Всё»");
+});
+
 test("UI-06 / D-02 (R2): the search box and the header of a maximized search window stop at 640px", () => {
   for (const selector of [`${MAXIMIZED} .global-search-box`, `${MAXIMIZED} .global-search-header`]) {
     assert.equal(lastDeclaration(portiaCss, selector, "max-width", DESKTOP), "var(--field-max)", selector);
@@ -1008,7 +1019,9 @@ test("UI-06 / D-02: no maximized rule stretches a control and the caps are 640/8
         // Owner 2026-11-22, items 10-11 (variant 3 «Панель», approved): the open card's text column is 880px and a video is as wide as 220px of
         // height allows — only under the panel of a wide maximized «Справочник».
         const panelCap = rule.selectors.every((selector) => selector.startsWith(".app-window.is-maximized.guide-window .guide-app.is-panel ")) && /^(?:880px|calc\(220px \* 16 \/ 9\))$/u.test(value);
-        if (name === "max-width" && !panelCap) assert.match(value, /^(?:var\(--field-max\)|820px|1320px)$/u, `${file}: ${rule.selectors.join(", ")} cap`);
+        // Owner 2026-11-22, item 11 («Глобальный поиск», approved): the field of a wide maximized search window takes the whole width.
+        const wideSearchCap = rule.selectors.every((selector) => selector.startsWith(".app-window.is-maximized.global-search-window .global-search-app.is-wide ")) && value === "none";
+        if (name === "max-width" && !panelCap && !wideSearchCap) assert.match(value, /^(?:var\(--field-max\)|820px|1320px)$/u, `${file}: ${rule.selectors.join(", ")} cap`);
       }
     }
   }

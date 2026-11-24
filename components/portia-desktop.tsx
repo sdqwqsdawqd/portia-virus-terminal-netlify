@@ -41,7 +41,7 @@ import { infoArticleToc } from "@/lib/info-toc";
 import { infoCurrentTitle, infoNextTarget, infoOverviewVisible, infoSectionsButtonLabel, infoSectionsHitCount, revealInfoForSearch, toggleInfoExpanded, type InfoNextTarget } from "@/lib/info-phone-nav";
 import { startMenuCloseReason, type StartMenuEvent } from "@/lib/start-menu";
 import { resolveShortcutOverlaps, shortcutCell, shortcutPlacesOutgrowArea } from "@/lib/shortcut-layout";
-import { buildSearchIndex, globalSearchKeyAction, matchSearch, normalizeSearch, searchKeyAction, searchKeyContext, searchFirstPage, searchMaxShown, searchShownCount, type SearchItem } from "@/lib/search-index";
+import { buildSearchIndex, globalSearchKeyAction, matchSearch, normalizeSearch, searchKeyAction, searchKeyContext, searchFirstPage, searchMaxShown, searchShownCount, searchTypeFilters, filterSearchByType, type SearchItem } from "@/lib/search-index";
 
 // Phase 24, D-20/D-22: a record window whose record became closed keeps its place and shows the block; the slot of the placeholder
 // is what is remembered, never the record. A selection with an id is a normal one; the lost state counts only while the id is empty,
@@ -460,6 +460,8 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
   const [searchHit, setSearchHit] = useState<{ appId: AppId; type: string; id: string } | null>(null);
   const [unavailableResults, setUnavailableResults] = useState<{ item: SearchItem; position: number }[]>([]);
   const [searchFocusIndex, setSearchFocusIndex] = useState(0);
+  // Owner 2026-11-22, item 11: the type plaque chosen in a wide maximized search window; elsewhere the filter is «Всё».
+  const [searchType, setSearchType] = useState("all");
   const [searchFocusTick, setSearchFocusTick] = useState(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchResultsRef = useRef<HTMLDivElement>(null);
@@ -1895,6 +1897,12 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
     recycledViruses,
   }), [content, employees, recycledViruses, rosterOutOfSearch, searchApps]);
   const searchResults = useMemo(() => matchSearch(searchIndex, globalQuery), [searchIndex, globalQuery]);
+  // Owner 2026-11-22, item 11 («Глобальный поиск», approved): plaques and the filter exist only in a wide maximized window; a filter whose type
+  // is no longer found, or any filter outside that window, is «Всё», so a hidden filter never hides results.
+  const searchWide = windows.search.maximized && wideViewport;
+  const searchFilters = useMemo(() => searchTypeFilters(searchResults), [searchResults]);
+  const activeSearchType = searchWide && searchFilters.some((filter) => filter.type === searchType) ? searchType : "all";
+  const searchShown = useMemo(() => filterSearchByType(searchResults, activeSearchType), [searchResults, activeSearchType]);
   // Owner 2026-11-18 (round 2): 10 rows first, «Показать ещё» up to 25; the query changing folds the list again.
   const [searchExpanded, setSearchExpanded] = useState(false);
   const searchFocusAfterExpand = useRef(false);
@@ -2014,13 +2022,13 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
 
   // A vanished record leaves its row for a moment as «Запись недоступна», in the place it had; the next input, click or a few seconds remove it.
   const searchRows = useMemo(() => {
-    const rows = searchResults.slice(0, searchShownCount(searchResults.length, searchExpanded)).map((item) => ({ item, unavailable: false }));
+    const rows = searchShown.slice(0, searchShownCount(searchShown.length, searchExpanded)).map((item) => ({ item, unavailable: false }));
     for (const { item, position } of unavailableResults) {
-      if (!searchResults.some((result) => result.key === item.key)) rows.splice(Math.min(position, rows.length), 0, { item, unavailable: true });
+      if (!searchShown.some((result) => result.key === item.key)) rows.splice(Math.min(position, rows.length), 0, { item, unavailable: true });
     }
     return rows;
-  }, [searchResults, searchExpanded, unavailableResults]);
-  const searchHidden = Math.min(searchResults.length, searchMaxShown) - searchFirstPage;
+  }, [searchShown, searchExpanded, unavailableResults]);
+  const searchHidden = Math.min(searchShown.length, searchMaxShown) - searchFirstPage;
   const expandSearch = () => { searchFocusAfterExpand.current = true; setSearchExpanded(true); setSearchFocusIndex(searchFirstPage); };
   // The first newly shown row takes the focus after the click (the button that was clicked has just left the page).
   useEffect(() => {
@@ -2202,11 +2210,12 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
           </AppWindow>
 
           <AppWindow app="search" state={windows.search} active={activeApp === "search"} onFocus={focusApp} onMinimize={minimizeApp} onMaximize={toggleMaximize} onClose={closeApp} onGeometry={updateWindowGeometry} className="global-search-window" meta="ГЛОБАЛЬНЫЙ ПОИСК">
-            <div className="global-search-app" onKeyDown={onSearchKeyDown}>
+            <div className={`global-search-app${searchWide ? " is-wide" : ""}`} onKeyDown={onSearchKeyDown}>
               <header className="global-search-header"><h1>Глобальный поиск</h1></header>
               <label className="global-search-box"><span aria-hidden="true">⌕</span><span className="sr-only">Глобальный поиск</span><input ref={searchInputRef} value={globalQuery} onChange={(event) => { setGlobalQuery(event.target.value); setSearchExpanded(false); setUnavailableResults([]); setSearchFocusIndex(0); }} type="search" placeholder="Введите название, код или тему" /><kbd>Ctrl K</kbd></label>
               {shownRecommendations.length > 0 && <div className="search-recommendations" aria-label="Рекомендации поиска"><span>РЕКОМЕНДАЦИИ</span><div>{shownRecommendations.map((index) => { const item = content.searchRecommendations[index]; return <button key={`${item}-${index}`} type="button" onClick={() => { setGlobalQuery(item); setSearchExpanded(false); setUnavailableResults([]); setSearchFocusIndex(0); }}><FormattedText text={item} document={richTextLine(content.formattedText[portiaTextKey.searchRecommendations], content.searchRecommendations, index)} /></button>; })}</div></div>}
-              <div className="global-search-summary"><span>{!contentReady ? "Ищем…" : globalQuery ? `Результаты для «${globalQuery}»` : "Доступные записи"}</span>{contentReady && <strong>{String(searchResults.length).padStart(2, "0")}</strong>}</div>
+              {searchWide && contentReady && <div className="search-type-filters" role="group" aria-label="Фильтр результатов">{searchFilters.map((filter) => <button key={filter.type} type="button" aria-pressed={filter.type === activeSearchType} onClick={() => { setSearchType(filter.type); setSearchExpanded(false); setUnavailableResults([]); setSearchFocusIndex(0); }}>{filter.label} · {filter.count}</button>)}</div>}
+              <div className="global-search-summary"><span>{!contentReady ? "Ищем…" : globalQuery ? `Результаты для «${globalQuery}»` : "Доступные записи"}</span>{contentReady && <strong>{String(searchShown.length).padStart(2, "0")}</strong>}</div>
               <div className="global-search-results" ref={searchResultsRef} aria-busy={!contentReady}>
                 {!contentReady ? <>
                 <span className="sr-only" role="status">Ищем…</span>
@@ -2223,7 +2232,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
                 </>}
               </div>
               {contentReady && !searchExpanded && searchHidden > 0 && <button type="button" className="global-search-more" onClick={expandSearch}>Показать ещё {searchHidden}</button>}
-              {contentReady && searchExpanded && searchResults.length > searchMaxShown && <p className="global-search-more-note">Уточните запрос, чтобы увидеть остальные</p>}
+              {contentReady && searchExpanded && searchShown.length > searchMaxShown && <p className="global-search-more-note">Уточните запрос, чтобы увидеть остальные</p>}
             </div>
           </AppWindow>
 

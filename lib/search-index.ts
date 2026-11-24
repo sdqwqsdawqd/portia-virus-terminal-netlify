@@ -119,6 +119,23 @@ export function searchShownCount(total: number, expanded: boolean): number {
   return Math.max(0, Math.min(total, expanded ? searchMaxShown : searchFirstPage));
 }
 
+// Owner 2026-11-22, item 11 («Глобальный поиск», approved): plaques under the field of a wide maximized window — «Всё» and the types that were
+// found, in this order, with the number of matches. The filter only picks from what was already found: the index and the rights are untouched,
+// and a value outside the list is «Всё», so a stale filter can never hide results.
+export type SearchTypeFilter = { type: SearchItemType | "all"; label: string; count: number };
+const searchTypeOrder: readonly [SearchItemType, string][] = [["virus", "Вирусы"], ["guide", "Справочник"], ["info", "Информация"], ["employee", "Сотрудники"], ["broadcast", "Сводка"], ["file", "Корзина"], ["app", "Приложения"]];
+export function searchTypeFilters(results: readonly SearchItem[]): SearchTypeFilter[] {
+  const filters: SearchTypeFilter[] = [{ type: "all", label: "Всё", count: results.length }];
+  for (const [type, label] of searchTypeOrder) {
+    const count = results.filter((result) => result.type === type).length;
+    if (count) filters.push({ type, label, count });
+  }
+  return filters;
+}
+export function filterSearchByType<T extends Pick<SearchItem, "type">>(results: readonly T[], type: string): T[] {
+  return searchTypeOrder.some(([known]) => known === type) ? results.filter((result) => result.type === type) : results.slice();
+}
+
 // An empty query lists every item; a query lists every match. The preview of a card starts at the first block that holds the query; matching itself is unchanged.
 export function matchSearch(items: readonly SearchItem[], query: string): SearchItem[] {
   const needle = normalizeSearch(query.trim());
