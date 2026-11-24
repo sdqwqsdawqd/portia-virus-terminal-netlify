@@ -8,7 +8,6 @@ import { PortiaIcon, PortiaIllustration, type PortiaIllustrationName } from "@/c
 import { DesktopWallpaper } from "@/components/portia-wallpaper";
 import { accentIds, bootSeenStorageKey, desktopSettingsStorageKey, motionModes, spiderModes } from "@/lib/accent-boot";
 import { accentTokenNames, deriveAccentTokens } from "@/lib/accent-custom";
-import { CustomColorPicker } from "@/components/custom-color-picker";
 import { fitGeometry, refitGeometry, titlebarReachable, type WindowGeometry } from "@/lib/window-geometry";
 import { exitedWindow, openedWindow, originOf, visibleWindowCount, windowAppears, type OpenOrigin, type WindowState } from "@/lib/window-open";
 import { desktopCovered } from "@/lib/desktop-covered";
@@ -24,10 +23,7 @@ import { broadcastFeed, broadcastLead, broadcastTabOf, formatQuestDay, localDate
 import { AppWindow, appMeta, minimumWindowSize, nodWindow, type AppId } from "@/components/portia-desktop-window";
 import { PREVIEW_HIDE_MS, PREVIEW_SHOW_MS, TaskbarPreview, forgetWindowPicture, forgetWindowPictures, rememberWindowPicture, useTaskbarPreview } from "@/components/portia-desktop-taskbar";
 import { DesktopIcon, ShortcutGridContext, StartPanelButton, alignedShortcutPositions, desktopShortcutOrder, placedShortcut, useShortcutPlacement, type DesktopShortcutId, type ShortcutPosition } from "@/components/portia-desktop-shortcuts";
-import { PortiaPromotion } from "@/components/portia-promotion";
-import { PortiaTemplateBuilder } from "@/components/portia-template-builder";
 import { AssistantItems } from "@/components/portia-companion-items";
-import { CompanionItemsSettings } from "@/components/portia-companion-editor";
 import { AppDeniedPanel, AppFatalPanel, AppSkeleton, AppStaleBanner } from "@/components/portia-desktop-states";
 import { accessCheckFailedText, appViewState, contentSyncFailed, contentSyncSucceeded, emptyCopy, failureFromResponse, type AppFailure, type ContentSync } from "@/lib/app-state";
 import type { RetakeNotification } from "@/lib/portia-promotion-notifications";
@@ -146,6 +142,25 @@ function captureRedactionFocus(): (() => void) | null {
 const PortiaEditor = dynamic(
   () => import("@/components/portia-editor").then((module) => module.PortiaEditor),
   { ssr: false, loading: () => <div className="editor-empty">Загрузка редактора…</div> },
+);
+// Owner 2026-11-22, item 12 (26.2-09): a window that was never opened does not load its code. Each part below is mounted only inside its open
+// window («Повышение», «Шаблон», the «Предметы» group of «Настройки») or after a press (the own-colour picker); a closed window unmounts it
+// (AppWindow returns null), so none of them has work to do while its window is closed.
+const PortiaPromotion = dynamic(
+  () => import("@/components/portia-promotion").then((module) => module.PortiaPromotion),
+  { ssr: false, loading: () => <div className="editor-empty">Загрузка…</div> },
+);
+const PortiaTemplateBuilder = dynamic(
+  () => import("@/components/portia-template-builder").then((module) => module.PortiaTemplateBuilder),
+  { ssr: false, loading: () => <div className="editor-empty">Загрузка…</div> },
+);
+const CompanionItemsSettings = dynamic(
+  () => import("@/components/portia-companion-editor").then((module) => module.CompanionItemsSettings),
+  { ssr: false, loading: () => <span role="status">Загрузка…</span> },
+);
+const CustomColorPicker = dynamic(
+  () => import("@/components/custom-color-picker").then((module) => module.CustomColorPicker),
+  { ssr: false, loading: () => <span role="status">Загрузка…</span> },
 );
 
 // Department documents that live elsewhere, shown inside PORTIA as app windows. Only the «Таблица» address is client code (O-1): the

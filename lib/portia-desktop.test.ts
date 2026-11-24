@@ -949,6 +949,14 @@ test("owner 2026-11-22 item 11 («Информация», approved): a wide maxi
   assert.match(styles, /\.app-window\.is-maximized\.info-window \.info-toc \{ position: sticky; top: 0;/u);
 });
 
+test("owner 2026-11-22 item 12 (26.2-09): the parts of windows that were never opened load their code on opening", () => {
+  const desktop = lf(readFileSync(new URL("../components/portia-desktop.tsx", import.meta.url), "utf8"));
+  for (const [name, module] of [["PortiaPromotion", "portia-promotion"], ["PortiaTemplateBuilder", "portia-template-builder"], ["CompanionItemsSettings", "portia-companion-editor"], ["CustomColorPicker", "custom-color-picker"]]) {
+    assert.ok(!desktop.split("\n").some((line) => line.startsWith("import ") && line.includes(`"@/components/${module}"`)), `${name} is not imported statically`);
+    assert.ok(desktop.includes(`const ${name} = dynamic(\n  () => import("@/components/${module}").then((module) => module.${name}),\n  { ssr: false,`), `${name} is loaded on opening`);
+  }
+});
+
 // ---- Shortcut cycle system (Phase 18-03, 18-MOTION-APPROVAL.md item 1) ----
 const shortcutCycleMs = 560; // approved cycle
 const shortcutStaggerMs = 90; // max offset between parts
