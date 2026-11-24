@@ -3239,6 +3239,13 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .guide-photo-strip .guide-photo .portia-image, .guide-photo-strip .guide-photo .portia-image.is-loaded { width: 100%; max-height: none; aspect-ratio: 4 / 3 !important; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); }
 .guide-photo-strip .guide-photo .portia-image img, .guide-photo-strip .guide-photo .portia-image.is-loaded img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
 .guide-photo-strip .guide-photo figcaption { margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Owner 2026-11-25: behind a tile's picture its own copy, enlarged, blurred and a little darker, fills what the picture (or the editor's cut)
+   leaves free, so a tile never shows flat dark bands; the copy is decoration only and has no skeleton or placeholder of its own. */
+.guide-photo-strip .guide-photo-open { position: relative; overflow: hidden; border-radius: var(--radius-card); }
+.guide-photo-strip .guide-photo-open > .portia-image.guide-photo-blur, .guide-photo-strip .guide-photo-open > .portia-image.guide-photo-blur.is-loaded { position: absolute; inset: 0; border: 0; background: var(--panel); }
+.guide-photo-strip .guide-photo-open > .portia-image.guide-photo-blur img { filter: blur(18px) brightness(.62) saturate(1.15); scale: 1.2; }
+.guide-photo-strip .guide-photo-open > .portia-image.guide-photo-blur :is(.portia-image-skeleton, .portia-image-placeholder) { display: none; }
+.guide-photo-strip .guide-photo-open > .portia-image:not(.guide-photo-blur), .guide-photo-strip .guide-photo-open > .portia-image.is-loaded:not(.guide-photo-blur) { position: relative; background: transparent; }
 @media (width > 900px) {
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-gallery { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 }

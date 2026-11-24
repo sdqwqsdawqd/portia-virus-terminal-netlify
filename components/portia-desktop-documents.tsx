@@ -378,7 +378,11 @@ function GuidePhoto({ block, cardId, onView }: { block: Extract<GuideBlock, { ty
   const caption = block.caption.trim();
   return <figure className={`info-block-photo guide-photo${framed ? " is-framed" : ""}`} style={{ width }}>
     {live ? live.image({ kind: "guide-photo-url", cardId, blockId: block.id }, { value: block.url, framing: block.framing, children: block.url ? picture : null })
-      : onView ? <button type="button" className="guide-photo-open" aria-label={caption ? `Открыть фото: ${caption}` : "Открыть фото"} onClick={() => onView(block.id)}>{picture}</button> : picture}
+      : onView ? <button type="button" className="guide-photo-open" aria-label={caption ? `Открыть фото: ${caption}` : "Открыть фото"} onClick={() => onView(block.id)}>
+        {/* Owner 2026-11-25: a tile's free space shows the picture itself, blurred, not a flat dark field (as in the viewer). */}
+        <PortiaImage src={block.url} alt="" recordId={`${block.id}:blur`} priority="lazy" icon="guide" className="guide-photo-blur" />
+        {picture}
+      </button> : picture}
     {live ? <figcaption>{live.text({ kind: "guide-photo-caption", cardId, blockId: block.id }, block.caption)}</figcaption> : caption && <figcaption>{block.caption}</figcaption>}
   </figure>;
 }
