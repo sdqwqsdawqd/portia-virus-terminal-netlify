@@ -3233,6 +3233,11 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-gallery { display: grid; gap: 12px; --guide-photo-cap: 480px; }
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-gallery .guide-photo { margin: 0; }
 }
+/* Owner 2026-11-24 (26.2-14, «Информация» in a narrow window): a section title of one long word no longer runs under the subsection counter, and a long
+   heading of an article no longer runs out of the window — they break by syllables (the page is lang="ru"), only where a word does not fit. */
+.info-index .info-section-row > button:first-child { min-width: 0; }
+.info-index .info-section-row > button:first-child span { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+.info-document h1 { overflow-wrap: break-word; hyphens: auto; }
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }

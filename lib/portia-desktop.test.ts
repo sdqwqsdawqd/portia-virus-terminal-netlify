@@ -972,6 +972,11 @@ test("owner 2026-11-24 item 19: a shortcut drag that loses its pointer ends like
   assert.ok(shortcuts.includes("setDragPosition(null);"), "the drag place is dropped when the drag ends");
 });
 
+test("26.2-14: in a narrow «Информация» a long section title and a long article heading break by syllables instead of running under the counter or out of the window", () => {
+  assert.ok(styles.includes(".info-index .info-section-row > button:first-child span { min-width: 0; overflow-wrap: break-word; hyphens: auto; }"));
+  assert.ok(styles.includes(".info-document h1 { overflow-wrap: break-word; hyphens: auto; }"));
+});
+
 // ---- Shortcut cycle system (Phase 18-03, 18-MOTION-APPROVAL.md item 1) ----
 const shortcutCycleMs = 560; // approved cycle
 const shortcutStaggerMs = 90; // max offset between parts
