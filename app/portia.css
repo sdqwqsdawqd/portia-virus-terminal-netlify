@@ -3206,6 +3206,20 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
   .app-window.is-maximized.template-window .template-builder.is-wide .template-toolbar, .app-window.is-maximized.template-window .template-builder.is-wide .template-form { grid-column: 1; min-width: 0; }
   .app-window.is-maximized.template-window .template-builder.is-wide .template-wide-pane { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 0; min-width: 0; }
 }
+/* Owner 2026-11-24 (26.2-11, items 7-8): next to the classification the photo after infection is exactly as high as the «01 КЛАССИФИКАЦИЯ»
+   block — on the site, in «Шаблон» and in its file (the export frame is the same card). `contain: size` keeps the photo from setting the row
+   height, the row stretches it to the classification, and the picture covers the box with the editor's framing. One column (a narrow dossier)
+   keeps the photo's own proportion. */
+@container (min-width: 841px) {
+  .record-hero { align-items: stretch; }
+  .record-hero > .subject-media { contain: size; display: flex; flex-direction: column; min-height: 280px; }
+  .record-hero > .subject-media .portia-image { flex: 1 1 auto; min-height: 0; height: auto; aspect-ratio: auto !important; max-height: none; }
+  .record-hero > .subject-media .portia-image img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; object-fit: cover; }
+  .record-hero > .subject-media.media-empty { aspect-ratio: auto; min-height: 280px; }
+}
+/* Owner 2026-11-24 (26.2-11, item 9): in «Шаблон» and its file a route of transmission is a span, and the label rule `.class-cell span` (grey,
+   11px, capitals) took it over; a route keeps the look of the value — the colour of the cell, the size and the case of the value. */
+.class-cell .route-item.is-still { min-height: 0; display: inline-flex; align-items: center; color: inherit; font: inherit; letter-spacing: normal; text-transform: none; }
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }

@@ -518,3 +518,14 @@ test("26.2-09: the builder follows templateLayout; only the «Шаблон» win
   assert.ok(css.includes(`${T} .virus-editor-form { grid-template-columns: minmax(0, 1fr); }`));
   assert.ok(css.includes(`${T} .template-wide-pane { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 0; min-width: 0; }`));
 });
+
+// Owner 2026-11-24 (26.2-11, items 7-9): the photo stands as high as the classification, and a route keeps the colour of its cell in the file.
+test("26.2-11: the hero photo follows the height of the classification; a still route is not restyled as a label", () => {
+  const css = readFileSync(path.join(here, "..", "app", "portia.css"), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(css.includes("@container (min-width: 841px) {\n  .record-hero { align-items: stretch; }\n  .record-hero > .subject-media { contain: size; display: flex; flex-direction: column; min-height: 280px; }"));
+  assert.ok(css.includes(".record-hero > .subject-media .portia-image img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; object-fit: cover; }"));
+  const route = ".class-cell .route-item.is-still { min-height: 0; display: inline-flex; align-items: center; color: inherit; font: inherit; letter-spacing: normal; text-transform: none; }";
+  assert.ok(css.includes(route));
+  assert.ok(css.indexOf(route) > css.indexOf(".class-cell span {"), "after the label rule");
+  assert.ok(css.includes(".class-cell.transmission strong { color: #0b7568; }"), "the colour the route inherits");
+});
