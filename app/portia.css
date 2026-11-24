@@ -3224,6 +3224,8 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
    not under the marker. The same rule reaches the «Шаблон» file (lib/portia-template-export.ts carries rich-list-item). */
 .rich-list-item { display: block; padding-left: 1.5em; text-indent: -1.5em; }
 .rich-list-item[data-list="number"] { padding-left: 1.9em; text-indent: -1.9em; }
+/* Owner 2026-11-25 (26.2-14, item 22): the list buttons sit on the right end of the row of ready styles. */
+.format-presets > .format-lists { display: flex; gap: 5px; margin-left: auto; }
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }

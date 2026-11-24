@@ -58,6 +58,11 @@ test("26.2-13: the format panel has the two list buttons and the field continues
   const { readFileSync } = await import("node:fs");
   const field = readFileSync(new URL("../components/portia-editor-rich-text.tsx", import.meta.url), "utf8");
   assert.ok(field.includes('aria-label="Списки"') && field.includes("• Список") && field.includes("1. Список"));
+  // Owner 2026-11-25 (item 22): inside the row of ready styles, on its right end.
+  const presets = field.slice(field.indexOf('<div className="format-presets'), field.indexOf('<div className="format-tabs'));
+  assert.ok(presets.includes('<div className="format-lists" role="group" aria-label="Списки">'));
+  const css = readFileSync(new URL("../app/portia.css", import.meta.url), "utf8");
+  assert.ok(css.includes(".format-presets > .format-lists { display: flex; gap: 5px; margin-left: auto; }"));
   assert.ok(field.includes("continueList(currentDocument, selection.start)"), "Enter");
   assert.ok(field.includes("removeEmptyMarker(currentDocument, selection.start)"), "Backspace");
   assert.ok(field.includes("toggleList(documentRef.current, listSelection, kind)"), "the buttons");

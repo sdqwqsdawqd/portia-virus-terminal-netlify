@@ -777,11 +777,12 @@ export function FloatingTextFormatPanel({ target, previewSurface, onPreviewSurfa
       <button type="button" className={plainMarked ? "selected" : ""} aria-pressed={plainMarked} disabled={!hasTarget} onClick={() => applyOp("reset", resetRichTextStyle)}>Обычный</button>
       <button type="button" className={marked(stylePresets.heading) ? "selected" : ""} aria-pressed={marked(stylePresets.heading)} disabled={!hasTarget} onClick={() => togglePresetStyle("heading", stylePresets.heading)}>Заголовок</button>
       <button type="button" className={marked(stylePresets.important) ? "selected" : ""} aria-pressed={marked(stylePresets.important)} disabled={!hasTarget} onClick={() => togglePresetStyle("important", stylePresets.important)}>Важно</button>
+      {/* Owner 2026-11-25 (item 22): the list buttons stand on the right of the same row, not on a row of their own. */}
+      {target.area !== "assistant" && <div className="format-lists" role="group" aria-label="Списки">
+        <button type="button" className={caretList === "bullet" ? "selected" : ""} aria-pressed={caretList === "bullet"} disabled={multi || !target.key} onClick={() => applyList("bullet")}>• Список</button>
+        <button type="button" className={caretList === "number" ? "selected" : ""} aria-pressed={caretList === "number"} disabled={multi || !target.key} onClick={() => applyList("number")}>1. Список</button>
+      </div>}
     </div>
-    {target.area !== "assistant" && <div className="format-lists format-choice-row" role="group" aria-label="Списки">
-      <button type="button" className={caretList === "bullet" ? "selected" : ""} aria-pressed={caretList === "bullet"} disabled={multi || !target.key} onClick={() => applyList("bullet")}>• Список</button>
-      <button type="button" className={caretList === "number" ? "selected" : ""} aria-pressed={caretList === "number"} disabled={multi || !target.key} onClick={() => applyList("number")}>1. Список</button>
-    </div>}
     <div className="format-tabs format-choice-row" role="tablist" aria-label="Группы оформления">
       {([["color", "Цвет"], ["size", "Размер"], ["background", "Фон"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}>{label}</button>)}
     </div>
