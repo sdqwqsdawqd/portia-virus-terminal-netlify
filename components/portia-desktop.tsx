@@ -372,6 +372,16 @@ const subscribeInfoPhone = (notify: () => void) => {
 };
 const infoPhoneSnapshot = () => window.matchMedia(infoPhoneQuery).matches;
 const infoPhoneServerSnapshot = () => false;
+// Owner 2026-11-22, items 10-11 (variant 3 «Панель»): a maximized «Справочник» window on a screen of 1000px or wider shows an open card in two columns;
+// the server and the first paint assume the narrow layout.
+const wideViewportQuery = "(min-width: 1000px)";
+const subscribeWideViewport = (notify: () => void) => {
+  const query = window.matchMedia(wideViewportQuery);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+};
+const wideViewportSnapshot = () => window.matchMedia(wideViewportQuery).matches;
+const wideViewportServerSnapshot = () => false;
 
 function richTextLine(document: RichTextDocument | undefined, lines: string[], index: number) {
   const start = lines.slice(0, index).reduce((total, line) => total + line.length + 1, 0);
@@ -460,6 +470,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
   const [selectedInfoId, setSelectedInfoId] = useState(initialContent.infoSections[0]?.id ?? "");
   // Phase 26 (UI-08, D-14): on a phone «Информация» always shows the article; the sections list opens in the flow under a quiet bar above it.
   const infoPhone = useSyncExternalStore(subscribeInfoPhone, infoPhoneSnapshot, infoPhoneServerSnapshot);
+  const wideViewport = useSyncExternalStore(subscribeWideViewport, wideViewportSnapshot, wideViewportServerSnapshot);
   const [sectionsOpen, setSectionsOpen] = useState(false);
   const infoSectionsBarRef = useRef<HTMLDivElement>(null);
   const infoSectionsButtonRef = useRef<HTMLButtonElement>(null);
@@ -2246,7 +2257,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
           <AppWindow app="guide" state={windows.guide} active={activeApp === "guide"} onFocus={focusApp} onMinimize={minimizeApp} onMaximize={toggleMaximize} onClose={closeApp} onGeometry={updateWindowGeometry} className="utility-window guide-window" meta="СПРАВОЧНИК">
             {guideView === "loading" ? <div className="app-state-body"><AppSkeleton shape="guide" /></div>
               : guideView === "fatal" ? <div className="app-state-body">{contentFatal("microscopeGuide")}</div>
-              : <GuideApp sections={content.guideSections} formattedText={content.formattedText} openCardId={guideCardId} onOpenCard={openGuideCard} placeholders={{ sections: content.redaction?.guideSections ?? [], cards: content.redaction?.guideCards ?? {} }} lostLevel={guideLostShown?.level ?? null} hitId={searchHit?.type === "guide" ? searchHit.id : ""} banner={guideView === "stale" ? contentStaleBanner : null} />}
+              : <GuideApp sections={content.guideSections} formattedText={content.formattedText} openCardId={guideCardId} wide={windows.guide.maximized && wideViewport} onOpenCard={openGuideCard} placeholders={{ sections: content.redaction?.guideSections ?? [], cards: content.redaction?.guideCards ?? {} }} lostLevel={guideLostShown?.level ?? null} hitId={searchHit?.type === "guide" ? searchHit.id : ""} banner={guideView === "stale" ? contentStaleBanner : null} />}
           </AppWindow>
 
           <AppWindow app="promotion" state={windows.promotion} active={activeApp === "promotion"} onFocus={focusApp} onMinimize={minimizeApp} onMaximize={toggleMaximize} onClose={closeApp} onGeometry={updateWindowGeometry} className="utility-window promotion-window" meta="Повышение" locked={qualificationLocked}>

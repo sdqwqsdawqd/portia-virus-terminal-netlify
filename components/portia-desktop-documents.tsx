@@ -5,6 +5,7 @@ import { findGuide, portiaTextKey, type GuideBlock, type GuideSection, type Port
 import { mergePlaceholders } from "@/lib/level-placeholders";
 import { levelCopy } from "@/lib/level-copy";
 import { guideTileColumns, guideTileTitleFit } from "@/lib/guide-tile";
+import { guideCardPanel } from "@/lib/guide-card-panel";
 import { RedactedPlaceholder } from "@/components/portia-redacted";
 import { PortiaIcon, PortiaIllustration } from "@/components/portia-icons";
 import { emptyCopy, iframeLoadTimeoutMs } from "@/lib/app-state";
@@ -92,7 +93,7 @@ export function EmbeddedDocument({ src, external, title }: { src: string; extern
 const guideFoldedStorageKey = "portia-guide-folded-v4";
 
 // «Справочник»: the grid and the card page are one derived view of openCardId; a card that vanished simply means the grid (D-00d).
-export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitId = "", banner, placeholders, lostLevel = null }: {
+export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitId = "", banner, placeholders, lostLevel = null, wide = false }: {
   sections: GuideSection[];
   formattedText: PortiaContent["formattedText"];
   openCardId: string;
@@ -104,6 +105,8 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
   placeholders?: { sections: RedactedSlot[]; cards: Record<string, RedactedSlot[]> };
   /** Phase 24 (D-20): set while the open card became closed; the page then shows the block of that level. */
   lostLevel?: number | null;
+  /** Owner 2026-11-22, items 10-11 (variant 3 «Панель»): the window is maximized on a screen of 1000px or wider; absent in the live mode. */
+  wide?: boolean;
 }) {
   // LIVE-04 (26.1-10): the editor's live mode puts its tools in a context; a visitor's page has none and keeps the markup below as it was.
   const live = useLiveEdit("guide");
@@ -181,10 +184,39 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
   };
 
   // Owner 2026-11-18 (round 3): no sections column, also in a maximized window. Owner 2026-11-20: the open card and the nested cards fill the window.
-  return <div className="guide-app" ref={scroller} tabIndex={-1}>
+  // Owner 2026-11-22, items 10-11 (variant 3 «Панель»): one rule for every card in a wide maximized window — the lead picture and the «Карточки»
+  // blocks on the left, the rest on the right in the editor's order (lib/guide-card-panel.ts). A card without a picture, a normal window, a phone
+  // and the live mode keep the one column below.
+  const panel = wide && card && !live ? guideCardPanel(card) : null;
+  const lead = panel?.lead ?? null;
+  const blockById = new Map((card?.blocks ?? []).map((block) => [block.id, block]));
+  const leadPhoto = lead?.kind === "photo" ? blockById.get(lead.blockId) : undefined;
+  const backBar = <div className="guide-back-bar"><button type="button" aria-label={parentCards.length ? "Назад к предыдущей карточке" : "Назад к списку карточек"} onClick={goBack}><span aria-hidden="true">←</span><span className="guide-back-label">Назад</span></button></div>;
+  return <div className={`guide-app${lead ? " is-panel" : ""}`} ref={scroller} tabIndex={-1}>
     {banner}
-    {found && card ? <>
-      <div className="guide-back-bar"><button type="button" aria-label={parentCards.length ? "Назад к предыдущей карточке" : "Назад к списку карточек"} onClick={goBack}><span aria-hidden="true">←</span><span className="guide-back-label">Назад</span></button></div>
+    {found && card && panel && lead ? <div className="guide-panel">
+      <aside className="guide-panel-side">
+        {backBar}
+        <div className="guide-panel-lead">
+          {lead.kind === "cover"
+            ? <PortiaImage src={card.cover} alt="" recordId={`${card.id}:cover`} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(card.coverFraming)} />
+            : leadPhoto?.type === "photo" && <PortiaImage src={leadPhoto.url} alt={leadPhoto.caption} recordId={leadPhoto.id} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(leadPhoto.framing)} />}
+        </div>
+        {panel.side.map((id) => {
+          const block = blockById.get(id);
+          return block ? <GuideBlockView key={id} block={block} cardId={card.id} formattedText={formattedText} cardTitle={card.title} sections={sections} onOpenCard={openNested} labelled /> : null;
+        })}
+      </aside>
+      <article className="guide-page" tabIndex={-1} ref={page}>
+        <span className="eyebrow">{found.section.title || "Без названия"}</span>
+        <h1 className={hitId === card.id ? "search-hit" : undefined} {...(hitId === card.id ? { "data-search-hit": "true", "aria-current": "true" as const } : {})}>{card.title || "Без названия"}</h1>
+        <div className="guide-blocks">{panel.main.map((id) => {
+          const block = blockById.get(id);
+          return block ? <GuideBlockView key={id} block={block} cardId={card.id} formattedText={formattedText} cardTitle={card.title} sections={sections} onOpenCard={openNested} /> : null;
+        })}</div>
+      </article>
+    </div> : found && card ? <>
+      {backBar}
       <article className="guide-page" tabIndex={-1} ref={page}>
         <span className="eyebrow">{found.section.title || "Без названия"}</span>
         {/* The title carries the mark: a long page centred as a whole would hide its top. */}
@@ -287,7 +319,7 @@ function GuideTile({ item, hit, onOpen, live }: { item: GuideSection["cards"][nu
 // A short name of a block for the live mode's labels: the text the visitor would see first, if the block has one; never a Russian word.
 const blockName = (block: GuideBlock) => (block.type === "heading" ? block.text : block.type === "callout" ? block.label : "").slice(0, 40);
 
-function GuideBlockView({ block, cardId, formattedText, cardTitle, sections, onOpenCard }: { block: GuideBlock; cardId: string; formattedText: PortiaContent["formattedText"]; cardTitle: string; sections: GuideSection[]; onOpenCard: (id: string) => void }) {
+function GuideBlockView({ block, cardId, formattedText, cardTitle, sections, onOpenCard, labelled = false }: { block: GuideBlock; cardId: string; formattedText: PortiaContent["formattedText"]; cardTitle: string; sections: GuideSection[]; onOpenCard: (id: string) => void; /** «Панель»: a «Карточки» block in the left column carries a small label. */ labelled?: boolean }) {
   const live = useLiveEdit("guide");
   const guideColumns = useGuideColumns();
   const richKey = { kind: "guide-block-text", cardId, blockId: block.id } as const;
@@ -295,6 +327,7 @@ function GuideBlockView({ block, cardId, formattedText, cardTitle, sections, onO
     // Only cards this visitor has: a closed or deleted card is left out, and an empty block draws nothing.
     const cards = block.cardIds.map((id) => findGuide(sections, id)?.card).filter((item): item is NonNullable<typeof item> => !!item);
     const grid = cards.length ? <div className="guide-grid guide-nested-cards" ref={guideColumns}>{cards.map((item) => <GuideTile key={item.id} item={item} hit={false} onOpen={onOpenCard} />)}</div> : null;
+    if (labelled && grid && !live) return <div className="guide-panel-cards"><span className="guide-panel-cards-label">Карточки</span>{grid}</div>;
     return live ? <>{grid}{live.cards({ kind: "guide-cards-block", cardId, blockId: block.id }, block.cardIds)}</> : grid;
   }
   if (block.type === "heading") return live ? <h2 className="guide-heading">{live.text({ kind: "guide-heading", cardId, blockId: block.id }, block.text)}</h2> : block.text.trim() ? <h2 className="guide-heading">{block.text}</h2> : null;

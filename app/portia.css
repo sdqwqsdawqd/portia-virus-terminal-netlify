@@ -3126,6 +3126,17 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 @media (max-width: 900px) {
   .subject-media .portia-image[data-box="fixed"] { max-height: 72svh; }
 }
+/* Owner 2026-11-22, items 10-11 (26.2-07, variant 3 «Панель»): an open «Справочник» card in a maximized window on a screen of 1000px or wider — one
+   rule for every card. Left: a narrow sticky column with «Назад», the lead picture (the cover or the first photo) in a fixed 260px frame and the
+   «Карточки» blocks; right: the title and the blocks in the editor's order. Only under .is-panel, which GuideApp sets for a card with a picture:
+   a card without one, a normal window, a phone and the live mode keep the one column. */
+@media (width > 900px) {
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; align-items: start; }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-side { display: grid; gap: 12px; position: sticky; top: 0; min-width: 0; }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-side .guide-back-bar { margin: 0; }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead { position: relative; height: 260px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-page { min-width: 0; }
+}
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }

@@ -855,6 +855,15 @@ const MAXIMIZED_WINDOWS: { app: string; outcome: "fixed" | "already conformant";
     // The open card and the nested «Карточки» grid fill the window (OWN-02): no reading column, a lower photo (OWN-01).
     assert.ok([undefined, "none"].includes(lastDeclaration(portiaCss, ".guide-page", "max-width")), "the open card has no column");
     assert.equal(lastDeclaration(portiaCss, at(".guide-page"), "max-width", DESKTOP), undefined, "and no maximized rule adds one");
+    // Owner 2026-11-22, items 10-11 (variant 3 «Панель») — reason for the change: in a wide maximized window an open card with a picture is two columns,
+    // and only under .guide-app.is-panel (GuideApp sets it), so a normal window, a card without a picture, a phone and the live mode stay one column.
+    const panel = `${MAXIMIZED}.guide-window .guide-app.is-panel`;
+    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-panel`, "grid-template-columns", DESKTOP), "340px minmax(0, 1fr)");
+    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-panel-side`, "position", DESKTOP), "sticky");
+    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-panel-lead`, "height", DESKTOP), "260px", "the lead picture has a fixed frame, it never grows");
+    for (const rule of rulesOf(portiaCss)) {
+      for (const selector of rule.selectors) if (/guide-panel/u.test(selector)) assert.ok(selector.startsWith(panel), `${selector} is a panel rule only`);
+    }
     assert.equal(lastDeclaration(portiaCss, ".guide-photo", "max-width"), "100%");
     assert.equal(lastDeclaration(portiaCss, ".guide-photo:not(.is-framed) img", "max-height"), "min(45svh, 400px)");
     assertFillsWindow(".guide-app");

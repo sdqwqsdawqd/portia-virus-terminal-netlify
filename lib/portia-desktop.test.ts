@@ -925,6 +925,15 @@ test("guide sections start open and the compact back control does not cover card
   assert.doesNotMatch(back, /margin:\s*-/);
 });
 
+test("owner 2026-11-22 items 10-11 (variant 3 «Панель»): a wide maximized «Справочник» window lays an open card out in two columns", () => {
+  assert.ok(source.includes('const wideViewportQuery = "(min-width: 1000px)";'));
+  assert.ok(source.includes("wide={windows.guide.maximized && wideViewport}"), "the desktop passes the flag; the live mode does not");
+  assert.ok(source.includes("const panel = wide && card && !live ? guideCardPanel(card) : null;"), "the live mode keeps one column");
+  assert.ok(source.includes('className={`guide-app${lead ? " is-panel" : ""}`}'), "a card without a picture keeps one column");
+  assert.ok(source.includes('<aside className="guide-panel-side">'));
+  assert.ok(source.includes("panel.main.map("), "the right column follows the editor's order without the lead photo");
+});
+
 // ---- Shortcut cycle system (Phase 18-03, 18-MOTION-APPROVAL.md item 1) ----
 const shortcutCycleMs = 560; // approved cycle
 const shortcutStaggerMs = 90; // max offset between parts
@@ -1604,7 +1613,8 @@ test("owner 2026-11-18: «Справочник» draws every tile through GuideT
   assert.equal((documents.match(/className=\{`guide-tile/g) ?? []).length, 1, "the tile markup exists once");
   assert.equal((documents.match(/<GuideTile /g) ?? []).length, 2, "the section grid and the block «Карточки» use it");
   assert.doesNotMatch(documents, /guide-index|guide-layout|Разделы справочника/);
-  assert.ok(documents.includes('return <div className="guide-app" ref={scroller} tabIndex={-1}>'));
+  // Owner 2026-11-22, items 10-11 (variant 3 «Панель»): the one root gains is-panel only for an open card with a picture in a wide maximized window.
+  assert.ok(documents.includes('return <div className={`guide-app${lead ? " is-panel" : ""}`} ref={scroller} tabIndex={-1}>'));
   // A tile has one fixed cover ratio (16:10 since owner 2026-11-20): the cover never gets the free ratio of an old frame.
   assert.ok(documents.includes("tileFraming(item.coverFraming)") && /ratio !== undefined \? \{ x: framing\.x, y: framing\.y, zoom: framing\.zoom \}/.test(documents));
   assert.match(styles, /\.guide-tile-cover img \{[^}]*object-position: 50% 50%/);
