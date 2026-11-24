@@ -354,11 +354,14 @@ img[src$="/portia-logo.png"] { filter: var(--mark-filter); }
 .settings-section h2 { margin: 0 0 11px; color: oklch(.73 calc(.025 * var(--accent-chroma)) var(--accent-hue)); font: 700 11px var(--sans); letter-spacing: .07em; text-transform: uppercase; }
 .setting-options { display: flex; flex-wrap: wrap; gap: 8px; }
 .accent-picker { flex-basis: 100%; }
-.setting-options > button { flex: 1 1 0; min-width: min(100%, max-content); min-height: var(--control-height-compact); display: flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 12px; border: 1px solid oklch(.378 calc(.035 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-card); background: rgba(255,255,255,.018); color: oklch(.776 calc(.022 * var(--accent-chroma)) var(--accent-hue)); font-size: 13px; line-height: 1.25; cursor: pointer; }
+.setting-options > button { flex: 1 1 auto; max-width: 100%; min-height: var(--control-height-compact); display: flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 12px; border: 1px solid oklch(.378 calc(.035 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-card); background: rgba(255,255,255,.018); color: oklch(.776 calc(.022 * var(--accent-chroma)) var(--accent-hue)); font-size: 13px; line-height: 1.25; cursor: pointer; }
 .setting-options > button:hover, .setting-options > button.selected { border-color: var(--teal); background: var(--teal-soft); color: #fff; }
 .setting-options > button.selected { box-shadow: inset 0 -2px 0 var(--teal); }
-/* A long option label wraps inside its button instead of being cut or pushing the row wider (E2). */
-.setting-options > button > span { min-width: 0; overflow-wrap: anywhere; text-align: center; }
+/* Owner 2026-11-24 (item 11): a label never breaks inside a word («Холодн/ый», «Лаборат/орные»). `min(100%, max-content)` was invalid CSS (an
+   intrinsic size cannot stand inside min()), so the button fell back to its min-content, which `overflow-wrap: anywhere` made one letter wide.
+   Now a button is as wide as its label wants (flex-basis auto) and never narrower than its longest word; a row that does not fit moves whole
+   buttons to the next line; only a word longer than the whole row may still break (break-word does not lower the min-content). */
+.setting-options > button > span { min-width: 0; overflow-wrap: break-word; word-break: normal; hyphens: manual; text-align: center; }
 .swatch { flex: none; width: 16px; height: 16px; border-radius: var(--radius-round); border: 2px solid rgba(255,255,255,.35); }
 .swatch.teal { background: #00bca6; }
 .swatch.ice { background: #7ec8e3; }
@@ -1542,10 +1545,10 @@ html[data-icon-size="large"] .desktop-icon-symbol { width: 62px; height: 62px; }
   .info-index { display: block; padding: 13px; overflow: visible; border-right: 0; border-bottom: 0; }
   .info-index > .eyebrow { display: none; }
   .info-index button { min-height: 44px; align-items: center; scroll-margin: 56px 0; }
-  .info-index button span { overflow-wrap: anywhere; }
+  .info-index button span { overflow-wrap: break-word; } /* owner 2026-11-24: break a title only between words */
   .info-index .info-subsections button { min-height: 44px; padding: 8px 9px; align-items: center; }
   /* A subsection title wraps on a phone instead of being cut by an ellipsis. */
-  .info-index .info-subsections button span { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  .info-index .info-subsections button span { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
   /* UI-08 (D-14, D-15): the article is always on screen; the list opens in the flow under the bar and pushes the article down (no overlay, no inner scroll). */
   .info-library[data-sections-open="false"] .info-index { display: none; }
   .info-library[data-sections-open] .info-document { padding-top: 0; }

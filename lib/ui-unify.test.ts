@@ -655,6 +655,23 @@ test("owner 2026-11-22 item 11 («Глобальный поиск», approved): 
   assert.ok(desktopSource.includes('const activeSearchType = searchWide && searchFilters.some((filter) => filter.type === searchType) ? searchType : "all";'), "a hidden or stale filter is «Всё»");
 });
 
+test("owner 2026-11-24 item 11: a button label breaks only between words, and no size uses an intrinsic keyword inside min()/max()", () => {
+  for (const [file, css] of ALL_STYLESHEETS) {
+    for (const rule of rulesOf(css)) {
+      for (const [name, value] of declarations(rule.body)) {
+        assert.doesNotMatch(value, /(?:min|max|clamp)\([^)]*(?:max|min|fit)-content/u, `${file}: ${rule.selectors.join(", ")} { ${name}: ${value} } is invalid CSS and is dropped`);
+      }
+    }
+  }
+  for (const selector of [".setting-options > button > span", ".info-index button span", ".info-index .info-subsections button span"]) {
+    for (const context of [undefined, DESKTOP, PHONE]) {
+      const wrap = lastDeclaration(portiaCss, selector, "overflow-wrap", context);
+      assert.notEqual(wrap, "anywhere", `${selector} (${context ?? "all"})`);
+    }
+  }
+  assert.equal(lastDeclaration(portiaCss, ".setting-options > button", "flex"), "1 1 auto", "a button is as wide as its label wants");
+});
+
 test("UI-06 / D-02 (R2): the search box and the header of a maximized search window stop at 640px", () => {
   for (const selector of [`${MAXIMIZED} .global-search-box`, `${MAXIMIZED} .global-search-header`]) {
     assert.equal(lastDeclaration(portiaCss, selector, "max-width", DESKTOP), "var(--field-max)", selector);
