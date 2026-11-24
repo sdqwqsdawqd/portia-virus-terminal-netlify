@@ -938,6 +938,16 @@ test("owner 2026-11-22 items 10-11 (variant 3 «Панель»): a wide maximize
   assert.match(styles, /\.guide-panel-side/u);
 });
 
+test("owner 2026-11-22 item 11 («Информация», approved): a wide maximized window shows «В этой статье» as a third column", () => {
+  assert.ok(source.includes("const infoToc = windows.info.maximized && wideViewport && !infoPhone"), "only a wide maximized desktop window");
+  assert.ok(source.includes("infoArticleToc(selectedInfo, selectedSubsection?.id ?? selectedInfo.id"));
+  assert.ok(source.includes('className={`info-library${infoToc ? " has-toc" : ""}`}'), "a section without subsections keeps two columns");
+  assert.ok(source.includes('<aside className="info-toc" aria-label="В этой статье">'));
+  assert.ok(source.includes('aria-current={item.current ? "true" : undefined} onClick={() => setSelectedInfoId(item.id)}'));
+  assert.match(styles, /\.app-window\.is-maximized\.info-window \.info-library\.has-toc \{ grid-template-columns: minmax\(210px, 22%\) minmax\(0, 1fr\) 260px; \}/u);
+  assert.match(styles, /\.app-window\.is-maximized\.info-window \.info-toc \{ position: sticky; top: 0;/u);
+});
+
 // ---- Shortcut cycle system (Phase 18-03, 18-MOTION-APPROVAL.md item 1) ----
 const shortcutCycleMs = 560; // approved cycle
 const shortcutStaggerMs = 90; // max offset between parts

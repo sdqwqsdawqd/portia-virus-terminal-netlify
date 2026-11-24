@@ -3149,6 +3149,17 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-cards { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-card); background: color-mix(in oklch, var(--panel) 65%, transparent); }
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-cards-label { color: var(--teal); font: 700 11px/1.3 var(--sans); letter-spacing: .11em; text-transform: uppercase; }
 }
+/* Owner 2026-11-22, item 11 (26.2-08, «Информация», approved): a maximized window on a screen of 1000px or wider — sections · article · «В этой
+   статье» (the articles of the current section) on the right. Only under .has-toc, which the desktop sets for a section with subsections. */
+@media (width > 900px) {
+  .app-window.is-maximized.info-window .info-library.has-toc { grid-template-columns: minmax(210px, 22%) minmax(0, 1fr) 260px; }
+  .app-window.is-maximized.info-window .info-toc { position: sticky; top: 0; align-self: start; display: grid; gap: 2px; max-height: 100%; overflow-y: auto; min-width: 0; padding: 25px 14px; border-left: 1px solid oklch(.383 calc(.033 * var(--accent-chroma)) var(--accent-hue)); }
+  .app-window.is-maximized.info-window .info-toc-title { padding: 0 8px 10px; color: var(--teal); font: 700 11px/1.3 var(--sans); letter-spacing: .11em; text-transform: uppercase; }
+  .app-window.is-maximized.info-window .info-toc button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--radius-card); background: transparent; color: oklch(.702 calc(.023 * var(--accent-chroma)) var(--accent-hue)); text-align: left; cursor: pointer; }
+  .app-window.is-maximized.info-window .info-toc button small { color: var(--teal); font: 11px var(--sans); white-space: nowrap; }
+  .app-window.is-maximized.info-window .info-toc button span { font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+  .app-window.is-maximized.info-window .info-toc button:hover, .app-window.is-maximized.info-window .info-toc button.active { border-color: oklch(.388 calc(.041 * var(--accent-chroma)) var(--accent-hue)); background: var(--teal-soft); color: oklch(.961 calc(.008 * var(--accent-chroma)) var(--accent-hue)); }
+}
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }

@@ -37,6 +37,7 @@ import { FormattedText, LoadingState, RowBadges, ScientistDocument, VirusRecord 
 import { TrashFileRow, TrashHeader, TrashListHead, TrashViewer } from "@/components/portia-desktop-trash";
 import { PortiaImage } from "@/components/portia-desktop-media";
 import { newRecommendationSeed, pickSearchRecommendations, seededRandom } from "@/lib/search-recommendations";
+import { infoArticleToc } from "@/lib/info-toc";
 import { infoCurrentTitle, infoNextTarget, infoOverviewVisible, infoSectionsButtonLabel, infoSectionsHitCount, revealInfoForSearch, toggleInfoExpanded, type InfoNextTarget } from "@/lib/info-phone-nav";
 import { startMenuCloseReason, type StartMenuEvent } from "@/lib/start-menu";
 import { resolveShortcutOverlaps, shortcutCell, shortcutPlacesOutgrowArea } from "@/lib/shortcut-layout";
@@ -1671,6 +1672,13 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
   const infoNoOpen = content.infoSections.length === 0 && !infoLostShown;
   const selectedInfo = selectedInfoEntry?.section;
   const selectedSubsection = selectedInfoEntry?.subsection ?? null;
+  // Owner 2026-11-22, item 11 («Информация», approved): «В этой статье» on the right of a maximized window on a screen of 1000px or wider;
+  // the numbers are the places of the full list, as in the sections list on the left (closed places count).
+  const infoTocSectionRow = selectedInfo ? infoRows.find((row) => row.kind === "item" && row.item.id === selectedInfo.id) : undefined;
+  const infoTocSubPositions = selectedInfo ? new Map(mergePlaceholders(selectedInfo.subsections, content.redaction?.infoSubsections?.[selectedInfo.id]).flatMap((row) => row.kind === "item" ? [[row.item.id, row.position] as const] : [])) : null;
+  const infoToc = windows.info.maximized && wideViewport && !infoPhone && selectedInfo && infoTocSectionRow && !infoLostShown
+    ? infoArticleToc(selectedInfo, selectedSubsection?.id ?? selectedInfo.id, infoTocSectionRow.position, (id) => infoTocSubPositions?.get(id) ?? 0)
+    : null;
   // Any card chosen, or the back arrow, ends a lost selection (D-20); a search result sets the id itself and so ends it too.
   const openGuideCard = (id: string) => { setGuideCardId(id); setGuideLost(null); };
   const infoWindowElement = () => document.querySelector<HTMLElement>('.app-window[data-window-app="info"]');
@@ -2223,7 +2231,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
             {infoView === "loading" ? <div className="app-state-body"><AppSkeleton shape="info" /></div>
               : infoView === "fatal" ? <div className="app-state-body">{contentFatal("flaskEmpty")}</div>
               : infoView === "empty" ? <div className="app-state-body"><div className="empty-state"><PortiaIllustration name="flaskEmpty" /><strong>{emptyCopy.info.heading}</strong><span>{emptyCopy.info.body}</span></div></div>
-              : <div className="info-library" data-sections-open={infoPhone ? String(sectionsOpen) : undefined}>
+              : <div className={`info-library${infoToc ? " has-toc" : ""}`} data-sections-open={infoPhone ? String(sectionsOpen) : undefined}>
               {infoPhone && infoRows.length > 0 ? <div className="info-sections-bar" ref={infoSectionsBarRef}>
                 <button type="button" ref={infoSectionsButtonRef} className="secondary-control" onKeyDown={onInfoSectionsKeyDown} aria-expanded={sectionsOpen} aria-controls="info-sections-list" aria-label={infoSectionsLabel.ariaLabel} onClick={() => setSectionsOpen((open) => !open)}>{infoSectionsLabel.word} <span aria-hidden="true">{infoSectionsLabel.glyph}</span>{infoSectionsLabel.count}</button>
                 <span className="info-sections-current">{infoSectionsTitle}</span>
@@ -2251,6 +2259,10 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
                 );
               })}</nav>
               <article className="info-document">{infoView === "stale" && contentStaleBanner}{infoLostShown ? <RedactedPlaceholder variant="block" level={infoLostShown.level} /> : infoNoOpen ? <div className="empty-state"><PortiaIllustration name="flaskEmpty" /><strong>{levelCopy.sectionsNoOpen.heading}</strong><span>{levelCopy.sectionsNoOpen.body}</span></div> : selectedInfo ? <InfoArticle key={selectedSubsection?.id ?? selectedInfo.id} section={selectedInfo} subsection={selectedSubsection} formattedText={content.formattedText} phone={infoPhone} next={infoNext} onNext={goInfoNext} /> : null}</article>
+              {infoToc ? <aside className="info-toc" aria-label="В этой статье">
+                <span className="info-toc-title">В этой статье</span>
+                {infoToc.map((item) => <button type="button" key={item.id} className={item.current ? "active" : undefined} aria-current={item.current ? "true" : undefined} onClick={() => setSelectedInfoId(item.id)}><small>{item.number}</small><span>{item.title}</span></button>)}
+              </aside> : null}
             </div>}
           </AppWindow>
 
