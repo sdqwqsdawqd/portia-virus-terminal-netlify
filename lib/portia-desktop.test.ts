@@ -966,6 +966,12 @@ test("owner 2026-11-24 items 13 and 20: a phone window leaves from where it stan
   assert.match(styles, /@keyframes window-close-phone \{ to \{ opacity: 0; scale: \.2; \} \}/u);
 });
 
+test("owner 2026-11-24 item 19: a shortcut drag that loses its pointer ends like a drop, so the grid and the restore can move it again", () => {
+  const shortcuts = readFileSync(new URL("../components/portia-desktop-shortcuts.tsx", import.meta.url), "utf8");
+  assert.ok(shortcuts.includes("onLostPointerCapture: finishDrag,"));
+  assert.ok(shortcuts.includes("setDragPosition(null);"), "the drag place is dropped when the drag ends");
+});
+
 // ---- Shortcut cycle system (Phase 18-03, 18-MOTION-APPROVAL.md item 1) ----
 const shortcutCycleMs = 560; // approved cycle
 const shortcutStaggerMs = 90; // max offset between parts

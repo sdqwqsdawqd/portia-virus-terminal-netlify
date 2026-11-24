@@ -368,6 +368,9 @@ function DraggableDesktopIcon({ shortcutId, label, icon, position, placed, onMov
     onPointerMove: handlePointerMove,
     onPointerUp: finishDrag,
     onPointerCancel: finishDrag,
+    // Owner 2026-11-24 (item 19): a drag that loses its pointer (another window, a context menu, a touch taken by the browser) never got an up or a
+    // cancel, so the shortcut stayed drawn at its drag place for good and «Выровнять…» / «Вернуть…» could not move it. Losing the capture ends the drag.
+    onLostPointerCapture: finishDrag,
     onClick: handleClick,
     onKeyDown: handleKeyDown,
     onPointerEnter: iconAnimation.play,
