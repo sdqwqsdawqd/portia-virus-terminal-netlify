@@ -140,6 +140,7 @@ export const liveCopy = {
   },
   dateStart: "Начало",
   dateEnd: "Окончание",
+  datePublished: "Дата публикации",
   dateError: "Окончание раньше начала",
   flagPublished: "Показывать посетителям",
   flagImportant: "Важно",
@@ -760,7 +761,7 @@ export function LiveDate({ bridge, target, value }: { bridge: LiveEditorBridge; 
   const errorId = useId();
   const wrong = typed !== null && liveDateError(bridge.draft, target, typed);
   return <label className="live-date live-tools">
-    <span>{target.kind === "broadcast-starts" ? liveCopy.dateStart : liveCopy.dateEnd}</span>
+    <span>{target.kind === "broadcast-starts" ? liveCopy.dateStart : target.kind === "broadcast-ends" ? liveCopy.dateEnd : liveCopy.datePublished}</span>
     <input
       type="date"
       value={typed ?? value}

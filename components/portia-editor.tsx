@@ -883,6 +883,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
         }
       }}><option value="quest">Еженедельный квест</option><option value="task">Задача</option><option value="news">Новость</option></select></Field>
       <Field label="Заголовок"><input data-broadcast-title value={broadcast.title} onChange={(event) => changeDraft((next) => updateById(next.broadcasts, broadcast.id, (item) => { item.title = event.target.value; }))} /></Field>
+      <Field label="Дата публикации"><input type="date" value={broadcast.publishedAt ?? ""} onChange={(event) => changeDraft((next) => updateById(next.broadcasts, broadcast.id, (item) => { item.publishedAt = event.target.value; }))} /></Field>
       <FormattedTextarea area="broadcast" label="Текст" tall value={broadcast.body} document={draft.formattedText[portiaTextKey.broadcast(broadcast.id)]} formatKey={portiaTextKey.broadcast(broadcast.id)} onActivate={activateFormatter} onChange={(value, document) => changeFormattedText(portiaTextKey.broadcast(broadcast.id), value, document, (next, text) => updateById(next.broadcasts, broadcast.id, (item) => { item.body = text; }))} />
       {broadcast.type === "quest" && (
         <>

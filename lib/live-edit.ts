@@ -284,7 +284,8 @@ export function liveFormatKey(target: LiveTarget): string {
 export type LiveFlagTarget = { kind: "broadcast-published" | "broadcast-important"; broadcastId: string };
 
 /** The start or the end of a quest. */
-export type LiveDateTarget = { kind: "broadcast-starts" | "broadcast-ends"; broadcastId: string };
+// 26.2-12: "broadcast-published-at" is the publishing day of any record (news or quest), with no order rule.
+export type LiveDateTarget = { kind: "broadcast-starts" | "broadcast-ends" | "broadcast-published-at"; broadcastId: string };
 
 /** Sets a switch; false when the entry is gone, or a quest or task is asked to be important (D-19: only news are). */
 export function applyLiveFlag(draft: PortiaContent, target: LiveFlagTarget, checked: boolean): boolean {
@@ -311,12 +312,19 @@ function withDate(draft: PortiaContent, target: LiveDateTarget, value: string): 
 
 /** True when `value` would put the end of the quest before its start (the editor's «Окончание раньше начала», D-18). */
 export function liveDateError(draft: PortiaContent, target: LiveDateTarget, value: string): boolean {
+  if (target.kind === "broadcast-published-at") return false;
   const next = withDate(draft, target, value);
   return !!next && questDateError({ type: next.item.type, startsAt: next.startsAt, endsAt: next.endsAt });
 }
 
 /** Writes a day (or clears it); false, and nothing written, when it is not a day, the entry is not a quest, or the end would come before the start (T-26.1-25). */
 export function applyLiveDate(draft: PortiaContent, target: LiveDateTarget, value: string): boolean {
+  if (target.kind === "broadcast-published-at") {
+    const item = draft.broadcasts.find((entry) => entry.id === target.broadcastId);
+    if (!item || (value !== "" && !isDay(value))) return false;
+    item.publishedAt = value;
+    return true;
+  }
   const next = withDate(draft, target, value);
   if (!next || questDateError({ type: next.item.type, startsAt: next.startsAt, endsAt: next.endsAt })) return false;
   next.item.startsAt = next.startsAt;

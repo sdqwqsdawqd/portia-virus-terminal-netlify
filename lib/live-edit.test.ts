@@ -1588,3 +1588,17 @@ test("WR-02 (26.1-REVIEW-2): the live mode of «Повышения» keeps the o
   assert.doesNotMatch(promo, /live \? <PromotionLiveSurface[^\n]*: branch === "tasks" \?/, "the ordinary editors are not the else-branch of the live mode");
   assert.match(promo, /\{live && <PromotionLiveSurface key=\{branch\}/, "a change of the branch starts a fresh live surface (message, dialog, pending order)");
 });
+
+// Owner 2026-11-24 (26.2-12): the live mode edits the publishing day of any record; only a real day or "" is written.
+test("26.2-12: applyLiveDate writes the publishing day of news and quests, refuses a non-day", () => {
+  const draft = draftWithBroadcasts();
+  const target = { kind: "broadcast-published-at", broadcastId: draft.broadcasts[0].id } as const;
+  assert.equal(liveDateError(draft, target, "2026-11-24"), false);
+  assert.equal(applyLiveDate(draft, target, "2026-11-24"), true);
+  assert.equal(draft.broadcasts[0].publishedAt, "2026-11-24");
+  assert.equal(applyLiveDate(draft, target, "2026-02-30"), false);
+  assert.equal(draft.broadcasts[0].publishedAt, "2026-11-24");
+  assert.equal(applyLiveDate(draft, target, ""), true);
+  assert.equal(draft.broadcasts[0].publishedAt, "");
+  assert.equal(applyLiveDate(draft, { kind: "broadcast-published-at", broadcastId: "missing" }, "2026-11-24"), false);
+});

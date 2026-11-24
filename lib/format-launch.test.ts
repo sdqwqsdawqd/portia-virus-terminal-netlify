@@ -1453,6 +1453,12 @@ function applyUploadFolderHunk(text: string): string {
   return replaceOnce(next, '      body.set("file", prepared);\n', '      body.set("file", prepared);\n      body.set("folder", mediaFolderOfTab(tab));\n', "upload folder: the folder field");
 }
 
+/** PORTIA-26.2-12 (владелец 24.11): у записи «Сводки» поле «Дата публикации» перед текстом. */
+function applyBroadcastDayHunk(text: string): string {
+  const anchor = '      <FormattedTextarea area="broadcast" label="Текст" tall value={broadcast.body}';
+  return replaceOnce(text, anchor, '      <Field label="Дата публикации"><input type="date" value={broadcast.publishedAt ?? ""} onChange={(event) => changeDraft((next) => updateById(next.broadcasts, broadcast.id, (item) => { item.publishedAt = event.target.value; }))} /></Field>\n' + anchor, "broadcast day: the field");
+}
+
 function applyRouteUnknownHunk(text: string): string {
   const start = text.indexOf("const blankVirus = (): Virus => ({");
   assert.ok(start >= 0, "route unknown: blankVirus is in the sample");
@@ -1515,6 +1521,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-Q261122-GUIDEOPEN", apply: applyGuideOpenHunk },
   { id: "PORTIA-26.2-ROUTE-UNKNOWN", apply: applyRouteUnknownHunk },
   { id: "PORTIA-26.2-UPLOAD-FOLDER", apply: applyUploadFolderHunk },
+  { id: "PORTIA-26.2-BROADCAST-DAY", apply: applyBroadcastDayHunk },
 ];
 
 function expectedEditor(sample: string): string {

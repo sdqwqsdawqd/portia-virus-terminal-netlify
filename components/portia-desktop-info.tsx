@@ -107,7 +107,9 @@ export function BroadcastCard({ item, today, formattedText, hit = false, lead = 
   const important = item.type === "news" && item.important;
   const badge = state === "active" ? "АКТИВЕН" : state === "upcoming" ? `СКОРО · с ${formatQuestDay(item.startsAt).slice(0, 5)}` : "ЗАВЕРШЁН";
   return <article className={`broadcast-card ${item.type}${important ? " important" : ""}${state ? ` state-${state}` : ""}${hit ? " search-hit" : ""}${lead ? " is-lead" : ""}${live && !item.published ? " live-draft" : ""}`} {...(hit ? { "data-search-hit": "true", "aria-current": "true" as const } : {})}>
-    <span>{broadcastType(item.type)}{important ? " · ВАЖНО" : ""}</span>
+    <span>{broadcastType(item.type)}{important ? " · ВАЖНО" : ""}{!live && item.publishedAt ? <time className="broadcast-day" dateTime={item.publishedAt}> · {formatQuestDay(item.publishedAt)}</time> : null}</span>
+    {/* Owner 2026-11-24 (26.2-12): the publishing day, shown to the visitor and editable in the live mode. */}
+    {live && <div className="broadcast-dates">{live.date({ kind: "broadcast-published-at", broadcastId: item.id }, item.publishedAt ?? "")}</div>}
     {state && <em className="quest-badge">{badge}</em>}
     <h2>{live ? live.text({ kind: "broadcast-title", broadcastId: item.id }, item.title) : item.title || "БЕЗ НАЗВАНИЯ"}</h2>
     {live
