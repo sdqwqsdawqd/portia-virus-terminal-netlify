@@ -9,6 +9,7 @@ import { makeId } from "@/lib/editor-items";
 import { formatLaunchLabels } from "@/lib/format-launch";
 import type { RichTextDocument, RichTextStyle } from "@/lib/portia-content";
 import { applyRichTextStyle, fieldSelectionStep, rangeHasStyle, rangeIsPlain, removeRichTextStyleKeys, replaceRichTextRuns, resetRichTextStyle, resolveRange, richTextStyleAt, stylePresets, togglePreset, type FieldSelectionEvent, type FieldSelectionState } from "@/lib/rich-text-style";
+import { continueList, listMarker, removeEmptyMarker, toggleList, type ListKind } from "@/lib/rich-text-lists";
 import { clampPanelOffset, clampPanelSize, initialPanelOffset, parsePanelPlacement, type PanelOffset, type PanelPlacement } from "@/lib/panel-position";
 
 export type FormatTarget = {
@@ -236,10 +237,17 @@ export function FormattedTextarea({ label, area, value, document, formatKey, onC
     editor: HTMLDivElement,
     nextValue: string,
     selection: { start: number; end: number },
+  ) => commitEditorDocument(editor, replaceRichText(currentDocument, nextValue), selection);
+
+  // 26.2-13: a list edit (Enter / Backspace in an item) hands over the whole document, the styles of the line already fitted.
+  const commitEditorDocument = (
+    editor: HTMLDivElement,
+    nextDocument: RichTextDocument,
+    selection: { start: number; end: number },
   ) => {
+    const nextValue = nextDocument.runs.map((run) => run.text).join("");
     // Every text change, also one made with Ctrl/Cmd held or from the context menu, ends an additive gesture, so the activation below clears the fragments (WR-01, D-14).
     startGesture(false);
-    const nextDocument = replaceRichText(currentDocument, nextValue);
     selectionRef.current = { ...selectionRef.current, stored: selection };
     renderRichTextEditor(editor, nextDocument);
     localDocumentSignatureRef.current = JSON.stringify(nextDocument);
@@ -287,11 +295,22 @@ export function FormattedTextarea({ label, area, value, document, formatKey, onC
       onKeyDown={(event) => {
         track({ type: "down" });
         if (!["Control", "Meta", "Shift", "Alt"].includes(event.key) && !event.ctrlKey && !event.metaKey) startGesture(false);
+        if (event.key === "Backspace" && !event.shiftKey) {
+          // 26.2-13: Backspace right after the marker of an empty item removes the marker.
+          const editor = event.currentTarget;
+          const selection = editorSelection(editor, currentDocument.runs.map((run) => run.text).join(""));
+          const out = selection.start === selection.end ? removeEmptyMarker(currentDocument, selection.start) : null;
+          if (out) { event.preventDefault(); commitEditorDocument(editor, out.document, out.selection); }
+          return;
+        }
         if (event.key !== "Enter") return;
         event.preventDefault();
         const editor = event.currentTarget;
         const text = currentDocument.runs.map((run) => run.text).join("");
         const selection = editorSelection(editor, text);
+        // 26.2-13: Enter in a list item adds the next item; on an empty item it ends the list.
+        const listed = selection.start === selection.end && !event.shiftKey ? continueList(currentDocument, selection.start) : null;
+        if (listed) { commitEditorDocument(editor, listed.document, listed.selection); return; }
         const nextValue = `${text.slice(0, selection.start)}\n${text.slice(selection.end)}`;
         const caret = { start: selection.start + 1, end: selection.start + 1 };
         commitEditorValue(editor, nextValue, caret);
@@ -527,6 +546,20 @@ export function FloatingTextFormatPanel({ target, previewSurface, onPreviewSurfa
     });
   };
 
+  // 26.2-13 (owner 2026-11-24, item 15): «• Список» / «1. Список» make the lines of the selection a list or take the list off them.
+  const listSelection = target.selection ?? { start: 0, end: 0 };
+  const listText = documentRef.current.runs.map((run) => run.text).join("");
+  const listLineStart = listText.lastIndexOf("\n", Math.max(0, listSelection.start - 1)) + 1;
+  const caretList = listMarker(listText.slice(listLineStart, listText.indexOf("\n", listLineStart) === -1 ? undefined : listText.indexOf("\n", listLineStart)))?.kind ?? null;
+  const applyList = (kind: ListKind) => {
+    if (multi || !target.key) return;
+    const out = toggleList(documentRef.current, listSelection, kind);
+    documentRef.current = out.document;
+    const text = out.document.runs.map((run) => run.text).join("");
+    target.onCommit(text, out.document);
+    onUpdate({ ...target, value: text, document: out.document, selection: out.selection });
+  };
+
   const applyStyle = (control: string, style: RichTextStyle) => applyOp(control, (doc, from, to) => applyRichTextStyle(doc, from, to, style));
 
   // D-02: the preset leaves when every fragment already carries it, else it is applied to every fragment.
@@ -715,6 +748,10 @@ export function FloatingTextFormatPanel({ target, previewSurface, onPreviewSurfa
       <button type="button" className={marked(stylePresets.heading) ? "selected" : ""} aria-pressed={marked(stylePresets.heading)} disabled={!hasTarget} onClick={() => togglePresetStyle("heading", stylePresets.heading)}>Заголовок</button>
       <button type="button" className={marked(stylePresets.important) ? "selected" : ""} aria-pressed={marked(stylePresets.important)} disabled={!hasTarget} onClick={() => togglePresetStyle("important", stylePresets.important)}>Важно</button>
     </div>
+    {target.area !== "assistant" && <div className="format-lists format-choice-row" role="group" aria-label="Списки">
+      <button type="button" className={caretList === "bullet" ? "selected" : ""} aria-pressed={caretList === "bullet"} disabled={multi || !target.key} onClick={() => applyList("bullet")}>• Список</button>
+      <button type="button" className={caretList === "number" ? "selected" : ""} aria-pressed={caretList === "number"} disabled={multi || !target.key} onClick={() => applyList("number")}>1. Список</button>
+    </div>}
     <div className="format-tabs format-choice-row" role="tablist" aria-label="Группы оформления">
       {([["color", "Цвет"], ["size", "Размер"], ["background", "Фон"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}>{label}</button>)}
     </div>
