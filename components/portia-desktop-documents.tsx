@@ -411,7 +411,11 @@ function GuidePhotoViewer({ items, index, title, onIndex, onClose }: { items: Gu
       else if (many && event.key === "ArrowLeft") { event.preventDefault(); step(-1); }
     }}>
     <div className="guide-viewer-body">
-      <div className="guide-viewer-stage"><PortiaImage src={item.src} alt={item.caption || title} recordId={`${item.key}:view`} priority="lazy" icon="guide" /></div>
+      <div className="guide-viewer-stage">
+        {/* Owner 2026-11-25: the free space beside the picture is the same picture, enlarged and blurred, not a flat dark field. */}
+        <PortiaImage src={item.src} alt="" recordId={`${item.key}:view-blur`} priority="lazy" icon="guide" className="guide-viewer-blur" />
+        <PortiaImage src={item.src} alt={item.caption || title} recordId={`${item.key}:view`} priority="lazy" icon="guide" />
+      </div>
       <div className="guide-viewer-bar">
         <span className="guide-viewer-caption">{item.caption.trim() || title}</span>
         {many && <span className="guide-viewer-count">{index + 1} / {items.length}</span>}
