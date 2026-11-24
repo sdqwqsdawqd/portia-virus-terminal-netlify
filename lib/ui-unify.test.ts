@@ -889,9 +889,9 @@ const MAXIMIZED_WINDOWS: { app: string; outcome: "fixed" | "already conformant";
     assert.equal(lastDeclaration(portiaCss, `${panel} .guide-panel`, "grid-template-columns", DESKTOP), "340px minmax(0, 1fr)");
     assert.equal(lastDeclaration(portiaCss, `${panel} .guide-panel-side`, "position", DESKTOP), "sticky");
     // Owner 2026-11-24 (items 1-2): the lead frame hugs the picture, at most 260px high, and never enlarges it.
-    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-panel-lead .portia-image img`, "max-height", DESKTOP), "260px");
-    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-panel-lead .portia-image img`, "width", DESKTOP), "auto", "never stretched to the column");
-    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-photo:not(.is-framed) .portia-image.is-loaded img`, "width", DESKTOP), "auto");
+    // Owner 2026-11-24 (item 18): the lead shows the part cut for the card (16:10 with the framing); every guide photo hugs its picture.
+    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-panel-lead`, "aspect-ratio", DESKTOP), "16 / 10");
+    assert.equal(lastDeclaration(portiaCss, ".guide-photo:not(.is-framed) .portia-image.is-loaded img", "width"), "auto");
     for (const rule of rulesOf(portiaCss)) {
       for (const selector of rule.selectors) if (/guide-panel/u.test(selector)) assert.ok(selector.startsWith(panel), `${selector} is a panel rule only`);
     }

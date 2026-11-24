@@ -3150,10 +3150,9 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-side .guide-back-bar { margin: 0; }
   /* Owner 2026-11-24 (items 1-2): the lead picture is never enlarged past its own size; until it loads a 200px box holds its place, then the frame
      hugs the picture (at most the column wide and 260px high). */
-  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead { display: grid; justify-items: start; }
-  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead .portia-image { height: 200px; border: 1px solid var(--line); border-radius: var(--radius-card); }
-  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead .portia-image.is-loaded { width: fit-content; height: auto; background: transparent; }
-  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead .portia-image img { width: auto; height: auto; max-height: 260px; object-fit: contain; }
+  /* Owner 2026-11-24 (item 18) replaces the frame by the picture for the lead: it shows the part cut for the card — the 16:10 frame of a tile with
+     the editor's framing, the whole column wide. */
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); }
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-page { min-width: 0; }
   /* The look (Task 2): a faint 32px technical grid over the window's own shade; text up to 880px at 16px; text, tables and callouts in thin
      half-transparent frames, headings between them without one; photos and videos on the right at most 220px high; small tiles under «КАРТОЧКИ». */
@@ -3167,9 +3166,7 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-photo .portia-image[data-box="fixed"] { max-height: var(--guide-photo-cap); }
   /* Owner 2026-11-24 (items 1-2): a photo without its own frame is not a picture inside a wide empty box: after loading the box takes the picture's
      size (never enlarged past it, at most 220px high), the caption stands under it. */
-  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-photo:not(.is-framed) { width: fit-content !important; }
-  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-photo:not(.is-framed) .portia-image.is-loaded { aspect-ratio: auto !important; width: fit-content; }
-  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-photo:not(.is-framed) .portia-image.is-loaded img { position: static; width: auto; height: auto; max-height: var(--guide-photo-cap); object-fit: contain; }
+
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-photo:not(.is-framed) img { max-height: var(--guide-photo-cap); }
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-page .info-block-video { max-width: calc(220px * 16 / 9); }
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-cards { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-card); background: color-mix(in oklch, var(--panel) 65%, transparent); }
@@ -3226,6 +3223,11 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .rich-list-item[data-list="number"] { padding-left: 1.9em; text-indent: -1.9em; }
 /* Owner 2026-11-25 (26.2-14, item 22): the list buttons sit on the right end of the row of ready styles. */
 .format-presets > .format-lists { display: flex; gap: 5px; margin-left: auto; }
+/* Owner 2026-11-24 (26.2-14, item 18): a photo of a guide card without its own frame is never a picture inside a wide empty box — in every window,
+   once loaded, the box takes the picture's size (never enlarged past it, capped by the height of its place), the caption stands under it. */
+.guide-photo:not(.is-framed):has(.portia-image.is-loaded) { width: fit-content !important; } /* before loading the box keeps its place with the shimmer */
+.guide-photo:not(.is-framed) .portia-image.is-loaded { aspect-ratio: auto !important; width: fit-content; max-width: 100%; }
+.guide-photo:not(.is-framed) .portia-image.is-loaded img { position: static; width: auto; height: auto; max-width: 100%; max-height: var(--guide-photo-cap, min(45svh, 400px)); object-fit: contain; }
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }
