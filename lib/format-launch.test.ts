@@ -1453,6 +1453,23 @@ function applyUploadFolderHunk(text: string): string {
   return replaceOnce(next, '      body.set("file", prepared);\n', '      body.set("file", prepared);\n      body.set("folder", mediaFolderOfTab(tab));\n', "upload folder: the folder field");
 }
 
+/** PORTIA-26.2-PHOTO-CONTROLS (владелец 25.11): у фото карточки нет «Ширины» и «Положения» — сайт их больше не читает; осталась «Видимая часть». */
+function applyPhotoControlsHunk(text: string): string {
+  const from = [
+    "  const width = block.width ?? 100;",
+    '  const align = block.align ?? "left";',
+    '  return <div className="guide-photo-layout">',
+    "    <strong>Расположение фото</strong>",
+    '    <div className="guide-photo-layout-controls">',
+    '      <label>Ширина: {width}%<input type="range" min="40" max="100" step="5" value={width} onChange={(event) => onChange((photo) => { photo.width = Number(event.target.value); })} /></label>',
+    '      <label>Положение<select value={align} onChange={(event) => onChange((photo) => { photo.align = event.target.value as "left" | "center" | "right"; })}><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select></label>',
+    "    </div>",
+    "",
+  ].join("\n");
+  const to = ['  return <div className="guide-photo-layout">', "    <strong>Видимая часть фото</strong>", ""].join("\n");
+  return replaceOnce(text, from, to, "photo controls: width and side removed");
+}
+
 /** PORTIA-26.2-12 (владелец 24.11): у записи «Сводки» поле «Дата публикации» перед текстом. */
 function applyBroadcastDayHunk(text: string): string {
   const anchor = '      <FormattedTextarea area="broadcast" label="Текст" tall value={broadcast.body}';
@@ -1522,6 +1539,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-ROUTE-UNKNOWN", apply: applyRouteUnknownHunk },
   { id: "PORTIA-26.2-UPLOAD-FOLDER", apply: applyUploadFolderHunk },
   { id: "PORTIA-26.2-BROADCAST-DAY", apply: applyBroadcastDayHunk },
+  { id: "PORTIA-26.2-PHOTO-CONTROLS", apply: applyPhotoControlsHunk },
 ];
 
 function expectedEditor(sample: string): string {

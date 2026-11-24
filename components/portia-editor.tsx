@@ -262,14 +262,8 @@ function GuidePhotoLayoutEditor({ block, onChange }: {
   block: Extract<GuideBlock, { type: "photo" }>;
   onChange: (edit: (photo: Extract<GuideBlock, { type: "photo" }>) => void) => void;
 }) {
-  const width = block.width ?? 100;
-  const align = block.align ?? "left";
   return <div className="guide-photo-layout">
-    <strong>Расположение фото</strong>
-    <div className="guide-photo-layout-controls">
-      <label>Ширина: {width}%<input type="range" min="40" max="100" step="5" value={width} onChange={(event) => onChange((photo) => { photo.width = Number(event.target.value); })} /></label>
-      <label>Положение<select value={align} onChange={(event) => onChange((photo) => { photo.align = event.target.value as "left" | "center" | "right"; })}><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select></label>
-    </div>
+    <strong>Видимая часть фото</strong>
     {block.url && <ImageFramingEditor src={block.url} framing={block.framing} box="free" label="Фото" onChange={(framing) => onChange((photo) => {
       if (framing) photo.framing = framing; else delete photo.framing;
       delete photo.height; delete photo.focusX; delete photo.focusY;
