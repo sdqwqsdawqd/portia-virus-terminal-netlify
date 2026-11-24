@@ -548,7 +548,7 @@ export function FloatingTextFormatPanel({ target, previewSurface, onPreviewSurfa
 
   // 26.2-13 (owner 2026-11-24, item 15): «• Список» / «1. Список» make the lines of the selection a list or take the list off them.
   const listSelection = target.selection ?? { start: 0, end: 0 };
-  const listText = documentRef.current.runs.map((run) => run.text).join("");
+  const listText = target.document.runs.map((run) => run.text).join(""); // the panel's copy of the document (refs are not read while drawing)
   const listLineStart = listText.lastIndexOf("\n", Math.max(0, listSelection.start - 1)) + 1;
   const caretList = listMarker(listText.slice(listLineStart, listText.indexOf("\n", listLineStart) === -1 ? undefined : listText.indexOf("\n", listLineStart)))?.kind ?? null;
   const applyList = (kind: ListKind) => {
