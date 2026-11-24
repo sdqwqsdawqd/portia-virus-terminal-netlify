@@ -33,7 +33,6 @@ import { FormattedText, LoadingState, RowBadges, ScientistDocument, VirusRecord 
 import { TrashFileRow, TrashHeader, TrashListHead, TrashViewer } from "@/components/portia-desktop-trash";
 import { PortiaImage } from "@/components/portia-desktop-media";
 import { newRecommendationSeed, pickSearchRecommendations, seededRandom } from "@/lib/search-recommendations";
-import { infoArticleToc } from "@/lib/info-toc";
 import { infoCurrentTitle, infoNextTarget, infoOverviewVisible, infoSectionsButtonLabel, infoSectionsHitCount, revealInfoForSearch, toggleInfoExpanded, type InfoNextTarget } from "@/lib/info-phone-nav";
 import { startMenuCloseReason, type StartMenuEvent } from "@/lib/start-menu";
 import { resolveShortcutOverlaps, shortcutCell, shortcutPlacesOutgrowArea } from "@/lib/shortcut-layout";
@@ -494,6 +493,9 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
   const infoSectionsButtonRef = useRef<HTMLButtonElement>(null);
   // D-29: the sections opened in the phone list; each opens and closes on its own and a content poll never touches the set.
   const [infoExpanded, setInfoExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  // Owner 2026-11-24 (variant «в»): on a PC the current section is open by default; its counter button opens or folds any section without
+  // changing the article. An entry here overrides the default of that section; choosing an article in a section clears its entry.
+  const [infoDesktopOpen, setInfoDesktopOpen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const [guideCardId, setGuideCardId] = useState("");
   // Phase 24 (D-20): the placeholder a window was left on when its record closed; effective only while the id of that window is empty.
   const [virusLost, setVirusLost] = useState<LostSelection>(null);
@@ -1689,13 +1691,6 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
   const infoNoOpen = content.infoSections.length === 0 && !infoLostShown;
   const selectedInfo = selectedInfoEntry?.section;
   const selectedSubsection = selectedInfoEntry?.subsection ?? null;
-  // Owner 2026-11-22, item 11 («Информация», approved): «В этой статье» on the right of a maximized window on a screen of 1000px or wider;
-  // the numbers are the places of the full list, as in the sections list on the left (closed places count).
-  const infoTocSectionRow = selectedInfo ? infoRows.find((row) => row.kind === "item" && row.item.id === selectedInfo.id) : undefined;
-  const infoTocSubPositions = selectedInfo ? new Map(mergePlaceholders(selectedInfo.subsections, content.redaction?.infoSubsections?.[selectedInfo.id]).flatMap((row) => row.kind === "item" ? [[row.item.id, row.position] as const] : [])) : null;
-  const infoToc = windows.info.maximized && wideViewport && !infoPhone && selectedInfo && infoTocSectionRow && !infoLostShown
-    ? infoArticleToc(selectedInfo, selectedSubsection?.id ?? selectedInfo.id, infoTocSectionRow.position, (id) => infoTocSubPositions?.get(id) ?? 0)
-    : null;
   // Any card chosen, or the back arrow, ends a lost selection (D-20); a search result sets the id itself and so ends it too.
   const openGuideCard = (id: string) => { setGuideCardId(id); setGuideLost(null); };
   const infoWindowElement = () => document.querySelector<HTMLElement>('.app-window[data-window-app="info"]');
@@ -2258,7 +2253,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
             {infoView === "loading" ? <div className="app-state-body"><AppSkeleton shape="info" /></div>
               : infoView === "fatal" ? <div className="app-state-body">{contentFatal("flaskEmpty")}</div>
               : infoView === "empty" ? <div className="app-state-body"><div className="empty-state"><PortiaIllustration name="flaskEmpty" /><strong>{emptyCopy.info.heading}</strong><span>{emptyCopy.info.body}</span></div></div>
-              : <div className={`info-library${infoToc ? " has-toc" : ""}`} data-sections-open={infoPhone ? String(sectionsOpen) : undefined}>
+              : <div className="info-library" data-sections-open={infoPhone ? String(sectionsOpen) : undefined}>
               {infoPhone && infoRows.length > 0 ? <div className="info-sections-bar" ref={infoSectionsBarRef}>
                 <button type="button" ref={infoSectionsButtonRef} className="secondary-control" onKeyDown={onInfoSectionsKeyDown} aria-expanded={sectionsOpen} aria-controls="info-sections-list" aria-label={infoSectionsLabel.ariaLabel} onClick={() => setSectionsOpen((open) => !open)}>{infoSectionsLabel.word} <span aria-hidden="true">{infoSectionsLabel.glyph}</span>{infoSectionsLabel.count}</button>
                 <span className="info-sections-current">{infoSectionsTitle}</span>
@@ -2271,25 +2266,27 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
                 // The subsection group and its marker count the placeholders too (D-10).
                 const subRows = mergePlaceholders(section.subsections, content.redaction?.infoSubsections?.[section.id]);
                 const hasSubsections = subRows.length > 0;
-                const open = infoPhone ? infoExpanded.has(section.id) : section.id === (selectedInfo?.id ?? infoLostParentId);
+                const open = infoPhone ? infoExpanded.has(section.id) : infoDesktopOpen.get(section.id) ?? section.id === (selectedInfo?.id ?? infoLostParentId);
+                const toggleSubsections = () => infoPhone ? setInfoExpanded((expanded) => toggleInfoExpanded(expanded, section.id)) : setInfoDesktopOpen((current) => new Map(current).set(section.id, !open));
+                const chooseInDesktop = (id: string) => { setInfoDesktopOpen((current) => { if (!current.has(section.id)) return current; const next = new Map(current); next.delete(section.id); return next; }); setSelectedInfoId(id); };
                 // On a phone a section with subsections only opens its group; an article is chosen from a row of the group.
                 const current = infoPhone ? !hasSubsections && section.id === selectedInfo?.id : section.id === selectedInfo?.id && !selectedSubsection;
                 return (
                   <div key={section.id}>
-                    <button type="button" className={`${current ? "active" : ""}${hasSubsections ? " has-subsections" : ""}${hitClass("info", section.id)}`} {...hitAttrs("info", section.id)} data-info-id={infoPhone && hasSubsections ? undefined : section.id} aria-expanded={hasSubsections ? open : undefined} onClick={() => !infoPhone ? setSelectedInfoId(section.id) : hasSubsections ? setInfoExpanded((expanded) => toggleInfoExpanded(expanded, section.id)) : pickInfoArticle(section.id)}><small>{String(index + 1).padStart(2, "0")}</small><span>{section.title}</span>{hasSubsections ? <em className="info-sub-marker" aria-label={`Подразделов: ${subRows.length}`}>{open ? "▾" : "▸"} {subRows.length}</em> : null}</button>
-                    {open && hasSubsections ? <div className="info-subsections">{infoPhone && infoOverviewVisible(section) ? <button type="button" className={section.id === selectedInfo?.id && !selectedSubsection ? "active" : ""} data-info-id={section.id} onClick={() => pickInfoArticle(section.id)}><small>{String(index + 1).padStart(2, "0")}</small><span>Обзор раздела</span></button> : null}{subRows.map((subRow) => {
+                    {/* Owner 2026-11-24 (variant «в»): the title opens the article, the counter is a button of its own that opens or folds the subsections. */}
+                    <div className="info-section-row">
+                      <button type="button" className={`${current ? "active" : ""}${hitClass("info", section.id)}`} {...hitAttrs("info", section.id)} data-info-id={infoPhone && hasSubsections ? undefined : section.id} aria-expanded={infoPhone && hasSubsections ? open : undefined} onClick={() => !infoPhone ? chooseInDesktop(section.id) : hasSubsections ? toggleSubsections() : pickInfoArticle(section.id)}><small>{String(index + 1).padStart(2, "0")}</small><span>{section.title}</span></button>
+                      {hasSubsections ? <button type="button" className="info-sub-toggle" aria-expanded={open} aria-controls={`info-subsections-${section.id}`} aria-label={`Подразделы: ${subRows.length}, ${open ? "скрыть" : "показать"}`} onClick={toggleSubsections}><em className="info-sub-marker" aria-hidden="true">{open ? "▾" : "▸"} {subRows.length}</em></button> : null}
+                    </div>
+                    {open && hasSubsections ? <div className="info-subsections" id={`info-subsections-${section.id}`}>{infoPhone && infoOverviewVisible(section) ? <button type="button" className={section.id === selectedInfo?.id && !selectedSubsection ? "active" : ""} data-info-id={section.id} onClick={() => pickInfoArticle(section.id)}><small>{String(index + 1).padStart(2, "0")}</small><span>Обзор раздела</span></button> : null}{subRows.map((subRow) => {
                       if (subRow.kind === "redacted") return <RedactedPlaceholder key={subRow.slot} variant="index" level={subRow.requiredLevel} index={`${String(index + 1).padStart(2, "0")}.${subRow.position + 1}`} />;
                       const sub = subRow.item;
-                      return <button key={sub.id} type="button" className={`${sub.id === selectedSubsection?.id ? "active" : ""}${hitClass("info", sub.id)}`} {...hitAttrs("info", sub.id)} data-info-id={sub.id} title={sub.title || "БЕЗ НАЗВАНИЯ"} onClick={() => infoPhone ? pickInfoArticle(sub.id) : setSelectedInfoId(sub.id)}><small>{String(index + 1).padStart(2, "0")}.{subRow.position + 1}</small><span>{sub.title || "БЕЗ НАЗВАНИЯ"}</span></button>;
+                      return <button key={sub.id} type="button" className={`${sub.id === selectedSubsection?.id ? "active" : ""}${hitClass("info", sub.id)}`} {...hitAttrs("info", sub.id)} data-info-id={sub.id} title={sub.title || "БЕЗ НАЗВАНИЯ"} onClick={() => infoPhone ? pickInfoArticle(sub.id) : chooseInDesktop(sub.id)}><small>{String(index + 1).padStart(2, "0")}.{subRow.position + 1}</small><span>{sub.title || "БЕЗ НАЗВАНИЯ"}</span></button>;
                     })}</div> : null}
                   </div>
                 );
               })}</nav>
               <article className="info-document">{infoView === "stale" && contentStaleBanner}{infoLostShown ? <RedactedPlaceholder variant="block" level={infoLostShown.level} /> : infoNoOpen ? <div className="empty-state"><PortiaIllustration name="flaskEmpty" /><strong>{levelCopy.sectionsNoOpen.heading}</strong><span>{levelCopy.sectionsNoOpen.body}</span></div> : selectedInfo ? <InfoArticle key={selectedSubsection?.id ?? selectedInfo.id} section={selectedInfo} subsection={selectedSubsection} formattedText={content.formattedText} phone={infoPhone} next={infoNext} onNext={goInfoNext} /> : null}</article>
-              {infoToc ? <aside className="info-toc" aria-label="В этой статье">
-                <span className="info-toc-title">В этой статье</span>
-                {infoToc.map((item) => <button type="button" key={item.id} className={item.current ? "active" : undefined} aria-current={item.current ? "true" : undefined} onClick={() => setSelectedInfoId(item.id)}><small>{item.number}</small><span>{item.title}</span></button>)}
-              </aside> : null}
             </div>}
           </AppWindow>
 

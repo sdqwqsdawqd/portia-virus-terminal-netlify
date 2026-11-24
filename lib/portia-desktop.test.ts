@@ -939,14 +939,14 @@ test("owner 2026-11-22 items 10-11 (variant 3 «Панель»): a wide maximize
   assert.match(styles, /\.guide-panel-side/u);
 });
 
-test("owner 2026-11-22 item 11 («Информация», approved): a wide maximized window shows «В этой статье» as a third column", () => {
-  assert.ok(source.includes("const infoToc = windows.info.maximized && wideViewport && !infoPhone"), "only a wide maximized desktop window");
-  assert.ok(source.includes("infoArticleToc(selectedInfo, selectedSubsection?.id ?? selectedInfo.id"));
-  assert.ok(source.includes('className={`info-library${infoToc ? " has-toc" : ""}`}'), "a section without subsections keeps two columns");
-  assert.ok(source.includes('<aside className="info-toc" aria-label="В этой статье">'));
-  assert.ok(source.includes('aria-current={item.current ? "true" : undefined} onClick={() => setSelectedInfoId(item.id)}'));
-  assert.match(styles, /\.app-window\.is-maximized\.info-window \.info-library\.has-toc \{ grid-template-columns: minmax\(210px, 22%\) minmax\(0, 1fr\) 260px; \}/u);
-  assert.match(styles, /\.app-window\.is-maximized\.info-window \.info-toc \{ position: sticky; top: 0;/u);
+test("owner 2026-11-24 (variant «в», replaces 26.2-08 «В этой статье»): no third column; the subsection counter is a real button", () => {
+  assert.ok(!source.includes("info-toc") && !source.includes("has-toc"), "the duplicated table of contents is gone");
+  assert.doesNotMatch(styles, /info-toc|has-toc/u);
+  assert.ok(source.includes('<div className="info-section-row">'));
+  assert.ok(source.includes('className="info-sub-toggle" aria-expanded={open} aria-controls={`info-subsections-${section.id}`}'), "the counter says what it opens");
+  assert.ok(source.includes("onClick={toggleSubsections}"), "the counter opens or folds, the article stays");
+  assert.ok(source.includes("onClick={() => !infoPhone ? chooseInDesktop(section.id) :"), "the title still opens the article on a PC");
+  assert.ok(source.includes("infoDesktopOpen.get(section.id) ?? section.id === (selectedInfo?.id ?? infoLostParentId)"), "the current section is open unless folded");
 });
 
 test("owner 2026-11-22 item 12 (26.2-09): the parts of windows that were never opened load their code on opening", () => {
@@ -1531,7 +1531,7 @@ test("UI-08 D-15: picking an article or Escape closes the list and gives the foc
   assert.ok(key.includes("event.preventDefault();") && key.includes("closeInfoSections();"));
   // The button and the list both hear Escape; section and subsection rows pick through pickInfoArticle.
   assert.ok(info.includes("onKeyDown={onInfoSectionsKeyDown}") && info.split("onKeyDown={onInfoSectionsKeyDown}").length - 1 >= 2);
-  assert.ok(info.includes(": pickInfoArticle(section.id)}") && info.includes("infoPhone ? pickInfoArticle(sub.id) : setSelectedInfoId(sub.id)"));
+  assert.ok(info.includes(": pickInfoArticle(section.id)}") && info.includes("infoPhone ? pickInfoArticle(sub.id) : chooseInDesktop(sub.id)") /* owner 2026-11-24: a PC choice also clears the fold of its section */);
   assert.ok(source.split("setSectionsOpen(false)").length - 1 >= 3, "pick, Escape and a search hit close the list");
 });
 

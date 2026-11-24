@@ -394,7 +394,11 @@ img[src$="/portia-logo.png"] { filter: var(--mark-filter); }
 /* The «Информация» tree and guide blocks (D-11). */
 .info-subsections { margin: 2px 0 6px 10px; padding-left: 6px; border-left: 1px solid oklch(.383 calc(.033 * var(--accent-chroma)) var(--accent-hue)); }
 /* A category with subsections says so before it is opened. */
-.info-index button.has-subsections { grid-template-columns: 30px minmax(0,1fr) auto; }
+.info-index button.has-subsections { grid-template-columns: 30px minmax(0,1fr) auto; } /* the live mode keeps the marker inside the button */
+/* Owner 2026-11-24 (variant «в»): the row is the title button and, for a section with subsections, a counter button that opens or folds them. */
+.info-section-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; }
+.info-index .info-section-row > .info-sub-toggle { width: auto; display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; padding: 0 4px; border: 0; background: transparent; }
+.info-index .info-section-row > .info-sub-toggle:hover .info-sub-marker, .info-index .info-section-row > .info-sub-toggle:focus-visible .info-sub-marker { border-color: var(--teal); background: var(--teal-soft); }
 .info-sub-marker { align-self: center; padding: 2px 6px; border: 1px solid oklch(.443 calc(.041 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-plaque); color: var(--teal); font: 700 10px var(--sans); font-style: normal; letter-spacing: .04em; white-space: nowrap; }
 /* D-15: a subsection entry is one line about a button high; a long title is cut by an ellipsis (full title on hover). */
 .info-index .info-subsections button { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; padding: 5px 8px; }
@@ -3148,17 +3152,6 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-page .info-block-video { max-width: calc(220px * 16 / 9); }
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-cards { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-card); background: color-mix(in oklch, var(--panel) 65%, transparent); }
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-cards-label { color: var(--teal); font: 700 11px/1.3 var(--sans); letter-spacing: .11em; text-transform: uppercase; }
-}
-/* Owner 2026-11-22, item 11 (26.2-08, «Информация», approved): a maximized window on a screen of 1000px or wider — sections · article · «В этой
-   статье» (the articles of the current section) on the right. Only under .has-toc, which the desktop sets for a section with subsections. */
-@media (width > 900px) {
-  .app-window.is-maximized.info-window .info-library.has-toc { grid-template-columns: minmax(210px, 22%) minmax(0, 1fr) 260px; }
-  .app-window.is-maximized.info-window .info-toc { position: sticky; top: 0; align-self: start; display: grid; gap: 2px; max-height: 100%; overflow-y: auto; min-width: 0; padding: 25px 14px; border-left: 1px solid oklch(.383 calc(.033 * var(--accent-chroma)) var(--accent-hue)); }
-  .app-window.is-maximized.info-window .info-toc-title { padding: 0 8px 10px; color: var(--teal); font: 700 11px/1.3 var(--sans); letter-spacing: .11em; text-transform: uppercase; }
-  .app-window.is-maximized.info-window .info-toc button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--radius-card); background: transparent; color: oklch(.702 calc(.023 * var(--accent-chroma)) var(--accent-hue)); text-align: left; cursor: pointer; }
-  .app-window.is-maximized.info-window .info-toc button small { color: var(--teal); font: 11px var(--sans); white-space: nowrap; }
-  .app-window.is-maximized.info-window .info-toc button span { font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
-  .app-window.is-maximized.info-window .info-toc button:hover, .app-window.is-maximized.info-window .info-toc button.active { border-color: oklch(.388 calc(.041 * var(--accent-chroma)) var(--accent-hue)); background: var(--teal-soft); color: oklch(.961 calc(.008 * var(--accent-chroma)) var(--accent-hue)); }
 }
 /* Owner 2026-11-22, item 11 (26.2-08, «Глобальный поиск», approved): a maximized window on a screen of 1000px or wider — the field over the whole
    width, type plaques under it, results in 3 columns. Only under .is-wide (set by the desktop); a maximized window of 901–999px keeps R1/R2. */
