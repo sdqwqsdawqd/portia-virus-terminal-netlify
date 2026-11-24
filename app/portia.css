@@ -3152,7 +3152,7 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
   /* Owner 2026-11-24 (item 18) replaces the frame by the picture for the lead: it shows the part cut for the card — the 16:10 frame of a tile with
      the editor's framing, the whole column wide. */
   /* Owner 2026-11-25: never distorted (cover) and never wider than the cut's own pixels (--guide-lead-max from the natural size); a click opens it whole. */
-  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead { position: relative; display: block; width: min(100%, var(--guide-lead-max, 100%)); aspect-ratio: 16 / 10; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); color: inherit; cursor: zoom-in; }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead { position: relative; display: block; width: auto; aspect-ratio: 16 / 10; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); color: inherit; cursor: zoom-in; }
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead img { object-fit: cover; }
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead-caption { margin: -4px 0 0; color: oklch(.603 calc(.029 * var(--accent-chroma)) var(--accent-hue)); font: 400 11px/1.5 var(--sans); overflow-wrap: anywhere; }
@@ -3231,30 +3231,28 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .guide-photo:not(.is-framed):has(.portia-image.is-loaded) { width: fit-content !important; } /* before loading the box keeps its place with the shimmer */
 .guide-photo:not(.is-framed) .portia-image.is-loaded { aspect-ratio: auto !important; width: fit-content; max-width: 100%; }
 .guide-photo:not(.is-framed) .portia-image.is-loaded img { position: static; width: auto; height: auto; max-width: 100%; max-height: var(--guide-photo-cap, min(45svh, 400px)); object-fit: contain; }
-/* Owner 2026-11-25 (layout by a UI review, replaces 26.2-14 item 17): the other photos of a «Панель» card are a strip of 140px thumbnails under
-   the lead (two 16:9 side by side in a 520px column), each at its own proportions, never enlarged; captions in two lines, the whole one in the viewer. */
+/* Owner 2026-11-25 (second pass): the photos of a card are an even grid of equal 4:3 tiles — every tile the same size before and after loading,
+   so nothing jumps and nothing stands ragged; the picture covers its tile (centred, or the editor's cut), the whole picture is in the viewer.
+   A caption is one line under its tile, the whole caption is in the viewer. The «Панель» column fits two or three tiles a row. */
+.guide-photo-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; min-width: 0; }
+.guide-photo-strip > .guide-photo, .guide-photo-strip > .guide-photo:has(.portia-image.is-loaded) { width: auto !important; min-width: 0; margin: 0; }
+.guide-photo-strip .guide-photo .portia-image, .guide-photo-strip .guide-photo .portia-image.is-loaded { width: 100%; max-height: none; aspect-ratio: 4 / 3 !important; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); }
+.guide-photo-strip .guide-photo .portia-image img, .guide-photo-strip .guide-photo .portia-image.is-loaded img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
+.guide-photo-strip .guide-photo figcaption { margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (width > 900px) {
-  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-gallery { --guide-photo-cap: 140px; gap: 8px; }
-  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-gallery .guide-photo figcaption { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 4px; overflow: hidden; }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-gallery { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 }
-/* Owner 2026-11-25: card photos are strips of thumbnails of one height (--guide-photo-cap of the place), each hugging its picture; the caption is
-   never wider than the picture (width 0 + min-width 100%), a tiny picture with a caption keeps 140px so the caption stays readable. */
-.guide-page { --guide-photo-cap: min(36svh, 280px); }
-.guide-photo-strip { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; min-width: 0; }
-.guide-photo-strip > .guide-photo { flex: none; margin: 0; }
-.guide-photo-strip > .guide-photo:has(figcaption) { min-width: min(100%, 140px); }
-.guide-photo-strip .guide-photo figcaption { width: 0; min-width: 100%; }
 .guide-photo-open { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: zoom-in; }
 .guide-photo-open:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 @media (hover: hover) { .guide-photo-open:hover img { filter: brightness(1.1); } }
 @media (width > 900px) { .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead:hover img { filter: brightness(1.1); } }
-/* Owner 2026-11-25: the photo viewer — the whole picture at its own size (never enlarged), limited by the screen, over the 32px grid. */
-.portia-dialog.guide-viewer { width: fit-content; max-width: calc(100vw - 24px); max-height: calc(100svh - 24px); overflow: hidden; }
-.portia-dialog.guide-viewer > .guide-viewer-body { grid-template-columns: minmax(min(320px, calc(100vw - 26px)), min-content); gap: 0; padding: 0; }
-.guide-viewer-stage { display: grid; place-items: center; min-height: 160px; background: linear-gradient(color-mix(in oklch, var(--line) 30%, transparent) 1px, transparent 1px) 0 0 / 32px 32px, linear-gradient(90deg, color-mix(in oklch, var(--line) 30%, transparent) 1px, transparent 1px) 0 0 / 32px 32px, var(--panel-2); }
-.guide-viewer-stage .portia-image { width: min(640px, calc(100vw - 26px)); }
-.guide-viewer-stage .portia-image.is-loaded { width: auto; background: transparent; }
-.guide-viewer-stage .portia-image img { width: auto; height: auto; max-width: calc(100vw - 26px); max-height: calc(100svh - 90px); }
+/* Owner 2026-11-25 (second pass): the photo viewer has one fixed size (most of the screen) from the first frame, so opening it never flashes an
+   empty frame that then changes size; the whole picture is fitted into it (contain), as large as the screen allows, over the 32px grid. */
+.portia-dialog.guide-viewer { width: min(1400px, calc(100vw - 32px)); max-width: none; max-height: calc(100svh - 32px); padding: 0; overflow: hidden; }
+.portia-dialog.guide-viewer > .guide-viewer-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+.guide-viewer-stage { position: relative; height: min(82svh, 940px); background: linear-gradient(color-mix(in oklch, var(--line) 30%, transparent) 1px, transparent 1px) 0 0 / 32px 32px, linear-gradient(90deg, color-mix(in oklch, var(--line) 30%, transparent) 1px, transparent 1px) 0 0 / 32px 32px, var(--panel-2); }
+.guide-viewer-stage .portia-image, .guide-viewer-stage .portia-image.is-loaded { position: absolute; inset: 12px; width: auto; height: auto; background: transparent; }
+.guide-viewer-stage .portia-image img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: contain; }
 .guide-viewer-bar { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; border-top: 1px solid var(--line); }
 .guide-viewer-caption { flex: 1 1 auto; min-width: 0; color: oklch(.745 calc(.022 * var(--accent-chroma)) var(--accent-hue)); font: 400 12px/1.5 var(--sans); overflow-wrap: anywhere; }
 .guide-viewer-count { flex: none; color: oklch(.603 calc(.029 * var(--accent-chroma)) var(--accent-hue)); font: 600 11px var(--sans); }

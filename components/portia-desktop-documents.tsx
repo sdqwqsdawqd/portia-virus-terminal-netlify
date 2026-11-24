@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { findGuide, portiaTextKey, type GuideBlock, type GuideSection, type PortiaContent, type RedactedSlot } from "@/lib/portia-content";
 import { mergePlaceholders } from "@/lib/level-placeholders";
 import { levelCopy } from "@/lib/level-copy";
 import { guideTileColumns, guideTileTitleFit } from "@/lib/guide-tile";
-import { guideBlockRuns, guideCardPanel, guideLeadMaxWidth } from "@/lib/guide-card-panel";
+import { guideBlockRuns, guideCardPanel } from "@/lib/guide-card-panel";
 import { RedactedPlaceholder } from "@/components/portia-redacted";
 import { PortiaIcon, PortiaIllustration } from "@/components/portia-icons";
 import { emptyCopy, iframeLoadTimeoutMs } from "@/lib/app-state";
@@ -127,9 +127,8 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
   const sectionRows = mergePlaceholders(sections, placeholders?.sections);
   const card = found?.card ?? null;
   const shownId = card?.id ?? "";
-  // Owner 2026-11-25: the photo viewer of the open card (null: closed) and the natural size of the «Панель» lead picture, keyed by that picture.
+  // Owner 2026-11-25: the photo viewer of the open card (null: closed).
   const [viewing, setViewing] = useState<{ cardId: string; index: number } | null>(null);
-  const [leadSize, setLeadSize] = useState<{ key: string; width: number; height: number } | null>(null);
 
   useLayoutEffect(() => {
     const root = scroller.current;
@@ -194,9 +193,6 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
   const lead = panel?.lead ?? null;
   const blockById = new Map((card?.blocks ?? []).map((block) => [block.id, block]));
   const leadPhoto = lead?.kind === "photo" ? blockById.get(lead.blockId) : undefined;
-  const leadKey = lead?.kind === "cover" ? `cover|${card?.cover ?? ""}` : leadPhoto?.type === "photo" ? `${leadPhoto.id}|${leadPhoto.url}` : "";
-  const leadZoom = lead?.kind === "cover" ? card?.coverFraming?.zoom : leadPhoto?.type === "photo" ? leadPhoto.framing?.zoom : undefined;
-  const leadWidth = leadSize && leadSize.key === leadKey ? guideLeadMaxWidth(leadSize, leadZoom) : undefined;
   // The viewer walks through the pictures the visitor sees on this page: the «Панель» cover (whole, not the cut) and every photo with an address.
   const viewItems: GuideViewItem[] = !card || live ? [] : [
     ...(lead?.kind === "cover" ? [{ key: "cover", src: card.cover, caption: "" }] : []),
@@ -217,11 +213,12 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
     {found && card && panel && lead ? <div className="guide-panel">
       <aside className="guide-panel-side">
         {backBar}
-        <button type="button" className="guide-panel-lead" aria-label="Открыть фото целиком" onClick={() => openView(lead.kind === "cover" ? "cover" : lead.blockId)} style={leadWidth ? ({ "--guide-lead-max": `${leadWidth}px` } as CSSProperties) : undefined}>
+        <button type="button" className="guide-panel-lead" aria-label="Открыть фото целиком" onClick={() => openView(lead.kind === "cover" ? "cover" : lead.blockId)}>
           {lead.kind === "cover"
-            // Owner 2026-11-24 (item 18): the lead picture shows the part cut for the card. Owner 2026-11-25: never distorted (cover) and never enlarged (--guide-lead-max).
-            ? <PortiaImage src={card.cover} alt="" recordId={`${card.id}:cover`} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(card.coverFraming)} onNaturalSize={(size) => setLeadSize({ key: leadKey, ...size })} />
-            : leadPhoto?.type === "photo" && <PortiaImage src={leadPhoto.url} alt={leadPhoto.caption} recordId={leadPhoto.id} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(leadPhoto.framing)} onNaturalSize={(size) => setLeadSize({ key: leadKey, ...size })} />}
+            // Owner 2026-11-24 (item 18): the lead picture shows the part cut for the card. Owner 2026-11-25: never distorted (cover), and one size
+            // in every card — the whole column (a cap by the picture's own pixels made it big in one card and small in another).
+            ? <PortiaImage src={card.cover} alt="" recordId={`${card.id}:cover`} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(card.coverFraming)} />
+            : leadPhoto?.type === "photo" && <PortiaImage src={leadPhoto.url} alt={leadPhoto.caption} recordId={leadPhoto.id} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(leadPhoto.framing)} />}
         </button>
         {leadPhoto?.type === "photo" && leadPhoto.caption.trim() && <p className="guide-panel-lead-caption">{leadPhoto.caption}</p>}
         {panel.gallery.length > 0 && <div className="guide-panel-gallery guide-photo-strip">{panel.gallery.map((id) => renderBlock(id))}</div>}
