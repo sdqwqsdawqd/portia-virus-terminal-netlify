@@ -2,13 +2,15 @@
 // functions decide on the server which address may be copied or removed, and in the editor which pictures a record holds.
 
 import type { PortiaContent } from "./portia-content.ts";
+import { MEDIA_PATH_FOLDERS } from "./media-path.ts";
 
 export const PORTIA_MEDIA_BUCKET = "portia-media";
 
 const PUBLIC_PREFIX = `/storage/v1/object/public/${PORTIA_MEDIA_BUCKET}/`;
-// The only shape the site writes (app/api/uploads/route.ts): recycle/<uuid>.<ext>.
-const MEDIA_PATH = /^recycle\/[0-9a-f-]{36}\.(png|jpg|webp|gif)$/;
-const MEDIA_PATH_AT_END = /(recycle\/[0-9a-f-]{36}\.(?:png|jpg|webp|gif))$/;
+// The shapes the site writes (app/api/uploads/route.ts): <folder>/<uuid>.<ext> from a fixed list of folders (lib/media-path.ts, 26.2-11),
+// and recycle/<uuid>.<ext> of the files uploaded before.
+const MEDIA_PATH = new RegExp(`^(?:${MEDIA_PATH_FOLDERS})/[0-9a-f-]{36}\.(png|jpg|webp|gif)$`);
+const MEDIA_PATH_AT_END = new RegExp(`((?:${MEDIA_PATH_FOLDERS})/[0-9a-f-]{36}\.(?:png|jpg|webp|gif))$`);
 
 const hasControlChar = (value: string) => [...value].some((char) => char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f);
 

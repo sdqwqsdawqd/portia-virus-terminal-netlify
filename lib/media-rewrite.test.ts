@@ -52,7 +52,8 @@ test("parsePortiaMediaUrl: another host, scheme, bucket, route or shape is refus
   assert.equal(parsePortiaMediaUrl(publicUrl(`recycle/${UUID}.svg`), HOST), null, "svg is not in the list");
   assert.equal(parsePortiaMediaUrl(publicUrl(`recycle/${UUID}`), HOST), null, "no extension");
   assert.equal(parsePortiaMediaUrl(publicUrl(`recycle/${UUID}.PNG`), HOST), null, "upper case extension");
-  assert.equal(parsePortiaMediaUrl(publicUrl(`other/${UUID}.png`), HOST), null, "another folder");
+  // 26.2-11: «other» became a folder of the site (lib/media-path.ts); a folder outside the list is still refused.
+  assert.equal(parsePortiaMediaUrl(publicUrl(`secret/${UUID}.png`), HOST), null, "another folder");
   assert.equal(parsePortiaMediaUrl(publicUrl("recycle/short.png"), HOST), null, "not a uuid");
   assert.equal(parsePortiaMediaUrl(publicUrl(`recycle/${UUID}.png.png`), HOST), null, "double extension");
   assert.equal(parsePortiaMediaUrl(`/images/local.png`, HOST), null, "a local file of the site");

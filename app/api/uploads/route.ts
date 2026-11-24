@@ -3,6 +3,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getEditorAccess } from "@/lib/editor-access";
 import { imageExtensionFromSignature, MAX_UPLOAD_BYTES, uploadGate, uploadRefusal } from "@/lib/image-upload";
 import { mediaRewriteRefusal, PORTIA_MEDIA_BUCKET, parsePortiaMediaUrl } from "@/lib/media-rewrite";
+import { mediaFolderOf, uploadPath } from "@/lib/media-path";
 import { noStoreHeaders } from "@/lib/portia-cdn";
 import { parseLimitedJsonObject } from "@/lib/request-json";
 
@@ -39,7 +40,8 @@ async function rewriteImage(supabase: SessionClient, request: Request): Promise<
     ? parsePortiaMediaUrl(body.url, process.env.NEXT_PUBLIC_SUPABASE_URL ?? "")
     : null;
   if (!parsed) return Response.json({ error: mediaRewriteRefusal.url }, { status: 400, headers: noStoreHeaders });
-  const path = `recycle/${crypto.randomUUID()}.${parsed.ext}`;
+  // 26.2-11: the copy stays in the folder of its source (the old recycle/ files keep theirs).
+  const path = `${parsed.path.slice(0, parsed.path.indexOf("/"))}/${crypto.randomUUID()}.${parsed.ext}`;
   // The copy keeps the metadata of the source, so the year-long cache of the upload carries over (D-12, assumed: proved on staging).
   const { error } = await supabase.storage.from(PORTIA_MEDIA_BUCKET).copy(parsed.path, path);
   if (error) throw error;
@@ -75,7 +77,8 @@ export async function POST(request: Request) {
       return Response.json({ error: uploadRefusal.signature }, { status: 415, headers: noStoreHeaders });
     }
 
-    const path = `recycle/${crypto.randomUUID()}.${detectedExtension}`;
+    // Owner 2026-11-24, item 6 (26.2-11): the folder of the place the picture is for, from a fixed list; anything else is «other».
+    const path = uploadPath(mediaFolderOf(formData.get("folder")), crypto.randomUUID(), detectedExtension);
     const { error } = await supabase.storage.from("portia-media").upload(path, file, {
       // UUID paths are immutable. A year-long edge/browser cache makes repeat opens instant.
       cacheControl: "31536000",

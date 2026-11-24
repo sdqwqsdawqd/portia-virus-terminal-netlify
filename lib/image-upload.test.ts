@@ -80,7 +80,8 @@ test("T-25-06: the address is parsed against the site host before copy or remove
   assert.ok(route.includes("process.env.NEXT_PUBLIC_SUPABASE_URL"));
   const rewrite = functionBody("async function rewriteImage(");
   assert.ok(rewrite.indexOf("parsePortiaMediaUrl(") > -1 && rewrite.indexOf("parsePortiaMediaUrl(") < rewrite.indexOf(".copy("), "parsed before .copy(");
-  assert.match(rewrite, /`recycle\/\$\{crypto\.randomUUID\(\)\}\.\$\{parsed\.ext\}`/, "the copy gets a fresh random name with the source extension");
+  // 26.2-11 (owner 2026-11-24, item 6): the copy stays in the folder of its source.
+  assert.ok(rewrite.includes("`${parsed.path.slice(0, parsed.path.indexOf(\"/\"))}/${crypto.randomUUID()}.${parsed.ext}`"), "the copy gets a fresh random name with the source extension");
   assert.ok(rewrite.includes("mediaRewriteRefusal.url") && rewrite.includes("status: 400"));
   const remove = functionBody("export async function DELETE(");
   assert.ok(remove.indexOf("parsePortiaMediaUrl(") > -1 && remove.indexOf("parsePortiaMediaUrl(") < remove.indexOf(".remove("), "parsed before .remove(");
@@ -144,7 +145,8 @@ test("uploadGate: order is auth failure, then permission, then size (WR-03)", ()
 });
 
 test("uploads get a fresh immutable path and never read the content revision (STAB-MEDIA-01/04)", () => {
-  assert.match(route, /`recycle\/\$\{crypto\.randomUUID\(\)\}\.\$\{detectedExtension\}`/);
+  // 26.2-11 (owner 2026-11-24, item 6): <folder>/<uuid>.<ext>, the folder from a fixed list (lib/media-path.ts), the uuid from the server.
+  assert.ok(route.includes('uploadPath(mediaFolderOf(formData.get("folder")), crypto.randomUUID(), detectedExtension)'));
   assert.ok(route.includes("upsert: false"));
   assert.ok(route.includes('cacheControl: "31536000"'));
   assert.ok(route.includes("getPublicUrl(path)"));
