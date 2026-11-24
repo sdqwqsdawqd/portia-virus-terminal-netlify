@@ -209,6 +209,8 @@ export type Broadcast = {
   startsAt: string;
   endsAt: string;
   conditions: string;
+  // Owner 2026-11-24 (26.2-12): the publishing day, YYYY-MM-DD or empty (records made before it); the feed is ordered by it after «Важно».
+  publishedAt?: string;
   // D-41: the editor group (a section or subsection id of broadcastSections, "" for «Без раздела»). The site does not read it.
   sectionId?: string;
 };

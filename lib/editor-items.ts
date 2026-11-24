@@ -1,4 +1,5 @@
 import { portiaTextKey, type Broadcast, type GuideCard, type PortiaContent, type Virus } from "./portia-content.ts";
+import { localDateKey } from "./broadcasts.ts";
 
 export const makeId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
@@ -9,8 +10,9 @@ export function updateById<T extends { id: string }>(items: T[], id: string, upd
 }
 
 // New items go to the top, blank, in the editor list and in the reader feed (G-03.2-2a).
-export function addBroadcast(content: PortiaContent, id: string, type: Broadcast["type"]): void {
-  content.broadcasts.unshift({ id, type, title: "", body: "", published: false, important: false, startsAt: "", endsAt: "", conditions: "" });
+// Owner 2026-11-24 (26.2-12): a new record carries the editor's day as its publishing day; the editor may change it.
+export function addBroadcast(content: PortiaContent, id: string, type: Broadcast["type"], today: string = localDateKey(new Date())): void {
+  content.broadcasts.unshift({ id, type, title: "", body: "", published: false, important: false, startsAt: "", endsAt: "", conditions: "", publishedAt: today });
 }
 
 // A deleted item takes its stored formatting with it, so no orphan text stays in formattedText.

@@ -178,6 +178,8 @@ export function normalizeBroadcasts(value: unknown): Broadcast[] {
       startsAt: normalizeDay(item.startsAt),
       endsAt: normalizeDay(item.endsAt),
       conditions: typeof item.conditions === "string" ? item.conditions : "",
+      // Owner 2026-11-24 (26.2-12): only a real YYYY-MM-DD day, anything else is "" (no date).
+      publishedAt: normalizeDay(item.publishedAt),
       // D-41: the editor group of the entry; the site does not read it.
       sectionId: typeof item.sectionId === "string" ? item.sectionId : "",
     };

@@ -144,7 +144,7 @@ test("line breaks inside text survive normalization", () => {
 
 test("broadcasts saved before 03.2 normalize to not important and keep their fields", () => {
   const old = { id: "a", type: "quest", title: "T", body: "B", published: true };
-  assert.deepEqual(normalizeBroadcasts([old]), [{ ...old, important: false, startsAt: "", endsAt: "", conditions: "", sectionId: "" }]);
+  assert.deepEqual(normalizeBroadcasts([old]), [{ ...old, important: false, startsAt: "", endsAt: "", conditions: "", publishedAt: "", sectionId: "" }]);
 });
 
 test("important is a strict boolean and junk entries are dropped in order", () => {
@@ -188,7 +188,7 @@ test("quest dates keep only strict YYYY-MM-DD and conditions keep line breaks an
 
 test("normalizePortiaContent stays idempotent with quest fields present", () => {
   const content = structuredClone(portiaContentFixture);
-  content.broadcasts = [{ id: "q", type: "quest", title: "Q", body: "", published: true, important: false, startsAt: "2026-10-20", endsAt: "2026-10-25", conditions: "a\nb", sectionId: "" }];
+  content.broadcasts = [{ id: "q", type: "quest", title: "Q", body: "", published: true, important: false, startsAt: "2026-10-20", endsAt: "2026-10-25", conditions: "a\nb", publishedAt: "2026-10-19", sectionId: "" }];
   const once = normalizePortiaContent(content);
   assert.ok(once);
   assert.deepEqual(once.broadcasts[0], content.broadcasts[0]);
@@ -919,4 +919,11 @@ test("EDGE LVL-06/idempotency: normalizing twice equals normalizing once for con
   assert.deepEqual(normalizePortiaContent(structuredClone(once)), once);
   assert.deepEqual(once.appLevels, { charter: 3 });
   assert.equal(once.guideSections[0].level, 5);
+});
+
+// Owner 2026-11-24 (26.2-12): a record of «Сводка» has a publishing day.
+test("26.2-12: publishedAt keeps a real day and drops anything else", () => {
+  const base = { id: "a", type: "news", title: "T", body: "", published: true };
+  assert.equal(normalizeBroadcasts([{ ...base, publishedAt: "2026-11-24" }])[0].publishedAt, "2026-11-24");
+  for (const bad of ["24.11.2026", "2026-11-24T10:00", 20261124, null, "<b>", ""]) assert.equal(normalizeBroadcasts([{ ...base, publishedAt: bad }])[0].publishedAt, "", String(bad));
 });

@@ -597,7 +597,10 @@ test("LIVE-02 (26.1-11): the bar adds a news or a quest at the top, blank and no
   const draft = draftWithBroadcasts();
   const news = applyLiveAdd(draft, { kind: "broadcasts" }, "news");
   assert.ok(news);
-  assert.deepEqual(draft.broadcasts[0], { id: news, type: "news", title: "", body: "", published: false, important: false, startsAt: "", endsAt: "", conditions: "" });
+  // 26.2-12: a new record carries the editor's day as its publishing day.
+  const { publishedAt, ...blank } = draft.broadcasts[0];
+  assert.match(publishedAt ?? "", /^\d{4}-\d{2}-\d{2}$/u);
+  assert.deepEqual(blank, { id: news, type: "news", title: "", body: "", published: false, important: false, startsAt: "", endsAt: "", conditions: "" });
   const quest = applyLiveAdd(draft, { kind: "broadcasts" }, "quest");
   assert.equal(draft.broadcasts[0].id, quest);
   assert.equal(draft.broadcasts[0].type, "quest");

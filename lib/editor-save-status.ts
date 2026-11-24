@@ -77,7 +77,7 @@ const fieldLabels: Record<string, string> = {
   name: "Название", code: "Код", status: "Статус", title: "Заголовок", text: "Текст", body: "Текст", external: "Внешность", physiology: "Физиология",
   health: "Здоровье", speed: "Скорость", abilities: "Способности", description: "Описание", scientist: "Учёный", lockedLevel: "Уровень доступа",
   content: "Содержимое", caption: "Подпись", label: "Метка", key: "Признак", value: "Значение", url: "Ссылка", cover: "Обложка", photo: "Фото",
-  conditions: "Условия", startsAt: "Начало", endsAt: "Конец", type: "Тип", location: "Расположение", kind: "Вид", image: "Изображение", infectedImage: "Изображение заражённого",
+  conditions: "Условия", startsAt: "Начало", endsAt: "Конец", publishedAt: "Дата публикации", type: "Тип", location: "Расположение", kind: "Вид", image: "Изображение", infectedImage: "Изображение заражённого",
   danger: "Опасность", spread: "Распространение", transmission: "Передача", escapeRisk: "Риск побега", mind: "Разум", appearance: "Внешний вид", behavior: "Поведение",
   searchRecommendations: "Рекомендация", items: "Рекомендация", sectionId: "Раздел сводки", broadcastSections: "Раздел сводки",
   searchRecommendationSections: "Раздел рекомендаций", subsections: "Подраздел", assistantAdvice: "Совет", assistantOffendedPhrase: "Фраза обиды", assistantOffendedPhrases: "Фраза обиды",

@@ -168,3 +168,29 @@ test("26.2-08: the lead layout is a style of a wide maximized «Сводка» o
   assert.ok(css.includes(`${B} .broadcast-card.is-lead h2 { font-size: 22px; }`));
   assert.ok(css.includes(`${B} .broadcast-card.is-lead .broadcast-card-copy { font-size: 16px; }`));
 });
+
+// Owner 2026-11-24 (26.2-12): «Важно» first, then the newest publishing day; a record without a day after the dated ones, in its old order.
+test("26.2-12: the news feed is «Важно», then by day (newest first), then the undated in their order", () => {
+  const feed = broadcastFeed([
+    item("old", "news", true, false, { publishedAt: "2026-10-01" }),
+    item("undated1", "news"),
+    item("new", "news", true, false, { publishedAt: "2026-11-20" }),
+    item("pinned-old", "news", true, true, { publishedAt: "2026-01-01" }),
+    item("undated2", "news"),
+    item("same-a", "news", true, false, { publishedAt: "2026-11-01" }),
+    item("same-b", "news", true, false, { publishedAt: "2026-11-01" }),
+  ], "news", TODAY);
+  assert.deepEqual(feed.map((entry) => entry.id), ["pinned-old", "new", "same-a", "same-b", "old", "undated1", "undated2"]);
+});
+
+test("26.2-12: quests keep the order of their state and are by day inside it; the lead of a wide «Сводка» is «Важно» when there is one", async () => {
+  const feed = broadcastFeed([
+    item("q-old", "quest", true, false, { publishedAt: "2026-10-01" }),
+    item("q-new", "quest", true, false, { publishedAt: "2026-11-01" }),
+    item("q-done", "quest", true, false, { publishedAt: "2026-11-10", startsAt: "2026-01-01", endsAt: "2026-01-02" }),
+  ], "quests", TODAY);
+  assert.deepEqual(feed.map((entry) => entry.id), ["q-new", "q-old", "q-done"]);
+  const { broadcastLead } = await import("./broadcasts.ts");
+  const news = broadcastFeed([item("fresh", "news", true, false, { publishedAt: "2026-11-20" }), item("pinned", "news", true, true, { publishedAt: "2026-01-01" })], "news", TODAY);
+  assert.equal(broadcastLead(news).lead?.id, "pinned");
+});

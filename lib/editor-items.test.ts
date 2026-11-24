@@ -122,9 +122,10 @@ test("deleting an unformatted mutation drops the formatting the next one would h
 test("a new news item and a new quest are blank, unpublished and put at the top", () => {
   const content = fixture();
   const before = structuredClone(content);
-  addBroadcast(content, "n1", "news");
-  addBroadcast(content, "q1", "quest");
-  const blank = { title: "", body: "", published: false, important: false, startsAt: "", endsAt: "", conditions: "" };
+  addBroadcast(content, "n1", "news", "2026-11-24");
+  addBroadcast(content, "q1", "quest", "2026-11-24");
+  // 26.2-12: a new record carries its publishing day.
+  const blank = { title: "", body: "", published: false, important: false, startsAt: "", endsAt: "", conditions: "", publishedAt: "2026-11-24" };
   assert.deepEqual(content.broadcasts[1], { id: "n1", type: "news", ...blank });
   assert.deepEqual(content.broadcasts[0], { id: "q1", type: "quest", ...blank });
   assert.deepEqual(content.broadcasts.slice(2), before.broadcasts);

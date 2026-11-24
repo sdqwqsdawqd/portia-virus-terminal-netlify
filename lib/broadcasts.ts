@@ -43,11 +43,20 @@ const stateRank: Record<QuestState, number> = { active: 0, upcoming: 1, finished
 
 // Published items of one tab. News: important first. Quests: active, upcoming, finished; tasks count as active.
 // Editor order otherwise (sort is stable).
+// Owner 2026-11-24 (26.2-12): after «Важно» (news) or the quest state, the newer publishing day comes first; a record without a day keeps its
+// place after the dated ones. The sort is stable, so equal days keep the editor's order.
+const byDay = (a: Broadcast, b: Broadcast) => {
+  const dayA = a.publishedAt ?? "";
+  const dayB = b.publishedAt ?? "";
+  if (!dayA || !dayB) return Number(!dayA) - Number(!dayB);
+  return dayA < dayB ? 1 : dayA > dayB ? -1 : 0;
+};
+
 export function broadcastFeed(broadcasts: Broadcast[], tab: BroadcastTab, today: string): Broadcast[] {
   const list = broadcasts.filter((item) => item.published && broadcastTabOf(item.type) === tab);
-  if (tab === "news") return list.sort((a, b) => Number(b.important === true) - Number(a.important === true));
+  if (tab === "news") return list.sort((a, b) => Number(b.important === true) - Number(a.important === true) || byDay(a, b));
   const rank = (item: Broadcast) => (item.type === "quest" ? stateRank[questState(item, today)] : 0);
-  return list.sort((a, b) => rank(a) - rank(b));
+  return list.sort((a, b) => rank(a) - rank(b) || byDay(a, b));
 }
 
 // Owner 2026-11-22, item 11 (variant 2 «Главная новость»): a wide maximized «Сводка» shows the first record of the feed large on the left and the
