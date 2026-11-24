@@ -3136,6 +3136,18 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-side .guide-back-bar { margin: 0; }
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-lead { position: relative; height: 260px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); }
   .app-window.is-maximized.guide-window .guide-app.is-panel .guide-page { min-width: 0; }
+  /* The look (Task 2): a faint 32px technical grid over the window's own shade; text up to 880px at 16px; text, tables and callouts in thin
+     half-transparent frames, headings between them without one; photos and videos on the right at most 220px high; small tiles under «КАРТОЧКИ». */
+  .app-window.is-maximized.guide-window .guide-app.is-panel { background: linear-gradient(color-mix(in oklch, var(--line) 30%, transparent) 1px, transparent 1px) 0 0 / 32px 32px, linear-gradient(90deg, color-mix(in oklch, var(--line) 30%, transparent) 1px, transparent 1px) 0 0 / 32px 32px, linear-gradient(145deg, oklch(.192 calc(.018 * var(--accent-chroma)) var(--accent-hue)), oklch(.221 calc(.02 * var(--accent-chroma)) var(--accent-hue))); }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-page { max-width: 880px; --guide-photo-cap: 220px; }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-page .info-document-copy { font-size: 16px; line-height: 1.6; }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-blocks > .info-document-copy, .app-window.is-maximized.guide-window .guide-app.is-panel .guide-blocks > .guide-table { border: 1px solid var(--line); border-radius: var(--radius-card); background: color-mix(in oklch, var(--panel) 65%, transparent); padding: 14px 16px; }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-blocks > .guide-callout { border: 1px solid var(--line); border-radius: var(--radius-card); background: color-mix(in oklch, var(--panel) 65%, transparent); padding: 14px 16px; border-left: 4px solid var(--teal); background: var(--teal-soft); }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-photo .portia-image[data-box="fixed"] { max-height: var(--guide-photo-cap); }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-photo:not(.is-framed) img { max-height: var(--guide-photo-cap); }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-page .info-block-video { max-width: calc(220px * 16 / 9); }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-cards { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-card); background: color-mix(in oklch, var(--panel) 65%, transparent); }
+  .app-window.is-maximized.guide-window .guide-app.is-panel .guide-panel-cards-label { color: var(--teal); font: 700 11px/1.3 var(--sans); letter-spacing: .11em; text-transform: uppercase; }
 }
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }

@@ -932,6 +932,10 @@ test("owner 2026-11-22 items 10-11 (variant 3 «Панель»): a wide maximize
   assert.ok(source.includes('className={`guide-app${lead ? " is-panel" : ""}`}'), "a card without a picture keeps one column");
   assert.ok(source.includes('<aside className="guide-panel-side">'));
   assert.ok(source.includes("panel.main.map("), "the right column follows the editor's order without the lead photo");
+  // Task 2: the «Карточки» block in the left column has a small label; a framed photo reads its height cap from --guide-photo-cap (220px in the panel).
+  assert.ok(source.includes('<span className="guide-panel-cards-label">Карточки</span>'));
+  assert.ok(source.includes("calc(var(--guide-photo-cap, min(45svh, 400px)) * ${block.framing.ratio / 1000})"));
+  assert.match(styles, /\.guide-panel-side/u);
 });
 
 // ---- Shortcut cycle system (Phase 18-03, 18-MOTION-APPROVAL.md item 1) ----

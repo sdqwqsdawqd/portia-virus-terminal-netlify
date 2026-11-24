@@ -864,6 +864,21 @@ const MAXIMIZED_WINDOWS: { app: string; outcome: "fixed" | "already conformant";
     for (const rule of rulesOf(portiaCss)) {
       for (const selector of rule.selectors) if (/guide-panel/u.test(selector)) assert.ok(selector.startsWith(panel), `${selector} is a panel rule only`);
     }
+    // The look of the panel (26.2-07 Task 2): a faint 32px technical grid over the window, text up to 880px at 16px in thin frames, media up to 220px.
+    const panelBackground = lastDeclaration(portiaCss, panel, "background", DESKTOP) ?? "";
+    assert.match(panelBackground, /32px 32px/u, "the technical grid steps 32px");
+    assert.match(panelBackground, /var\(--line\)/u, "the grid lines are the line token");
+    assert.doesNotMatch(panelBackground, /#[0-9a-f]{3,8}/iu);
+    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-page`, "max-width", DESKTOP), "880px");
+    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-page .info-document-copy`, "font-size", DESKTOP), "16px");
+    for (const framed of [".guide-blocks > .info-document-copy", ".guide-blocks > .guide-table", ".guide-blocks > .guide-callout"]) {
+      assert.equal(lastDeclaration(portiaCss, `${panel} ${framed}`, "border-radius", DESKTOP), "var(--radius-card)", framed);
+      assert.equal(lastDeclaration(portiaCss, `${panel} ${framed}`, "padding", DESKTOP), "14px 16px", framed);
+    }
+    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-page`, "--guide-photo-cap", DESKTOP), "220px", "a photo on the right is at most 220px high");
+    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-photo .portia-image[data-box="fixed"]`, "max-height", DESKTOP), "var(--guide-photo-cap)");
+    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-page .info-block-video`, "max-width", DESKTOP), "calc(220px * 16 / 9)", "a video is at most 220px high");
+    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-panel-cards-label`, "text-transform", DESKTOP), "uppercase");
     assert.equal(lastDeclaration(portiaCss, ".guide-photo", "max-width"), "100%");
     assert.equal(lastDeclaration(portiaCss, ".guide-photo:not(.is-framed) img", "max-height"), "min(45svh, 400px)");
     assertFillsWindow(".guide-app");
@@ -990,7 +1005,10 @@ test("UI-06 / D-02: no maximized rule stretches a control and the caps are 640/8
         const stretches = (name === "width" && /^100%/u.test(value)) || (/^flex(?:-grow)?$/u.test(name) && /^[1-9]/u.test(value));
         assert.ok(!stretches, `${file}: ${rule.selectors.join(", ")} { ${name}: ${value} }`);
         // Owner 2026-11-18 (round 2): the guide article exception is withdrawn, no maximized rule releases a cap any more.
-        if (name === "max-width") assert.match(value, /^(?:var\(--field-max\)|820px|1320px)$/u, `${file}: ${rule.selectors.join(", ")} cap`);
+        // Owner 2026-11-22, items 10-11 (variant 3 «Панель», approved): the open card's text column is 880px and a video is as wide as 220px of
+        // height allows — only under the panel of a wide maximized «Справочник».
+        const panelCap = rule.selectors.every((selector) => selector.startsWith(".app-window.is-maximized.guide-window .guide-app.is-panel ")) && /^(?:880px|calc\(220px \* 16 \/ 9\))$/u.test(value);
+        if (name === "max-width" && !panelCap) assert.match(value, /^(?:var\(--field-max\)|820px|1320px)$/u, `${file}: ${rule.selectors.join(", ")} cap`);
       }
     }
   }
