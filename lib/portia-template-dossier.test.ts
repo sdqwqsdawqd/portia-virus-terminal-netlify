@@ -513,6 +513,8 @@ test("26.2-09: the builder follows templateLayout; only the «Шаблон» win
   assert.ok(builder.includes('<div className="template-wide-pane"><TemplatePreview dossier={dossier} /></div>'), "the preview stands beside the form");
   assert.ok(desktop.includes("<PortiaTemplateBuilder standalone wide={windows.template.maximized && wideViewport}"));
   const T = ".app-window.is-maximized.template-window .template-builder.is-wide";
-  assert.ok(css.includes(`${T} .template-grid { grid-template-columns: clamp(360px, 28vw, 420px) minmax(0, 1fr); gap: 22px; align-items: start; }`));
+  // Owner 2026-11-24 (item 12): no empty area above the tabs, the form's groups one under the other, fields inside their group.
+  assert.ok(css.includes(`${T} .template-grid { grid-template-columns: clamp(400px, 30vw, 480px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 22px; align-items: start; }`));
+  assert.ok(css.includes(`${T} .virus-editor-form { grid-template-columns: minmax(0, 1fr); }`));
   assert.ok(css.includes(`${T} .template-wide-pane { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 0; min-width: 0; }`));
 });

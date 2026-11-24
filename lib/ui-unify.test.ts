@@ -880,11 +880,12 @@ const MAXIMIZED_WINDOWS: { app: string; outcome: "fixed" | "already conformant";
     assert.match(panelBackground, /32px 32px/u, "the technical grid steps 32px");
     assert.match(panelBackground, /var\(--line\)/u, "the grid lines are the line token");
     assert.doesNotMatch(panelBackground, /#[0-9a-f]{3,8}/iu);
-    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-page`, "max-width", DESKTOP), "880px");
+    // Owner 2026-11-24 (items 3-4): no 880px column — the text reaches the right edge; frames are smaller.
+    assert.equal(lastDeclaration(portiaCss, `${panel} .guide-page`, "max-width", DESKTOP), undefined);
     assert.equal(lastDeclaration(portiaCss, `${panel} .guide-page .info-document-copy`, "font-size", DESKTOP), "16px");
     for (const framed of [".guide-blocks > .info-document-copy", ".guide-blocks > .guide-table", ".guide-blocks > .guide-callout"]) {
       assert.equal(lastDeclaration(portiaCss, `${panel} ${framed}`, "border-radius", DESKTOP), "var(--radius-card)", framed);
-      assert.equal(lastDeclaration(portiaCss, `${panel} ${framed}`, "padding", DESKTOP), "14px 16px", framed);
+      assert.equal(lastDeclaration(portiaCss, `${panel} ${framed}`, "padding", DESKTOP), "10px 14px", framed);
     }
     assert.equal(lastDeclaration(portiaCss, `${panel} .guide-page`, "--guide-photo-cap", DESKTOP), "220px", "a photo on the right is at most 220px high");
     assert.equal(lastDeclaration(portiaCss, `${panel} .guide-photo .portia-image[data-box="fixed"]`, "max-height", DESKTOP), "var(--guide-photo-cap)");
@@ -1021,7 +1022,7 @@ test("UI-06 / D-02: no maximized rule stretches a control and the caps are 640/8
         // Owner 2026-11-18 (round 2): the guide article exception is withdrawn, no maximized rule releases a cap any more.
         // Owner 2026-11-22, items 10-11 (variant 3 «Панель», approved): the open card's text column is 880px and a video is as wide as 220px of
         // height allows — only under the panel of a wide maximized «Справочник».
-        const panelCap = rule.selectors.every((selector) => selector.startsWith(".app-window.is-maximized.guide-window .guide-app.is-panel ")) && /^(?:880px|calc\(220px \* 16 \/ 9\))$/u.test(value);
+        const panelCap = rule.selectors.every((selector) => selector.startsWith(".app-window.is-maximized.guide-window .guide-app.is-panel ")) && /^calc\(220px \* 16 \/ 9\)$/u.test(value);
         // Owner 2026-11-22, item 11 («Глобальный поиск», approved): the field of a wide maximized search window takes the whole width.
         const wideSearchCap = rule.selectors.every((selector) => selector.startsWith(".app-window.is-maximized.global-search-window .global-search-app.is-wide ")) && value === "none";
         if (name === "max-width" && !panelCap && !wideSearchCap) assert.match(value, /^(?:var\(--field-max\)|820px|1320px)$/u, `${file}: ${rule.selectors.join(", ")} cap`);
