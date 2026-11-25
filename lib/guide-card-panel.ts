@@ -52,3 +52,10 @@ export function guideLeadMaxWidth(natural: { width: number; height: number }, zo
   const z = typeof zoom === "number" && Number.isFinite(zoom) ? Math.min(300, Math.max(100, zoom)) : 100;
   return Math.floor((Math.min(natural.width, natural.height * ratio) * 100) / z);
 }
+
+// Owner 2026-11-25 (item 3): the card's own main picture (the «Панель» lead: its cover or its lead photo) and the photos added inside the card are
+// two separate groups, never one shared gallery. A click on the lead opens only the lead; a click on an added photo walks through the added photos.
+export function guideViewGroup<T extends { key: string }>(items: readonly T[], leadKey: string | null, key: string): { items: T[]; index: number } {
+  const group = items.filter((item) => (key === leadKey) === (item.key === leadKey));
+  return { items: group, index: group.findIndex((item) => item.key === key) };
+}

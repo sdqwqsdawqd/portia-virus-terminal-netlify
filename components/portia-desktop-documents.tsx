@@ -5,7 +5,7 @@ import { findGuide, portiaTextKey, type GuideBlock, type GuideSection, type Port
 import { mergePlaceholders } from "@/lib/level-placeholders";
 import { levelCopy } from "@/lib/level-copy";
 import { guideTileColumns, guideTileTitleFit } from "@/lib/guide-tile";
-import { guideBlockRuns, guideCardPanel } from "@/lib/guide-card-panel";
+import { guideBlockRuns, guideCardPanel, guideViewGroup } from "@/lib/guide-card-panel";
 import { RedactedPlaceholder } from "@/components/portia-redacted";
 import { PortiaIcon, PortiaIllustration } from "@/components/portia-icons";
 import { emptyCopy, iframeLoadTimeoutMs } from "@/lib/app-state";
@@ -128,7 +128,7 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
   const card = found?.card ?? null;
   const shownId = card?.id ?? "";
   // Owner 2026-11-25: the photo viewer of the open card (null: closed).
-  const [viewing, setViewing] = useState<{ cardId: string; index: number } | null>(null);
+  const [viewing, setViewing] = useState<{ cardId: string; key: string; index: number } | null>(null);
 
   useLayoutEffect(() => {
     const root = scroller.current;
@@ -193,16 +193,19 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
   const lead = panel?.lead ?? null;
   const blockById = new Map((card?.blocks ?? []).map((block) => [block.id, block]));
   const leadPhoto = lead?.kind === "photo" ? blockById.get(lead.blockId) : undefined;
-  // The viewer walks through the pictures the visitor sees on this page: the «Панель» cover (whole, not the cut) and every photo with an address.
+  // The pictures the visitor sees on this page: the «Панель» cover (whole, not the cut) and every photo with an address; the viewer shows one group of them.
   const viewItems: GuideViewItem[] = !card || live ? [] : [
     ...(lead?.kind === "cover" ? [{ key: "cover", src: card.cover, caption: "" }] : []),
     ...card.blocks.flatMap((block) => (block.type === "photo" && block.url.trim() ? [{ key: block.id, src: block.url, caption: block.caption }] : [])),
   ];
+  // Owner 2026-11-25 (item 3): the lead (the card's own picture) and the added photos are two groups: the lead opens alone, the photos walk among themselves.
+  const leadKey = lead ? (lead.kind === "cover" ? "cover" : lead.blockId) : null;
   const openView = (key: string) => {
-    const index = viewItems.findIndex((item) => item.key === key);
-    if (card && index >= 0) setViewing({ cardId: card.id, index });
+    const index = guideViewGroup(viewItems, leadKey, key).index;
+    if (card && index >= 0) setViewing({ cardId: card.id, key, index });
   };
-  const viewer = viewing && card && viewing.cardId === card.id && viewItems.length ? viewing : null;
+  const viewGroup = viewing && card && viewing.cardId === card.id ? guideViewGroup(viewItems, leadKey, viewing.key).items : [];
+  const viewer = viewing && viewGroup.length ? viewing : null;
   const renderBlock = (id: string, labelled = false) => {
     const block = blockById.get(id);
     return block && card ? <GuideBlockView key={id} block={block} cardId={card.id} formattedText={formattedText} cardTitle={card.title} sections={sections} onOpenCard={openNested} onViewPhoto={openView} labelled={labelled} /> : null;
@@ -300,7 +303,7 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
     })}
     {live && live.addBar({ kind: "guide-root" })}
     </>}
-    {viewer && card && <GuidePhotoViewer items={viewItems} index={Math.min(viewer.index, viewItems.length - 1)} title={card.title || "Без названия"} onIndex={(index) => setViewing({ cardId: card.id, index })} onClose={() => setViewing(null)} />}
+    {viewer && card && <GuidePhotoViewer items={viewGroup} index={Math.min(viewer.index, viewGroup.length - 1)} title={card.title || "Без названия"} onIndex={(index) => setViewing({ cardId: card.id, key: viewer.key, index })} onClose={() => setViewing(null)} />}
   </div>;
 }
 

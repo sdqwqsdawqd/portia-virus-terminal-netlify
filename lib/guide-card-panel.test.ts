@@ -82,3 +82,20 @@ test("owner 2026-11-25: the Info article draws photo runs as article figures wit
   const liveBranch = photo.slice(photo.indexOf("if (live) return"), photo.indexOf("if (!picture) return null;"));
   assert.ok(!liveBranch.includes("guide-photo-open") && !liveBranch.includes("guide-photo-blur"));
 });
+
+// Owner 2026-11-25 (item 3): the card's own picture and the photos added inside it are not one shared gallery.
+test("owner 2026-11-25 item 3: the lead opens alone, an added photo walks only through the added photos", async () => {
+  const { guideViewGroup } = await import("./guide-card-panel.ts");
+  const items = [{ key: "cover" }, { key: "p1" }, { key: "p2" }, { key: "p3" }];
+  assert.deepEqual(guideViewGroup(items, "cover", "cover"), { items: [{ key: "cover" }], index: 0 });
+  assert.deepEqual(guideViewGroup(items, "cover", "p2"), { items: [{ key: "p1" }, { key: "p2" }, { key: "p3" }], index: 1 });
+  // a lead photo block (no cover) is its own group too
+  assert.deepEqual(guideViewGroup(items.slice(1), "p1", "p1"), { items: [{ key: "p1" }], index: 0 });
+  assert.deepEqual(guideViewGroup(items.slice(1), "p1", "p3").items.map((item) => item.key), ["p2", "p3"]);
+  // no «Панель» (a normal window, a phone): every photo is the added group
+  assert.deepEqual(guideViewGroup(items.slice(1), null, "p2"), { items: items.slice(1), index: 1 });
+  assert.equal(guideViewGroup(items, "cover", "missing").index, -1);
+  const documents = readFileSync(new URL("../components/portia-desktop-documents.tsx", import.meta.url), "utf8").replace(/\r/g, "");
+  assert.ok(documents.includes("<GuidePhotoViewer items={viewGroup}"), "the viewer gets the group, not every picture of the card");
+  assert.ok(documents.includes("guideViewGroup(viewItems, leadKey, viewing.key).items"));
+});
