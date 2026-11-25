@@ -3361,6 +3361,8 @@ body { -webkit-user-select: none; user-select: none; }
 /* The picture chosen in the «Шаблон» form is a compact thumbnail that hugs it, not a 540px dark frame: the card beside it shows it full size. */
 .template-builder .editor-image-preview { width: fit-content; max-width: 100%; }
 .template-builder .editor-image-preview img { max-height: 220px; }
+/* Owner 2026-11-25: the «Шаблон» builder mounts after the window's open animation (AfterOpenAnimation) and fades in instead of popping. */
+html:not([data-motion="off"]) .template-window .template-builder.is-standalone { animation: fade-in var(--motion-fast) ease-out; }
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }

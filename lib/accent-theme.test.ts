@@ -822,3 +822,14 @@ test("a window appears smoothly under «Включены» and «Уменьше�
   assert.doesNotMatch(css, /html\[data-motion="off"\][^{\n]*\.app-window[^{\n]*\{[^}]*animation/);
   assert.doesNotMatch(css, /prefers-reduced-motion|matchMedia/);
 });
+
+test("owner 2026-11-25: the «Шаблон» builder mounts after the window's open animation and fades in (no crackle at the start)", () => {
+  const desktop = readFileSync(new URL("../components/portia-desktop.tsx", import.meta.url), "utf8").replace(/\r/g, "");
+  assert.ok(desktop.includes("<AfterOpenAnimation><PortiaTemplateBuilder standalone"));
+  assert.match(desktop, /const WINDOW_OPEN_MS = 240;/);
+  assert.match(desktop, /motion === "off" \? 0 : motion === "reduced" \? WINDOW_FADE_IN_MS : WINDOW_OPEN_MS/);
+  const css = readFileSync(new URL("../app/portia.css", import.meta.url), "utf8");
+  assert.match(css, /\.app-window \{ animation: window-open var\(--motion-base\) ease-out; \}/, "the open animation the delay waits for");
+  assert.match(css, /--motion-base: 240ms;/);
+  assert.match(css, /html:not\(\[data-motion="off"\]\) \.template-window \.template-builder\.is-standalone \{ animation: fade-in var\(--motion-fast\) ease-out; \}/);
+});

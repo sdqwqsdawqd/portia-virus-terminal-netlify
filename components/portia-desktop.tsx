@@ -171,6 +171,9 @@ const embeddedApps = {
 const WINDOW_CLOSE_MS = 180;
 const WINDOW_MINIMIZE_MS = 320;
 const WINDOW_FADE_OUT_MS = 120;
+// Must equal the window-open (full motion, --motion-base) and fade-in (reduced, --motion-fast) durations in app/portia.css.
+const WINDOW_OPEN_MS = 240;
+const WINDOW_FADE_IN_MS = 160;
 // shortcut: a poll of the per-viewer, no-store content answer, not a push channel; a visitor polls every 30 s (D-23), an editor every 10 s so edit conflicts are found fast; switch to Supabase Realtime if visitors need it within a second or the content grows large
 const contentSyncMs = 30_000;
 const editorContentSyncMs = 10_000;
@@ -2323,7 +2326,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
 
           {/* Owner 2026-11-18: «Шаблон» is a window of its own; like every window it unmounts when closed, so closing it ends the draft (the builder asks first when nothing was downloaded). */}
           <AppWindow app="template" state={windows.template} active={activeApp === "template"} onFocus={focusApp} onMinimize={minimizeApp} onMaximize={toggleMaximize} onClose={closeApp} onGeometry={updateWindowGeometry} className="utility-window template-window" meta="Шаблон досье">
-            <PortiaTemplateBuilder standalone wide={windows.template.maximized && wideViewport} onClose={() => closeApp("template")} />
+            <AfterOpenAnimation><PortiaTemplateBuilder standalone wide={windows.template.maximized && wideViewport} onClose={() => closeApp("template")} /></AfterOpenAnimation>
           </AppWindow>
 
           <AppWindow app="broadcasts" state={windows.broadcasts} active={activeApp === "broadcasts"} onFocus={focusApp} onMinimize={minimizeApp} onMaximize={toggleMaximize} onClose={closeApp} onGeometry={updateWindowGeometry} className="utility-window broadcasts-window" meta="КАНАЛ СТАНЦИИ">
@@ -2560,6 +2563,22 @@ function PromotionRetakeToast({ onDismiss }: { onDismiss: (openPromotion: boolea
 }
 
 /** Owner 2026-11-21 item 28: one markup for every group of «Настройки» — the heading, then one row of options and actions; `className` marks only the row content, `sectionClassName` only the place of the group in the pane. */
+/**
+ * Owner 2026-11-25: «Шаблон» opened with a crackle — the builder mounted in the middle of the window's open animation and its first render (about
+ * 90 ms) dropped frames of it. Its content is mounted once the animation is over (the window shows its loading line until then) and fades in.
+ * A minimised window stays mounted, so a restore does not wait again.
+ */
+function AfterOpenAnimation({ children }: { children: React.ReactNode }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const motion = document.documentElement.dataset.motion;
+    const delay = motion === "off" ? 0 : motion === "reduced" ? WINDOW_FADE_IN_MS : WINDOW_OPEN_MS;
+    const timer = window.setTimeout(() => setReady(true), delay);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return ready ? <>{children}</> : <div className="editor-empty">Загрузка…</div>;
+}
+
 function SettingsCategory({ title, children, className, sectionClassName }: { title: string; children: React.ReactNode; className?: string; sectionClassName?: string }) {
   return <section className={`settings-section${sectionClassName ? ` ${sectionClassName}` : ""}`}><h2>{title}</h2><div className={`setting-options${className ? ` ${className}` : ""}`}>{children}</div></section>;
 }
