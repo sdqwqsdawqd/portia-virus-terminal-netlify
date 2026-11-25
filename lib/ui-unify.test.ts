@@ -1026,7 +1026,10 @@ test("UI-06 / D-19: two columns only for flat forms; editor cards keep their 340
         // from 1000px — an approved layout of that window, not a form column; it has its own check in lib/broadcasts.test.ts.
         const broadcastRest = rule.selectors.every((selector) => selector === ".app-window.is-maximized.broadcasts-window .broadcast-grid.has-lead .broadcast-rest");
         if (name === "grid-template-columns" && value === R3_COLUMNS && !broadcastRest) r3Hosts.push(...rule.selectors);
-        if (rule.selectors.some((selector) => /editor-(?:card|section)-columns/u.test(selector)) && name === "grid-template-columns") {
+        // Owner 2026-11-25 (UX-12): the form holding the one open section of «Информация»/«Справочник» has no cards of its own (26-18: the section
+        // spans every column) — it is one column on the whole width; card grids still never stretch.
+        const singleSectionForm = rule.selectors.every((selector) => selector.endsWith(".editor-card-columns:has(> .editor-section-single)")) && value === "minmax(0, 1fr)";
+        if (rule.selectors.some((selector) => /editor-(?:card|section)-columns/u.test(selector)) && name === "grid-template-columns" && !singleSectionForm) {
           assert.doesNotMatch(value, /1fr/u, `${file}: ${rule.selectors.join(", ")} must not stretch editor cards`);
         }
       }

@@ -760,7 +760,7 @@ test("D-12: «Пользователи» on a PC is a list/detail body: the rows
 
 test("D-12: «Пользователи» styles — the bar lies on the top edge on a PC; the picked row has the shared selected look", () => {
   assert.equal(declared(".content-editor:has(> .users-tab > .etab-bar)", "padding-top", DESKTOP), "0", "sticky counts from the inner edge");
-  assert.equal(declared(".content-editor:has(> .users-tab > .etab-bar) > .editor-header", "margin-top", DESKTOP), "28px");
+  assert.equal(declared(".content-editor:has(> .users-tab > .etab-bar) > .editor-header", "margin-top", DESKTOP), "16px"); // owner 2026-11-25: compact editor header (UX-01)
   assert.equal(declared(".etab-nav > .users-sections", "margin"), "0");
   assert.match(styles, /\.editor-section-tabs nav button\[aria-current="true"\], \.users-sections button\[aria-current="true"\]/, "the current section has the tab family's 3px line");
   assert.equal(declared(".users-pick-row", "width"), "100%", "the row button fills its row");
@@ -1212,7 +1212,9 @@ test("owner 2026-11-21 item 20: the unsaved changes are a small mark at the righ
   const barStart = code.indexOf('<section className="etab-bar" aria-label={label}>');
   const barEnd = code.indexOf("</section>", barStart);
   const bar = code.slice(barStart, barEnd);
-  assert.ok(bar.indexOf('className="etab-actions"') < bar.indexOf("<UnsavedMark"), "the mark is the last of the row, the right corner");
+  // owner 2026-11-25 (UX-03): the mark stands before the buttons so they never move; mark + buttons still form the right end of the row.
+  assert.ok(bar.indexOf("<UnsavedMark") < bar.indexOf('className="etab-actions"'), "the mark stands right before the buttons, at the right end of the row");
+  assert.ok(bar.indexOf("<UnsavedMark") > bar.indexOf('className={`etab-status'), "the mark follows the status, so it is pushed to the right with the buttons");
   assert.ok(bar.includes("{compact && <UnsavedMark"), "no mark without something unsaved");
   assert.ok(!bar.includes("<BarMessages"), "the reasons are not drawn as rows of the bar");
   const mark = code.slice(code.indexOf("function UnsavedMark"), code.indexOf("export function EditorActionBar"));
