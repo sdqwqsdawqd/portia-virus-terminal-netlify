@@ -8,9 +8,9 @@ export const PORTIA_MEDIA_BUCKET = "portia-media";
 
 const PUBLIC_PREFIX = `/storage/v1/object/public/${PORTIA_MEDIA_BUCKET}/`;
 // The shapes the site writes (app/api/uploads/route.ts): <folder>/<uuid>.<ext> from a fixed list of folders (lib/media-path.ts, 26.2-11),
-// and recycle/<uuid>.<ext> of the files uploaded before.
-const MEDIA_PATH = new RegExp(`^(?:${MEDIA_PATH_FOLDERS})/[0-9a-f-]{36}\.(png|jpg|webp|gif)$`);
-const MEDIA_PATH_AT_END = new RegExp(`((?:${MEDIA_PATH_FOLDERS})/[0-9a-f-]{36}\.(?:png|jpg|webp|gif))$`);
+// and recycle/<uuid>.<ext> of the files uploaded before. RLS26-01: the dot is written `\\.` — a bare `\.` in a template literal is any character.
+const MEDIA_PATH = new RegExp(`^(?:${MEDIA_PATH_FOLDERS})/[0-9a-f-]{36}\\.(png|jpg|webp|gif)$`);
+const MEDIA_PATH_AT_END = new RegExp(`((?:${MEDIA_PATH_FOLDERS})/[0-9a-f-]{36}\\.(?:png|jpg|webp|gif))$`);
 
 const hasControlChar = (value: string) => [...value].some((char) => char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f);
 

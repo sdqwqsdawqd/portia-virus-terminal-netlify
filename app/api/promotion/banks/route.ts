@@ -14,7 +14,7 @@ import { qualificationPromotionTransitions } from "@/lib/portia-promotion";
 import { createPreviewToken, verifyPreviewToken } from "@/lib/portia-promotion-preview-token";
 import { pickAutoQualificationSet, qualificationSetMessages, qualificationSetProblem, qualificationTestQuotas } from "@/lib/portia-qualification-builder";
 import { qualificationRulesSaveFailure, qualificationRulesText } from "@/lib/portia-qualification-rules";
-import { bankBodyTooLarge, parseManualIds, previewSecretOrNull, syncFailureStatus } from "@/lib/promotion-bank-request";
+import { bankBodyTooLarge, parseManualIds, readBankBody, previewSecretOrNull, syncFailureStatus } from "@/lib/promotion-bank-request";
 import { parseJsonObject } from "@/lib/request-json";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -95,8 +95,10 @@ export async function POST(request: Request) {
   const auth = await requirePromotionReviewer(supabase);
   if (auth.status !== "allowed") return denied(auth.status);
   // 26.1-17 L1: the size is checked on the raw text, before the JSON is parsed, for every action (preview and confirm included).
-  const text = await request.text();
-  if (bankBodyTooLarge(text)) return Response.json({ error: "Данные слишком велики." }, { status: 413, headers: noStoreHeaders });
+  // RLS26-03: and while it is read — reading stops past the limit, so an oversized body is never buffered whole.
+  const read = await readBankBody(request);
+  const text = read === "too-large" ? "" : read;
+  if (read === "too-large" || bankBodyTooLarge(text)) return Response.json({ error: "Данные слишком велики." }, { status: 413, headers: noStoreHeaders });
   const body = parseJsonObject(text);
   if (!body || typeof body.action !== "string") return Response.json({ error: "Некорректные данные." }, { status: 400, headers: noStoreHeaders });
 

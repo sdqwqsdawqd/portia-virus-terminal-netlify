@@ -44,3 +44,16 @@ test("L3: a missing or short preview secret is null, a good one passes through",
   const secret = "s".repeat(32);
   assert.equal(previewSecretOrNull(() => secret), secret);
 });
+
+test("RLS26-03: the body is read up to the limit and no further; a declared or real oversize is too-large", async () => {
+  const { readBankBody } = await import("./promotion-bank-request.ts");
+  assert.equal(await readBankBody(new Request("https://x.test/", { method: "POST", body: '{"action":"x"}' })), '{"action":"x"}');
+  assert.equal(await readBankBody(new Request("https://x.test/", { method: "POST", body: "x".repeat(BANK_BODY_LIMIT + 1) })), "too-large");
+  assert.equal(await readBankBody(new Request("https://x.test/", { method: "POST", body: "x", headers: { "content-length": String(BANK_BODY_LIMIT + 1) } })), "too-large");
+  // A stream without a declared length stops being read past the limit.
+  let pulled = 0;
+  const stream = new ReadableStream<Uint8Array>({ pull(controller) { pulled += 1; controller.enqueue(new Uint8Array(16 * 1024)); } });
+  assert.equal(await readBankBody(new Request("https://x.test/", { method: "POST", body: stream, duplex: "half" } as RequestInit)), "too-large");
+  assert.ok(pulled <= 6, `read ${pulled} chunks of 16 KB`);
+  assert.equal(await readBankBody(new Request("https://x.test/", { method: "POST", body: "ж".repeat(10) })), "ж".repeat(10));
+});

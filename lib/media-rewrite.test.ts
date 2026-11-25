@@ -241,3 +241,9 @@ test("retireImageUrl: DELETE with the address; 409 is in-use, any other refusal 
     assert.equal(await retireImageUrl("u"), "failed");
   });
 });
+
+test("RLS26-01: the dot before the extension is a real dot — `/png`, `_png` and other characters in its place are refused", () => {
+  const base = `${HOST}/storage/v1/object/public/portia-media/viruses/${UUID}`;
+  assert.deepEqual(parsePortiaMediaUrl(`${base}.png`, HOST), { path: `viruses/${UUID}.png`, ext: "png" });
+  for (const shape of ["/png", "_png", "!png", "xpng", "-webp"]) assert.equal(parsePortiaMediaUrl(`${base}${shape}`, HOST), null, shape);
+});
