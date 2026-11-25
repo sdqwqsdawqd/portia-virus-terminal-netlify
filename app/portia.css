@@ -3617,6 +3617,8 @@ button.info-video-thumb { cursor: pointer; }
 }
 @media (min-width: 1281px) {
   .app-window.is-maximized .personnel-profile-body { max-width: none; }
+  /* Owner 2026-11-25 (big screen, item 7): the virus form and the employee form of a maximized editor take the whole pane too (no 1320px cap). */
+  .app-window.is-maximized .virus-editor-form, .app-window.is-maximized .employee-profile-editor { max-width: none; }
 }
 @media (width > 900px) and (min-width: 1800px) {
   .app-window.is-maximized.template-window .template-builder.is-wide .template-wide-pane { zoom: 1.15; }

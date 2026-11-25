@@ -994,12 +994,13 @@ const MAXIMIZED_WINDOWS: { app: string; outcome: "fixed" | "already conformant";
     assert.equal(lastDeclaration(portiaCss, virus, "display", R3), "grid");
     assert.equal(lastDeclaration(portiaCss, virus, "grid-template-columns", R3), R3_COLUMNS);
     assert.equal(lastDeclaration(portiaCss, virus, "gap", R3), "24px");
-    assert.equal(lastDeclaration(portiaCss, virus, "max-width", R3), "1320px");
+    // Owner 2026-11-25 big screen (item 7): the virus form of a maximized editor has no 1320px cap any more.
+    assert.equal(lastDeclaration(portiaCss, virus, "max-width", R3), "none");
     for (const whole of [":not(.editor-group)", ".editor-group.stack"]) {
       assert.equal(lastDeclaration(portiaCss, at(`.virus-editor-form > ${whole}`), "grid-column", R3), "1 / -1", whole);
     }
-    // The employee form has one group whose fields are already two columns: R3 caps it at 1320px.
-    assert.equal(lastDeclaration(portiaCss, at(".employee-profile-editor"), "max-width", R3), "1320px");
+    // Owner 2026-11-25 big screen (item 7): the employee form takes the whole pane too (was capped at 1320px).
+    assert.equal(lastDeclaration(portiaCss, at(".employee-profile-editor"), "max-width", R3), "none");
     assertFillsWindow(".content-editor");
   } },
 ];
@@ -1055,7 +1056,8 @@ test("UI-06 / D-02: no maximized rule stretches a control and the caps are 640/8
         // Owner 2026-11-22, item 11 («Глобальный поиск», approved): the field of a wide maximized search window takes the whole width.
         const wideSearchCap = rule.selectors.every((selector) => selector.startsWith(".app-window.is-maximized.global-search-window .global-search-app.is-wide ")) && value === "none";
         // Owner 2026-11-25 big screen: the employee profile of a maximized window takes the whole pane (no 1320px cap).
-        const profileUncapped = rule.selectors.every((selector) => selector === ".app-window.is-maximized .personnel-profile-body") && value === "none";
+        // Owner 2026-11-25 big screen (item 7): the virus form and the employee form of a maximized editor too.
+        const profileUncapped = rule.selectors.every((selector) => [".app-window.is-maximized .personnel-profile-body", ".app-window.is-maximized .virus-editor-form", ".app-window.is-maximized .employee-profile-editor"].includes(selector)) && value === "none";
         if (name === "max-width" && !panelCap && !wideSearchCap && !profileUncapped) assert.match(value, /^(?:var\(--field-max\)|820px|1320px)$/u, `${file}: ${rule.selectors.join(", ")} cap`);
       }
     }
