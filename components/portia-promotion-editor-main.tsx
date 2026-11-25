@@ -223,6 +223,7 @@ function PromotionLiveSurface({ kind, banks, busy, post, requestConfirm }: { kin
     flag: () => null,
     choice: () => null,
     remove: () => null,
+    recordChips: (_virusId, status) => status,
   };
 
   const persistOrder = (changes: LiveRowChange[]) => {

@@ -140,17 +140,19 @@ export type VirusCardBodyProps = {
 
 // OWN-03 (owner 2026-11-20): a virus has several routes of transmission. Each is a line with its own icon; a press opens the owner's text for it.
 // Closed by default, so the captured card of the template file has no open description. A value the table does not know is plain text without an icon.
+function StillRoutes({ value }: { value: string }) {
+  return <>{shownTransmissionRoutes(value).map((name) => {
+    const icon = classificationIconFor(name);
+    return <span className="route-item is-still" key={name}>{icon && <PortiaIcon name={icon} className="class-badge" />}{name}</span>;
+  })}</>;
+}
+
 function TransmissionCell({ value, still = false }: { value: string; still?: boolean }) {
   // O22-05 (owner 2026-11-22): nothing chosen is drawn as the route «Неизвестно», with its icon and its description.
   const routes = shownTransmissionRoutes(value);
   const [open, setOpen] = useState<string | null>(null);
   // Owner 2026-11-22: in the template (preview and file) a route is its icon and name, not a button.
-  if (still) return <strong className="route-list">
-    {routes.map((name) => {
-      const icon = classificationIconFor(name);
-      return <span className="route-item is-still" key={name}>{icon && <PortiaIcon name={icon} className="class-badge" />}{name}</span>;
-    })}
-  </strong>;
+  if (still) return <strong className="route-list"><StillRoutes value={value} /></strong>;
   const description = open !== null && routes.includes(open) ? transmissionDescription(open) : undefined;
   return <>
     <strong className="route-list">
@@ -177,6 +179,7 @@ export function useLiveVirus(): LiveEditApi | null {
 
 export function VirusCardBody({ virus, formattedText, media, embedMedia = true, emptyText, staticRoutes = false, after, footer }: VirusCardBodyProps) {
   const live = useLiveVirus();
+  const inArchive = live?.app === "viruses";
   // LIVE-05: at rest the live text is the visitor's FormattedText (a GIF plays), pressed it is the editor's field with the strip of its GIFs.
   const liveRich = (live: LiveEditApi, field: LiveVirusField, text: string, className?: string) => live.rich({ kind: "virus-text", virusId: virus.id, field }, { text, document: formattedText[portiaTextKey.virus(virus.id, field)], className });
   const classification = [
@@ -187,9 +190,9 @@ export function VirusCardBody({ virus, formattedText, media, embedMedia = true, 
   const text = { embedMedia, emptyText };
   const infectedPicture = media({ kind: "infected", alt: `Субъект после заражения вирусом ${virus.name}`, label: "Фото после заражения", recordId: `${virus.id}:infected`, priority: "hero" });
   return <div className="record-body content-fade">
-    <header className="record-header"><div><span className="record-code">{live ? live.text({ kind: "virus-code", virusId: virus.id }, virus.code) : plain(virus.code)}</span><h2>{live ? live.text({ kind: "virus-name", virusId: virus.id }, virus.name) : plain(virus.name)}</h2></div><div className="record-status"><span />{live ? live.text({ kind: "virus-status", virusId: virus.id }, virus.status) : plain(virus.status)}</div></header>
+    <header className="record-header"><div><span className="record-code">{live ? live.text({ kind: "virus-code", virusId: virus.id }, virus.code) : plain(virus.code)}</span><h2>{live ? live.text({ kind: "virus-name", virusId: virus.id }, virus.name) : plain(virus.name)}</h2></div>{live ? live.recordChips(virus.id, <div className="record-status"><span />{live.text({ kind: "virus-status", virusId: virus.id }, virus.status)}</div>) : <div className="record-status"><span />{plain(virus.status)}</div>}</header>
     <div className="record-document">
-      <section className="record-hero">{live ? live.image({ kind: "virus-infected", virusId: virus.id }, { value: virus.infectedImage, framing: virus.infectedImageFraming, children: infectedPicture }) : infectedPicture}<div className="classification-panel"><div className="section-kicker"><span>01</span>КЛАССИФИКАЦИЯ</div><div className="classification-grid">{classification.map(([key, label, value, tone]) => { const level = classificationLevel(key, value); const badge = classificationIconFor(value); if (key === "transmission") return <div className={`class-cell ${tone}`} key={label}><span>{label}</span>{live ? <strong>{live.choice({ kind: "virus-class", virusId: virus.id, axis: "transmission" }, value, { label })}</strong> : <TransmissionCell value={value} still={staticRoutes} />}</div>; return <div className={`class-cell ${tone}${level ? ` level-${level}` : ""}`} key={label}><span>{label}</span><strong>{badge && <PortiaIcon name={badge} className="class-badge" />}{live ? live.choice({ kind: "virus-class", virusId: virus.id, axis: key }, value, { label }) : plain(value)}</strong>{level && <small>УРОВЕНЬ {level}</small>}</div>; })}</div></div></section>
+      <section className="record-hero">{live ? live.image({ kind: "virus-infected", virusId: virus.id }, { value: virus.infectedImage, framing: virus.infectedImageFraming, children: infectedPicture }) : infectedPicture}<div className="classification-panel"><div className="section-kicker"><span>01</span>КЛАССИФИКАЦИЯ</div><div className="classification-grid">{classification.map(([key, label, value, tone]) => { const level = classificationLevel(key, value); const badge = classificationIconFor(value); if (key === "transmission") return <div className={`class-cell ${tone}`} key={label}><span>{label}</span>{live ? <strong className="route-list">{live.choice({ kind: "virus-class", virusId: virus.id, axis: "transmission" }, value, { label, display: <StillRoutes value={value} /> })}</strong> : <TransmissionCell value={value} still={staticRoutes} />}</div>; return <div className={`class-cell ${tone}${level ? ` level-${level}` : ""}`} key={label}><span>{label}</span><strong>{badge && <PortiaIcon name={badge} className="class-badge" />}{live ? live.choice({ kind: "virus-class", virusId: virus.id, axis: key }, value, { label }) : plain(value)}</strong>{level && <small>УРОВЕНЬ {level}</small>}</div>; })}</div></div></section>
       <DossierSection index="02" title="ВНЕШНИЕ ХАРАКТЕРИСТИКИ">{live ? liveRich(live, "external", virus.external, "lead-copy") : <FormattedText className="lead-copy" text={virus.external} document={formattedText[portiaTextKey.virus(virus.id, "external")]} {...text} />}</DossierSection>
       <DossierSection index="03" title="ХАРАКТЕРИСТИКИ С PPU"><div className="metric-grid"><div><span>ЗДОРОВЬЕ</span>{live ? liveRich(live, "ppu-health", virus.ppu.health) : <FormattedText text={virus.ppu.health} document={formattedText[portiaTextKey.virus(virus.id, "ppu-health")]} {...text} />}</div><div><span>СКОРОСТЬ</span>{live ? liveRich(live, "ppu-speed", virus.ppu.speed) : <FormattedText text={virus.ppu.speed} document={formattedText[portiaTextKey.virus(virus.id, "ppu-speed")]} {...text} />}</div><div><span>СПОСОБНОСТИ</span>{live ? liveRich(live, "ppu-abilities", virus.ppu.abilities) : <FormattedText text={virus.ppu.abilities} document={formattedText[portiaTextKey.virus(virus.id, "ppu-abilities")]} {...text} />}</div></div></DossierSection>
       <DossierSection index="04" title="ФИЗИОЛОГИЯ">{live ? liveRich(live, "physiology", virus.physiology, "lead-copy") : <FormattedText className="lead-copy" text={virus.physiology} document={formattedText[portiaTextKey.virus(virus.id, "physiology")]} {...text} />}</DossierSection>
@@ -197,9 +200,10 @@ export function VirusCardBody({ virus, formattedText, media, embedMedia = true, 
         const picture = media({ kind: "mutation", index, alt: mutation.name, label: "Скриншот мутации", recordId: `${virus.id}:mutation:${index}`, priority: "lazy" });
         // A name typed in place must not remount the card (the key of a visitor's card holds the name), so the live card is keyed by its position.
         return <section className="mutation-card" key={live ? index : `${mutation.name}-${index}`}><div className="mutation-index">M-{String(index + 1).padStart(2, "0")}</div>{live ? live.image({ kind: "mutation-image", virusId: virus.id, index }, { value: mutation.image, framing: mutation.imageFraming, children: picture }) : picture}<div className="mutation-copy"><h4>{live ? live.text({ kind: "mutation-name", virusId: virus.id, index }, mutation.name) : plain(mutation.name)}</h4>{live ? live.rich({ kind: "mutation-description", virusId: virus.id, index }, { text: mutation.description, document: formattedText[portiaTextKey.mutation(virus.id, index)] }) : <FormattedText text={mutation.description} document={formattedText[portiaTextKey.mutation(virus.id, index)]} {...text} />}</div>{live && live.remove({ kind: "mutation", virusId: virus.id, index }, mutation.name)}</section>;
-      })}</div></DossierSection>
+      })}</div>{live && inArchive && live.addBar({ kind: "virus", virusId: virus.id }, ["mutation"])}</DossierSection>
       {after}
-      {live && live.addBar({ kind: "virus", virusId: virus.id })}
+      {/* Editor B (owner 2026-11-25): in the archive each kind is added where it stands (the mutations above, the records in their own section); the bin keeps the one bar. */}
+      {live && !inArchive && live.addBar({ kind: "virus", virusId: virus.id })}
       <footer className="record-footer"><span>{footer[0]}</span><span>{footer[1]}</span></footer>
     </div>
   </div>;

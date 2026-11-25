@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
-import type { LiveApp, LiveCardsTarget, LiveChoiceTarget, LiveContainer, LiveDateTarget, LiveFlagTarget, LiveImageTarget, LiveList, LiveRemovable, LiveTarget } from "@/lib/live-edit";
+import type { LiveAddKind, LiveApp, LiveCardsTarget, LiveChoiceTarget, LiveContainer, LiveDateTarget, LiveFlagTarget, LiveImageTarget, LiveList, LiveRemovable, LiveTarget } from "@/lib/live-edit";
 
 export type { LiveVirusField } from "@/lib/live-edit";
 import type { ImageFraming } from "@/lib/image-framing";
@@ -28,8 +28,8 @@ export type LiveEditApi = {
   video: (target: LiveTarget, videoId: string) => ReactNode;
   /** The choice of cards of a block «Карточки». */
   cards: (target: LiveCardsTarget, cardIds: string[]) => ReactNode;
-  /** The compact bar «Добавить: …» of a place. */
-  addBar: (container: LiveContainer) => ReactNode;
+  /** The compact bar «Добавить: …» of a place; `only` keeps just those kinds (editor B: «+ Мутация» under the mutations, «+ Запись учёного» under the records). */
+  addBar: (container: LiveContainer, only?: readonly LiveAddKind[]) => ReactNode;
   /** The order of a list: spread `rowProps` on the row and put `handle` inside it. `title` is the row's own name (may be empty). */
   order: (list: LiveList, index: number, title: string) => LiveOrder;
   /** A day of a quest (its start or end); a day that would put the end before the start is not written and says so beside the field. */
@@ -37,9 +37,14 @@ export type LiveEditApi = {
   /** A switch of an entry of «Сводки»: shown to visitors, important. */
   flag: (target: LiveFlagTarget, checked: boolean) => ReactNode;
   /** A value chosen from a list, in place: one axis of the classification of a virus, the level of a scientist record. `options.label` names the place; the seam draws the choice. */
-  choice: (target: LiveChoiceTarget, value: string, options: { label: string; options?: readonly { value: string; label: string }[] }) => ReactNode;
+  choice: (target: LiveChoiceTarget, value: string, options: { label: string; options?: readonly { value: string; label: string }[]; /** Editor B: the site's own drawing of the value (the routes with their icons) in place of its text. */ display?: ReactNode }) => ReactNode;
   /** The small remove button with its question. */
   remove: (item: LiveRemovable, title: string) => ReactNode;
+  /**
+   * Editor B (owner 2026-11-25): the right end of the header of a dossier. `status` is the site's own status plate (its text editable in place); the seam puts beside it
+   * what the site does not show — who sees the virus («Видят …»), the quick choice of a status and «⋯» (a copy, the move to the bin). Elsewhere it returns `status`.
+   */
+  recordChips: (virusId: string, status: ReactNode) => ReactNode;
 };
 
 export const LiveEditContext = createContext<LiveEditApi | null>(null);

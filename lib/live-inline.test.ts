@@ -64,7 +64,8 @@ test("26.1-27 (owner 33): the live status plaque follows its text: as wide as th
 });
 
 test("26.1-27 (owner 33): the live status is typed inside the visitor's plaque, after its dot, with the plaque's font", () => {
-  assert.ok(card.includes('<div className="record-status"><span />{live ? live.text({ kind: "virus-status", virusId: virus.id }, virus.status) : plain(virus.status)}</div>'), "the place is the plaque's own text, after the dot");
+  // Owner 2026-11-25 (editor B): in the editor the plaque stands among the chips of the header (recordChips); its text is still typed after its dot.
+  assert.ok(card.includes('{live ? live.recordChips(virus.id, <div className="record-status"><span />{live.text({ kind: "virus-status", virusId: virus.id }, virus.status)}</div>) : <div className="record-status"><span />{plain(virus.status)}</div>}'), "the place is the plaque's own text, after the dot");
   const base = declarationsOf(".live-editable");
   for (const [property, value] of [["font", "inherit"], ["line-height", "inherit"], ["letter-spacing", "inherit"], ["color", "inherit"], ["padding", "0"], ["margin", "0"], ["border", "0"], ["background", "transparent"]] as const) {
     assert.equal(base.get(property), value, `.live-editable ${property}: ${value} — the place is the visitor's text`);

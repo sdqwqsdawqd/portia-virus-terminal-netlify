@@ -82,7 +82,9 @@ test("OWN-03 the shared ClassificationField draws the picker for the transmissio
   // The property list of ClassificationField is unchanged, so the three callers need no edit.
   assert.match(classificationField, /export function ClassificationField\(\{ label, classificationKey, value, onChange \}: \{/);
   assert.match(builder, /<ClassificationField key=\{key\}/);
-  assert.match(editor, /<ClassificationField key=\{key\}/);
+  // Owner 2026-11-25 (editor B): «База вирусов» picks a value on the page; the popover of the pick is the same field.
+  assert.doesNotMatch(editor, /<ClassificationField key=\{key\}/);
+  assert.match(read("../components/portia-editor-live.tsx"), /<ClassificationField label=\{label\} classificationKey=\{target\.axis\} value=\{value\} onChange=\{write\} \/>/);
   assert.match(dossier, /<ClassificationField key=\{key\} label=\{label\} classificationKey=\{key\} value=\{virus\.classification\[key\]\}/, "the recycle bin");
 });
 
@@ -103,7 +105,8 @@ test("OWN-03 / O22-05 the card draws a button per route with its icon, «Неи�
   assert.doesNotMatch(cell, /Не указан|formatted-empty|routes\.length === 0/, "O22-05: no «Не указан» line and no empty branch left");
   assert.match(card, /<TransmissionCell value=\{value\} still=\{staticRoutes\} \/>/, "the transmission cell of VirusCardBody is the new component");
   // Owner 2026-11-22: the template draws the routes as name and icon only, nothing to press.
-  assert.match(cell, /<span className="route-item is-still"/);
+  assert.match(cell, /<strong className="route-list"><StillRoutes value=\{value\} \/><\/strong>/);
+  assert.match(card, /<span className="route-item is-still"/, "editor B: the still routes are one part, shared with the pick on the editor's page");
   assert.match(readFileSync(new URL("../components/portia-template-builder.tsx", import.meta.url), "utf8"), /emptyText=\{emptyTemplateText\}\s+staticRoutes\b/);
   for (const match of card.matchAll(/from "(@\/[^"]+)"/g)) {
     assert.ok(["@/lib/portia-content", "@/components/portia-icons", "@/components/portia-live-edit", "@/lib/rich-text-media", "@/lib/transmission-routes"].includes(match[1]), `the card imports ${match[1]}`);

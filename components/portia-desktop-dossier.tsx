@@ -26,14 +26,24 @@ export function VirusRecord({ virus, formattedText, viewerLevel, onOpenLog }: { 
     const isOpen = !log.withheld;
     const row = <button className={`scientist-log-row ${isOpen ? "available" : "locked"}`} type="button" key={log.id} onClick={() => onOpenLog(log.id)}><span className="log-number">LOG-{String(index + 1).padStart(2, "0")}</span><span className="log-name"><strong>{log.title}</strong><small>{log.scientist}</small></span><span className="log-clearance"><PortiaIcon name={isOpen ? "lock-open" : "lock-closed"} className="log-lock" />{levelCopy.logLevel(log.lockedLevel)}</span><span className="log-action">{isOpen ? "ОТКРЫТЬ" : "ЗАБЛОКИРОВАНО"}</span></button>;
     // LIVE-02 (26.1-12): a record opens as the visitor's document, where its title, pseudonym, level and text are edited in place; the remove stands beside the row.
+    // Editor B (owner 2026-11-25): in the archive the row of a record is the site's row with its title, pseudonym and level changed in place; «ОТКРЫТЬ» opens the record.
+    if (live?.app === "viruses") return <div className="live-log-row" key={log.id}>
+      <div className={`scientist-log-row ${isOpen ? "available" : "locked"}`}>
+        <span className="log-number">LOG-{String(index + 1).padStart(2, "0")}</span>
+        <span className="log-name"><strong>{live.text({ kind: "log-title", virusId: virus.id, logId: log.id }, log.title)}</strong><small>{live.text({ kind: "log-scientist", virusId: virus.id, logId: log.id }, log.scientist)}</small></span>
+        <span className="log-clearance"><PortiaIcon name={isOpen ? "lock-open" : "lock-closed"} className="log-lock" />{live.choice({ kind: "log-level", virusId: virus.id, logId: log.id }, String(log.lockedLevel), { label: levelCopy.pickerLegend, options: [1, 2, 3, 4, 5].map((level) => ({ value: String(level), label: levelCopy.logLevel(level) })) })}</span>
+        <button type="button" className="log-action" onClick={() => onOpenLog(log.id)}>ОТКРЫТЬ</button>
+      </div>
+      {live.remove({ kind: "log", virusId: virus.id, logId: log.id }, log.title)}
+    </div>;
     return live ? <div className="live-log-row" key={log.id}>{row}{live.remove({ kind: "log", virusId: virus.id, logId: log.id }, log.title)}</div> : row;
-  })}</div></DossierSection>;
+  })}</div>{live?.app === "viruses" && live.addBar({ kind: "virus", virusId: virus.id }, ["log"])}</DossierSection>;
   return <VirusCardBody
     key={virus.id}
     virus={virus}
     formattedText={formattedText}
     media={(slot) => <MediaBlock src={slot.kind === "infected" ? virus.infectedImage : virus.mutations[slot.index]?.image ?? ""} framing={slot.kind === "infected" ? virus.infectedImageFraming : virus.mutations[slot.index]?.imageFraming} alt={slot.alt} label={slot.label} recordId={slot.recordId} priority={slot.priority} />}
-    after={virus.scientistLogs.length > 0 ? records : undefined}
+    after={virus.scientistLogs.length > 0 || live?.app === "viruses" ? records : undefined}
     footer={["PORTIA / SCIENCE REPORTS", <>ЗАПИСЬ {virus.code}</>]}
   />;
 }
