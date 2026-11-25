@@ -3326,7 +3326,9 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 /* Item 25 (owner 2026-11-25): the live mode draws the visitor's layouts; a block there is wrapped in .live-block (its handle and ×), so the frames of
    the «Панель» and the cells of a photo strip reach through that wrapper. */
 .guide-photo-strip > .live-block { min-width: 0; }
-.guide-photo-strip > .live-block > .guide-photo { width: auto !important; min-width: 0; margin: 0; }
+/* Owner 2026-11-26: a loaded photo fills its whole tile in the live mode too — the visitor's «fit-content» of a single photo (.guide-photo:not(.is-framed):has(.is-loaded))
+   outranked the cell rule through the .live-block wrapper and shrank the picture into a corner of its place. */
+.guide-photo-strip > .live-block > .guide-photo, .guide-photo-strip > .live-block > .guide-photo:has(.portia-image.is-loaded) { width: auto !important; min-width: 0; margin: 0; }
 @media (width > 900px) {
   .live-surface.is-wide .guide-app.is-panel .guide-blocks > .live-block > :is(.live-rich, .guide-table) { border: 1px solid var(--line); border-radius: var(--radius-card); background: color-mix(in oklch, var(--panel) 65%, transparent); padding: 10px 14px; }
   .live-surface.is-wide .guide-app.is-panel .guide-blocks > .live-block > .guide-callout { border: 1px solid var(--line); border-left: 4px solid var(--teal); border-radius: var(--radius-card); background: var(--teal-soft); padding: 10px 14px; }
