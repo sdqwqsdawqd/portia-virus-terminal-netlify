@@ -12,6 +12,8 @@ import { prepareContentSave } from "@/lib/content-save";
 import { closedSectionsOf, contentRefusal } from "@/lib/editor-tabs";
 import { contentCacheTag, noStoreHeaders, purgeCacheTag } from "@/lib/portia-cdn";
 import { parseJsonObject } from "@/lib/request-json";
+import { droppedMediaKeys, nextMediaTrash, normalizeMediaTrash } from "@/lib/media-cleanup";
+import { removeUnusedMedia } from "@/lib/media-cleanup-run";
 
 export const dynamic = "force-dynamic";
 
@@ -74,12 +76,15 @@ export async function PUT(request: Request) {
     const prepared = prepareContentSave(normalized, body.content);
     if (prepared.kind === "refuse") return Response.json(prepared.body, { status: prepared.status, headers: noStoreHeaders });
 
+    // The stored copy before the write: a restricted editor is checked against it, and the pictures it shows are compared with the new ones
+    // (owner 2026-11-25: a picture nothing uses any more leaves the storage, a week after it was dropped). An editor with every tab open saves
+    // even when this read fails — then nothing is noted or removed (RLS25-27).
+    const restricted = closedSectionsOf(access.openTabs).length > 0;
+    const { data: stored, error: readError } = await supabase.from("portia_content").select("payload, revision")
+      .eq("id", "main").maybeSingle<{ payload: unknown; revision: number }>();
+    if (readError && restricted) throw readError;
     // The database does not check sections (D-11, accepted risk in PROJECT.md), so a restricted editor is checked here.
-    // The owner and editors with every tab open skip this branch and its extra read (D-00a).
-    if (closedSectionsOf(access.openTabs).length) {
-      const { data: stored, error: readError } = await supabase.from("portia_content").select("payload, revision")
-        .eq("id", "main").maybeSingle<{ payload: unknown; revision: number }>();
-      if (readError) throw readError;
+    if (restricted) {
       if ((stored?.revision ?? 0) !== baseRevision) return Response.json({ error: conflictMessage }, { status: 409 });
       // What the editor's own baseline normalizes to, so equal closed sections compare equal.
       const baseline = normalizePortiaContent(stored?.payload ?? emptyPortiaContent) ?? normalizePortiaContent(emptyPortiaContent);
@@ -90,7 +95,14 @@ export async function PUT(request: Request) {
 
     // Save only if nobody else saved since this editor loaded the content; otherwise
     // the older copy would silently overwrite the other editor's work.
-    const row = { payload: prepared.content, revision: baseRevision + 1, updated_at: new Date().toISOString(), updated_by: user.id };
+    // RLS25-21: the notes of dropped pictures (mediaTrash) are the server's own: kept in the row, never sent to anyone, never taken from the client.
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+    const storedPayload = readError ? null : stored?.payload ?? null;
+    const previousTrash = normalizeMediaTrash(storedPayload && typeof storedPayload === "object" ? (storedPayload as { mediaTrash?: unknown }).mediaTrash : undefined);
+    const newText = JSON.stringify(prepared.content);
+    const media = readError ? { trash: previousTrash, due: [] as string[] } : nextMediaTrash(previousTrash, droppedMediaKeys(JSON.stringify(storedPayload), newText, supabaseUrl), newText, supabaseUrl, Date.now());
+    const payload = media.trash.length ? { ...prepared.content, mediaTrash: media.trash } : prepared.content;
+    const row = { payload, revision: baseRevision + 1, updated_at: new Date().toISOString(), updated_by: user.id };
     const { data: saved, error: saveError } = baseRevision === 0
       ? await supabase.from("portia_content").insert({ id: "main", ...row })
           .select("revision, updated_at").maybeSingle<{ revision: number; updated_at: string }>()
@@ -102,6 +114,11 @@ export async function PUT(request: Request) {
     if (saveError || !saved) throw saveError;
 
     await purgeCacheTag(contentCacheTag);
+
+    // Owner 2026-11-25: a picture dropped a week ago and still shown nowhere leaves the storage, and so does an upload nobody saved for a week
+    // (only an editor with every tab open sweeps, RLS25-26). A picture another place still shows stays. The editor's session removes them, so the
+    // Storage policies decide too; it never fails the save.
+    if (!readError) await removeUnusedMedia(supabase, { due: media.due, pending: media.trash.map((entry) => `${entry.folder}/${entry.name}`), sweep: !restricted });
 
     return Response.json(
       { ok: true, revision: saved.revision, updatedAt: saved.updated_at, levelsRaised: prepared.levelsRaised },

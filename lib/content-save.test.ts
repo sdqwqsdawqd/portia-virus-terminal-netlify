@@ -89,7 +89,9 @@ test("LVL-08 / D-17 PUT: prepareContentSave стоит после normalizePorti
 });
 
 test("D-17 PUT пишет поднятый контент и отвечает levelsRaised; прежний контракт на месте", () => {
-  assert.match(putBody, /payload: prepared\.content/);
+  // RLS25-21: the payload is the prepared content, with the server's own notes of dropped pictures when there are any.
+  assert.ok(putBody.includes("const payload = media.trash.length ? { ...prepared.content, mediaTrash: media.trash } : prepared.content;"));
+  assert.ok(putBody.includes("const row = { payload, revision"));
   assert.doesNotMatch(putBody, /payload: normalized/);
   assert.match(putBody, /levelsRaised: prepared\.levelsRaised/);
   assert.match(putBody, /code: refusal\.code, sections: refusal\.sections/);
