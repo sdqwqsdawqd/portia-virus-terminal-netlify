@@ -77,7 +77,10 @@ test("26.2-03 item 12: the desktop sets html[data-desktop-covered] from its wind
 
 test("26.2-03 item 12: the clock and the window preview do not work on a hidden tab; the data timers stay", () => {
   assert.ok(desktopMain.includes("const clockTimer = window.setInterval(() => { if (!document.hidden) tick(); }, 1000);"), "the clock skips its seconds on a hidden tab");
-  assert.ok(desktopMain.includes('const onVisible = () => { if (document.visibilityState === "visible") { tick(); void fetchContent();'), "and catches up at once on return");
+  // owner 2026-11-25: the clock ticks in its own TaskbarClock (no whole-desktop render each second); it catches up there on return.
+  assert.ok(desktopMain.includes('const onVisible = () => { if (document.visibilityState === "visible") tick(); };'), "and catches up at once on return");
+  assert.ok(desktopMain.includes("<TaskbarClock onDay={setToday} />") && !desktopMain.includes("setClock(" + "new Intl"), "the seconds never re-render the whole desktop");
+  assert.ok(desktopMain.includes('const onVisible = () => { if (document.visibilityState === "visible") { void fetchContent();'), "the data still catches up on return");
   const paint = taskbar.slice(taskbar.indexOf("const paint = () => {"), taskbar.indexOf("paint();\n"));
   assert.ok(paint.startsWith("const paint = () => {\n      if (document.hidden) return;"), "the preview copies no window on a hidden tab");
   assert.ok(desktopMain.includes("const employeeSyncTimer = window.setInterval(fetchEmployees, 5 * 60 * 1000);"), "the data timer is not touched");

@@ -470,7 +470,6 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
   const savesStarted = useRef(0);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [booting, setBooting] = useState(true);
-  const [clock, setClock] = useState("--:--:--");
   // The visitor's local day, known from the first render so dated quests never flash a wrong status; the tick keeps rolling it over at midnight (D-03, CONT-07).
   const [today, setToday] = useState(() => localDateKey(new Date()));
   const [startOpen, setStartOpen] = useState(false);
@@ -922,14 +921,6 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
       setBooting(false);
       if (!bootSkipped) try { window.sessionStorage.setItem(bootSeenStorageKey, "1"); } catch {}
     }, bootSkipped ? 0 : 1650);
-    const tick = () => {
-      const now = new Date();
-      setClock(new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(now));
-      setToday(localDateKey(now));
-    };
-    tick();
-    // Owner 2026-11-22 item 12: a hidden tab shows no clock, so it skips its seconds and catches up in onVisible.
-    const clockTimer = window.setInterval(() => { if (!document.hidden) tick(); }, 1000);
     const initialFetchTimer = window.setTimeout(() => { void fetchContent(); void fetchAccess(); }, 0);
     const initialEmployeesTimer = window.setTimeout(() => void fetchEmployees(), 0);
     // /api/content is answered per viewer and no-store; the tab list is still polled separately and only for someone who may edit.
@@ -942,7 +933,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
       }, canEditRef.current ? editorContentSyncMs : contentSyncMs);
     };
     scheduleSync();
-    const onVisible = () => { if (document.visibilityState === "visible") { tick(); void fetchContent(); if (canEditRef.current || accessFailedRef.current) void fetchAccess(); } };
+    const onVisible = () => { if (document.visibilityState === "visible") { void fetchContent(); if (canEditRef.current || accessFailedRef.current) void fetchAccess(); } };
     document.addEventListener("visibilitychange", onVisible);
     // Cheap: answered by the CDN, so other visitors see profile edits within minutes.
     const employeeSyncTimer = window.setInterval(fetchEmployees, 5 * 60 * 1000);
@@ -951,7 +942,6 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
       window.clearTimeout(bootTimer);
       window.clearTimeout(initialFetchTimer);
       window.clearTimeout(initialEmployeesTimer);
-      window.clearInterval(clockTimer);
       window.clearTimeout(syncTimer);
       document.removeEventListener("visibilitychange", onVisible);
       window.clearInterval(employeeSyncTimer);
@@ -2160,7 +2150,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
         {desktopSettingsLoaded && <DesktopWallpaper kind={desktopSettings.wallpaper} />}
         <header className="system-bar">
           <div className="system-brand"><img className="portia-mark" src="/assets/portia-logo.png" alt="" /><span>PORTIA</span><span className="system-division">PORTIA OS</span></div>
-          <div className="system-status" aria-label="Состояние системы"><span className="status-item"><i className="status-dot" />В СЕТИ</span><time>{clock}</time></div>
+          <div className="system-status" aria-label="Состояние системы"><span className="status-item"><i className="status-dot" />В СЕТИ</span><TaskbarClock onDay={setToday} /></div>
         </header>
 
         <main className={`workspace${windows[activeApp].open && !windows[activeApp].minimized ? " mobile-app-open" : ""}`} style={shortcutPlacement ? { "--shortcut-content-height": `${shortcutPlacement.contentHeight}px` } as React.CSSProperties : undefined}>
@@ -2569,6 +2559,27 @@ function PromotionRetakeToast({ onDismiss }: { onDismiss: (openPromotion: boolea
  * no animation of its own (owner 2026-11-25: «тряска»).
  * A minimised window stays mounted, so a restore does not wait again.
  */
+const clockFormat = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+/**
+ * Owner 2026-11-25: «иконки подлагивают через какое-то время». The seconds lived in the root desktop, so every second re-rendered every window,
+ * shortcut and start button (a 50–60 ms task in dev); an icon animation that met such a tick froze for a few frames. The clock now ticks in its
+ * own small component; the desktop re-renders only when the day changes (setToday bails out on the same string).
+ */
+function TaskbarClock({ onDay }: { onDay: (day: string) => void }) {
+  const [clock, setClock] = useState("--:--:--");
+  useEffect(() => {
+    const tick = () => { const now = new Date(); setClock(clockFormat.format(now)); onDay(localDateKey(now)); };
+    tick();
+    // Owner 2026-11-22 item 12: a hidden tab shows no clock, so it skips its seconds and catches up in onVisible.
+    const clockTimer = window.setInterval(() => { if (!document.hidden) tick(); }, 1000);
+    const onVisible = () => { if (document.visibilityState === "visible") tick(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { window.clearInterval(clockTimer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [onDay]);
+  return <time>{clock}</time>;
+}
+
 function AfterOpenAnimation({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
