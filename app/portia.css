@@ -2927,7 +2927,9 @@ html[data-motion="off"] .assistant-button:hover + .assistant-items, html[data-mo
 }
 /* LIVE-01..05 (26.1-10): живой режим вкладки «Редактор» — настоящий вид приложения на данных черновика с инструментами правки на месте.
    Инструменты рисует только шов редактора; вид самого приложения — прежние правила участника. Блок стоит перед users-tab и ui-unify, поэтому селекторы кнопок на ступень точнее, чем общие правила кнопок. */
-.live-surface { width: 100%; min-width: 0; }
+/* Owner 2026-11-25 (item 7): the surface is its own stacking context, so its tools (the × of a section or a card, z-index 4) scroll under the sticky
+   bar of the editor (.etab-bar: «ЖИВОЙ РЕЖИМ», «СБРОСИТЬ», «СОХРАНИТЬ») instead of being drawn over its buttons. */
+.live-surface { width: 100%; min-width: 0; isolation: isolate; }
 .live-surface .guide-app { height: auto; overflow: visible; }
 .etab-actions button.live-toggle { min-height: 32px; padding: 0 12px; font-size: 11px; letter-spacing: .08em; }
 .etab-actions button.live-toggle[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }

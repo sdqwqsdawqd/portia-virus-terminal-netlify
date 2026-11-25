@@ -1792,3 +1792,9 @@ test("owner 2026-11-25 item 4: the live mode's virus photo is as high as the cla
   assert.match(rules, /\.record-hero > \.live-image > \.subject-media \.portia-image \{ flex: 1 1 auto; min-height: 0; height: auto; aspect-ratio: auto !important; max-height: none; \}/);
   assert.match(rules, /\.record-hero > \.live-image > \.subject-media \.portia-image img \{ position: absolute; inset: 0;/);
 });
+
+// Owner 2026-11-25 (item 7): a × of the live mode (z-index 4) was drawn over «СОХРАНИТЬ» of the sticky .etab-bar (z-index 4) when scrolled under it.
+test("owner 2026-11-25 item 7: the live surface is its own stacking context, under the editor's sticky bar", () => {
+  assert.match(styles, /\n\.live-surface \{ width: 100%; min-width: 0; isolation: isolate; \}/);
+  assert.match(styles, /\.etab-bar \{ position: sticky; top: 0; z-index: 4;/);
+});
