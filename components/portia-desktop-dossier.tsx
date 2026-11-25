@@ -1,6 +1,7 @@
 "use client";
 
-import { type ImageFraming } from "@/lib/image-framing";
+import { useState } from "react";
+import { normalizeImageFraming, type ImageFraming } from "@/lib/image-framing";
 import { mediaBox, subjectBlurStyle } from "@/lib/media-box";
 import { scientistLogPlainText, type PortiaContent, type RichTextDocument, type ScientistLog, type Virus } from "@/lib/portia-content";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
@@ -90,11 +91,24 @@ function ScientistRichText({ log }: { log: ScientistLog }) {
   return <FormattedText className="scientist-rich-text" text={log.content.join("\n\n")} document={document} />;
 }
 
+// Owner 2026-11-26: the natural size of a dossier photo, kept per address, so a dossier opened again has its box at once (no jump on load).
+const naturalSizes = new Map<string, { width: number; height: number }>();
+
 function LoadingMedia({ src, alt, label, recordId, priority, framing }: { src: string; alt: string; label: string; recordId: string; priority: "hero" | "lazy"; framing?: ImageFraming }) {
   // A failed, blocked or slow picture becomes the «Изображение недоступно» placeholder of the same size; the label stays readable (STAB-MEDIA-05).
   // Owner 2026-11-25: the free part of the box shows the picture itself, blurred (as «Справочник»), never a flat dark field.
-  return <figure className="subject-media has-blur" style={subjectBlurStyle(src)}>
-    <PortiaImage src={src} alt={alt} recordId={recordId} priority={priority} icon="virus" framing={framing} box={mediaBox("virus-photo", { framing })} />
+  // Owner 2026-11-26: the photo after infection, alone in its column (a normal window, a phone), has the picture's own proportion and is never wider
+  // than its own pixels (--subject-ratio, --subject-w); the maximized rule (the photo as high as the classification) does not read them.
+  const [measured, setMeasured] = useState<{ src: string; width: number; height: number } | null>(null);
+  const hero = priority === "hero";
+  const natural = measured?.src === src ? measured : naturalSizes.get(src) ?? null;
+  const frameRatio = normalizeImageFraming(framing)?.ratio;
+  const ratio = frameRatio !== undefined ? frameRatio / 1000 : natural ? natural.width / natural.height : null;
+  const box = mediaBox("virus-photo", { framing });
+  const shaped = hero && ratio !== null;
+  const style: Record<string, string> = { ...subjectBlurStyle(src), ...(shaped ? { "--subject-ratio": String(ratio), ...(frameRatio === undefined && natural ? { "--subject-w": `${natural.width}px` } : {}) } : {}) };
+  return <figure className="subject-media has-blur" data-ratio={shaped ? "" : undefined} style={style}>
+    <PortiaImage src={src} alt={alt} recordId={recordId} priority={priority} icon="virus" framing={framing} box={shaped && frameRatio === undefined && natural ? { ...box, ratio: `${natural.width} / ${natural.height}` } : box} onNaturalSize={hero ? (size) => { naturalSizes.set(src, size); setMeasured({ src, ...size }); } : undefined} />
     <figcaption>{label}</figcaption>
   </figure>;
 }

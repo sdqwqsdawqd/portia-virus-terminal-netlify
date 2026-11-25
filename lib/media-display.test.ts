@@ -38,7 +38,8 @@ test("the information photo and the dossier pictures pass their box", () => {
   assert.ok(info.includes('box={mediaBox("info-photo", { framing: block.framing })}'));
   const dossier = read("../components/portia-desktop-dossier.tsx");
   const loading = dossier.slice(dossier.indexOf("function LoadingMedia("), dossier.indexOf("export function LoadingState("));
-  assert.ok(loading.includes('box={mediaBox("virus-photo", { framing })}'), "the photo after infection and the mutation screenshots");
+  // Owner 2026-11-26: the photo after infection alone in its column takes the picture's own proportion once its size is known; else the place's box.
+  assert.ok(loading.includes('const box = mediaBox("virus-photo", { framing });') && loading.includes("box={shaped && frameRatio === undefined && natural ? { ...box, ratio: `${natural.width} / ${natural.height}` } : box}"), "the photo after infection and the mutation screenshots");
 });
 
 test("a dossier box is capped where the picture was capped, so the caption under it stays put", () => {

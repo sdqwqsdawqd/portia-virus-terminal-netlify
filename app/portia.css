@@ -3380,6 +3380,9 @@ body { -webkit-user-select: none; user-select: none; }
 :is(input, textarea, select, [contenteditable="true"], [contenteditable=""]),
 :is(.app-window[data-window-app="editor"], .content-editor, .live-surface) * { -webkit-user-select: text; user-select: text; }
 :is(.record-view, .info-document, .guide-page, .broadcast-card, .personnel-profile, .global-result-main) :is(button, [role="button"]) { -webkit-user-select: none; user-select: none; }
+/* Owner 2026-11-26: in a dossier (the site and the editor's «База вирусов») the picture and the fixed labels are not selected — section numbers and
+   titles, the labels of the classification and of PPU, «УРОВЕНЬ N», the mutation index, the footer; the texts and values stay selectable. */
+:is(.record-view, .live-surface) :is(.subject-media, .subject-media *, .section-kicker, .section-kicker *, .class-cell > span, .class-cell > small, .metric-grid > div > span, .mutation-index, .record-footer, .record-footer *, .access-summary > span, .log-number, .log-action) { -webkit-user-select: none; user-select: none; }
 .guide-photo-open img { cursor: inherit; }
 /* Owner 2026-11-25 (third pass: «Информация» is not «Справочник»): the photos of an article are figures, as large as the pane allows. A run of
    photos takes its cells by count (lib/info-figures.ts): the only block of a subsection → one tall 3:2 figure; one photo → a full-width 16:9
@@ -3451,6 +3454,18 @@ button.info-video-thumb { cursor: pointer; }
 .subject-media .portia-image { --portia-image-ratio: 4 / 3; }
 @container (max-width: 840px) {
   .record-hero > .subject-media { max-width: none; }
+}
+/* Owner 2026-11-26: alone in its column (a normal window, a phone) the photo after infection takes the picture's own proportion and is never wider
+   than its own pixels — no tall 4:3 box around a wide picture; it stands in the middle. The maximized rule above (as high as the classification) stays. */
+@container (max-width: 840px) {
+  .record-hero { grid-template-columns: minmax(0, 1fr); }
+  .record-hero .subject-media[data-ratio] { justify-self: center; width: min(calc(var(--subject-w, 100vw) + 2px), calc(var(--subject-cap) * var(--subject-ratio) + 2px)); max-width: 100%; }
+  .record-hero > .live-image:has(> .subject-media[data-ratio]) { justify-self: center; width: fit-content; max-width: 100%; }
+  .record-hero .subject-media[data-ratio] .portia-image img { max-width: none; max-height: none; }
+}
+.subject-media[data-ratio] { --subject-cap: min(64vh, 620px); }
+@media (max-width: 900px) {
+  .subject-media[data-ratio] { --subject-cap: 72svh; }
 }
 /* The picture chosen in the «Шаблон» form is a compact thumbnail that hugs it, not a 540px dark frame: the card beside it shows it full size. */
 .template-builder .editor-image-preview { width: fit-content; max-width: 100%; }
