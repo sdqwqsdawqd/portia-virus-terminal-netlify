@@ -5,10 +5,11 @@ import { formatQuestDay, questState } from "@/lib/broadcasts";
 import { broadcastType } from "@/lib/search-index";
 import type { InfoNextTarget } from "@/lib/info-phone-nav";
 import { FormattedText } from "@/components/portia-desktop-dossier";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { GuidePhotoViewer, YoutubeFigure, type GuideViewItem } from "@/components/portia-desktop-documents";
 import { guideBlockRuns } from "@/lib/guide-card-panel";
-import { infoFigureCells, infoYoutubeThumb, type InfoFigureCell } from "@/lib/info-figures";
+import { infoFigureCells, infoFrameRatio, infoYoutubeThumb, type InfoFigureCell } from "@/lib/info-figures";
+import { normalizeImageFraming } from "@/lib/image-framing";
 import { PortiaImage } from "@/components/portia-desktop-media";
 import { mediaBox } from "@/lib/media-box";
 import { useLiveEdit } from "@/components/portia-live-edit";
@@ -116,8 +117,14 @@ function InfoBlockView({ block, subsection, formattedText, cell, onViewPhoto, on
 // visitor (LIVE-05); the live mode only adds the way to change it, and an empty photo keeps its full place there.
 function InfoPhoto({ block, subsection, cell = "wide", onView }: { block: Extract<InfoBlock, { type: "photo" }>; subsection: InfoSubsection; cell?: InfoFigureCell; onView?: (blockId: string) => void }) {
   const live = useLiveEdit("info");
-  const className = `info-block-photo info-figure${block.framing ? " is-framed" : ""}`;
-  const picture = block.url ? <PortiaImage src={block.url} alt={`Иллюстрация: ${subsection.title}`} recordId={block.id} priority="lazy" icon="info" framing={block.framing} box={mediaBox("info-photo", { framing: block.framing })} /> : null;
+  const framed = !!normalizeImageFraming(block.framing);
+  const className = `info-block-photo info-figure${framed ? " is-framed" : ""}`;
+  // Owner 2026-11-25 (item 2): the editor's «Видимая часть» of an «Информация» photo is a frame of the picture's own proportions (box "natural"), so the
+  // site draws exactly that part: a frame of the picture's proportions, as large as the cell allows, inside the cell (its blurred copy around it).
+  // Before, the part covered the cell (16:9, 3:2, 4:3 or the height cap), which cut a different part and enlarged it differently from the editor.
+  const [natural, setNatural] = useState<string | null>(null);
+  const image = block.url ? <PortiaImage src={block.url} alt={`Иллюстрация: ${subsection.title}`} recordId={block.id} priority="lazy" icon="info" framing={block.framing} box={mediaBox("info-photo", { framing: block.framing })} onNaturalSize={framed ? (size) => setNatural(infoFrameRatio(size)) : undefined} /> : null;
+  const picture = image && framed ? <span className="info-figure-frame" data-ratio={natural ? "natural" : undefined} style={natural ? { "--info-natural-ratio": natural } as CSSProperties : undefined}>{image}</span> : image;
   if (live) return <figure className={className} data-cell={cell}>{live.image({ kind: "info-photo-url", subsectionId: subsection.id, blockId: block.id }, { value: block.url, framing: block.framing, children: picture ?? <span className="info-figure-empty">Фото не выбрано</span> })}</figure>;
   if (!picture) return null;
   return <figure className={className} data-cell={cell}>{onView ? <button type="button" className="guide-photo-open info-figure-open" aria-label={subsection.title ? `Открыть фото: ${subsection.title}` : "Открыть фото"} onClick={() => onView(block.id)}>

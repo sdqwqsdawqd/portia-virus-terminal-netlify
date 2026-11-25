@@ -99,3 +99,19 @@ test("owner 2026-11-25 item 3: the lead opens alone, an added photo walks only t
   assert.ok(documents.includes("<GuidePhotoViewer items={viewGroup}"), "the viewer gets the group, not every picture of the card");
   assert.ok(documents.includes("guideViewGroup(viewItems, leadKey, viewing.key).items"));
 });
+
+// Owner 2026-11-25 (item 2): the editor's «Видимая часть» of an «Информация» photo is a frame of the picture's own proportions (box "natural");
+// the site drew the same framing covering its 16:9 / 3:2 / 4:3 cell, so another part, enlarged otherwise. Now the site draws the editor's frame.
+test("owner 2026-11-25 item 2: a framed «Информация» photo is the editor's natural frame, contained in its cell", async () => {
+  const { infoFrameRatio } = await import("./info-figures.ts");
+  assert.equal(infoFrameRatio({ width: 1600, height: 1000 }), "1600 / 1000");
+  for (const size of [{ width: 0, height: 10 }, { width: Number.NaN, height: 10 }, { width: 10, height: -1 }, { width: Infinity, height: 1 }]) assert.equal(infoFrameRatio(size), null);
+  const info = readFileSync(new URL("../components/portia-desktop-info.tsx", import.meta.url), "utf8").replace(/\r/g, "");
+  assert.ok(info.includes('<span className="info-figure-frame" data-ratio={natural ? "natural" : undefined}'));
+  assert.ok(info.includes("onNaturalSize={framed ? (size) => setNatural(infoFrameRatio(size)) : undefined}"));
+  const editor = readFileSync(new URL("../components/portia-editor.tsx", import.meta.url), "utf8");
+  assert.match(editor, /<ImageEditorField label="Фото" value=\{block\.url\}[^\n]*framingBox="natural"/, "the editor's frame of an Info photo is the natural one");
+  const css = readFileSync(new URL("../app/portia.css", import.meta.url), "utf8");
+  assert.match(css, /\.info-figure-frame \{[^}]*aspect-ratio: var\(--portia-image-ratio, 4 \/ 3\);[^}]*container-type: size;/);
+  assert.match(css, /\.info-figure-frame\[data-ratio="natural"\] > \.portia-image\.is-loaded:not\(\.guide-photo-blur\) \{ width: min\(100cqw, 100cqh \* \(var\(--info-natural-ratio\)\)\); height: auto; aspect-ratio: var\(--info-natural-ratio\) !important; \}/);
+});

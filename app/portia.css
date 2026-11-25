@@ -3382,7 +3382,13 @@ body { -webkit-user-select: none; user-select: none; }
 .info-figure-open > .portia-image.guide-photo-blur :is(.portia-image-skeleton, .portia-image-placeholder) { display: none; }
 .info-figure-open > .portia-image:not(.guide-photo-blur), .info-figure-open > .portia-image.is-loaded:not(.guide-photo-blur) { position: relative; background: transparent; }
 /* The live mode: the picture keeps the figure's frame; an empty photo keeps its whole place with the tool over it, so uploading moves nothing. */
-.info-figure > .live-image > .portia-image { border: 1px solid var(--line); border-radius: var(--radius-card); }
+.info-figure > .live-image > :is(.portia-image, .info-figure-frame) { border: 1px solid var(--line); border-radius: var(--radius-card); }
+/* Owner 2026-11-25 (item 2): a framed photo (a «Видимая часть» chosen in the editor) is the editor's frame — the picture's own proportions — drawn
+   as large as the cell allows, centred in it, its blurred copy around; the cell keeps its box before and after loading. Until the picture's size is
+   known the frame fills the cell (its shimmer). The editor's preview of the same frame is the same part (lib/image-framing-crop.ts, box "natural"). */
+.info-figure-frame { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: var(--portia-image-ratio, 4 / 3); max-height: var(--info-figure-cap, none); container-type: size; }
+.info-figure .info-figure-frame > .portia-image:not(.guide-photo-blur), .info-figure .info-figure-frame > .portia-image.is-loaded:not(.guide-photo-blur) { width: 100%; height: 100%; max-height: none; aspect-ratio: auto !important; border: 0; }
+.info-figure .info-figure-frame[data-ratio="natural"] > .portia-image:not(.guide-photo-blur), .info-figure .info-figure-frame[data-ratio="natural"] > .portia-image.is-loaded:not(.guide-photo-blur) { width: min(100cqw, 100cqh * (var(--info-natural-ratio))); height: auto; aspect-ratio: var(--info-natural-ratio) !important; }
 .info-figure-empty { display: grid; place-items: center; width: 100%; aspect-ratio: var(--portia-image-ratio, 4 / 3); max-height: var(--info-figure-cap, none); border: 1px dashed var(--line); border-radius: var(--radius-card); background: var(--panel-2); color: var(--muted); font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; }
 /* Owner 2026-11-25 (third pass): a video of «Информация» is a low card over the whole width — YouTube's preview (at most 240px, never enlarged),
    the title and two compact actions; it plays in a dialog sized to the screen (16:9 plus its bar). The 820px .info-block-video stays for the dialog's

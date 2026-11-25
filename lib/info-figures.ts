@@ -16,3 +16,11 @@ export function infoFigureCells(count: number, alone = false): InfoFigureCell[] 
 export function infoYoutubeThumb(videoId: string): string {
   return /^[\w-]{11}$/.test(videoId) ? `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg` : "";
 }
+
+/** Owner 2026-11-25 (item 2): the CSS ratio of a framed «Информация» photo's frame — the picture's own proportions, as the editor's «Видимая часть»
+ *  (box "natural") draws it; null for a size that is not two positive finite numbers (only checked numbers reach the style). */
+export function infoFrameRatio(size: { width: number; height: number }): string | null {
+  const { width, height } = size;
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null;
+  return `${Math.round(width)} / ${Math.round(height)}`;
+}
