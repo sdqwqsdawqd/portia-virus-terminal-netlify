@@ -216,7 +216,7 @@ function createWindowGeometry(appId: AppId, cascadeIndex: number): WindowGeometr
   if (typeof window === "undefined" || window.innerWidth <= 900) return undefined;
   const workspaceWidth = window.innerWidth;
   const workspaceHeight = window.innerHeight - 88;
-  const preferred = {
+  const base = {
     archive: [1040, 720],
     employees: [960, 680],
     search: [760, 590],
@@ -231,6 +231,10 @@ function createWindowGeometry(appId: AppId, cascadeIndex: number): WindowGeometr
     editor: [1120, 760],
     template: [1120, 760],
   }[appId];
+  // Owner 2026-11-25 (big screen): on a 1920/2560 screen a fixed-px window took ~32% of the screen; the preferred size grows with the screen
+  // (1 up to 1600×900, at most 1.4). «Справочник» keeps 820 px: the band framing of its sections is measured in an 820 px window (D-67).
+  const scale = appId === "guide" ? 1 : Math.min(1.4, Math.max(1, Math.min(workspaceWidth / 1600, window.innerHeight / 900)));
+  const preferred = [Math.round(base[0] * scale), Math.round(base[1] * scale)];
   const width = Math.min(preferred[0], workspaceWidth - 32);
   const height = Math.min(preferred[1], workspaceHeight - 24);
   const cascade = (cascadeIndex % 5) * 28;
