@@ -119,6 +119,7 @@ function PortiaImageFrame({ link, alt, priority, icon = "microscopeGuide", class
           style={imageStyle}
           {...mediaLoadingAttrs(priority)}
           referrerPolicy="no-referrer"
+          draggable={false}
           onLoad={() => setState("loaded")}
           onError={() => setState((current) => (current === "loaded" ? current : "failed"))}
         />

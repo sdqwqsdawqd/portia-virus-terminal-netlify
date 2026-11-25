@@ -2153,7 +2153,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
       <div className={`desktop${qualificationLocked ? " is-qualification-locked" : ""}`} id="desktop">
         {desktopSettingsLoaded && <DesktopWallpaper kind={desktopSettings.wallpaper} />}
         <header className="system-bar">
-          <div className="system-brand"><img className="portia-mark" src="/assets/portia-logo.png" alt="" /><span>PORTIA</span><span className="system-division">PORTIA OS</span></div>
+          <div className="system-brand"><img className="portia-mark" src="/assets/portia-logo.png" alt="" draggable={false} /><span>PORTIA</span><span className="system-division">PORTIA OS</span></div>
           <div className="system-status" aria-label="Состояние системы"><span className="status-item"><i className="status-dot" />В СЕТИ</span><TaskbarClock onDay={setToday} /></div>
         </header>
 
@@ -2429,7 +2429,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
             setStartOpen(opening);
             // Opened from the keyboard: focus moves to the first menu button, because the menu closes when focus leaves it.
             if (opening && event.detail === 0) window.requestAnimationFrame(() => startPanelRef.current?.querySelector("button")?.focus());
-          }} aria-expanded={startOpen}><img className="portia-mark" src="/assets/portia-logo.png" alt="" /><span>PORTIA</span></button>
+          }} aria-expanded={startOpen}><img className="portia-mark" src="/assets/portia-logo.png" alt="" draggable={false} /><span>PORTIA</span></button>
           <div className="taskbar-apps" role="toolbar" aria-label="Открытые программы">
             {taskbarOrder.filter((app) => windows[app].open).map((app) => <span key={app} className="taskbar-entry" onPointerEnter={(event) => {
               if (event.pointerType === "touch") return;
@@ -2464,7 +2464,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
         </footer>
 
         {startOpen && <div className="start-panel" ref={startPanelRef}>
-          <div className="start-panel-brand"><img className="portia-mark" src="/assets/portia-logo.png" alt="" /><div><strong>PORTIA OS</strong></div></div>
+          <div className="start-panel-brand"><img className="portia-mark" src="/assets/portia-logo.png" alt="" draggable={false} /><div><strong>PORTIA OS</strong></div></div>
           <StartPanelButton icon="search" label="Глобальный поиск" onClick={() => openApp("search")} />
           <StartPanelButton icon="virus" label="База вирусов" onClick={() => openApp("archive")} />
           <StartPanelButton icon="employees" label="Сотрудники" onClick={() => openApp("employees")} />
@@ -2493,7 +2493,7 @@ function BootScreen({ visible, level }: { visible: boolean; level: number | null
   }, []);
   return <div className={`boot-screen${visible ? "" : " boot-complete"}`} aria-hidden={!visible}><div className={`boot-core${markReady ? " is-ready" : ""}`}>
     <span className="boot-thread" />
-    <img ref={markRef} className="portia-mark" src="/assets/portia-logo.png" alt="" fetchPriority="high" onLoad={() => setMarkReady(true)} onError={() => setMarkReady(true)} />
+    <img ref={markRef} className="portia-mark" src="/assets/portia-logo.png" alt="" draggable={false} fetchPriority="high" onLoad={() => setMarkReady(true)} onError={() => setMarkReady(true)} />
     <span>PORTIA OS</span><strong>Запуск лабораторного терминала</strong>
     <div className="boot-lines">{bootLines(level).map((line, index) => <p key={line} style={{ animationDelay: `${200 + index * 280}ms` }}>{line}</p>)}</div>
   </div></div>;

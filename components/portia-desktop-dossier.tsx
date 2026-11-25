@@ -107,5 +107,5 @@ export function LoadingState({ label }: { label: string }) {
 // recordId names the record the picture belongs to; priority is "hero" only for the opened dossier's own image.
 export function MediaBlock({ src, alt, label, recordId, priority, framing }: { src: string; alt: string; label: string; recordId: string; priority: "hero" | "lazy"; framing?: ImageFraming }) {
   if (src) return <LoadingMedia src={src} alt={alt} label={label} recordId={recordId} priority={priority} framing={framing} />;
-  return <figure className="subject-media media-empty"><img src="/assets/portia-logo.png" alt="" aria-hidden="true" /><div><span>ВИЗУАЛЬНЫЙ МАТЕРИАЛ</span><strong>ОЖИДАЕТ ЗАГРУЗКИ</strong><small>{label}</small></div></figure>;
+  return <figure className="subject-media media-empty"><img src="/assets/portia-logo.png" alt="" aria-hidden="true" draggable={false} /><div><span>ВИЗУАЛЬНЫЙ МАТЕРИАЛ</span><strong>ОЖИДАЕТ ЗАГРУЗКИ</strong><small>{label}</small></div></figure>;
 }

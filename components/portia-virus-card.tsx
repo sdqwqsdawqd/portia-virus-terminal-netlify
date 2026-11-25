@@ -29,6 +29,7 @@ function EmbeddedImage({ src, eager = false }: { src: string; eager?: boolean })
     loading={eager ? "eager" : "lazy"}
     decoding="async"
     referrerPolicy="no-referrer"
+    draggable={false}
     onError={() => setFailed(true)}
   />;
 }

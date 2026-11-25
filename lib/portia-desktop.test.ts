@@ -1766,3 +1766,18 @@ test("owner 2026-11-22: the workspace and the window frame clip, so nothing can 
   assert.match(/\n\.workspace \{([^}]*)\}/.exec(styles)?.[1] ?? "", /overflow: clip;/);
   assert.match(/\n\.app-window \{([^}]*)\}/.exec(styles)?.[1] ?? "", /overflow: clip;/);
 });
+
+// Owner 2026-11-25 (item 5): the wallpaper spider and the PORTIA spider of an empty «Визуальный материал» could be grabbed and dragged.
+test("owner 2026-11-25 item 5: decorative pictures are never dragged nor selected, record pictures are not dragged", () => {
+  const all = [...readdirSync(new URL("../components/", import.meta.url))].filter((name) => name.startsWith("portia-desktop") || name === "portia-virus-card.tsx")
+    .map((name) => readFileSync(new URL(`../components/${name}`, import.meta.url), "utf8")).join("\n");
+  const marks = [...all.matchAll(/<img\b[^>]*className="portia-mark"[^>]*>/g)].map((match) => match[0]);
+  assert.ok(marks.length >= 4, "the bar, the start button, the start panel and the boot screen");
+  for (const mark of marks) assert.match(mark, /draggable=\{false\}/, mark);
+  assert.match(all, /<figure className="subject-media media-empty"><img [^>]*aria-hidden="true" draggable=\{false\} \/>/);
+  const media = readFileSync(new URL("../components/portia-desktop-media.tsx", import.meta.url), "utf8");
+  assert.match(media, /referrerPolicy="no-referrer"\s+draggable=\{false\}\s+onLoad=/, "PortiaImage draws a picture that is not dragged");
+  const rule = styles.match(/:is\(\.portia-mark, \.media-empty > img\[aria-hidden="true"\], \.wallpaper-spider, \.desktop-wallpaper\) \{([^}]*)\}/)?.[1] ?? "";
+  for (const declaration of ["user-select: none", "-webkit-user-drag: none", "pointer-events: none"]) assert.ok(rule.includes(declaration), declaration);
+  assert.match(styles, /:is\(\.portia-image img, img\.embedded-rich-media\) \{ -webkit-user-drag: none; \}/);
+});

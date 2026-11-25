@@ -1274,6 +1274,11 @@ html[data-motion="full"] .boot-lines p { clip-path: inset(0 100% 0 0); animation
 .media-empty { aspect-ratio: 4 / 5; display: grid; place-items: center; min-height: 300px; background: linear-gradient(140deg, oklch(.185 calc(.015 * var(--accent-chroma)) var(--accent-hue)), oklch(.24 calc(.024 * var(--accent-chroma)) var(--accent-hue))); color: oklch(.72 calc(.025 * var(--accent-chroma)) var(--accent-hue)); }
 .media-empty::after { content: ""; position: absolute; inset: 12px; border: 1px solid oklch(.549 calc(.06 * var(--accent-chroma)) var(--accent-hue) / .26); pointer-events: none; }
 .media-empty > img[aria-hidden="true"] { position: absolute; width: 70%; height: 70%; object-fit: contain; opacity: .08; filter: grayscale(1); }
+/* Owner 2026-11-25 (item 5): a decorative picture (the PORTIA spider of the bar, the start button, the boot screen and an empty «Визуальный материал»,
+   the wallpaper spider and web) is never selected nor dragged by the mouse; it lets the pointer through to what lies under it. Record pictures,
+   GIFs of a text and the avatars are not dragged either (draggable={false} and -webkit-user-drag), but keep their pointer for the viewer. */
+:is(.portia-mark, .media-empty > img[aria-hidden="true"], .wallpaper-spider, .desktop-wallpaper) { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+:is(.portia-image img, img.embedded-rich-media) { -webkit-user-drag: none; }
 .media-empty > div { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 20px; text-align: center; }
 .media-empty span, .media-empty small { font: 11px var(--sans); letter-spacing: .12em; color: oklch(.577 calc(.032 * var(--accent-chroma)) var(--accent-hue)); }
 .media-empty strong { color: oklch(.794 calc(.023 * var(--accent-chroma)) var(--accent-hue)); font: 700 14px var(--sans); letter-spacing: .08em; }
