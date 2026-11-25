@@ -4,7 +4,7 @@ import { ImageFramingEditor } from "@/components/portia-image-framing";
 import { CardTabs, cardTabsCopy, useCardTabSelection } from "@/components/portia-editor-card-tabs";
 import { useEffect, useId, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AccessLiveTab, LiveSurface, useLiveMode } from "@/components/portia-editor-live";
+import { AccessLiveTab, ConfirmRemoveButton, LiveSurface, useLiveMode } from "@/components/portia-editor-live";
 import { changedDossierTabs, changedSections, deniedSections, editorSections, revertSections, sectionLabels, type DossierTab, type EditorSection } from "@/lib/editor-changes";
 import { draftEdits, partialSave, rebaseDecision, SaveConflictError, SectionClosedError, saveStatusText, type DraftEdit, type SaveStatus } from "@/lib/editor-save-status";
 import { closedMessage, closedSectionsOf, openTabIds, tabRegistry, type TabDef } from "@/lib/editor-tabs";
@@ -511,7 +511,8 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   // Owner 2026-11-22: the sections and cards of «Справочник» start open; only the ones folded during this visit are closed.
   const [guideFolded, setGuideFolded] = useState<Set<string>>(() => new Set());
-  const guideOpenByDefault = new Set(draft.guideSections.flatMap((section) => [section.id, ...section.cards.map((card) => card.id)]));
+  // Owner 2026-11-25 (UX-06): the top-level «Информация» sections start open too.
+  const guideOpenByDefault = new Set([...draft.guideSections.flatMap((section) => [section.id, ...section.cards.map((card) => card.id)]), ...draft.infoSections.map((section) => section.id)]);
   const isOpen = (id: string) => (guideOpenByDefault.has(id) ? !guideFolded.has(id) : expanded.has(id));
   const setOpen = (ids: string[], open: boolean) => {
     setGuideFolded((current) => {
@@ -1129,6 +1130,8 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
 
   // Only a save starts a new saveState, so after ОТМЕНИТЬ or undo back to clean the conflict text would sit over a current editor.
   const conflict = saveState === "conflict" && dirty && conflictBase !== null;
+  // Owner 2026-11-25 (UX-04): a refused save brings the conflict panel into view under the sticky bar.
+  useEffect(() => { if (conflict) document.querySelector(".editor-conflict-panel")?.scrollIntoView({ block: "nearest" }); }, [conflict]);
   const refusedShown = refusedSections.filter((section) => changed.includes(section));
   // Phase 26 (26-06, D-13b): the floating save chip is retired; the action bar of the draft tabs shows the status, the reasons and the buttons.
   // UI E3: «Сохранено» only once the server answered (saveState "saved") and nothing was typed since; the text of a failure is the server's reason beside the status.
@@ -1144,9 +1147,10 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
   // Review WR-01: the draft is shared by every tab. The draft tabs have the bar below; on any other tab the same buttons and reasons go through EditorDraftBarContext into that tab's bar.
   const draftActions = <>
     {live.toggle}
-    <button type="button" className="secondary-control editor-undo-step" aria-label="Отменить последнее действие" disabled={!history.past.length} onClick={() => step("undo")}>↶</button>
-    <button type="button" className="secondary-control" disabled={!dirty} aria-disabled={saveState === "saving" || undefined} onClick={() => { if (saveState !== "saving") setDialog("discard"); }}>ОТМЕНИТЬ</button>
-    <button type="button" className="primary-control" disabled={!dirty || saveBlocked} aria-disabled={saveState === "saving" || undefined} onClick={() => { if (saveState !== "saving") void save(); }}>СОХРАНИТЬ</button>
+    <button type="button" className="secondary-control editor-undo-step" aria-label="Отменить последнее действие" disabled={!history.past.length} onClick={() => step("undo")} title="Шаг назад · Ctrl+Z">↶</button>
+    <button type="button" className="secondary-control editor-undo-step" aria-label="Повторить отменённое действие" title="Шаг вперёд · Ctrl+Y" disabled={!history.future.length} onClick={() => step("redo")}>↷</button>
+    <button type="button" className="secondary-control" disabled={!dirty} aria-disabled={saveState === "saving" || undefined} onClick={() => { if (saveState !== "saving") setDialog("discard"); }}>СБРОСИТЬ</button>
+    <button type="button" className="primary-control" disabled={!dirty || saveBlocked} aria-disabled={saveState === "saving" || undefined} onClick={() => { if (saveState !== "saving") void save(); }} title="Сохранить · Ctrl+S">СОХРАНИТЬ</button>
   </>;
   const draftMessages = dirty ? [
     status === "error" && saveError,
@@ -1397,7 +1401,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
           <div className="editor-section-single">{draft.infoSections.map((section, index) => section.id === activeInfoSection && (
             <CollapsibleCard key={section.id} id={section.id} sortIndex={index} label={`РАЗДЕЛ ${String(index + 1).padStart(2, "0")}`} title={section.title} open={isOpen(section.id)} onToggle={() => toggleCard(section.id)}
               handle={<OrderDragHandle index={index} label={section.title || "раздел"} itemId={section.id} onMove={(from, to) => { const refocus = keepSectionHandleFocus(section.id); changeDraft((next) => moveArrayItem(next.infoSections, from, to)); refocus(); }} />}
-              actions={<div className="nested-editor-actions"><button type="button" onClick={() => { closeFormatterFor(portiaTextKey.info(section.id), ...section.subsections.flatMap((sub) => sub.blocks.map((block) => portiaTextKey.infoBlock(block.id)))); changeDraft((next) => removeInfoSection(next, section.id)); }}>Удалить</button></div>}>
+              actions={<div className="nested-editor-actions"><ConfirmRemoveButton kind="info-section" title={section.title} filled={section.subsections.length > 0 || Boolean(section.body?.trim())} onRemove={() => { closeFormatterFor(portiaTextKey.info(section.id), ...section.subsections.flatMap((sub) => sub.blocks.map((block) => portiaTextKey.infoBlock(block.id)))); changeDraft((next) => removeInfoSection(next, section.id)); }} /></div>}>
               <Field label="Заголовок"><input value={section.title} onChange={(event) => changeDraft((next) => updateById(next.infoSections, section.id, (item) => { item.title = event.target.value; }))} /></Field>
               <LevelPicker name={`level-info-${section.id}`} value={section.level} notice={raisedNotice?.parentId === section.id ? raisedNotice.text : undefined} action={rewrite.action(`info:${section.id}`)} onChange={(level) => {
                 rewrite.raised(`info:${section.id}`, "info-section", section.id, section, effectiveLevel(section.level, 1), level);
@@ -1414,7 +1418,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
                 {section.subsections.map((subsection, subIndex) => subsection.id === cardTabs.active(section.id, section.subsections.map((item) => item.id)) && (
                   <CollapsibleCard key={subsection.id} id={subsection.id} sortIndex={subIndex} label={`ПОДРАЗДЕЛ ${String(subIndex + 1).padStart(2, "0")}`} title={subsection.title} open={isOpen(subsection.id)} onToggle={() => toggleCard(subsection.id)}
                     handle={<OrderDragHandle index={subIndex} label={subsection.title || "подраздел"} onMove={(from, to) => changeDraft((next) => { const target = findInfo(next.infoSections, subsection.id)?.section; if (target) moveArrayItem(target.subsections, from, to); })} />}
-                    actions={<div className="nested-editor-actions"><button type="button" onClick={() => { subsection.blocks.forEach((block) => closeFormatterFor(portiaTextKey.infoBlock(block.id))); changeDraft((next) => removeInfoSubsection(next, section.id, subsection.id)); }}>Удалить</button></div>}>
+                    actions={<div className="nested-editor-actions"><ConfirmRemoveButton kind="info-subsection" title={subsection.title} filled={subsection.blocks.length > 0} onRemove={() => { subsection.blocks.forEach((block) => closeFormatterFor(portiaTextKey.infoBlock(block.id))); changeDraft((next) => removeInfoSubsection(next, section.id, subsection.id)); }} /></div>}>
                     <Field label="Заголовок подраздела"><input maxLength={300} value={subsection.title} onChange={(event) => changeDraft((next) => { const target = findInfo(next.infoSections, subsection.id)?.subsection; if (target) target.title = event.target.value; })} /></Field>
                     <LevelPicker name={`level-sub-${subsection.id}`} min={effectiveLevel(section.level, 1)} value={subsection.level} action={rewrite.action(`info:${subsection.id}`)} onChange={(level) => { rewrite.raised(`info:${subsection.id}`, "info-subsection", subsection.id, subsection, effectiveLevel(subsection.level, effectiveLevel(section.level, 1)), level); changeDraft((next) => { const target = findInfo(next.infoSections, subsection.id)?.subsection; if (target) target.level = level; }); setRaisedNotice(null); }} />
                     <div className="info-block-list">
@@ -1455,7 +1459,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
           <div className="editor-section-single">{draft.guideSections.map((section, index) => section.id === activeGuideSection && (
             <CollapsibleCard key={section.id} id={section.id} sortIndex={index} label={`РАЗДЕЛ ${guideNo(index)}`} title={section.title} open={isOpen(section.id)} onToggle={() => toggleCard(section.id)} cardProps={{ "data-drop-group": section.id }}
               handle={<OrderDragHandle index={index} label={section.title || "раздел"} itemId={section.id} onMove={(from, to) => { const refocus = keepSectionHandleFocus(section.id); changeDraft((next) => moveArrayItem(next.guideSections, from, to)); refocus(); }} />}
-              actions={<div className="nested-editor-actions"><button type="button" aria-label={`Удалить раздел «${section.title || "Без названия"}» вместе с карточками`} onClick={() => { closeFormatterFor(...section.cards.flatMap((card) => card.blocks.map((block) => portiaTextKey.guideBlock(block.id)))); changeDraft((next) => removeGuideSection(next, section.id)); }}>Удалить</button></div>}>
+              actions={<div className="nested-editor-actions"><ConfirmRemoveButton kind="guide-section" ariaLabel={`Удалить раздел «${section.title || "Без названия"}» вместе с карточками`} title={section.title} filled={section.cards.length > 0} onRemove={() => { closeFormatterFor(...section.cards.flatMap((card) => card.blocks.map((block) => portiaTextKey.guideBlock(block.id)))); changeDraft((next) => removeGuideSection(next, section.id)); }} /></div>}>
               <Field label="Заголовок раздела"><input maxLength={300} value={section.title} onChange={(event) => changeDraft((next) => updateById(next.guideSections, section.id, (item) => { item.title = event.target.value; }))} /></Field>
               <LevelPicker name={`level-guide-${section.id}`} value={section.level} notice={raisedNotice?.parentId === section.id ? raisedNotice.text : undefined} action={rewrite.action(`guide:${section.id}`)} onChange={(level) => {
                 rewrite.raised(`guide:${section.id}`, "guide-section", section.id, section, effectiveLevel(section.level, 1), level);
@@ -1483,7 +1487,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
                       setOpen([neighbour.id], true);
                       requestAnimationFrame(() => document.getElementById(`card-${card.id}`)?.querySelector<HTMLElement>(":scope > .nested-editor-head .order-drag-handle")?.focus());
                     }} />}
-                    actions={<div className="nested-editor-actions"><button type="button" aria-label={`Удалить карточку «${card.title || "Без названия"}»`} onClick={() => { closeFormatterFor(...card.blocks.map((block) => portiaTextKey.guideBlock(block.id))); changeDraft((next) => removeGuideCard(next, card.id)); }}>Удалить</button></div>}>
+                    actions={<div className="nested-editor-actions"><ConfirmRemoveButton kind="guide-card" ariaLabel={`Удалить карточку «${card.title || "Без названия"}»`} title={card.title} filled={card.blocks.length > 0} onRemove={() => { closeFormatterFor(...card.blocks.map((block) => portiaTextKey.guideBlock(block.id))); changeDraft((next) => removeGuideCard(next, card.id)); }} /></div>}>
                     <Field label="Заголовок карточки"><input maxLength={300} value={card.title} onChange={(event) => changeDraft((next) => { const target = findGuide(next.guideSections, card.id)?.card; if (target) target.title = event.target.value; })} /></Field>
                     <LevelPicker name={`level-card-${card.id}`} min={effectiveLevel(section.level, 1)} value={card.level} action={rewrite.action(`guide:${card.id}`)} onChange={(level) => { rewrite.raised(`guide:${card.id}`, "guide-card", card.id, card, effectiveLevel(card.level, effectiveLevel(section.level, 1)), level); changeDraft((next) => { const target = findGuide(next.guideSections, card.id)?.card; if (target) target.level = level; }); setRaisedNotice(null); }} />
                     <ImageEditorField label="Обложка" value={card.cover} placement="guide" maxHint="На плитке: 4:3, края обрезаются" removeLabel="Убрать обложку" uploadState={uploadState} uploadMessage={uploadMessage} framing={card.coverFraming} framingBox="tile" onFramingChange={(frame) => changeDraft((next) => { const target = findGuide(next.guideSections, card.id)?.card; if (target) { if (frame) target.coverFraming = frame; else delete target.coverFraming; } })}
@@ -1727,7 +1731,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
       {!editorSections.some((section) => section === tab) && <p className="sr-only" role="status" aria-live="polite">{`${statusText}${dirty ? `${status === "dirty" ? ":" : ". Не сохранено:"} ${shownChanged.map((id) => sectionLabels[id]).join(", ")}` : ""}`}</p>}
       {dialog === "discard" && (
         <ConfirmDialog
-          title="Отменить несохранённые правки?"
+          title="Сбросить несохранённые правки?"
           text={`Черновик вернётся к последнему сохранённому состоянию. Не сохранено: ${shownChanged.map((id) => sectionLabels[id]).join(", ")}`}
           actions={[
             {
@@ -1741,7 +1745,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
                 dispatch({ type: "discard" });
               },
             },
-            { label: "НЕ ОТМЕНЯТЬ", tone: "secondary", autoFocus: true, onClick: () => setDialog(null) },
+            { label: "ОСТАВИТЬ ПРАВКИ", tone: "secondary", autoFocus: true, onClick: () => setDialog(null) },
           ]}
           onCancel={() => setDialog(null)}
         />
@@ -1822,6 +1826,7 @@ function ConflictPanel({ ready, onLoadTheirs, onReplace }: { ready: boolean; onL
         <button type="button" className="primary-control" aria-disabled={!ready || undefined} onClick={() => { if (ready) onLoadTheirs(); }}>Загрузить их версию</button>
         <button type="button" className="danger-control" aria-describedby={noteId} aria-disabled={!ready || undefined} onClick={() => { if (ready) onReplace(); }}>Заменить своей</button>
       </div>
+      <p>Ваши правки останутся списком для копирования.</p>
       <p id={noteId}>Их изменения будут перезаписаны.</p>
       {!ready && <p>Загружаем их версию…</p>}
     </section>

@@ -104,9 +104,11 @@ test("D-13b: the editor renders one action bar under the tab strip for the draft
   // WR-01: the buttons and the reasons are two constants, shared by this bar and by the bars of the other tabs (EditorDraftBarContext).
   assert.ok(bar.includes("actions={draftActions}") && bar.includes("messages={draftMessages}"), "the draft tabs' bar takes the shared buttons and reasons");
   const shared = editorSlice("const draftActions = <>", "const draftBar: EditorDraftBarState");
-  assert.ok(shared.includes('aria-label="Отменить последнее действие" disabled={!history.past.length} onClick={() => step("undo")}>↶</button>'), "the undo step");
-  assert.ok(shared.includes('disabled={!dirty} aria-disabled={saveState === "saving" || undefined} onClick={() => { if (saveState !== "saving") setDialog("discard"); }}>ОТМЕНИТЬ</button>'), "ОТМЕНИТЬ opens the discard dialog");
-  assert.ok(shared.includes('disabled={!dirty || saveBlocked} aria-disabled={saveState === "saving" || undefined} onClick={() => { if (saveState !== "saving") void save(); }}>СОХРАНИТЬ</button>'), "СОХРАНИТЬ saves");
+  // owner 2026-11-25 (UX-09): the undo step shows its shortcut, a redo step follows it.
+  assert.ok(shared.includes('aria-label="Отменить последнее действие" disabled={!history.past.length} onClick={() => step("undo")} title="Шаг назад · Ctrl+Z">↶</button>'), "the undo step");
+  assert.ok(shared.includes('aria-label="Повторить отменённое действие" title="Шаг вперёд · Ctrl+Y" disabled={!history.future.length} onClick={() => step("redo")}>↷</button>'), "the redo step");
+  assert.ok(shared.includes('disabled={!dirty} aria-disabled={saveState === "saving" || undefined} onClick={() => { if (saveState !== "saving") setDialog("discard"); }}>СБРОСИТЬ</button>'), "СБРОСИТЬ opens the discard dialog"); // owner 2026-11-25 (UX-08): one meaning per word
+  assert.ok(shared.includes('disabled={!dirty || saveBlocked} aria-disabled={saveState === "saving" || undefined} onClick={() => { if (saveState !== "saving") void save(); }} title="Сохранить · Ctrl+S">СОХРАНИТЬ</button>'), "СОХРАНИТЬ saves"); // owner 2026-11-25 (UX-09): shortcut hint
   for (const reason of ['status === "error" && saveError', "oversize.length > 0 && oversizeMessage(oversize)", "bodyMessage", 'className="editor-save-fix" onClick={() => revealCard(badQuest.id, "endsAt", "quests")}>{dateMessage}</button>']) {
     assert.ok(shared.includes(reason), reason);
   }
@@ -203,7 +205,8 @@ test("D-13b: the floating save chip and its popover are gone; the sr-only live r
     assert.ok(!code.includes(gone), `${gone} is gone`);
   }
   assert.ok(code.includes('<p className="sr-only" role="status" aria-live="polite">'), "the hidden list of unsaved sections stays");
-  assert.ok(code.includes('title="Отменить несохранённые правки?"'), "the discard dialog stays");
+  // owner 2026-11-25 (UX-08): the discard dialog says «Сбросить», its keep button «ОСТАВИТЬ ПРАВКИ».
+  assert.ok(code.includes('title="Сбросить несохранённые правки?"') && code.includes('label: "ОСТАВИТЬ ПРАВКИ"'), "the discard dialog stays");
 });
 
 test("D-13b: the bar is sticky, opaque and above the content; the chip rules are gone from the stylesheet", () => {
@@ -516,7 +519,7 @@ test("D-12: «Сотрудники» renders its own action bar with the profile
   assert.ok(bar.includes("tone={saveStatus}"));
   assert.ok(bar.includes('<button className="primary-control" type="button" disabled={state === "saving"} onClick={() => void save()}>СОХРАНИТЬ ПРОФИЛЬ</button>'), "the same save button and handler");
   assert.ok(bar.includes('href="/owner-login">ВОЙТИ СНОВА</a>'), "the sign-in link after an expired session stays beside it");
-  for (const gone of ["↶", "ОТМЕНИТЬ", 'setDialog("discard")', "editor-undo-step"]) assert.ok(!bar.includes(gone), `${gone}: no editor draft action on this bar`);
+  for (const gone of ["↶", "↷", "ОТМЕНИТЬ", "СБРОСИТЬ", 'setDialog("discard")', "editor-undo-step"]) assert.ok(!bar.includes(gone), `${gone}: no editor draft action on this bar`);
   assert.ok(!employees.includes("employee-editor-save"), "the old save line under the profile is gone");
   assert.ok(employees.includes("leaving: boolean;") && employees.includes("onLeave(true);") && employees.includes('title="Сохранить изменения?"'), "the close question is asked by the seam");
   assert.match(employees, /<\/div>\n {2}<\/>;\n\}/, "the fragment closes after the layout");
@@ -632,7 +635,7 @@ test("D-13b: «Повышение» renders the shared action bar: the branches 
   // 26.1-16 (owner 2026-11-21, item 13): the one thing in the actions slot is the toggle of the live mode; the draft buttons are still not here
   // 26.1-27 (owner item 26, WR-03): not on «Запросы» — the queue has no live view
   assert.ok(bar.includes('actions={branch === "requests" ? undefined : <LiveModeToggle on={live} onToggle={() => setLive((current) => !current)} />} />'), "the live toggle is the only action of the bar, outside «Запросы»");
-  for (const gone of ["СОХРАНИТЬ", "ОТМЕНИТЬ", "unsavedCount"]) assert.ok(!bar.includes(gone), `${gone}: no editor draft action on this bar`);
+  for (const gone of ["СОХРАНИТЬ", "ОТМЕНИТЬ", "СБРОСИТЬ", "unsavedCount"]) assert.ok(!bar.includes(gone), `${gone}: no editor draft action on this bar`);
   assert.ok(!promotionMain.includes("promotion-editor-message"), "the old message line is gone");
   assert.doesNotMatch(styles, /\.promotion-editor-message/, "and so is its rule");
   // T-26-16: the closed workspace is returned before the bar is ever drawn.
@@ -743,7 +746,7 @@ test("D-13b: «Пользователи» on a PC renders the shared action bar:
   assert.ok(bar.includes("{usersCopy.sectionTab(usersCopy.sectionTitles[kind], list[kind].total)}"), "«Заявки · N», «Люди · N», «Отклонённые и отозванные · N»");
   assert.ok(bar.includes("statusText={usersCopy.pendingStatus(list.pendingTotalAll)}"), "the status is «Ожидают: N»");
   assert.ok(bar.includes('actions={callerIsOwner && ownerBulk.visible ? <button type="button" className="primary-control" disabled={ownerBulk.disabled || bulkLoading} onClick={() => void openBulk()}>{usersCopy.bulkButton}</button> : undefined}'), "the owner's bulk approval is the primary action, same conditions");
-  for (const gone of ["СОХРАНИТЬ", "ОТМЕНИТЬ", "unsavedCount", "aria-pressed"]) assert.ok(!bar.includes(gone), `${gone}: no draft action on this bar`);
+  for (const gone of ["СОХРАНИТЬ", "ОТМЕНИТЬ", "СБРОСИТЬ", "unsavedCount", "aria-pressed"]) assert.ok(!bar.includes(gone), `${gone}: no draft action on this bar`);
   assert.ok(usersTab.includes('const USERS_SECTIONS = ["pending", "people", "closed"] as const;'), "the sections and their order");
 });
 

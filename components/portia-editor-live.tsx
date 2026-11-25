@@ -31,6 +31,9 @@ import { TRANSMISSION_SEPARATOR, shownTransmissionRoutes } from "@/lib/transmiss
 
 export const liveCopy = {
   toggle: "ЖИВОЙ РЕЖИМ",
+  // Owner 2026-11-25 (UX-10): the hover hint says what the mode does.
+  toggleOffHint: "Править прямо на странице посетителя",
+  toggleOnHint: "Вернуться к полям формы",
   untitled: "Без названия",
   addLabel: "Добавить:",
   addGroup: "Добавить элемент",
@@ -251,7 +254,7 @@ export function useLiveMode(tab: string, onSwitch?: () => void): { on: boolean; 
 }
 
 export function LiveModeToggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
-  return <button type="button" className="secondary-control live-toggle" aria-pressed={on} onClick={onToggle}>{liveCopy.toggle}</button>;
+  return <button type="button" className="secondary-control live-toggle" aria-pressed={on} title={on ? liveCopy.toggleOnHint : liveCopy.toggleOffHint} onClick={onToggle}>{liveCopy.toggle}</button>;
 }
 
 /** LIVE-02: the visitor's own view of the tab's app on the draft, inside the provider of the live tools. */
@@ -1051,6 +1054,27 @@ export function LiveRemove({ bridge, item, title }: { bridge: LiveEditorBridge; 
       ]}
     />}
   </span>;
+}
+
+/**
+ * Owner 2026-11-25 (UX-05): the remove button of a section, subsection or card in the form mode. A filled item asks the same question as the
+ * live mode (focus on «ОТМЕНА», Escape closes); an empty one goes at once. The name is built here, so the editor file adds no Russian text.
+ */
+export function ConfirmRemoveButton({ kind, title, filled, ariaLabel, disabled, onRemove }: { kind: LiveRemovable["kind"]; title: string; filled: boolean; ariaLabel?: string; disabled?: boolean; onRemove: () => void }) {
+  const [asked, setAsked] = useState(false);
+  const name = `${liveCopy.removeNames[kind]} «${title || liveCopy.untitled}»`;
+  return <>
+    <button type="button" aria-label={ariaLabel} disabled={disabled} onClick={() => (filled ? setAsked(true) : onRemove())}>{liveCopy.removeLabel}</button>
+    {asked && <ConfirmDialog
+      title={liveCopy.removeTitle}
+      text={liveCopy.removeText(name)}
+      onCancel={() => setAsked(false)}
+      actions={[
+        { label: liveCopy.removeConfirm, tone: "danger", onClick: () => { setAsked(false); onRemove(); } },
+        { label: liveCopy.removeCancel, tone: "secondary", autoFocus: true, onClick: () => setAsked(false) },
+      ]}
+    />}
+  </>;
 }
 
 // ---- «Доступ» (26.1-19; owner 2026-11-21, item 13, checkpoint answered: option A) ----

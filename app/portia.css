@@ -754,6 +754,9 @@ html[data-motion="full"] [data-sort-index][data-lifted="true"], html[data-motion
 .nested-editor-head button { border: 0; background: transparent; color: #b96a63; font: 11px var(--sans); cursor: pointer; }
 .nested-editor-head button:disabled { opacity: .35; cursor: not-allowed; }
 .nested-editor-actions { display: flex; align-items: center; gap: 9px; }
+/* Owner 2026-11-25 (UX-05): «Удалить» of a section, subsection or card is a compact framed control, not loose red text. */
+.nested-editor-actions > button { min-height: 28px; padding: 0 10px; border: 1px solid #79453f; border-radius: var(--radius-control); }
+.nested-editor-actions > button:hover { background: rgba(174,64,54,.12); }
 .nested-editor-head .order-drag-handle { border: 1px dashed oklch(.445 calc(.038 * var(--accent-chroma)) var(--accent-hue)); color: oklch(.628 calc(.036 * var(--accent-chroma)) var(--accent-hue)); }
 /* EDIT-03 (D-01, D-05): a card is one header row; the title is one button that ends in «…» instead of covering the neighbouring buttons. The two-class selector beats the head's red button rule. */
 .nested-editor-head .nested-editor-toggle { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 4px 0; border: 0; background: transparent; color: oklch(.821 calc(.02 * var(--accent-chroma)) var(--accent-hue)); font: 700 11px/1.35 var(--sans); letter-spacing: .06em; text-align: left; cursor: pointer; }
@@ -769,6 +772,7 @@ html[data-motion="full"] [data-sort-index][data-lifted="true"], html[data-motion
 .nested-editor-card[data-drop-group]:has(> .nested-editor-body[hidden] .order-drag-handle[data-dragging="true"]) > .nested-editor-head { box-shadow: inset 2px 0 0 var(--teal); background: var(--teal-soft); }
 @media (max-width: 900px) {
   .nested-editor-head .nested-editor-toggle { min-height: 44px; }
+  .nested-editor-actions > button { min-height: 44px; } /* owner 2026-11-25 (UX-05): the framed «Удалить» is a full touch target on a phone */
 }
 /* EDIT-03 (D-03): one table of contents for every long list. The doubled selectors win over the aside list's own button rules. */
 .editor-toc { position: relative; z-index: 3; touch-action: pan-y pinch-zoom; display: grid; gap: 6px; padding: 8px 16px; border: 1px solid oklch(.353 calc(.032 * var(--accent-chroma)) var(--accent-hue)); background: oklch(.229 calc(.018 * var(--accent-chroma)) var(--accent-hue)); }
@@ -3690,6 +3694,8 @@ button.info-video-thumb { cursor: pointer; }
 @media (width > 900px) {
   .content-editor:has(> .etab-bar), .content-editor:has(> .users-tab > .etab-bar) { padding-top: 0; }
   .content-editor:has(> .etab-bar) > .editor-header, .content-editor:has(> .users-tab > .etab-bar) > .editor-header { margin-top: 16px; }
+  /* Owner 2026-11-25 (UX-10): «ЖИВОЙ РЕЖИМ» stands a little apart from the undo/discard/save group. */
+  .etab-actions > .live-toggle { margin-right: 8px; }
 }
 /* Телефон: та же липкость через overflow: clip, под системной полосой 48px (как .editor-section-addbar); две строки в одном элементе. */
 @media (max-width: 900px) {
@@ -3702,6 +3708,8 @@ button.info-video-thumb { cursor: pointer; }
   .etab-actions { flex: 1 1 100%; min-width: 0; }
   .etab-actions > button { flex: 1 1 auto; min-width: 0; padding-inline: 8px; }
   .etab-actions > .editor-undo-step { flex: 0 0 44px; }
+  /* UX-09 on a phone: the redo step (↷) is left to Ctrl+Y — one more 44px button would squeeze «СОХРАНИТЬ». */
+  .etab-actions > .editor-undo-step + .editor-undo-step { display: none; }
   .etab-message { padding: 0; }
   .etab-banner > .app-stale-banner { margin: 0; }
   /* 48px системной полосы + две строки панели по 44px + 12px. */

@@ -1513,6 +1513,55 @@ function applyAddTabs2Hunk(text: string): string {
 }
 
 /** Реестр одобренных правок (D-64): `apply` — порядок применения к образцу; `normalizeActual` — что вырезается из текущего файла перед сравнением. */
+// Owner 2026-11-25 (PORTIA-26.2-UX-04): editor usability spec.
+function applyUxConflictScrollHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, "  const conflict = saveState === \"conflict\" && dirty && conflictBase !== null;\n", "  const conflict = saveState === \"conflict\" && dirty && conflictBase !== null;\n  // Owner 2026-11-25 (UX-04): a refused save brings the conflict panel into view under the sticky bar.\n  useEffect(() => { if (conflict) document.querySelector(\".editor-conflict-panel\")?.scrollIntoView({ block: \"nearest\" }); }, [conflict]);\n", "UX-04: the conflict panel scrolls into view");
+  return next;
+}
+
+// Owner 2026-11-25 (PORTIA-26.2-UX-05): editor usability spec.
+function applyUxConfirmRemoveHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, "import { AccessLiveTab, LiveSurface, useLiveMode } from \"@/components/portia-editor-live\";", "import { AccessLiveTab, ConfirmRemoveButton, LiveSurface, useLiveMode } from \"@/components/portia-editor-live\";", "UX-05: import the confirm remove button");
+  next = replaceOnce(next, "<button type=\"button\" onClick={() => { closeFormatterFor(portiaTextKey.info(section.id), ...section.subsections.flatMap((sub) => sub.blocks.map((block) => portiaTextKey.infoBlock(block.id)))); changeDraft((next) => removeInfoSection(next, section.id)); }}>Удалить</button>", "<ConfirmRemoveButton kind=\"info-section\" title={section.title} filled={section.subsections.length > 0 || Boolean(section.body?.trim())} onRemove={() => { closeFormatterFor(portiaTextKey.info(section.id), ...section.subsections.flatMap((sub) => sub.blocks.map((block) => portiaTextKey.infoBlock(block.id)))); changeDraft((next) => removeInfoSection(next, section.id)); }} />", "UX-05: info section");
+  next = replaceOnce(next, "<button type=\"button\" onClick={() => { subsection.blocks.forEach((block) => closeFormatterFor(portiaTextKey.infoBlock(block.id))); changeDraft((next) => removeInfoSubsection(next, section.id, subsection.id)); }}>Удалить</button>", "<ConfirmRemoveButton kind=\"info-subsection\" title={subsection.title} filled={subsection.blocks.length > 0} onRemove={() => { subsection.blocks.forEach((block) => closeFormatterFor(portiaTextKey.infoBlock(block.id))); changeDraft((next) => removeInfoSubsection(next, section.id, subsection.id)); }} />", "UX-05: info subsection");
+  next = replaceOnce(next, "<button type=\"button\" aria-label={`Удалить раздел «${section.title || \"Без названия\"}» вместе с карточками`} onClick={() => { closeFormatterFor(...section.cards.flatMap((card) => card.blocks.map((block) => portiaTextKey.guideBlock(block.id)))); changeDraft((next) => removeGuideSection(next, section.id)); }}>Удалить</button>", "<ConfirmRemoveButton kind=\"guide-section\" ariaLabel={`Удалить раздел «${section.title || \"Без названия\"}» вместе с карточками`} title={section.title} filled={section.cards.length > 0} onRemove={() => { closeFormatterFor(...section.cards.flatMap((card) => card.blocks.map((block) => portiaTextKey.guideBlock(block.id)))); changeDraft((next) => removeGuideSection(next, section.id)); }} />", "UX-05: guide section");
+  next = replaceOnce(next, "<button type=\"button\" aria-label={`Удалить карточку «${card.title || \"Без названия\"}»`} onClick={() => { closeFormatterFor(...card.blocks.map((block) => portiaTextKey.guideBlock(block.id))); changeDraft((next) => removeGuideCard(next, card.id)); }}>Удалить</button>", "<ConfirmRemoveButton kind=\"guide-card\" ariaLabel={`Удалить карточку «${card.title || \"Без названия\"}»`} title={card.title} filled={card.blocks.length > 0} onRemove={() => { closeFormatterFor(...card.blocks.map((block) => portiaTextKey.guideBlock(block.id))); changeDraft((next) => removeGuideCard(next, card.id)); }} />", "UX-05: guide card");
+  return next;
+}
+
+// Owner 2026-11-25 (PORTIA-26.2-UX-06): editor usability spec.
+function applyUxInfoOpenHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, "  const guideOpenByDefault = new Set(draft.guideSections.flatMap((section) => [section.id, ...section.cards.map((card) => card.id)]));", "  // Owner 2026-11-25 (UX-06): the top-level «Информация» sections start open too.\n  const guideOpenByDefault = new Set([...draft.guideSections.flatMap((section) => [section.id, ...section.cards.map((card) => card.id)]), ...draft.infoSections.map((section) => section.id)]);", "UX-06: info sections start open");
+  return next;
+}
+
+// Owner 2026-11-25 (PORTIA-26.2-UX-08): editor usability spec.
+function applyUxResetWordHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, "onClick={() => { if (saveState !== \"saving\") setDialog(\"discard\"); }}>ОТМЕНИТЬ</button>", "onClick={() => { if (saveState !== \"saving\") setDialog(\"discard\"); }}>СБРОСИТЬ</button>", "UX-08: the discard button says \u0421\u0411\u0420\u041e\u0421\u0418\u0422\u042c");
+  next = replaceOnce(next, "title=\"Отменить несохранённые правки?\"", "title=\"Сбросить несохранённые правки?\"", "UX-08: discard dialog title");
+  next = replaceOnce(next, "{ label: \"НЕ ОТМЕНЯТЬ\", tone: \"secondary\", autoFocus: true, onClick: () => setDialog(null) },", "{ label: \"ОСТАВИТЬ ПРАВКИ\", tone: \"secondary\", autoFocus: true, onClick: () => setDialog(null) },", "UX-08: discard dialog keep button");
+  return next;
+}
+
+// Owner 2026-11-25 (PORTIA-26.2-UX-09): editor usability spec.
+function applyUxShortcutsHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, "disabled={!history.past.length} onClick={() => step(\"undo\")}>↶</button>\n", "disabled={!history.past.length} onClick={() => step(\"undo\")} title=\"Шаг назад · Ctrl+Z\">↶</button>\n    <button type=\"button\" className=\"secondary-control editor-undo-step\" aria-label=\"Повторить отменённое действие\" title=\"Шаг вперёд · Ctrl+Y\" disabled={!history.future.length} onClick={() => step(\"redo\")}>↷</button>\n", "UX-09: undo hint and redo button");
+  next = replaceOnce(next, "onClick={() => { if (saveState !== \"saving\") void save(); }}>СОХРАНИТЬ</button>\n  </>;", "onClick={() => { if (saveState !== \"saving\") void save(); }} title=\"Сохранить · Ctrl+S\">СОХРАНИТЬ</button>\n  </>;", "UX-09: save hint");
+  return next;
+}
+
+// Owner 2026-11-25 (PORTIA-26.2-UX-11): editor usability spec.
+function applyUxConflictNoteHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, "      <p id={noteId}>Их изменения будут перезаписаны.</p>", "      <p>Ваши правки останутся списком для копирования.</p>\n      <p id={noteId}>Их изменения будут перезаписаны.</p>", "UX-11: what loading their version does with my edits");
+  return next;
+}
+
 const approvedEditorEdits: readonly { id: string; apply: (text: string) => string; normalizeActual?: (text: string) => string }[] = [
   { id: "D-57", apply: applyLaunchButtonHunk },
   { id: "D-62", apply: applyInfoAddSectionHunk },
@@ -1551,6 +1600,12 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-BROADCAST-DAY", apply: applyBroadcastDayHunk },
   { id: "PORTIA-26.2-PHOTO-CONTROLS", apply: applyPhotoControlsHunk },
   { id: "PORTIA-26.2-LEVEL-PREVIEW", apply: applyLevelPreviewHunk },
+  { id: "PORTIA-26.2-UX-04", apply: applyUxConflictScrollHunk },
+  { id: "PORTIA-26.2-UX-05", apply: applyUxConfirmRemoveHunk },
+  { id: "PORTIA-26.2-UX-06", apply: applyUxInfoOpenHunk },
+  { id: "PORTIA-26.2-UX-08", apply: applyUxResetWordHunk },
+  { id: "PORTIA-26.2-UX-09", apply: applyUxShortcutsHunk },
+  { id: "PORTIA-26.2-UX-11", apply: applyUxConflictNoteHunk },
 ];
 
 function expectedEditor(sample: string): string {
@@ -1668,7 +1723,7 @@ test("D-64: the guard notices any other edit, a missing hunk, a changed text and
   assert.throws(() => applyInfoAddSectionHunk(expected), /exactly one bottom add-section button/, "a file without the bottom button cannot be turned into the expected one");
   // Без правки D-62 (только D-57) файл отличается от ожидаемого.
   assert.notEqual(firstDifference(expected, applyLaunchButtonHunk(sample)), null, "a file without the D-62 hunk is a difference");
-  const withoutUsers = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-22" && edit.id !== "PORTIA-26-R01" && edit.id !== "PORTIA-26.1-LIVE" && edit.id !== "PORTIA-26.1-LIVE-ACCESS" && edit.id !== "PORTIA-26.2-LEVEL-PREVIEW").reduce((text, edit) => edit.apply(text), sample);
+  const withoutUsers = approvedEditorEdits.filter((edit) => !edit.id.startsWith("PORTIA-26.2-UX") /* owner 2026-11-25: the UX hunks anchor on text this hunk adds */ && edit.id !== "PORTIA-22" && edit.id !== "PORTIA-26-R01" && edit.id !== "PORTIA-26.1-LIVE" && edit.id !== "PORTIA-26.1-LIVE-ACCESS" && edit.id !== "PORTIA-26.2-LEVEL-PREVIEW").reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutUsers), null, "a file without the PORTIA-22 hunk is a difference");
   const withoutLevels = approvedEditorEdits.filter((edit) => !edit.id.startsWith("PORTIA-24") && edit.id !== "PORTIA-25" && !edit.id.startsWith("PORTIA-26")).reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutLevels), null, "a file without the PORTIA-24 hunk is a difference");
@@ -1679,10 +1734,10 @@ test("D-64: the guard notices any other edit, a missing hunk, a changed text and
   const withoutTabShell = approvedEditorEdits.filter((edit) => !edit.id.startsWith("PORTIA-26")).reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutTabShell), null, "a file without the PORTIA-26-06 hunk is a difference");
   assert.throws(() => applyTabShellHunk(expected), /exactly one approved anchor/, "the tab shell hunk cannot be applied twice");
-  const withoutTabBodies = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26-06b" && edit.id !== "PORTIA-26-R01" && edit.id !== "PORTIA-26.1-LIVE" && edit.id !== "PORTIA-26.1-LIVE-ACCESS" && edit.id !== "PORTIA-26.2-LEVEL-PREVIEW" && !edit.id.startsWith("PORTIA-26-07") && !edit.id.startsWith("PORTIA-26-G")).reduce((text, edit) => edit.apply(text), sample);
+  const withoutTabBodies = approvedEditorEdits.filter((edit) => !edit.id.startsWith("PORTIA-26.2-UX") /* owner 2026-11-25: the UX hunks anchor on text this hunk adds */ && edit.id !== "PORTIA-26-06b" && edit.id !== "PORTIA-26-R01" && edit.id !== "PORTIA-26.1-LIVE" && edit.id !== "PORTIA-26.1-LIVE-ACCESS" && edit.id !== "PORTIA-26.2-LEVEL-PREVIEW" && !edit.id.startsWith("PORTIA-26-07") && !edit.id.startsWith("PORTIA-26-G")).reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutTabBodies), null, "a file without the PORTIA-26-06b hunk is a difference");
   assert.throws(() => applyTabBodiesHunk(expected), /exactly one approved anchor/, "the tab bodies hunk cannot be applied twice");
-  const withoutSectionNav = approvedEditorEdits.filter((edit) => !edit.id.startsWith("PORTIA-26-07") && edit.id !== "PORTIA-26-R01" && edit.id !== "PORTIA-26.1-LIVE" && edit.id !== "PORTIA-26.1-LIVE-ACCESS" && edit.id !== "PORTIA-26.2-LEVEL-PREVIEW" && !edit.id.startsWith("PORTIA-26-G")).reduce((text, edit) => edit.apply(text), sample);
+  const withoutSectionNav = approvedEditorEdits.filter((edit) => !edit.id.startsWith("PORTIA-26.2-UX") /* owner 2026-11-25: the UX hunks anchor on text this hunk adds */ && !edit.id.startsWith("PORTIA-26-07") && edit.id !== "PORTIA-26-R01" && edit.id !== "PORTIA-26.1-LIVE" && edit.id !== "PORTIA-26.1-LIVE-ACCESS" && edit.id !== "PORTIA-26.2-LEVEL-PREVIEW" && !edit.id.startsWith("PORTIA-26-G")).reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutSectionNav), null, "a file without the PORTIA-26-07 hunk is a difference");
   assert.throws(() => applySectionNavHunk(expected), /exactly one approved anchor/, "the section nav hunk cannot be applied twice");
   const withoutInfoBroadcastNav = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26-07b" && edit.id !== "PORTIA-26-G04").reduce((text, edit) => edit.apply(text), sample);
@@ -1696,7 +1751,7 @@ test("D-64: the guard notices any other edit, a missing hunk, a changed text and
   const withoutCardToggleName = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26-13").reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutCardToggleName), null, "a file without the PORTIA-26-13 hunk is a difference");
   assert.throws(() => applyCardToggleNameHunk(expected), /exactly one approved anchor/, "the card toggle name hunk cannot be applied twice");
-  const withoutReviewDraftBar = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26-R01" && edit.id !== "PORTIA-26.1-LIVE" && edit.id !== "PORTIA-26.1-LIVE-ACCESS" && edit.id !== "PORTIA-26.2-LEVEL-PREVIEW").reduce((text, edit) => edit.apply(text), sample);
+  const withoutReviewDraftBar = approvedEditorEdits.filter((edit) => !edit.id.startsWith("PORTIA-26.2-UX") /* owner 2026-11-25: the UX hunks anchor on text this hunk adds */ && edit.id !== "PORTIA-26-R01" && edit.id !== "PORTIA-26.1-LIVE" && edit.id !== "PORTIA-26.1-LIVE-ACCESS" && edit.id !== "PORTIA-26.2-LEVEL-PREVIEW").reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutReviewDraftBar), null, "a file without the PORTIA-26-R01 hunk is a difference");
   assert.throws(() => applyReviewDraftBarHunk(expected), /exactly one approved anchor/, "the review draft bar hunk cannot be applied twice");
   const withoutReviewLiveRegion = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26-R05").reduce((text, edit) => edit.apply(text), sample);
@@ -1735,11 +1790,11 @@ test("D-64: the guard notices any other edit, a missing hunk, a changed text and
   assert.notEqual(firstDifference(expected, withoutVirusItemTabs), null, "a file without the PORTIA-26.1-TABS3 hunk is a difference");
   assert.throws(() => applyVirusItemTabsHunk(expected), /exactly one approved anchor/, "the virus item tabs hunk cannot be applied twice");
   assert.ok(expected.includes("<CardTabs label={cardTabsCopy.mutations}") && expected.includes("<CardTabs label={cardTabsCopy.logs}"), "the approved editor shows the tabs of the mutations and the scientist records");
-  const withoutLiveMode = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-LIVE" && edit.id !== "PORTIA-26.1-LIVE-ACCESS" && edit.id !== "PORTIA-26.2-LEVEL-PREVIEW").reduce((text, edit) => edit.apply(text), sample);
+  const withoutLiveMode = approvedEditorEdits.filter((edit) => !edit.id.startsWith("PORTIA-26.2-UX") /* owner 2026-11-25: the UX hunks anchor on text this hunk adds */ && edit.id !== "PORTIA-26.1-LIVE" && edit.id !== "PORTIA-26.1-LIVE-ACCESS" && edit.id !== "PORTIA-26.2-LEVEL-PREVIEW").reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutLiveMode), null, "a file without the PORTIA-26.1-LIVE hunk is a difference");
   assert.throws(() => applyLiveModeHunk(expected), /exactly one approved anchor/, "the live mode hunk cannot be applied twice");
   assert.ok(expected.includes("<LiveSurface tab={tab}") && expected.includes("live.toggle"), "the approved editor shows the live mode surface and its toggle");
-  const withoutLiveAccess = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-LIVE-ACCESS" && edit.id !== "PORTIA-26.2-LEVEL-PREVIEW").reduce((text, edit) => edit.apply(text), sample);
+  const withoutLiveAccess = approvedEditorEdits.filter((edit) => !edit.id.startsWith("PORTIA-26.2-UX") /* owner 2026-11-25: the UX hunks anchor on text this hunk adds */ && edit.id !== "PORTIA-26.1-LIVE-ACCESS" && edit.id !== "PORTIA-26.2-LEVEL-PREVIEW").reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutLiveAccess), null, "a file without the PORTIA-26.1-LIVE-ACCESS hunk is a difference");
   assert.throws(() => applyLiveAccessHunk(expected), /exactly one approved anchor/, "the live access hunk cannot be applied twice");
   assert.ok(expected.includes("<AccessLiveTab manager={<EditorAccessManager />} draft={draft} />") && !withoutLiveAccess.includes("<AccessLiveTab"), "the approved editor wraps the accounts of the editors in the live access tab");
