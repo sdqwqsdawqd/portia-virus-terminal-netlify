@@ -13,7 +13,7 @@ import { LevelPreview } from "@/components/portia-level-preview";
 import { LiveEditContext, type LiveEditApi } from "@/components/portia-live-edit";
 import { EmbeddedMediaStrip, FormattedText } from "@/components/portia-virus-card";
 import { accessGateLayout } from "@/lib/access-gate-view";
-import { localDateKey, type BroadcastTab } from "@/lib/broadcasts";
+import { broadcastLead, localDateKey, type BroadcastTab } from "@/lib/broadcasts";
 import type { ImageFraming } from "@/lib/image-framing";
 import {
   accessPreviewStates, applyLiveAdd, applyLiveCards, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveText, findLiveVirus, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlice, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS, LIVE_SEAM_TABS,
@@ -266,11 +266,31 @@ export function LiveSurface({ tab, bridge }: { tab: string; bridge: LiveEditorBr
   return null;
 }
 
+/**
+ * Item 25 (owner 2026-11-25): the live mode shows the layouts the visitor has now. A visitor gets the wide ones («Панель» of «Справочника», the lead of
+ * «Сводки») in a maximized window on a screen of 1000px or wider; the live surface has no window of its own, so it takes them when it is itself that wide
+ * (the editor maximized on a wide screen), and the normal ones otherwise.
+ */
+export const LIVE_WIDE_MIN = 1000;
+function useWideSurface(): [boolean, (node: HTMLDivElement | null) => void] {
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    if (!node || typeof ResizeObserver === "undefined") return;
+    // The observer reports the first size as soon as it starts watching, then every change.
+    const observer = new ResizeObserver(() => setWide(node.getBoundingClientRect().width >= LIVE_WIDE_MIN));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node]);
+  return [wide, setNode];
+}
+
 function GuideSurface({ bridge }: { bridge: LiveEditorBridge }) {
   const [openCardId, setOpenCardId] = useState("");
-  return <div className="live-surface" data-live-app="guide">
+  const [wide, surfaceRef] = useWideSurface();
+  return <div className={`live-surface${wide ? " is-wide" : ""}`} data-live-app="guide" ref={surfaceRef}>
     <LiveEditContext.Provider value={createLiveApi("guide", bridge)}>
-      <GuideApp sections={bridge.draft.guideSections} formattedText={bridge.draft.formattedText} openCardId={openCardId} onOpenCard={setOpenCardId} />
+      <GuideApp sections={bridge.draft.guideSections} formattedText={bridge.draft.formattedText} openCardId={openCardId} onOpenCard={setOpenCardId} wide={wide} />
     </LiveEditContext.Provider>
   </div>;
 }
@@ -284,7 +304,13 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
   const sections = bridge.draft.infoSections;
   // What is shown: the picked article, else the section the editor has open, else the first section; a vanished id (a removed section) falls through.
   const entry = findInfo(sections, picked) ?? findInfo(sections, bridge.infoSection) ?? (sections[0] ? { section: sections[0], subsection: null } : null);
-  const select = (id: string, sectionId: string) => { setPicked(id); bridge.setInfoSection(sectionId); };
+  // Item 25: as on the site (owner 2026-11-24, variant «в»), the counter of the subsections is a button of its own; a section folded or opened by it keeps that until another is picked.
+  const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const select = (id: string, sectionId: string) => {
+    setPicked(id);
+    bridge.setInfoSection(sectionId);
+    setToggled((current) => { if (!current.has(sectionId)) return current; const next = new Map(current); next.delete(sectionId); return next; });
+  };
   // A section or subsection the bar adds is put on show at once, and the editor's own selection follows.
   const live = createLiveApi("info", bridge, { onAdded: (kind, id, container) => {
     if (kind === "section") select(id, id);
@@ -295,17 +321,21 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
       <div className="info-library">
         <nav className="info-index" aria-label={liveCopy.infoIndex} id="info-sections-list">
           {sections.map((section, index) => {
-            const open = section.id === entry?.section.id;
+            const current = section.id === entry?.section.id;
+            const open = toggled.get(section.id) ?? current;
             const count = section.subsections.length;
             // A section is a row of the order list, and so is each of its subsections; the keyboard button stands inside the row, the × beside the button.
             const order = live.order({ kind: "info-sections" }, index, section.title);
             return <div key={section.id} className="live-index-row" {...order.rowProps}>
               {order.handle}
-              <button type="button" className={`${open && !entry?.subsection ? "active" : ""}${count ? " has-subsections" : ""}`} data-info-id={section.id} aria-expanded={count ? open : undefined} onClick={() => select(section.id, section.id)}>
-                <small>{indexNumber(index)}</small><span>{section.title || liveCopy.untitled}</span>{count ? <em className="info-sub-marker" aria-label={liveCopy.infoSubsections(count)}>{open ? "▾" : "▸"} {count}</em> : null}
-              </button>
+              <div className="info-section-row">
+                <button type="button" className={current && !entry?.subsection ? "active" : ""} data-info-id={section.id} onClick={() => select(section.id, section.id)}>
+                  <small>{indexNumber(index)}</small><span>{section.title || liveCopy.untitled}</span>
+                </button>
+                {count ? <button type="button" className="info-sub-toggle" aria-expanded={open} aria-controls={`live-info-subsections-${section.id}`} aria-label={liveCopy.infoSubsections(count)} onClick={() => setToggled((map) => new Map(map).set(section.id, !open))}><em className="info-sub-marker" aria-hidden="true">{open ? "▾" : "▸"} {count}</em></button> : null}
+              </div>
               {live.remove({ kind: "info-section", sectionId: section.id }, section.title)}
-              {open && count ? <div className="info-subsections">{section.subsections.map((sub, subIndex) => {
+              {open && count ? <div className="info-subsections" id={`live-info-subsections-${section.id}`}>{section.subsections.map((sub, subIndex) => {
                 const subOrder = live.order({ kind: "info-subsections", sectionId: section.id }, subIndex, sub.title);
                 return <div key={sub.id} className="live-index-row" {...subOrder.rowProps}>
                   {subOrder.handle}
@@ -334,17 +364,23 @@ function BroadcastsSurface({ bridge }: { bridge: LiveEditorBridge }) {
   // An entry the bar adds comes with its tab, so it is on show at once.
   const live = createLiveApi("broadcasts", bridge, { onAdded: (kind) => bridge.setBroadcastTab(kind === "news" ? "news" : "quests") });
   const items = liveBroadcastFeed(bridge.draft.broadcasts, tab, today);
-  return <div className="live-surface" data-live-app="broadcasts">
+  // Item 25: a wide surface with 2+ records shows the visitor's «Главная новость» (broadcastLead): the first large on the left, the rest in two columns.
+  const [wide, surfaceRef] = useWideSurface();
+  const split = wide && items.length > 1 ? broadcastLead(items) : null;
+  return <div className={`live-surface${wide ? " is-wide" : ""}`} data-live-app="broadcasts" ref={surfaceRef}>
     <LiveEditContext.Provider value={live}>
       <div className="broadcasts-app">
         <BroadcastsHeader />
         <div className="editor-tabs broadcast-tabs">
           {broadcastTabs.map(([id, label]) => <button key={id} type="button" className={tab === id ? "active" : ""} aria-pressed={tab === id} onClick={() => bridge.setBroadcastTab(id)}>{label} {liveBroadcastFeed(bridge.draft.broadcasts, id, today).length}</button>)}
         </div>
-        <div className="broadcast-grid">
+        {split ? <div className="broadcast-grid has-lead">
+          <div className="broadcast-lead">{split.lead && <BroadcastCard item={split.lead} today={today} formattedText={bridge.draft.formattedText} lead />}</div>
+          <div className="broadcast-rest">{split.rest.map((item) => <BroadcastCard key={item.id} item={item} today={today} formattedText={bridge.draft.formattedText} />)}</div>
+        </div> : <div className="broadcast-grid">
           {items.map((item) => <BroadcastCard key={item.id} item={item} today={today} formattedText={bridge.draft.formattedText} />)}
           {!items.length && <div className="broadcast-empty empty-state"><span>{liveCopy.broadcastsEmpty}</span></div>}
-        </div>
+        </div>}
         {live.addBar({ kind: "broadcasts" })}
       </div>
     </LiveEditContext.Provider>

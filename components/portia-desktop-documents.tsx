@@ -105,7 +105,7 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
   placeholders?: { sections: RedactedSlot[]; cards: Record<string, RedactedSlot[]> };
   /** Phase 24 (D-20): set while the open card became closed; the page then shows the block of that level. */
   lostLevel?: number | null;
-  /** Owner 2026-11-22, items 10-11 (variant 3 «Панель»): the window is maximized on a screen of 1000px or wider; absent in the live mode. */
+  /** Owner 2026-11-22, items 10-11 (variant 3 «Панель»): the window is maximized on a screen of 1000px or wider; in the live mode the surface is itself 1000px or wider (item 25). */
   wide?: boolean;
 }) {
   // LIVE-04 (26.1-10): the editor's live mode puts its tools in a context; a visitor's page has none and keeps the markup below as it was.
@@ -188,8 +188,8 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
   // Owner 2026-11-18 (round 3): no sections column, also in a maximized window. Owner 2026-11-20: the open card and the nested cards fill the window.
   // Owner 2026-11-22, items 10-11 (variant 3 «Панель»): one rule for every card in a wide maximized window — the lead picture and the «Карточки»
   // blocks on the left, the rest on the right in the editor's order (lib/guide-card-panel.ts). A card without a picture, a normal window, a phone
-  // and the live mode keep the one column below.
-  const panel = wide && card && !live ? guideCardPanel(card) : null;
+  // keep the one column below. Item 25 (owner 2026-11-25): the live mode draws the same layout as the visitor, each block with its tools.
+  const panel = wide && card ? guideCardPanel(card) : null;
   const lead = panel?.lead ?? null;
   const blockById = new Map((card?.blocks ?? []).map((block) => [block.id, block]));
   const leadPhoto = lead?.kind === "photo" ? blockById.get(lead.blockId) : undefined;
@@ -207,27 +207,43 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
     const block = blockById.get(id);
     return block && card ? <GuideBlockView key={id} block={block} cardId={card.id} formattedText={formattedText} cardTitle={card.title} sections={sections} onOpenCard={openNested} onViewPhoto={openView} labelled={labelled} /> : null;
   };
+  // LIVE-02 / item 25: in the live mode a block is a row of the card's order (its handle and ×) wherever the layout puts it.
+  const blockIndex = new Map((card?.blocks ?? []).map((block, index) => [block.id, index]));
+  const shownBlock = (id: string, labelled = false) => {
+    const block = blockById.get(id);
+    const order = live && block && card ? live.order({ kind: "guide-blocks", cardId: card.id }, blockIndex.get(id) ?? 0, blockName(block)) : null;
+    return live && block && card && order ? <div className="live-block" key={id} {...order.rowProps}>{order.handle}{renderBlock(id, labelled)}{live.remove({ kind: "guide-block", cardId: card.id, blockId: id }, blockName(block))}</div> : renderBlock(id, labelled);
+  };
+  // The runs of the one column: photos that follow each other form one strip; the live mode counts a photo without an address too (its place to upload).
+  const runs = card ? guideBlockRuns(card.blocks, Boolean(live)) : [];
   const backBar = <div className="guide-back-bar"><button type="button" aria-label={parentCards.length ? "Назад к предыдущей карточке" : "Назад к списку карточек"} onClick={goBack}><span aria-hidden="true">←</span><span className="guide-back-label">Назад</span></button></div>;
   return <div className={`guide-app${lead ? " is-panel" : ""}`} ref={scroller} tabIndex={-1}>
     {banner}
     {found && card && panel && lead ? <div className="guide-panel">
       <aside className="guide-panel-side">
         {backBar}
-        <button type="button" className="guide-panel-lead" aria-label="Открыть фото целиком" onClick={() => openView(lead.kind === "cover" ? "cover" : lead.blockId)}>
+        {live ? <div className="guide-panel-lead live-panel-lead">
+          {lead.kind === "cover"
+            ? <PortiaImage src={card.cover} alt="" recordId={`${card.id}:cover`} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(card.coverFraming)} />
+            : leadPhoto?.type === "photo" && live.image({ kind: "guide-photo-url", cardId: card.id, blockId: leadPhoto.id }, { value: leadPhoto.url, framing: leadPhoto.framing, children: <PortiaImage src={leadPhoto.url} alt={leadPhoto.caption} recordId={leadPhoto.id} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(leadPhoto.framing)} /> })}
+        </div> : <button type="button" className="guide-panel-lead" aria-label="Открыть фото целиком" onClick={() => openView(lead.kind === "cover" ? "cover" : lead.blockId)}>
           {lead.kind === "cover"
             // Owner 2026-11-24 (item 18): the lead picture shows the part cut for the card. Owner 2026-11-25: never distorted (cover), and one size
             // in every card — the whole column (a cap by the picture's own pixels made it big in one card and small in another).
             ? <PortiaImage src={card.cover} alt="" recordId={`${card.id}:cover`} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(card.coverFraming)} />
             : leadPhoto?.type === "photo" && <PortiaImage src={leadPhoto.url} alt={leadPhoto.caption} recordId={leadPhoto.id} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(leadPhoto.framing)} />}
-        </button>
-        {leadPhoto?.type === "photo" && leadPhoto.caption.trim() && <p className="guide-panel-lead-caption">{leadPhoto.caption}</p>}
-        {panel.gallery.length > 0 && <div className="guide-panel-gallery guide-photo-strip">{panel.gallery.map((id) => renderBlock(id))}</div>}
-        {panel.side.map((id) => renderBlock(id, true))}
+        </button>}
+        {live && leadPhoto?.type === "photo"
+          ? <div className="guide-panel-lead-caption live-panel-lead-tools">{live.text({ kind: "guide-photo-caption", cardId: card.id, blockId: leadPhoto.id }, leadPhoto.caption)}{live.remove({ kind: "guide-block", cardId: card.id, blockId: leadPhoto.id }, blockName(leadPhoto))}</div>
+          : leadPhoto?.type === "photo" && leadPhoto.caption.trim() && <p className="guide-panel-lead-caption">{leadPhoto.caption}</p>}
+        {panel.gallery.length > 0 && <div className="guide-panel-gallery guide-photo-strip">{panel.gallery.map((id) => shownBlock(id))}</div>}
+        {panel.side.map((id) => shownBlock(id, true))}
       </aside>
       <article className="guide-page" tabIndex={-1} ref={page}>
         <span className="eyebrow">{found.section.title || "Без названия"}</span>
-        <h1 className={hitId === card.id ? "search-hit" : undefined} {...(hitId === card.id ? { "data-search-hit": "true", "aria-current": "true" as const } : {})}>{card.title || "Без названия"}</h1>
-        <div className="guide-blocks">{panel.main.map((id) => renderBlock(id))}</div>
+        <h1 className={hitId === card.id ? "search-hit" : undefined} {...(hitId === card.id ? { "data-search-hit": "true", "aria-current": "true" as const } : {})}>{live ? live.text({ kind: "guide-card-title", cardId: card.id }, card.title) : card.title || "Без названия"}</h1>
+        <div className="guide-blocks">{panel.main.map((id) => shownBlock(id))}</div>
+        {live && live.addBar({ kind: "guide-card", cardId: card.id })}
       </article>
     </div> : found && card ? <>
       {backBar}
@@ -236,14 +252,10 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
         {/* The title carries the mark: a long page centred as a whole would hide its top. */}
         <h1 className={hitId === card.id ? "search-hit" : undefined} {...(hitId === card.id ? { "data-search-hit": "true", "aria-current": "true" as const } : {})}>{live ? live.text({ kind: "guide-card-title", cardId: card.id }, card.title) : card.title || "Без названия"}</h1>
         {!card.blocks.length && <p className="guide-section-empty">В карточке пока нет содержимого</p>}
-        <div className="guide-blocks">{live ? card.blocks.map((block, blockIndex) => {
-          const view = <GuideBlockView key={block.id} block={block} cardId={card.id} formattedText={formattedText} cardTitle={card.title} sections={sections} onOpenCard={openNested} />;
-          const order = live.order({ kind: "guide-blocks", cardId: card.id }, blockIndex, blockName(block));
-          return <div className="live-block" key={block.id} {...order.rowProps}>{order.handle}{view}{live.remove({ kind: "guide-block", cardId: card.id, blockId: block.id }, blockName(block))}</div>;
-        }) : guideBlockRuns(card.blocks).map((run) => run.kind === "photos"
+        <div className="guide-blocks">{runs.map((run) => run.kind === "photos"
           // Owner 2026-11-25: photos that follow each other form one strip of thumbnails; text stays above or below, never beside them.
-          ? <div className="guide-photo-strip" key={`strip-${run.ids[0]}`}>{run.ids.map((id) => renderBlock(id))}</div>
-          : renderBlock(run.id))}</div>
+          ? <div className="guide-photo-strip" key={`strip-${run.ids[0]}`}>{run.ids.map((id) => shownBlock(id))}</div>
+          : shownBlock(run.id))}</div>
         {live && live.addBar({ kind: "guide-card", cardId: card.id })}
       </article>
     </> : lostLevel !== null ? <>

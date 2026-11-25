@@ -90,9 +90,11 @@ test("LIVE-04: GuideApp asks for the live API and every live class stands in a b
   }
   // Without a provider GuideApp draws the old markup: the section head is the old button, the tile the old button, the block the bare view.
   assert.match(guide, /<\/div> : <button type="button" className=\{`guide-section-head/);
-  // Owner 2026-11-25: the visitor's blocks are drawn by their own branch (photo strips, guideBlockRuns); the live branch keeps the order rows.
-  assert.match(guide, /<div className="guide-blocks">\{live \? card\.blocks\.map\(\(block, blockIndex\) => \{/);
-  assert.match(guide, /\}\) : guideBlockRuns\(card\.blocks\)\.map\(/);
+  // Owner 2026-11-25: photos that follow each other form a strip (guideBlockRuns). Item 25 (owner 2026-11-25): the live mode draws the same runs and the
+  // same «Панель», each block wrapped in its order row only when live answers; without it the visitor's bare view.
+  assert.ok(guide.includes("const runs = card ? guideBlockRuns(card.blocks, Boolean(live)) : [];"));
+  assert.ok(guide.includes('return live && block && card && order ? <div className="live-block"'));
+  assert.ok(guide.includes(": renderBlock(id, labelled);"), "a visitor gets the bare view");
   assert.match(guide, /return live \? <div className="live-tile"[^\n]*: tile;/);
 });
 

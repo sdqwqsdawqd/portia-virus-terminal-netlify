@@ -893,7 +893,8 @@ const MAXIMIZED_WINDOWS: { app: string; outcome: "fixed" | "already conformant";
     assert.equal(lastDeclaration(portiaCss, `${panel} .guide-panel-lead`, "aspect-ratio", DESKTOP), "16 / 10");
     assert.equal(lastDeclaration(portiaCss, ".guide-photo:not(.is-framed) .portia-image.is-loaded img", "width"), "auto");
     for (const rule of rulesOf(portiaCss)) {
-      for (const selector of rule.selectors) if (/guide-panel/u.test(selector)) assert.ok(selector.startsWith(panel), `${selector} is a panel rule only`);
+      // Item 25 (owner 2026-11-25): the wide live surface of the editor carries copies of the panel rules.
+      for (const selector of rule.selectors) if (/guide-panel/u.test(selector)) assert.ok(selector.startsWith(panel) || selector.startsWith(".live-surface.is-wide .guide-app.is-panel"), `${selector} is a panel rule only`);
     }
     // The look of the panel (26.2-07 Task 2): a faint 32px technical grid over the window, text up to 880px at 16px in thin frames, media up to 220px.
     const panelBackground = lastDeclaration(portiaCss, panel, "background", DESKTOP) ?? "";
