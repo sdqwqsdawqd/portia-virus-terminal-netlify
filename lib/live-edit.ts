@@ -149,9 +149,16 @@ function livePhraseDocument(draft: PortiaContent, group: LivePhraseGroup): RichT
 
 /** The formatting of one phrase, cut out of the document of its group the way the visitor's bubble cuts it; undefined when the group has no stored formatting. */
 export function livePhraseSlice(draft: PortiaContent, group: LivePhraseGroup, index: number): RichTextDocument | undefined {
-  if (!draft.formattedText[PHRASE_KEY[group]]?.runs?.length) return undefined;
-  const line = readPhrases(draft, group)[index];
-  return line ? compactRuns(line.text, line.styles) : undefined;
+  return livePhraseSlices(draft, group)[index];
+}
+
+/**
+ * Owner 2026-11-26 (the lag of «Помощник»): the formatting of every phrase of a group from one pass over the group's document. The surface used to cut
+ * each phrase with its own pass (livePhraseSlice), so a group of N phrases cost N passes over the whole group on every change.
+ */
+export function livePhraseSlices(draft: PortiaContent, group: LivePhraseGroup): (RichTextDocument | undefined)[] {
+  if (!draft.formattedText[PHRASE_KEY[group]]?.runs?.length) return livePhraseLines(draft, group).map(() => undefined);
+  return readPhrases(draft, group).map((line) => compactRuns(line.text, line.styles));
 }
 
 type PhraseLine = { text: string; styles: RichTextStyle[] };

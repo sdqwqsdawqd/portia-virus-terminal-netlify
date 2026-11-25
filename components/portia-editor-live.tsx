@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { AccessGateScreen, type AccessGateFormState } from "@/components/portia-access-gate-screen";
 import { GuideApp } from "@/components/portia-desktop-documents";
 import { RowBadges, ScientistDocument, VirusRecord } from "@/components/portia-desktop-dossier";
@@ -17,7 +17,7 @@ import { accessGateLayout } from "@/lib/access-gate-view";
 import { broadcastLead, localDateKey, type BroadcastTab } from "@/lib/broadcasts";
 import type { ImageFraming } from "@/lib/image-framing";
 import {
-  accessPreviewStates, applyLiveAdd, applyLiveCards, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveText, findLiveVirus, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlice, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS, LIVE_SEAM_TABS,
+  accessPreviewStates, applyLiveAdd, applyLiveCards, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveText, findLiveVirus, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlices, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS, LIVE_SEAM_TABS,
   type AccessPreviewId, type LiveAddKind, type LiveApp, type LivePhraseGroup, type LiveCardsTarget, type LiveChoiceTarget, type LiveContainer, type LiveDateTarget, type LiveFlagTarget, type LiveImageTarget, type LiveList, type LiveRemovable, type LiveSettingsPatch, type LiveTarget,
 } from "@/lib/live-edit";
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
@@ -502,25 +502,25 @@ function RecycleSurface({ bridge }: { bridge: LiveEditorBridge }) {
  */
 function AssistantSurface({ bridge }: { bridge: LiveEditorBridge }) {
   const live = createLiveApi("assistant", bridge);
+  // Owner 2026-11-26 (the lag): the rows are memoised, so a row that did not change keeps its render; it gets a bridge that always reaches the editor's latest one.
+  const [rowBridge] = useState(() => latestBridge(bridge));
+  useLayoutEffect(() => { rowBridge.follow(bridge); });
   return <div className="live-surface" data-live-app="assistant">
     <LiveEditContext.Provider value={live}>
       <div className="assistant-live">
         <div className="assistant-live-head"><h1>{liveCopy.assistantTitle}</h1><LiveTiming bridge={bridge} /></div>
         {LIVE_PHRASE_GROUPS.map((group) => {
           const lines = livePhraseLines(bridge.draft, group);
+          // Owner 2026-11-26 (the lag): the formatting of the whole group in one pass, and a row keyed by its place from the end. A new phrase comes at
+          // the top, so every other phrase keeps its row (its text, its open field) instead of every row taking its neighbour's text.
+          const slices = livePhraseSlices(bridge.draft, group);
           return <section key={group} className="assistant-live-group" data-group={group} aria-label={liveCopy.assistantGroups[group]}>
             <h2>{liveCopy.assistantGroups[group]}</h2>
             {/* Owner 2026-11-26: adding a phrase is at the top of its group, and the new phrase appears there at once. */}
             {live.addBar({ kind: "assistant-group", group })}
             <div className="assistant-live-list">
-              {lines.map((line, index) => <div key={index} className="assistant-live-row">
-                <div className="assistant-bubble assistant-live-bubble">
-                  <span>{liveCopy.assistantHeadings[group]}</span>
-                  {live.rich({ kind: "assistant-phrase", group, index }, { text: line, document: livePhraseSlice(bridge.draft, group, index), className: "assistant-formatted-text" })}
-                </div>
-                {/* the last phrase of «обида», «бездействие» and «активность» stays: the save would bring a default phrase back */}
-                {(group === "advice" || lines.length > 1) && live.remove({ kind: "assistant-phrase", group, index }, line.length > 40 ? `${line.slice(0, 40)}…` : line)}
-              </div>)}
+              {/* the last phrase of «обида», «бездействие» and «активность» stays: the save would bring a default phrase back */}
+              {lines.map((line, index) => <AssistantPhraseRow key={lines.length - index} bridge={rowBridge} group={group} index={index} text={line} document={slices[index]} removable={group === "advice" || lines.length > 1} />)}
               {!lines.length && <div className="assistant-live-empty empty-state"><span>{liveCopy.assistantEmpty}</span></div>}
             </div>
           </section>;
@@ -529,6 +529,27 @@ function AssistantSurface({ bridge }: { bridge: LiveEditorBridge }) {
     </LiveEditContext.Provider>
   </div>;
 }
+
+/** A bridge whose every member is read from the editor's latest bridge at the moment it is used (`follow` hands it the new one after each render). */
+function latestBridge(first: LiveEditorBridge): LiveEditorBridge & { follow: (next: LiveEditorBridge) => void } {
+  let current = first;
+  const follow = (next: LiveEditorBridge) => { current = next; };
+  return new Proxy({ follow } as LiveEditorBridge & { follow: typeof follow }, { get: (target, key) => (key === "follow" ? target.follow : current[key as keyof LiveEditorBridge]) });
+}
+
+type PhraseRowProps = { bridge: LiveEditorBridge; group: LivePhraseGroup; index: number; text: string; document?: RichTextDocument; removable: boolean };
+const sameDocument = (a?: RichTextDocument, b?: RichTextDocument) => a === b || (a !== undefined && b !== undefined && JSON.stringify(a) === JSON.stringify(b));
+
+/** One phrase of «Вивьян» as her bubble, with its ×. Drawn again only when its place, its text or its formatting changes (owner 2026-11-26: the lag of add and remove). */
+const AssistantPhraseRow = memo(function AssistantPhraseRow({ bridge, group, index, text, document, removable }: PhraseRowProps) {
+  return <div className="assistant-live-row">
+    <div className="assistant-bubble assistant-live-bubble">
+      <span>{liveCopy.assistantHeadings[group]}</span>
+      <LiveRich bridge={bridge} target={{ kind: "assistant-phrase", group, index }} text={text} document={document} className="assistant-formatted-text" />
+    </div>
+    {removable && <LiveRemove bridge={bridge} item={{ kind: "assistant-phrase", group, index }} title={text.length > 40 ? `${text.slice(0, 40)}…` : text} />}
+  </div>;
+}, (before, after) => before.bridge === after.bridge && before.group === after.group && before.index === after.index && before.text === after.text && before.removable === after.removable && sameDocument(before.document, after.document));
 
 /** A whole number of seconds in a compact field. What is typed stays in the field while it is out of the limits (then the short error stands beside it); a right value goes to the draft at once; leaving the field shows the draft's own value. */
 function LiveSecondsField({ bridge, label, value, patchOf }: { bridge: LiveEditorBridge; label: string; value: number; patchOf: (seconds: number) => LiveSettingsPatch }) {

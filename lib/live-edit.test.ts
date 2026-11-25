@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { MAX_BLOCKS, MAX_SCIENTIST_LOGS, MAX_SUBSECTIONS } from "./content-limits.ts";
 import { blankVirus } from "./editor-items.ts";
-import { accessPreviewStates, LIVE_EXCLUDED, LIVE_TABS, TEXT_LIMIT, applyLiveAdd, applyLiveCards, applyLiveFraming, applyLiveImage, applyLiveMove, applyLiveRemove, applyLiveText, liveAddKinds, liveAppForTab, liveMediaUrls, liveAddBlocked, liveBroadcastFeed, liveContainerFull, liveNewId, liveRemovedKeys, liveTextKey, applyLiveDate, applyLiveFlag, liveDateError, applyLiveChoice, applyLiveLogText, liveRecycleKeys, applyLivePhrase, liveFormatKey, livePhraseLines, livePhraseSlice, applyLiveSettings, liveSettingsOk, LIVE_SEAM_TABS, PROMO_NEW_TASK_TEXT, promoMoveId, promoNewQuestion, promoNextOrder, promoOrderChanges, promoQuestionEdit, liveCommitDecision, liveCommitSucceeded, createLiveCommandQueue, runLivePayloads } from "./live-edit.ts";
+import { accessPreviewStates, LIVE_EXCLUDED, LIVE_TABS, TEXT_LIMIT, applyLiveAdd, applyLiveCards, applyLiveFraming, applyLiveImage, applyLiveMove, applyLiveRemove, applyLiveText, liveAddKinds, liveAppForTab, liveMediaUrls, liveAddBlocked, liveBroadcastFeed, liveContainerFull, liveNewId, liveRemovedKeys, liveTextKey, applyLiveDate, applyLiveFlag, liveDateError, applyLiveChoice, applyLiveLogText, liveRecycleKeys, applyLivePhrase, liveFormatKey, livePhraseLines, livePhraseSlice, livePhraseSlices, applyLiveSettings, liveSettingsOk, LIVE_SEAM_TABS, PROMO_NEW_TASK_TEXT, promoMoveId, promoNewQuestion, promoNextOrder, promoOrderChanges, promoQuestionEdit, liveCommitDecision, liveCommitSucceeded, createLiveCommandQueue, runLivePayloads } from "./live-edit.ts";
 import { broadcastFeed } from "./broadcasts.ts";
 import { accessGateLayout } from "./access-gate-view.ts";
 import { validateQuestionDraft } from "./portia-promotion-reviewer.ts";
@@ -1296,7 +1296,8 @@ test("LIVE-02 (26.1-13): the live Vivian has the bars of its groups, the cross o
   assert.match(seam, /live\.addBar\(\{ kind: "assistant-group", group \}\)/);
   const surface = seam.slice(seam.indexOf("function AssistantSurface("));
   assert.ok(surface.indexOf('live.addBar({ kind: "assistant-group", group })') < surface.indexOf('<div className="assistant-live-list">'), "owner 2026-11-26: the add bar stands above the phrases");
-  assert.match(seam, /live\.remove\(\{ kind: "assistant-phrase", group, index \}/);
+  // owner 2026-11-26 (the lag): the cross of a phrase is drawn by its memoised row
+  assert.match(seam, /<LiveRemove bridge=\{bridge\} item=\{\{ kind: "assistant-phrase", group, index \}\}/);
   assert.match(seam, /function LiveTiming\(/);
   assert.match(seam, /applyLiveSettings\(/);
   assert.match(seam, /Время показа/);
@@ -1679,4 +1680,24 @@ test("owner 2026-11-26: a picture of the live mode is replaced the simple way �
   assert.equal(applyLiveImage(draft, target, "https://x/new.png"), true);
   assert.equal(draft.guideSections[0].cards[0].cover, "https://x/new.png");
   assert.equal(draft.guideSections[0].cards[0].coverFraming, undefined);
+});
+
+test("owner 2026-11-26 (the lag of «Помощник»): one pass gives the formatting of every phrase, the same as cutting them one by one", () => {
+  const draft = draftWithAssistant();
+  draft.formattedText[portiaTextKey.assistantAdvice] = { runs: [{ text: "Пер", style: { fontWeight: 700 } }, { text: "вый\nВто" }, { text: "рой", style: { color: "#00ff00" } }, { text: " совет\n\nЧетвёртый" }] };
+  draft.assistantAdvice = ["Первый", "Второй совет", "", "Четвёртый"];
+  const slices = livePhraseSlices(draft, "advice");
+  assert.equal(slices.length, 4);
+  slices.forEach((slice, index) => assert.deepEqual(slice, livePhraseSlice(draft, "advice", index), `phrase ${index}`));
+  assert.deepEqual(livePhraseSlices(draftWithAssistant(), "idle"), livePhraseLines(draftWithAssistant(), "idle").map(() => undefined), "no stored formatting: nothing to cut");
+  // 30 phrases: the slices of the group stay one pass (the surface used to cut each phrase from the whole group)
+  draft.assistantAdvice = Array.from({ length: 30 }, (_, index) => `Совет ${index}`);
+  draft.formattedText[portiaTextKey.assistantAdvice] = { runs: [{ text: draft.assistantAdvice.join("\n") }] };
+  assert.equal(livePhraseSlices(draft, "advice").length, 30);
+  const live = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
+  const surface = live.slice(live.indexOf("function AssistantSurface("), live.indexOf("function LiveSecondsField("));
+  assert.match(surface, /const slices = livePhraseSlices\(bridge\.draft, group\);/);
+  assert.match(surface, /<AssistantPhraseRow key=\{lines\.length - index\}/, "a row is keyed by its place from the end: a new phrase at the top leaves the others in their rows");
+  assert.match(surface, /const AssistantPhraseRow = memo\(/, "a row that did not change is not drawn again");
+  assert.doesNotMatch(surface, /livePhraseSlice\(/);
 });
