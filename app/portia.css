@@ -3331,6 +3331,11 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .guide-photo-strip > .live-block > .guide-photo, .guide-photo-strip > .live-block > .guide-photo:has(.portia-image.is-loaded) { width: auto !important; min-width: 0; margin: 0; }
 /* Owner 2026-11-26: the cover's opener covers the cover; «Заменить» over a guide picture and the caption under it read a little clearer. */
 .live-panel-lead .live-lead-open { position: absolute; inset: 0; }
+/* Owner 2026-11-26: «Заменить» over a guide picture stands on a dark glass of its own (read on any picture, the picture still seen through it);
+   the caption under a photo reads a little brighter. Neither covers more of the picture than before. */
+.live-surface .guide-app .live-image > .live-image-tools > button.live-button { border-color: color-mix(in oklch, var(--teal) 55%, transparent); background: color-mix(in oklch, var(--panel) 72%, transparent); color: oklch(.93 calc(.02 * var(--accent-chroma)) var(--accent-hue)); backdrop-filter: blur(3px); }
+.live-surface .guide-app .live-image > .live-image-tools > button.live-button:hover { background: color-mix(in oklch, var(--panel) 88%, transparent); }
+.live-surface .guide-app .guide-photo figcaption, .live-surface .guide-app .live-panel-lead-tools .live-editable { color: oklch(.78 calc(.03 * var(--accent-chroma)) var(--accent-hue)); }
 @media (width > 900px) {
   .live-surface.is-wide .guide-app.is-panel .guide-blocks > .live-block > :is(.live-rich, .guide-table) { border: 1px solid var(--line); border-radius: var(--radius-card); background: color-mix(in oklch, var(--panel) 65%, transparent); padding: 10px 14px; }
   .live-surface.is-wide .guide-app.is-panel .guide-blocks > .live-block > .guide-callout { border: 1px solid var(--line); border-left: 4px solid var(--teal); border-radius: var(--radius-card); background: var(--teal-soft); padding: 10px 14px; }
