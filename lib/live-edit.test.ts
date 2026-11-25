@@ -1631,3 +1631,21 @@ test("26.2-12: applyLiveDate writes the publishing day of news and quests, refus
   assert.equal(draft.broadcasts[0].publishedAt, "");
   assert.equal(applyLiveDate(draft, { kind: "broadcast-published-at", broadcastId: "missing" }, "2026-11-24"), false);
 });
+
+test("owner 2026-11-26: a picture of the live mode is replaced the simple way — its own button, a dropped file, a pasted link; the cover of a card too", () => {
+  const live = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
+  const image = live.slice(live.indexOf("export function LiveImage("), live.indexOf("export function LiveChoice("));
+  assert.match(image, /showPreview=\{false\}/, "the popover shows no second, large copy of the picture");
+  assert.match(image, /onDrop=\{[^]*?bridge\.uploadImage\(file, write\)/, "a file dropped on the picture is uploaded and replaces it");
+  assert.match(image, /framingBox=\{frameBoxOf\[target\.kind\]\}/, "the visible part stays available");
+  const documents = readFileSync(new URL("../components/portia-desktop-documents.tsx", import.meta.url), "utf8");
+  assert.match(documents, /lead\.kind === "cover"\s*\? live\.image\(\{ kind: "guide-card-cover", cardId: card\.id \}/, "the cover of the «Панель» has its own «Заменить»");
+  // a new address drops the frame of the old picture, so a replaced cover starts whole
+  const draft = draftWithCard();
+  draft.guideSections = [{ id: "g1", title: "Раздел", photo: "", cards: [{ id: "c1", title: "Карточка", cover: "https://x/old.png", blocks: [] }] }];
+  const target = { kind: "guide-card-cover", cardId: "c1" } as const;
+  applyLiveFraming(draft, target, { x: 10, y: 10, zoom: 2 });
+  assert.equal(applyLiveImage(draft, target, "https://x/new.png"), true);
+  assert.equal(draft.guideSections[0].cards[0].cover, "https://x/new.png");
+  assert.equal(draft.guideSections[0].cards[0].coverFraming, undefined);
+});

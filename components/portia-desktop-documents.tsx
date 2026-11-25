@@ -226,8 +226,9 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
       <aside className="guide-panel-side">
         {backBar}
         {live ? <div className="guide-panel-lead live-panel-lead">
+          {/* Owner 2026-11-26: the cover is replaced on the cover itself («Заменить», a dropped file), like an added photo. */}
           {lead.kind === "cover"
-            ? <PortiaImage src={card.cover} alt="" recordId={`${card.id}:cover`} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(card.coverFraming)} />
+            ? live.image({ kind: "guide-card-cover", cardId: card.id }, { value: card.cover, framing: card.coverFraming, children: <PortiaImage src={card.cover} alt="" recordId={`${card.id}:cover`} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(card.coverFraming)} /> })
             : leadPhoto?.type === "photo" && live.image({ kind: "guide-photo-url", cardId: card.id, blockId: leadPhoto.id }, { value: leadPhoto.url, framing: leadPhoto.framing, children: <PortiaImage src={leadPhoto.url} alt={leadPhoto.caption} recordId={leadPhoto.id} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(leadPhoto.framing)} /> })}
         </div> : <button type="button" className="guide-panel-lead" aria-label="Открыть фото целиком" onClick={() => openView(lead.kind === "cover" ? "cover" : lead.blockId)}>
           {lead.kind === "cover"

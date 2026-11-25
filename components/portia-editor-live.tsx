@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { AccessGateScreen, type AccessGateFormState } from "@/components/portia-access-gate-screen";
 import { GuideApp } from "@/components/portia-desktop-documents";
 import { RowBadges, ScientistDocument, VirusRecord } from "@/components/portia-desktop-dossier";
@@ -195,6 +195,7 @@ export const liveCopy = {
   imageReplace: "Заменить",
   imageRemove: "Убрать фото",
   imageHint: "Видимая часть настраивается ниже",
+  imageUploading: "Загружаем…",
   done: "Готово",
   videoLabel: "Ссылка на YouTube",
   videoPlaceholder: "https://www.youtube.com/watch?v=…",
@@ -933,15 +934,22 @@ const placementOf = { "guide-section-photo": "guide", "guide-card-cover": "guide
 /** The picture place of the visitor's page (`children`, drawn by the visitor's own PortiaImage, GIFs play) and the way to change its address and visible part. */
 export function LiveImage({ bridge, target, value, framing, children, label, fieldLabel, compact = false }: { bridge: LiveEditorBridge; target: LiveImageTarget; value: string; framing?: ImageFraming; children?: ReactNode; label?: string; fieldLabel?: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
+  // Owner 2026-11-26: a file dropped on the picture itself replaces it, as on the dropzone of the form; this place shows the upload and its refusal.
+  const [dropped, setDropped] = useState(false);
+  const [over, setOver] = useState(false);
   const write = (url: string) => bridge.changeDraft((next) => { applyLiveImage(next, target, url); });
+  const uploading = dropped && bridge.uploadState === "uploading";
   const tools = <div className={`live-tools live-image-tools${compact ? " is-compact" : ""}`}>
-    <button type="button" className="secondary-control live-button" aria-expanded={open} onClick={() => setOpen((current) => !current)}>{label ?? (target.kind === "guide-section-photo" ? liveCopy.sectionPhoto : value ? liveCopy.imageReplace : liveCopy.imageAdd)}</button>
+    <button type="button" className="secondary-control live-button" aria-expanded={open} onClick={() => { setDropped(false); setOpen((current) => !current); }}>{uploading ? liveCopy.imageUploading : label ?? (target.kind === "guide-section-photo" ? liveCopy.sectionPhoto : value ? liveCopy.imageReplace : liveCopy.imageAdd)}</button>
+    {dropped && !open && bridge.uploadState === "error" && bridge.uploadMessage && <span className="editor-media-error" role="alert">{bridge.uploadMessage}</span>}
     {open && <LivePopover onClose={() => setOpen(false)}>
+      {/* Owner 2026-11-26: the picture changes in its own place on the page, so the field shows no second, large copy of it; the visible part keeps its small frame. */}
       <ImageEditorField
         label={fieldLabel ?? (value ? liveCopy.imageReplace : liveCopy.imageAdd)}
         value={value}
         placement={placementOf[target.kind]}
         maxHint={liveCopy.imageHint}
+        showPreview={false}
         removeLabel={liveCopy.imageRemove}
         uploadState={bridge.uploadState}
         uploadMessage={bridge.uploadMessage}
@@ -954,7 +962,22 @@ export function LiveImage({ bridge, target, value, framing, children, label, fie
     </LivePopover>}
   </div>;
   if (children === undefined) return tools;
-  return <div className="live-image">{children}{tools}</div>;
+  const files = (event: DragEvent<HTMLDivElement>) => Array.from(event.dataTransfer.types).includes("Files");
+  return <div
+    className="live-image"
+    data-drop-over={over || undefined}
+    onDragOver={(event) => { if (!files(event)) return; event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setOver(true); }}
+    onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false); }}
+    onDrop={(event) => {
+      if (!files(event)) return;
+      event.preventDefault();
+      setOver(false);
+      const file = event.dataTransfer.files?.[0];
+      if (!file || bridge.uploadState === "uploading") return;
+      setDropped(true);
+      void bridge.uploadImage(file, write);
+    }}
+  >{children}{tools}</div>;
 }
 
 /**

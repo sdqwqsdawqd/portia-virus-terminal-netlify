@@ -2963,6 +2963,10 @@ span.live-editable:empty::before { content: attr(data-placeholder); opacity: .55
 .live-image > .live-image-tools { position: absolute; top: 6px; left: 6px; z-index: 3; }
 /* Owner 2026-11-26: the tools with their popover open stand over the tools of the next pictures (a mutation below, a photo beside). */
 .live-image > .live-image-tools:has(> .live-popover) { z-index: 25; }
+/* the sticky side column of the «Панель» is a layer of its own: with a popover open in it, it stands over the page beside it */
+.live-surface.is-wide .guide-app.is-panel .guide-panel-side:has(.live-popover) { z-index: 5; }
+/* Owner 2026-11-26: a file dragged over a picture of the live mode: the dashed edge of the form's dropzone shows where it lands. */
+.live-image[data-drop-over] { outline: 2px dashed var(--teal); outline-offset: -2px; }
 .live-section-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .live-fold { display: flex; flex: none; align-items: center; min-height: 32px; padding: 0 4px; border: 0; background: transparent; cursor: pointer; }
 .guide-section-head.has-photo .live-fold { position: relative; z-index: 2; }
