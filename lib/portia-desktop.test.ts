@@ -1457,9 +1457,7 @@ test("sticky and floating editor layers never cover the content: notices are in 
   // 20-22 (D-41): the «Справочник» add-section bar is the one other sticky editor layer. It sits in the flow at the top of the tab, above the TOC, on an opaque panel.
   // Phase 26 (26-06, D-13b): the floating save chip is retired; the action bar of the draft tabs (.etab-bar) is the sticky save layer.
   // Phase 26 (26-07, D-13a): the add bar and the section tabs moved into the bar's nav slot, so the bar is the only sticky editor layer.
-  // Owner 2026-11-25 (editor B): the one top bar of every tab is sticky; on a computer the section bar of a form then scrolls with its form.
-  assert.deepEqual(stickyEditor, [".editor-topbar", ".etab-bar"]);
-  assert.match(styles, /@media \(width > 900px\) \{ \.content-editor:has\(> \.editor-topbar\) \.etab-bar \{ position: relative; top: auto; \} \}/, "two sticky layers never stack at one edge");
+  assert.deepEqual(stickyEditor, [".etab-bar"]);
   const bar = rules.find((line) => line.startsWith(".etab-bar {") && /position:\s*sticky/.test(line)) ?? "";
   assert.match(bar, /top:\s*0/);
   assert.match(styles, /\.etab-bar\s*\{[^}]*background:\s*var\(--panel\)/, "the bar is opaque");

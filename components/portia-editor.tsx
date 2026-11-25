@@ -4,9 +4,8 @@ import { ImageFramingEditor } from "@/components/portia-image-framing";
 import { CardTabs, cardTabsCopy, useCardTabSelection } from "@/components/portia-editor-card-tabs";
 import { useEffect, useId, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AccessLiveTab, ConfirmRemoveButton, LiveSurface, useSiteView } from "@/components/portia-editor-live";
-import { EditorSaveBar, EditorTopBar, type EditorSaveControls } from "@/components/portia-editor-frame";
-import { changedDossierTabs, changedSections, deniedSections, editorSections, revertSections, sectionLabels, type EditorSection } from "@/lib/editor-changes";
+import { AccessLiveTab, ConfirmRemoveButton, LiveSurface, useLiveMode } from "@/components/portia-editor-live";
+import { changedDossierTabs, changedSections, deniedSections, editorSections, revertSections, sectionLabels, type DossierTab, type EditorSection } from "@/lib/editor-changes";
 import { draftEdits, partialSave, rebaseDecision, SaveConflictError, SectionClosedError, saveStatusText, type DraftEdit, type SaveStatus } from "@/lib/editor-save-status";
 import { closedMessage, closedSectionsOf, openTabIds, tabRegistry, type TabDef } from "@/lib/editor-tabs";
 import { shortcutOf } from "@/lib/editor-shortcuts";
@@ -26,6 +25,7 @@ import {
   findGuide,
   findInfo,
   portiaTextKey,
+  scientistLogPlainText,
   type Broadcast,
   type GuideBlock,
   type PortiaContent,
@@ -48,9 +48,9 @@ import { useImageRewrite } from "@/components/portia-image-rewrite";
 import { AppDeniedPanel } from "@/components/portia-desktop-states";
 import { UsersTab, UsersTabCount, useUsersPendingCount } from "@/components/portia-users-tab";
 import { accessCheckFailedText } from "@/lib/app-state";
-import { ArchivedVirusEditor, ColumnSwapHandle, ConfirmDialog, EditorGroup, Field, ImageEditorField, OrderDragHandle } from "@/components/portia-editor-dossier";
+import { ArchivedVirusEditor, ClassificationField, ColumnSwapHandle, ConfirmDialog, DossierTabs, EditorGroup, Field, ImageEditorField, OrderDragHandle } from "@/components/portia-editor-dossier";
 import { cardToggleName } from "@/lib/card-toggle-name";
-import { EditorActionBar, EditorDraftBar, EditorDraftBarContext, EditorTabBody } from "@/components/portia-editor-tab-shell";
+import { EditorActionBar, EditorDraftBar, EditorDraftBarContext, EditorEmptyDetail, EditorTabBody, type EditorDraftBarState } from "@/components/portia-editor-tab-shell";
 
 type EditorTab = "viruses" | "info" | "guide" | "broadcasts" | "recycle" | "search" | "assistant" | "employees" | "users" | "promo" | "access";
 
@@ -496,6 +496,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
   const leaving = employeeDirty && closeAsked;
   const [formatTarget, setFormatTarget] = useState<FormatTarget | null>(null);
   const [formatterOpen, setFormatterOpen] = useState(false);
+  const [dossierTab, setDossierTab] = useState<DossierTab>("main");
   const [broadcastEditorTab, setBroadcastEditorTab] = useState<BroadcastTab>("news");
   const [selectedInfoSection, setSelectedInfoSection] = useState("");
   const [selectedGuideSection, setSelectedGuideSection] = useState("");
@@ -637,6 +638,8 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
     [draft.recycledViruses, shownRecycledVirusId],
   );
   const selectedRecycledVirus = selectedRecycledVirusIndex >= 0 ? draft.recycledViruses[selectedRecycledVirusIndex] : null;
+  const liveVirusId = selectedVirus?.id;
+  const liveDossierChanged = useMemo(() => liveVirusId ? changedDossierTabs(history.baseline, draft, liveVirusId) : [], [history.baseline, draft, liveVirusId]);
   const archivedVirusId = selectedRecycledVirus?.id;
   const archivedDossierChanged = useMemo(() => archivedVirusId ? changedDossierTabs(history.baseline, draft, archivedVirusId) : [], [history.baseline, draft, archivedVirusId]);
 
@@ -714,6 +717,12 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
   };
 
   // By id, not index: an upload that finishes after a reorder, or the open format panel's stored commit, would otherwise write into another record.
+  const updateVirus = (updater: (virus: Virus) => void) => {
+    const id = selectedVirus?.id;
+    if (!id) return;
+    changeDraft((next) => updateById(next.viruses, id, updater));
+  };
+
   const updateRecycleFile = (updater: (file: RecycleFile) => void) => {
     const id = selectedRecycleFile?.id;
     if (!id) return;
@@ -745,7 +754,14 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
   };
   // The panel's stored commit for a deleted item would write its formatting back; peers too (CR-01).
   const closeFormatterFor = (...keys: string[]) => dropFormatFields((key) => keys.includes(key));
-  const live = useSiteView(tab, () => { setFormatTarget(null); setFormatterOpen(false); });
+  const live = useLiveMode(tab, () => { setFormatTarget(null); setFormatterOpen(false); });
+
+  // The format panel keeps a target in the tab being hidden; leaving it open could write old text back (Pitfall 7).
+  const selectDossierTab = (id: DossierTab) => {
+    setDossierTab(id);
+    setFormatTarget(null);
+    setFormatterOpen(false);
+  };
 
   const shownBroadcasts = draft.broadcasts.filter((item) => broadcastTabOf(item.type) === broadcastEditorTab);
   const openBroadcast = (id: string) => setOpen([id], true);
@@ -792,20 +808,22 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
     setOpen([id], true);
   };
   const broadcastTocItems: TocItem[] = shownBroadcasts.map((broadcast) => ({ id: broadcast.id, label: broadcast.title || "БЕЗ НАЗВАНИЯ", depth: 0 }));
-  // The row button and its TOC entry share this handler, so the TOC never duplicates selection logic.
+  // The row button and its TOC entry share these two handlers, so the TOC never duplicates selection logic.
+  const openVirus = (id: string) => { setSelectedVirusId(id); showRecord(true); };
   const openRecycleEntry = (key: string) => {
     const id = key.slice(key.indexOf(":") + 1);
     if (key.startsWith("virus:")) { setSelectedRecycledVirusId(id); setSelectedRecycleFileId(""); }
     else { setSelectedRecycleFileId(id); setSelectedRecycledVirusId(""); }
     showRecord(true);
   };
+  const virusTocItems: TocItem[] = draft.viruses.map((virus) => ({ id: virus.id, label: virus.name || "БЕЗ НАЗВАНИЯ", depth: 0 }));
   // The same filter the rows use: a key whose record is gone has no row and no entry.
   const recycleTocItems: TocItem[] = orderedRecycleKeys.flatMap((key) => {
     const id = key.slice(key.indexOf(":") + 1);
     const record = key.startsWith("virus:") ? draft.recycledViruses.find((item) => item.id === id) : draft.recycleFiles.find((item) => item.id === id);
     return record ? [{ id: key, label: record.name || "БЕЗ ИМЕНИ", depth: 0 as const }] : [];
   });
-  // The format panel keeps a target in the tab being hidden (Pitfall 7): the panel's target may sit in a card of the category being hidden (T-03.2-20).
+  // Same reason as selectDossierTab: the panel's target may sit in a card of the category being hidden (T-03.2-20).
   const selectBroadcastTab = (id: BroadcastTab) => {
     setBroadcastEditorTab(id);
     setFormatTarget(null);
@@ -1127,15 +1145,22 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
     : "clean";
   const statusText = saveStatusText(status, partial ?? undefined);
   // Review WR-01: the draft is shared by every tab. The draft tabs have the bar below; on any other tab the same buttons and reasons go through EditorDraftBarContext into that tab's bar.
-  // Editor B (owner 2026-11-25): one top bar for every tab — «↶» and «Сохранить» (teal only while something is unsaved); no counters, no dots.
-  const saveControls: EditorSaveControls = { dirty, canUndo: history.past.length > 0, onUndo: () => step("undo"), onSave: () => { void save(); }, onDiscard: () => setDialog("discard"), saving: saveState === "saving", blocked: saveBlocked, saved: status === "saved" };
+  const draftActions = <>
+    {live.toggle}
+    <button type="button" className="secondary-control editor-undo-step" aria-label="Отменить последнее действие" disabled={!history.past.length} onClick={() => step("undo")} title="Шаг назад · Ctrl+Z">↶</button>
+    <button type="button" className="secondary-control editor-undo-step" aria-label="Повторить отменённое действие" title="Шаг вперёд · Ctrl+Y" disabled={!history.future.length} onClick={() => step("redo")}>↷</button>
+    <button type="button" className="secondary-control" disabled={!dirty} aria-disabled={saveState === "saving" || undefined} onClick={() => { if (saveState !== "saving") setDialog("discard"); }}>СБРОСИТЬ</button>
+    <button type="button" className="primary-control" disabled={!dirty || saveBlocked} aria-disabled={saveState === "saving" || undefined} onClick={() => { if (saveState !== "saving") void save(); }} title="Сохранить · Ctrl+S">СОХРАНИТЬ</button>
+  </>;
   const draftMessages = dirty ? [
     status === "error" && saveError,
     oversize.length > 0 && oversizeMessage(oversize),
     bodyMessage,
     badQuest && <button type="button" className="editor-save-fix" onClick={() => revealCard(badQuest.id, "endsAt", "quests")}>{dateMessage}</button>,
   ] : [];
-  const frameMessages = [status === "error" || status === "conflict" || status === "partial" ? statusText : "", saveNotice, ...draftMessages];
+  const draftBar: EditorDraftBarState | null = !editorSections.some((section) => section === tab) && (dirty || saveState !== "idle")
+    ? { statusText, tone: status, unsavedCount: dirty ? shownChanged.length : 0, notice: saveNotice, actions: draftActions, messages: draftMessages }
+    : null;
 
   const header = (
     <header className="editor-header">
@@ -1193,13 +1218,28 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
 
   return (
     <ActiveFormatContext.Provider value={{ key: formatTarget?.key ?? null, surface: previewSurface, phonePanelOpen: formatterOpen && window.matchMedia("(max-width: 900px)").matches }}>
-    <div className={`content-editor${live.site ? " is-site" : ""}`} data-editor-tab={tab}>
-      <EditorTopBar tabs={stripTabs} active={tab} onSelect={(id) => switchTab(id as EditorTab)} navRef={tabsRef} failed={refusedShown} errorIdBase={errorIdBase} badge={(id) => id === "users" && <UsersTabCount count={usersPending.count} />} hint={live.site} fields={live.fields} save={saveControls} messages={frameMessages} />
-      {/* Phase 1 of editor B: the old fields of «Справочник», «Информация» and «Сводка» (opened by the chip «Поля и уровни») keep their section bar, without the save buttons. */}
-      {editorSections.some((section) => section === tab) && !live.site && (tab === "guide" || tab === "info" || tab === "broadcasts") && (
+    <div className="content-editor">
+      {header}
+
+      <nav className="editor-tabs" aria-label="Разделы редактора" ref={tabsRef}>
+        {stripTabs.map(([id, label]) => {
+          const unsaved = shownChanged.some((section) => section === id);
+          const failed = refusedShown.some((section) => section === id);
+          const savedNow = partial?.sections.some((section) => section === id) ?? false;
+          return (
+            <button key={id} type="button" data-tab-id={id} data-save-error={failed || undefined} className={tab === id ? "active" : ""} aria-describedby={failed ? `${errorIdBase}-${id}` : undefined} aria-label={failed ? `${label}, не сохранено` : unsaved ? `${label}, есть несохранённые правки` : savedNow ? `${label}, сохранено` : undefined} onClick={() => switchTab(id)}>
+              {label}{id === "users" && <UsersTabCount count={usersPending.count} />}{unsaved && <i className="tab-dot" aria-hidden="true" />}{savedNow && !unsaved && <i className="tab-saved" aria-hidden="true">✓</i>}
+            </button>
+          );
+        })}
+      </nav>
+      {editorSections.some((section) => section === tab) && (
         <EditorActionBar
           label={sectionLabels[tab as EditorSection]}
-          statusText=""
+          statusText={statusText}
+          tone={status}
+          unsavedCount={dirty ? shownChanged.length : 0}
+          notice={saveNotice}
           nav={tab === "guide" ? <>
             <SectionAddBar onCreate={(title) => {
               const id = makeId("guide");
@@ -1227,6 +1267,8 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
               ))}
             </nav>
           ) : undefined}
+          actions={draftActions}
+          messages={draftMessages}
         />
       )}
       {refusedShown.map((section) => <p key={section} id={`${errorIdBase}-${section}`} className="editor-section-error" role="alert">{closedMessage([section])} Правки остались в черновике.</p>)}
@@ -1256,7 +1298,98 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
 
       <FormatLaunchButton target={formatTarget} open={formatterOpen} onToggle={() => setFormatterOpen((current) => !current)} />
 
-      {live.site ? <LiveSurface tab={tab} bridge={{ draft, changeDraft, changeFormattedText, activateFormatter, closeFormatterFor, uploadImage, uploadState, uploadMessage, guideSection: activeGuideSection, setGuideSection: setSelectedGuideSection, infoSection: activeInfoSection, setInfoSection: setSelectedInfoSection, virusId: selectedVirusId, setVirusId: setSelectedVirusId, recycledVirusId: selectedRecycledVirusId, setRecycledVirusId: setSelectedRecycledVirusId, recycleFileId: selectedRecycleFileId, setRecycleFileId: setSelectedRecycleFileId, broadcastTab: broadcastEditorTab, setBroadcastTab: selectBroadcastTab, rewrite, newVirus: blankVirus, recycleVirus: () => setDialog("recycle") }} /> : <>
+      {live.on ? <LiveSurface tab={tab} bridge={{ draft, changeDraft, changeFormattedText, activateFormatter, closeFormatterFor, uploadImage, uploadState, uploadMessage, guideSection: activeGuideSection, setGuideSection: setSelectedGuideSection, infoSection: activeInfoSection, setInfoSection: setSelectedInfoSection, virusId: selectedVirusId, setVirusId: setSelectedVirusId, recycledVirusId: selectedRecycledVirusId, setRecycledVirusId: setSelectedRecycledVirusId, recycleFileId: selectedRecycleFileId, setRecycleFileId: setSelectedRecycleFileId, broadcastTab: broadcastEditorTab, setBroadcastTab: selectBroadcastTab }} /> : <>
+      {tab === "viruses" && (
+        <div className="virus-editor-layout etab-body" ref={layoutRef} data-mobile-view={recordOpen && selectedVirus ? "record" : "list"}>
+          <button type="button" className="secondary-control editor-back-to-list" onClick={() => showRecord(false)}>← К списку</button>
+          <aside className="editor-record-list etab-list">
+            <EditorToc items={virusTocItems} onJump={(id) => { openVirus(id); jumpToCard(id); }} />
+            {draft.viruses.map((virus, index) => (
+              <div className="editor-record-row" id={`card-${virus.id}`} data-sort-index={index} key={virus.id}>
+                <OrderDragHandle index={index} label={virus.name || "вирус"} onMove={(from, to) => { setFormatTarget(null); setFormatterOpen(false); changeDraft((next) => moveArrayItem(next.viruses, from, to)); }} />
+                <button type="button" className={virus.id === selectedVirusId ? "active" : ""} aria-current={virus.id === selectedVirusId ? "true" : undefined} onClick={() => openVirus(virus.id)}>
+                  <strong title={virus.name || "БЕЗ НАЗВАНИЯ"}>{virus.name || "БЕЗ НАЗВАНИЯ"}</strong><small title={virus.code || "БЕЗ КОДА"}>{virus.code || "БЕЗ КОДА"}</small>
+                </button>
+              </div>
+            ))}
+            <button className="add-record" type="button" onClick={() => {
+              const virus = blankVirus();
+              changeDraft((next) => next.viruses.push(virus));
+              setSelectedVirusId(virus.id);
+              showRecord(true);
+            }}>+ ДОБАВИТЬ ВИРУС</button>
+          </aside>
+
+          {selectedVirus ? (
+            <div className="editor-form virus-editor-form etab-detail">
+              <div className="virus-editor-head">
+                <DossierTabs active={dossierTab} changed={liveDossierChanged} onSelect={selectDossierTab} />
+                <button className="danger-control" type="button" onClick={() => setDialog("recycle")}>ПЕРЕМЕСТИТЬ В КОРЗИНУ</button>
+              </div>
+              {dossierTab === "main" && <EditorGroup title="Основные данные">
+                <Field label="Название"><input value={selectedVirus.name} onChange={(event) => updateVirus((virus) => { virus.name = event.target.value; })} /></Field>
+                <LevelPicker name={`level-virus-${selectedVirus.id}`} value={selectedVirus.level} action={rewrite.action(`virus:${selectedVirus.id}`)} onChange={(level) => { rewrite.raised(`virus:${selectedVirus.id}`, "virus", selectedVirus.id, selectedVirus, effectiveLevel(selectedVirus.level, 1), level); updateVirus((virus) => { virus.level = level; }); }} />
+                <Field label="Код"><input value={selectedVirus.code} onChange={(event) => updateVirus((virus) => { virus.code = event.target.value; })} /></Field>
+                <Field label="Статус"><input value={selectedVirus.status} onChange={(event) => updateVirus((virus) => { virus.status = event.target.value; })} /></Field>
+                <ImageEditorField label="Фото или GIF после заражения" value={selectedVirus.infectedImage} placement="dossier" maxHint="На странице: максимум 540 × 620 px" uploadState={uploadState} uploadMessage={uploadMessage} framing={selectedVirus.infectedImageFraming} framingBox="natural" onFramingChange={(frame) => updateVirus((virus) => { if (frame) virus.infectedImageFraming = frame; else delete virus.infectedImageFraming; })} onChange={(value) => updateVirus((virus) => { virus.infectedImage = value; })} onUpload={(file) => uploadImage(file, (url) => updateVirus((virus) => { virus.infectedImage = url; }))} />
+              </EditorGroup>}
+
+              {dossierTab === "text" && <EditorGroup title="Описание">
+                <FormattedTextarea area="lead" label="Внешние характеристики" value={selectedVirus.external} document={draft.formattedText[portiaTextKey.virus(selectedVirus.id, "external")]} formatKey={portiaTextKey.virus(selectedVirus.id, "external")} onActivate={activateFormatter} onChange={(value, document) => changeFormattedText(portiaTextKey.virus(selectedVirus.id, "external"), value, document, (next, text) => updateById(next.viruses, selectedVirus.id, (virus) => { virus.external = text; }))} />
+                <FormattedTextarea area="lead" label="Физиологические характеристики" value={selectedVirus.physiology} document={draft.formattedText[portiaTextKey.virus(selectedVirus.id, "physiology")]} formatKey={portiaTextKey.virus(selectedVirus.id, "physiology")} onActivate={activateFormatter} onChange={(value, document) => changeFormattedText(portiaTextKey.virus(selectedVirus.id, "physiology"), value, document, (next, text) => updateById(next.viruses, selectedVirus.id, (virus) => { virus.physiology = text; }))} />
+              </EditorGroup>}
+
+              {dossierTab === "text" && <EditorGroup title="Характеристики PPU">
+                {(["health", "speed", "abilities"] as const).map((key) => (
+                  <FormattedTextarea area="metric" key={key} label={{ health: "Здоровье", speed: "Скорость", abilities: "Способности" }[key]} value={selectedVirus.ppu[key]} document={draft.formattedText[portiaTextKey.virus(selectedVirus.id, `ppu-${key}`)]} formatKey={portiaTextKey.virus(selectedVirus.id, `ppu-${key}`)} onActivate={activateFormatter} onChange={(value, document) => changeFormattedText(portiaTextKey.virus(selectedVirus.id, `ppu-${key}`), value, document, (next, text) => updateById(next.viruses, selectedVirus.id, (virus) => { virus.ppu[key] = text; }))} />
+                ))}
+              </EditorGroup>}
+
+              {dossierTab === "main" && <EditorGroup title="Классификация">
+                {([
+                  ["danger", "Общий уровень опасности"], ["spread", "Распространение"], ["transmission", "Способ распространения"],
+                  ["escapeRisk", "Угроза и риск побега"], ["mind", "Разум"], ["appearance", "Вид / внешность"], ["behavior", "Поведение"],
+                ] as [keyof Virus["classification"], string][]).map(([key, label]) => (
+                  <ClassificationField key={key} label={label} classificationKey={key} value={selectedVirus.classification[key]} onChange={(value) => updateVirus((virus) => { virus.classification[key] = value; })} />
+                ))}
+              </EditorGroup>}
+
+              {dossierTab === "mutations" && <EditorGroup title="Мутации" stack>
+                {/* A delete shifts the later mutations' index keys, so it closes the format panel. shortcut: mutations have no id, so delete is blocked while an upload runs; an undo mid-upload can still shift its index — give Mutation an id if that matters. */}
+                <CardTabs label={cardTabsCopy.mutations} items={selectedVirus.mutations.map((mutation, index) => ({ id: String(index), title: mutation.name }))} activeId={cardTabs.active(`${selectedVirus.id}:mutations`, Object.keys(selectedVirus.mutations))}
+                  onSelect={(id) => { setFormatTarget(null); setFormatterOpen(false); cardTabs.select(`${selectedVirus.id}:mutations`, id); }}
+                  add={{ onAdd: () => { setFormatTarget(null); setFormatterOpen(false); updateVirus((virus) => virus.mutations.push({ name: "НОВАЯ МУТАЦИЯ", description: "", image: "" })); }, disabled: false, label: cardTabsCopy.addMutation }} />
+                {selectedVirus.mutations.map((mutation, index) => String(index) === cardTabs.active(`${selectedVirus.id}:mutations`, Object.keys(selectedVirus.mutations)) && (
+                  <div className="nested-editor-card" key={index}>
+                    <div className="nested-editor-head"><strong>МУТАЦИЯ {String(index + 1).padStart(2, "0")}</strong><button type="button" disabled={uploadState === "uploading"} onClick={() => { setFormatTarget(null); setFormatterOpen(false); changeDraft((next) => updateById(next.viruses, selectedVirus.id, (virus) => removeMutation(next, virus, index))); }}>Удалить</button></div>
+                    <Field label="Название"><input value={mutation.name} onChange={(event) => updateVirus((virus) => { virus.mutations[index].name = event.target.value; })} /></Field>
+                    <FormattedTextarea area="mutation" label="Описание" value={mutation.description} document={draft.formattedText[portiaTextKey.mutation(selectedVirus.id, index)]} formatKey={portiaTextKey.mutation(selectedVirus.id, index)} onActivate={activateFormatter} onChange={(value, document) => changeFormattedText(portiaTextKey.mutation(selectedVirus.id, index), value, document, (next, text) => updateById(next.viruses, selectedVirus.id, (virus) => { const item = virus.mutations[index]; if (item) item.description = text; }))} />
+                    <ImageEditorField label="Изображение или GIF мутации" value={mutation.image} placement="mutation" maxHint="На странице: максимум 420 × 360 px" uploadState={uploadState} uploadMessage={uploadMessage} framing={mutation.imageFraming} framingBox="natural" onFramingChange={(frame) => updateVirus((virus) => { const item = virus.mutations[index]; if (!item) return; if (frame) item.imageFraming = frame; else delete item.imageFraming; })} onChange={(value) => updateVirus((virus) => { virus.mutations[index].image = value; })} onUpload={(file) => uploadImage(file, (url) => updateVirus((virus) => { const item = virus.mutations[index]; if (item) item.image = url; }))} />
+                  </div>
+                ))}
+              </EditorGroup>}
+
+              {dossierTab === "logs" && <EditorGroup title="Записи учёных" stack>
+                <p className="editor-guidance">Можно оставить досье без записей или добавить до пяти. Если текст не выделен, оформление применяется ко всей записи.</p>
+                {selectedVirus.scientistLogs.length === 0 && <p className="editor-guidance">{levelCopy.logsEmptyEditor}</p>}
+                <CardTabs label={cardTabsCopy.logs} items={selectedVirus.scientistLogs.map((log) => ({ id: log.id, title: log.title }))} activeId={cardTabs.active(`${selectedVirus.id}:logs`, selectedVirus.scientistLogs.map((log) => log.id))}
+                  onSelect={(id) => { setFormatTarget(null); setFormatterOpen(false); cardTabs.select(`${selectedVirus.id}:logs`, id); }}
+                  add={{ onAdd: () => { setFormatTarget(null); setFormatterOpen(false); updateVirus((virus) => virus.scientistLogs.push({ id: makeId("log"), title: `ЗАПИСЬ ${String(virus.scientistLogs.length + 1).padStart(2, "0")}`, scientist: "ИМЯ УЧЁНОГО", lockedLevel: 1, content: [""], richContent: { runs: [{ text: "" }] } })); }, disabled: selectedVirus.scientistLogs.length >= MAX_SCIENTIST_LOGS, label: cardTabsCopy.addLog, note: `${selectedVirus.scientistLogs.length} / ${MAX_SCIENTIST_LOGS}` }} />
+                {selectedVirus.scientistLogs.map((log, index) => log.id === cardTabs.active(`${selectedVirus.id}:logs`, selectedVirus.scientistLogs.map((item) => item.id)) && (
+                  <div className="nested-editor-card" key={log.id}>
+                    <div className="nested-editor-head"><strong>ЗАПИСЬ {String(index + 1).padStart(2, "0")}</strong><button type="button" onClick={() => updateVirus((virus) => { virus.scientistLogs.splice(index, 1); })}>Удалить</button></div>
+                    <Field label="Название"><input value={log.title} onChange={(event) => updateVirus((virus) => { virus.scientistLogs[index].title = event.target.value; })} /></Field>
+                    <Field label="Псевдоним учёного"><input value={log.scientist} onChange={(event) => updateVirus((virus) => { virus.scientistLogs[index].scientist = event.target.value; })} /></Field>
+                    <LevelPicker name={`level-log-${log.id}`} value={log.lockedLevel} onChange={(level) => updateVirus((virus) => { virus.scientistLogs[index].lockedLevel = level; })} />
+                    <FormattedTextarea area="scientist" label="Текст записи" value={scientistLogPlainText(log)} document={log.richContent} formatKey={`scientist:${log.id}`} onActivate={activateFormatter} onChange={(value, document) => updateVirus((virus) => { virus.scientistLogs[index].content = value.split(/\n\s*\n/); virus.scientistLogs[index].richContent = document; })} />
+                  </div>
+                ))}
+              </EditorGroup>}
+            </div>
+          ) : draft.viruses.length ? <EditorEmptyDetail /> : <div className="editor-empty">Добавьте первую запись вируса.</div>}
+        </div>
+      )}
+
       {tab === "info" && (
         <EditorTabBody list={infoTocItems.length >= 5 && <EditorToc items={infoTocItems} onJump={jumpInfo} onAll={(open) => setAllOpen(infoCardIds, open)} />} detail={
         <div className="editor-form flat-editor-form editor-card-columns">
@@ -1582,7 +1715,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
       )}
       </>}
 
-      <EditorDraftBarContext.Provider value={null}>
+      <EditorDraftBarContext.Provider value={draftBar}>
         {tab === "employees" && <EmployeeProfilesEditor onSaved={onEmployeeSaved} onRemoved={onEmployeeRemoved} uploadState={uploadState} uploadMessage={uploadMessage} onUpload={uploadImage} onDirtyChange={setEmployeeDirty} leaving={leaving} onLeave={onEmployeeLeave} drafts={employeeDrafts} />}
 
         {tab === "users" && openTabs.includes("users") && <UsersTab visible={active && !minimized} canManageEditors={canManageEditors} onPendingCount={usersPending.report} />}
@@ -1594,9 +1727,8 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
 
       {tab === "access" && canManageEditors && <AccessLiveTab manager={<EditorAccessManager />} draft={draft} />}
       {formatterOpen && formatTarget && !minimized && createPortal(<FloatingTextFormatPanel key={formatTarget.key} target={formatTarget} previewSurface={previewSurface} onPreviewSurface={setPreviewSurface} onUpdate={setFormatTarget} onBatch={runBatch} onClose={() => setFormatterOpen(false)} />, document.getElementById("desktop") ?? document.body)}
-      {/* Review WR-05, editor B: one live region for the save status on every tab; the top bar has no status line of its own. */}
-      <p className="sr-only" role="status" aria-live="polite" data-save-status="">{`${statusText}${dirty ? `${status === "dirty" ? ":" : ". Не сохранено:"} ${shownChanged.map((id) => sectionLabels[id]).join(", ")}` : ""}`}</p>
-      <EditorSaveBar save={saveControls} />
+      {/* Review WR-05: one live region for the save status. On the draft tabs it is the status of the bar; on the other tabs the draft row is not live and this hidden line is. */}
+      {!editorSections.some((section) => section === tab) && <p className="sr-only" role="status" aria-live="polite">{`${statusText}${dirty ? `${status === "dirty" ? ":" : ". Не сохранено:"} ${shownChanged.map((id) => sectionLabels[id]).join(", ")}` : ""}`}</p>}
       {dialog === "discard" && (
         <ConfirmDialog
           title="Сбросить несохранённые правки?"

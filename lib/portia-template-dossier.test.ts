@@ -336,8 +336,7 @@ function threeMutations(): TemplateDossier {
 }
 
 test("a new mutation equals the editor's new mutation and gets an empty image slot", () => {
-  // Owner 2026-11-25 (editor B): the editor adds a mutation on the page, through the live model (lib/live-edit.ts).
-  const match = /virus\.mutations\.push\((\{[^}]*НОВАЯ МУТАЦИЯ[^}]*\})\)/.exec(readFileSync(path.join(here, "live-edit.ts"), "utf8"));
+  const match = /virus\.mutations\.push\((\{[^}]*НОВАЯ МУТАЦИЯ[^}]*\})\)/.exec(editorSource());
   assert.ok(match, "the add-mutation literal is found in the editor source");
   const fromEditor = Object.fromEntries([...match[1].matchAll(/(\w+):\s*"([^"]*)"/g)].map((pair) => [pair[1], pair[2]]));
   assert.deepEqual(fromEditor, { name: "НОВАЯ МУТАЦИЯ", description: "", image: "" });

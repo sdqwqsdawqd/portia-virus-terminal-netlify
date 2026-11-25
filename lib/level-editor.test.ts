@@ -117,35 +117,29 @@ const editor = source("components/portia-editor.tsx");
 const dossier = source("components/portia-editor-dossier.tsx");
 const count = (text: string, part: string) => text.split(part).length - 1;
 
-// Owner 2026-11-25 (editor B): «База вирусов» is edited on the site's page; its levels are written by the seam (lib/live-edit.ts, components/portia-editor-live.tsx).
-const liveModel = source("lib/live-edit.ts");
-const liveSeam = source("components/portia-editor-live.tsx");
-
 test("LVL-07 the old three-way select of a record's level is gone from both editors", () => {
-  for (const [name, text] of [["lib/live-edit.ts (editor B)", liveModel], ["portia-editor-dossier.tsx", dossier]] as const) {
+  for (const [name, text] of [["portia-editor.tsx", editor], ["portia-editor-dossier.tsx", dossier]] as const) {
     assert.ok(!text.includes("заблокирована"), `${name}: the old Roman-numeral options are still there`);
     assert.ok(!/II\s+—/.test(text), `${name}: the old II — option is still there`);
     assert.ok(!text.includes("<select value={log.lockedLevel}"), `${name}: the native list of a record's level is still there`);
-    assert.ok(text.includes("virus.scientistLogs[index].lockedLevel = level") || text.includes("item.scientistLogs[index].lockedLevel = level") || text.includes("log.lockedLevel = level;"), `${name}: the picker does not write a record's level`);
+    assert.ok(text.includes("virus.scientistLogs[index].lockedLevel = level") || text.includes("item.scientistLogs[index].lockedLevel = level"), `${name}: the picker does not write a record's level`);
     assert.ok(text.includes("lockedLevel: 1, content:"), `${name}: a new record must start at level 1`);
     assert.ok(!text.includes("lockedLevel: 3, content:"), `${name}: a new record still starts at level 3`);
   }
-  assert.ok(!editor.includes("заблокирована") && !editor.includes("<select value={log.lockedLevel}"), "portia-editor.tsx: no old select either");
-  assert.ok(liveSeam.includes('<LevelPicker name={`level-log-${target.logId}`}'), "the record's level on the page is the shared picker");
 });
 
 test("D-16 the picker stands at the virus, every record and the apps in the editor; at the virus and records in the trash editor", () => {
-  // Owner 2026-11-25 (editor B): in «База вирусов» the virus's level is the chip «Видят …» of its header, a record's level the chip of its row (the shared picker).
-  assert.ok(count(editor, "<LevelPicker") >= 1, "the apps of «Информация»");
+  assert.ok(count(editor, "<LevelPicker") >= 3);
   assert.ok(count(dossier, "<LevelPicker") >= 2);
   assert.ok(editor.includes('import { LevelPicker } from "@/components/portia-level-picker"'));
   assert.ok(dossier.includes('import { LevelPicker } from "@/components/portia-level-picker"'));
-  assert.ok(liveSeam.includes("name={`live-level-${virus.id}`}"), "one group per virus: the name comes from the virus id");
-  assert.ok(liveSeam.includes("name={`level-log-${target.logId}`}"), "one group per record: the name comes from the record id");
+  assert.ok(editor.includes("name={`level-virus-${selectedVirus.id}`}"));
+  assert.ok(editor.includes("name={`level-log-${log.id}`}"), "one group per record: the name comes from the record id");
   assert.ok(dossier.includes("name={`level-log-${log.id}`}") && dossier.includes("name={`level-virus-${virus.id}`}"));
-  // The picker follows the title field in the main tab of the bin's record.
+  // The picker follows the title field in the main tab.
+  assert.match(editor, /<Field label="Название"><input value=\{selectedVirus\.name\}[^\n]*\n\s*<LevelPicker name=\{`level-virus-/);
   assert.match(dossier, /<Field label="Название"><input value=\{virus\.name\}[^\n]*\n\s*<LevelPicker name=\{`level-virus-/);
-  assert.ok(liveSeam.includes("if (item) item.level = next;") && dossier.includes("item.level = level;"));
+  assert.ok(editor.includes("virus.level = level;") && dossier.includes("item.level = level;"));
 });
 
 test("O-1/O-2 the apps group walks LEVELED_APP_IDS and opens the info tab", () => {
@@ -165,12 +159,12 @@ test("D-14/LVL-06 a new virus has no scientist records, and an empty list says i
   assert.ok(body, "blankVirus is missing");
   assert.ok(body.includes("scientistLogs: [],"));
   assert.ok(!body.includes("ЗАПИСЬ 01") && !editor.includes("ЗАПИСЬ 01"));
-  // Owner 2026-11-25 (editor B): in «База вирусов» an empty records section stands on the page with its «+ Запись учёного»; the bin's record keeps the line.
+  assert.ok(editor.includes('<p className="editor-guidance">{levelCopy.logsEmptyEditor}</p>'));
   assert.ok(dossier.includes('<p className="editor-guidance">{levelCopy.logsEmptyEditor}</p>'));
   assert.equal(levelCopy.logsEmptyEditor, "Записей учёных нет. Карточку можно сохранить без них.");
   // The add button keeps its label and the limit. 26.1-26 (owner item 34): in the editor it ends the strip of the records, its label lives in the card tabs seam.
   assert.ok(source("components/portia-editor-card-tabs.tsx").includes('addLog: "+ ДОБАВИТЬ ЗАПИСЬ"'));
-  assert.ok(liveModel.includes('if (container.kind === "virus") return kind === "log" && (findLiveVirus(draft, container.virusId)?.scientistLogs.length ?? 0) >= MAX_SCIENTIST_LOGS;'), "the page keeps the limit of five records");
+  assert.ok(editor.includes("label: cardTabsCopy.addLog") && editor.includes("scientistLogs.length >= MAX_SCIENTIST_LOGS"));
   assert.ok(dossier.includes("label: cardTabsCopy.addLog") && dossier.includes("scientistLogs.length >= MAX_SCIENTIST_LOGS"));
 });
 
@@ -193,8 +187,7 @@ test("T-24-26 the editor still takes the scale only through the picker", () => {
 // ---- 24-08 Task 1: the hierarchy in the draft ----
 
 test("LVL-02/D-16 the picker stands at the info section, the subsection, the guide section and the card", () => {
-  // Owner 2026-11-25 (editor B): the two pickers of «База вирусов» left the editor file for the page (see D-16 above).
-  assert.ok(count(editor, "<LevelPicker") >= 5, "the apps of 24-07 plus 4 of 24-08");
+  assert.ok(count(editor, "<LevelPicker") >= 7, "3 places of 24-07 plus 4 of 24-08");
   for (const name of ["level-info-${section.id}", "level-sub-${subsection.id}", "level-guide-${section.id}", "level-card-${card.id}"]) {
     assert.ok(editor.includes(`name={\`${name}\`}`), `${name}: one group per record, named by its id`);
   }
@@ -276,11 +269,10 @@ test("LVL-08/D-05 an incomplete copy shows one alert block and no save button", 
 
 // Phase 26 (26-06, D-13b): the chip is retired; the notice is the status line of the action bar of the draft tabs.
 test("D-17 the notice of the server's lift is the status line of the action bar, not hidden in a popover", () => {
-  // Owner 2026-11-25 (editor B): the notice is a line under the one top bar of every tab.
-  assert.ok(editor.includes('const frameMessages = [status === "error" || status === "conflict" || status === "partial" ? statusText : "", saveNotice, ...draftMessages];'), "the editor hands the notice to the top bar");
-  assert.ok(editor.includes("messages={frameMessages} />"), "the top bar shows it");
-  const frame = source("components/portia-editor-frame.tsx");
-  assert.ok(frame.includes('<p key={index} className="etab-message" role="alert">{message}</p>'), "each line is read out");
+  const bar = editor.indexOf("<EditorActionBar");
+  const notice = editor.indexOf("notice={saveNotice}", bar);
+  const end = editor.indexOf("/>", editor.indexOf("messages={", bar));
+  assert.ok(bar > 0 && notice > bar && notice < end, "the editor hands the notice to the bar");
   const shell = lf(readFileSync(new URL("components/portia-editor-tab-shell.tsx", root), "utf8"));
   assert.match(shell, /const shown = notice \|\| statusText;/, "the notice takes the status slot");
   assert.match(shell, /className=\{`etab-status[^`]*`\} role="status" aria-live="polite"/, "the slot is a polite status line");
@@ -305,14 +297,11 @@ test("WR-02 the legend is the first child of the fieldset, the caption follows i
 });
 
 test("D-14 the offer stands beside the pickers of the virus, info and guide records and holds no Russian text of its own", () => {
-  for (const key of ["info:${section.id}", "info:${subsection.id}", "guide:${section.id}", "guide:${card.id}"]) {
+  for (const key of ["virus:${selectedVirus.id}", "info:${section.id}", "info:${subsection.id}", "guide:${section.id}", "guide:${card.id}"]) {
     assert.ok(editor.includes("action={rewrite.action(`" + key + "`)}"), `${key}: an offer slot`);
     assert.ok(editor.includes("rewrite.raised(`" + key + "`"), `${key}: the raise starts the offer`);
   }
-  // Owner 2026-11-25 (editor B): the virus's offer stands under its chip «Видят …» on the page; the editor hands the hook to the page.
-  assert.ok(editor.includes("broadcastTab: broadcastEditorTab, setBroadcastTab: selectBroadcastTab, rewrite, newVirus: blankVirus"), "the editor hands its offer to the page");
-  assert.ok(liveSeam.includes("const key = `virus:${virus.id}`;") && liveSeam.includes('bridge.rewrite?.raised(key, "virus", virus.id, virus, level, next);') && liveSeam.includes("{bridge.rewrite?.action(key)}"), "virus: an offer slot, started by the raise");
-  for (const kind of ["info-section", "info-subsection", "guide-section", "guide-card"]) assert.ok(editor.includes(`"${kind}"`), kind);
+  for (const kind of ["virus", "info-section", "info-subsection", "guide-section", "guide-card"]) assert.ok(editor.includes(`"${kind}"`), kind);
   assert.equal(count(editor, "void rewrite.retire(outgoing);"), 1, "old files go only after a save");
   assert.ok(editor.indexOf('dispatch({ type: "saved"') < editor.indexOf("void rewrite.retire(outgoing);"));
   const hook = source("components/portia-image-rewrite.tsx");

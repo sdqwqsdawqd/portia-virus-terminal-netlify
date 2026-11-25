@@ -134,9 +134,7 @@ test("T-24-13: the redacted bars are built from the record id only", () => {
 });
 
 test("LVL-06: the block of scientist records exists only when the virus has records", () => {
-  // Owner 2026-11-25 (editor B): only the editor's page (the live tools of the archive) shows the empty section, to add the first record; a visitor never has `live`.
-  assert.ok(dossier.includes('after={virus.scientistLogs.length > 0 || live?.app === "viruses" ? records : undefined}'));
-  assert.ok(dossier.includes("const live = useLiveVirus();"), "live is null outside the editor");
+  assert.ok(dossier.includes("after={virus.scientistLogs.length > 0 ? records : undefined}"));
   assert.ok(!dossier.includes("scientist-log-empty"));
   assert.ok(!dossier.includes("ЗАПИСИ ОТСУТСТВУЮТ"));
 });

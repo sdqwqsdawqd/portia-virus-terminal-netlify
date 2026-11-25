@@ -1,14 +1,12 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { AccessGateScreen, type AccessGateFormState } from "@/components/portia-access-gate-screen";
 import { GuideApp } from "@/components/portia-desktop-documents";
 import { RowBadges, ScientistDocument, VirusRecord } from "@/components/portia-desktop-dossier";
 import { BroadcastCard, BroadcastsHeader, InfoArticle, broadcastTabs } from "@/components/portia-desktop-info";
 import { TrashFileRow, TrashHeader, TrashListHead, TrashViewer, type TrashEntry } from "@/components/portia-desktop-trash";
 import { ClassificationField, ConfirmDialog, ImageEditorField, OrderDragHandle } from "@/components/portia-editor-dossier";
-import { ImageFrameDialog } from "@/components/portia-image-framing";
-import type { useImageRewrite } from "@/components/portia-image-rewrite";
 import { FormattedTextarea, findFormatField, type FormatTarget } from "@/components/portia-editor-rich-text";
 import { LevelPicker } from "@/components/portia-level-picker";
 import { usePopoverFit } from "@/components/portia-popover-fit";
@@ -16,17 +14,14 @@ import { LevelPreview } from "@/components/portia-level-preview";
 import { LiveEditContext, type LiveEditApi } from "@/components/portia-live-edit";
 import { EmbeddedMediaStrip, FormattedText } from "@/components/portia-virus-card";
 import { accessGateLayout } from "@/lib/access-gate-view";
-import { levelCopy } from "@/lib/level-copy";
-import { effectiveLevel } from "@/lib/level-hierarchy";
 import { broadcastLead, localDateKey, type BroadcastTab } from "@/lib/broadcasts";
 import type { ImageFraming } from "@/lib/image-framing";
 import {
-  accessPreviewStates, applyLiveAdd, copyVirusInto, isSiteTab, knownVirusStatuses, SITE_TABS_WITH_FIELDS, applyLiveCards, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveText, findLiveVirus, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlice, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS,
+  accessPreviewStates, applyLiveAdd, applyLiveCards, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveText, findLiveVirus, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlice, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS, LIVE_SEAM_TABS,
   type AccessPreviewId, type LiveAddKind, type LiveApp, type LivePhraseGroup, type LiveCardsTarget, type LiveChoiceTarget, type LiveContainer, type LiveDateTarget, type LiveFlagTarget, type LiveImageTarget, type LiveList, type LiveRemovable, type LiveSettingsPatch, type LiveTarget,
 } from "@/lib/live-edit";
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
-import { makeId } from "@/lib/editor-items";
-import { findGuide, findInfo, type PortiaContent, type RichTextDocument, type Virus } from "@/lib/portia-content";
+import { findGuide, findInfo, type PortiaContent, type RichTextDocument } from "@/lib/portia-content";
 import { TRANSMISSION_SEPARATOR, shownTransmissionRoutes } from "@/lib/transmission-routes";
 
 // LIVE-01..05 (26.1-10): the seam of the live editing mode. The editor shows the visitor's own app on the draft; here lives everything that edits it.
@@ -208,36 +203,9 @@ export const liveCopy = {
   cardsPick: "Выбрать карточки",
   cardsGroup: "Карточки блока",
   cardsFull: "Выбрано 24",
-  /** Editor B «Прямо на сайте» (owner 2026-11-25): the page of the site is the editor; what the site does not show stands in quiet chips. */
-  b: {
-    search: "Поиск по имени или коду",
-    searchLabel: "Поиск по базе",
-    searchEmpty: "Совпадений нет",
-    newVirus: "+ Новый вирус",
-    photoTools: "Фото",
-    mutationPhoto: "Фото мутации",
-    photoReplace: "Заменить",
-    photoAdd: "Добавить фото",
-    photoFrame: "Кадр",
-    photoRemove: "Убрать",
-    photoFile: "Выбрать файл",
-    photoFileNote: "Или перетащите файл на фото",
-    photoLink: "Или ссылка на картинку",
-    photoUploading: "Загружаем…",
-    photoDrop: "Отпустите файл",
-    levelLabel: "Кто видит вирус",
-    statusPick: "Выбрать статус",
-    statusList: "Статусы базы",
-    more: "Ещё: копия, в корзину",
-    copy: "Сделать копию",
-    recycle: "В корзину…",
-    insert: { mutation: "+ Мутация", log: "+ Запись учёного" } as Partial<Record<LiveAddKind, string>>,
-  },
   /** «Доступ» (26.1-19): the preview of the visitor's gate screens. */
   access: {
     surface: "Экран посетителя",
-    toggle: "Экран посетителя",
-    toggleHint: "Как видит сайт посетитель",
     states: "Состояние экрана",
     stateLabels: { checking: "Проверка", form: "Форма", "form-error": "Ошибка формы", pending: "Ожидание", approved: "Одобрено", rejected: "Отклонено", revoked: "Отозвано", error: "Ошибка связи" } satisfies Record<AccessPreviewId, string>,
     note: "Тексты экранов — часть сайта",
@@ -270,33 +238,24 @@ export type LiveEditorBridge = {
   setRecycleFileId: (id: string) => void;
   broadcastTab: BroadcastTab;
   setBroadcastTab: (tab: BroadcastTab) => void;
-  /** Editor B: the editor's offer to change the addresses of pictures after a level is raised (useImageRewrite), shown under the chip «Видят …». */
-  rewrite?: Pick<ReturnType<typeof useImageRewrite>, "action" | "raised">;
-  /** Editor B: a new empty virus, as the editor's own «+ ДОБАВИТЬ ВИРУС» made it. */
-  newVirus?: () => Virus;
-  /** Editor B: asks the editor's question «Переместить в корзину?» for the virus on show (bridge.virusId). */
-  recycleVirus?: () => void;
 };
 
-/**
- * Editor B (owner 2026-11-25, «без живого режима»): a tab whose content has a window on the site shows that window, always on (`site`). There is no mode to switch.
- * Phase 1: the tabs of SITE_TABS_WITH_FIELDS still reach their old fields through the chip `fields` (levels and rare settings not on the page yet); null elsewhere.
- */
-export function useSiteView(tab: string, onSwitch?: () => void): { site: boolean; fields: { on: boolean; onToggle: () => void } | null } {
-  const [withFields, setWithFields] = useState<string[]>([]);
-  const keeps = (SITE_TABS_WITH_FIELDS as readonly string[]).includes(tab);
-  const on = keeps && withFields.includes(tab);
-  return {
-    site: isSiteTab(tab) && !on,
-    fields: keeps ? { on, onToggle: () => {
-      onSwitch?.();
-      setWithFields((current) => (current.includes(tab) ? current.filter((id) => id !== tab) : [...current, tab]));
-    } } : null,
-  };
+/** LIVE-01: the live mode of the open tab. `toggle` is the button for the action bar, null on a tab without a live mode. */
+export function useLiveMode(tab: string, onSwitch?: () => void): { on: boolean; toggle: ReactNode } {
+  const [enabled, setEnabled] = useState<string[]>([]);
+  const app = liveAppForTab(tab);
+  const on = app !== null && enabled.includes(tab);
+  // a tab with its own seam (26.1-16: «Повышение») draws the button in its own bar; here it would be a second one among the common buttons
+  const seamTab = (LIVE_SEAM_TABS as readonly string[]).includes(tab);
+  const toggle = app === null || seamTab ? null : <LiveModeToggle on={on} onToggle={() => {
+    onSwitch?.();
+    setEnabled((current) => (current.includes(tab) ? current.filter((id) => id !== tab) : [...current, tab]));
+  }} />;
+  return { on, toggle };
 }
 
-export function LiveModeToggle({ on, onToggle, label = liveCopy.toggle, hint }: { on: boolean; onToggle: () => void; label?: string; hint?: string }) {
-  return <button type="button" className="secondary-control live-toggle" aria-pressed={on} title={hint ?? (on ? liveCopy.toggleOnHint : liveCopy.toggleOffHint)} onClick={onToggle}>{label}</button>;
+export function LiveModeToggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+  return <button type="button" className="secondary-control live-toggle" aria-pressed={on} title={on ? liveCopy.toggleOnHint : liveCopy.toggleOffHint} onClick={onToggle}>{liveCopy.toggle}</button>;
 }
 
 /** LIVE-02: the visitor's own view of the tab's app on the draft, inside the provider of the live tools. */
@@ -436,40 +395,28 @@ function BroadcastsSurface({ bridge }: { bridge: LiveEditorBridge }) {
 const editorLevel = 5;
 
 /**
- * «База вирусов» as the visitor sees it: the list of the archive on the left (the visitor's rows with the site's search, held to reorder), the card of the chosen virus on the right
+ * «База вирусов» as the visitor sees it: the list of the archive on the left (the visitor's rows, held to reorder), the card of the chosen virus on the right
  * (VirusRecord, the visitor's own card, inside the provider). A scientist's record opens as the visitor's document, in the same place.
- * Editor B (owner 2026-11-25): this IS the tab — always on, no form behind it. The list ends in «+ Новый вирус»; the chips of the header (who sees it, the status, «⋯») are recordChips.
  */
 function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
   const viruses = bridge.draft.viruses;
+  const [picked, setPicked] = useState(bridge.virusId);
   const [openLog, setOpenLog] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  // What is shown is the editor's own selection (it falls back to the first virus when the chosen one is gone), so the editor's question «В корзину?» is about this card.
-  const virus = viruses.find((item) => item.id === bridge.virusId) ?? viruses[0] ?? null;
-  const select = (id: string) => { setOpenLog(null); bridge.setVirusId(id); };
-  const live = createLiveApi("viruses", bridge, { onCopied: select });
-  const needle = query.trim().toLocaleLowerCase("ru");
-  const shown = viruses.map((item, index) => ({ item, index })).filter(({ item }) => !needle || item.name.toLocaleLowerCase("ru").includes(needle) || item.code.toLocaleLowerCase("ru").includes(needle));
-  const make = bridge.newVirus;
-  const add = make ? () => {
-    const created = make();
-    bridge.changeDraft((next) => { next.viruses.push(created); });
-    setQuery("");
-    select(created.id);
-  } : null;
+  // What is shown: the picked virus, else the one the editor has open, else the first; a vanished id (a removed virus) falls through.
+  const virus = viruses.find((item) => item.id === picked) ?? viruses.find((item) => item.id === bridge.virusId) ?? viruses[0] ?? null;
+  const select = (id: string) => { setPicked(id); setOpenLog(null); bridge.setVirusId(id); };
+  const live = createLiveApi("viruses", bridge);
   return <div className="live-surface" data-live-app="viruses">
     <LiveEditContext.Provider value={live}>
       <div className="archive-grid">
         <aside className="archive-browser" aria-label={liveCopy.virusesList}>
           <div className="browser-heading"><div><h1>{liveCopy.virusesTitle}</h1></div><span className="record-count">{String(viruses.length).padStart(2, "0")}</span></div>
-          <label className="search-box"><span aria-hidden="true">⌕</span><span className="sr-only">{liveCopy.b.searchLabel}</span><input value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder={liveCopy.b.search} /></label>
           <div className="browser-labels" aria-hidden="true"><span>{liveCopy.virusesLabels[0]}</span><span>{liveCopy.virusesLabels[1]}</span></div>
           <div className="virus-list" role="listbox" aria-label={liveCopy.virusesRecords}>
-            {shown.map(({ item, index }) => {
-              // While a search narrows the list the order is not changed: the neighbours of a row are hidden.
-              const order = needle ? null : live.order({ kind: "viruses" }, index, item.name);
-              return <div key={item.id} className="live-index-row" {...order?.rowProps}>
-                {order?.handle}
+            {viruses.map((item, index) => {
+              const order = live.order({ kind: "viruses" }, index, item.name);
+              return <div key={item.id} className="live-index-row" {...order.rowProps}>
+                {order.handle}
                 <button type="button" role="option" aria-selected={item.id === virus?.id} className={`virus-row${item.id === virus?.id ? " active" : ""}`} onClick={() => select(item.id)}>
                   <span className="row-index">{indexNumber(index)}</span>
                   <span className="row-main"><strong>{item.name || liveCopy.untitled}</strong><small>{item.code}</small><RowBadges virus={item} /></span>
@@ -478,9 +425,7 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
               </div>;
             })}
             {!viruses.length && <div className="list-empty">{liveCopy.virusesEmpty}</div>}
-            {viruses.length > 0 && !shown.length && <div className="list-empty">{liveCopy.b.searchEmpty}</div>}
           </div>
-          {add && <div className="browser-footer live-browser-add"><button type="button" className="live-insert-button" onClick={add}>{liveCopy.b.newVirus}</button></div>}
         </aside>
         <article className="record-view">
           {!virus
@@ -662,7 +607,7 @@ function LiveTiming({ bridge }: { bridge: LiveEditorBridge }) {
 
 /** The tools of the live mode of `app`, over the editor's bridge. */
 /** `onAdded` hears of every element the bar adds (its kind, its id, the container), so a surface can put the new section or subsection on show. */
-export type LiveHooks = { onAdded?: (kind: LiveAddKind, id: string, container: LiveContainer) => void; /** Editor B: a copy of a virus was made (its id), to put it on show. */ onCopied?: (id: string) => void };
+export type LiveHooks = { onAdded?: (kind: LiveAddKind, id: string, container: LiveContainer) => void };
 
 export function createLiveApi(app: LiveApp, bridge: LiveEditorBridge, hooks: LiveHooks = {}): LiveEditApi {
   return {
@@ -672,16 +617,15 @@ export function createLiveApi(app: LiveApp, bridge: LiveEditorBridge, hooks: Liv
     image: (target, props) => <LiveImage bridge={bridge} target={target} value={props.value} framing={props.framing}>{props.children}</LiveImage>,
     video: (target, videoId) => <LiveVideo bridge={bridge} target={target} videoId={videoId} />,
     cards: (target, cardIds) => <LiveCardsPicker bridge={bridge} target={target} cardIds={cardIds} />,
-    addBar: (container, only) => <LiveAddBar bridge={bridge} container={container} onAdded={hooks.onAdded} only={only} />,
+    addBar: (container) => <LiveAddBar bridge={bridge} container={container} onAdded={hooks.onAdded} />,
     order: (list, index, title) => ({
       rowProps: { "data-sort-index": index },
       handle: <OrderDragHandle index={index} label={title || liveCopy.lists[list.kind]} onMove={(from, to) => bridge.changeDraft((next) => { applyLiveMove(next, list, from, to); })} />,
     }),
     date: (target, value) => <LiveDate bridge={bridge} target={target} value={value} />,
     flag: (target, checked) => <LiveFlag bridge={bridge} target={target} checked={checked} />,
-    choice: (target, value, options) => <LiveChoice bridge={bridge} target={target} value={value} label={options.label} options={options.options} display={options.display} />,
+    choice: (target, value, options) => <LiveChoice bridge={bridge} target={target} value={value} label={options.label} options={options.options} />,
     remove: (item, title) => <LiveRemove bridge={bridge} item={item} title={title} />,
-    recordChips: (virusId, status) => app === "viruses" ? <LiveRecordChips bridge={bridge} virusId={virusId} status={status} onCopied={hooks.onCopied} /> : status,
   };
 }
 
@@ -962,10 +906,6 @@ function LivePopover({ onClose, children }: { onClose: () => void; children: Rea
   const ref = useRef<HTMLDivElement>(null);
   // Owner 2026-11-25 (item 1): near the right or the bottom edge of the window or the screen the popover moves back inside (lib/popover-fit.ts).
   usePopoverFit(ref, true);
-  // Editor B: one listener for the life of the popover. A listener that came and went with every render missed the press that also closed something
-  // else first (a re-render inside the same press removed it before its turn), so the popover stayed open.
-  const closeRef = useRef(onClose);
-  useEffect(() => { closeRef.current = onClose; });
   useEffect(() => {
     // Owner 2026-11-22: a layer the field inside opens over the page (the panel of the routes of transmission, drawn into document.body) belongs to
     // the popover; a press in it must reach its checkbox, not close the popover and the field with it.
@@ -973,11 +913,11 @@ function LivePopover({ onClose, children }: { onClose: () => void; children: Rea
       if (!(event.target instanceof Node)) return;
       const element = event.target instanceof Element ? event.target : event.target.parentElement;
       if (element?.closest("[data-floating-layer]")) return;
-      if (!ref.current?.parentElement?.contains(event.target)) closeRef.current();
+      if (!ref.current?.parentElement?.contains(event.target)) onClose();
     };
     window.document.addEventListener("pointerdown", outside);
     return () => window.document.removeEventListener("pointerdown", outside);
-  }, []);
+  }, [onClose]);
   return <div ref={ref} className="live-popover" role="group" onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}>
     {children}
     <button type="button" className="secondary-control live-popover-done" onClick={onClose}>{liveCopy.done}</button>
@@ -989,12 +929,6 @@ const placementOf = { "guide-section-photo": "guide", "guide-card-cover": "guide
 
 /** The picture place of the visitor's page (`children`, drawn by the visitor's own PortiaImage, GIFs play) and the way to change its address and visible part. */
 export function LiveImage({ bridge, target, value, framing, children, label, fieldLabel, compact = false }: { bridge: LiveEditorBridge; target: LiveImageTarget; value: string; framing?: ImageFraming; children?: ReactNode; label?: string; fieldLabel?: string; compact?: boolean }) {
-  // Editor B (phase 1): the pictures of a dossier carry the strip «Заменить · Кадр · Убрать» on the picture itself; the other places keep their button until phase 2.
-  if (children !== undefined && (target.kind === "virus-infected" || target.kind === "mutation-image")) return <LivePhoto bridge={bridge} target={target} value={value} framing={framing}>{children}</LivePhoto>;
-  return <LiveImageButton bridge={bridge} target={target} value={value} framing={framing} label={label} fieldLabel={fieldLabel} compact={compact}>{children}</LiveImageButton>;
-}
-
-function LiveImageButton({ bridge, target, value, framing, children, label, fieldLabel, compact }: { bridge: LiveEditorBridge; target: LiveImageTarget; value: string; framing?: ImageFraming; children?: ReactNode; label?: string; fieldLabel?: string; compact: boolean }) {
   const [open, setOpen] = useState(false);
   const write = (url: string) => bridge.changeDraft((next) => { applyLiveImage(next, target, url); });
   const tools = <div className={`live-tools live-image-tools${compact ? " is-compact" : ""}`}>
@@ -1020,162 +954,11 @@ function LiveImageButton({ bridge, target, value, framing, children, label, fiel
   return <div className="live-image">{children}{tools}</div>;
 }
 
-// The scale of the levels, written out: the seam imports no module of the access side (the Phase 22 allow-list), the scale of lib/level-copy.ts pickers.
-const visitorLevels = [1, 2, 3, 4, 5] as const;
-type VisitorLevel = (typeof visitorLevels)[number];
-
-const photoTypes = ["image/png", "image/jpeg", "image/webp", "image/gif"];
-const hasFiles = (event: DragEvent<HTMLElement>) => Array.from(event.dataTransfer?.types ?? []).includes("Files");
-
-/**
- * Editor B (owner 2026-11-25): a picture of the site that is changed where it stands. A press on it selects it (a teal frame) and shows the strip
- * «Заменить · Кадр · Убрать» over its lower edge; the strip shows on hover and on keyboard focus too. A file dropped on the picture is uploaded at once.
- * «Заменить» offers a file or a link; «Кадр» opens the editor's dialog «Видимая часть» straight away; «Убрать» clears it (one step of «↶» brings it back).
- * The strip lies over the picture (absolute), so the picture keeps exactly the size and place the site gives it.
- */
-function LivePhoto({ bridge, target, value, framing, children }: { bridge: LiveEditorBridge; target: LiveImageTarget; value: string; framing?: ImageFraming; children: ReactNode }) {
-  const [selected, setSelected] = useState(false);
-  const [replacing, setReplacing] = useState(false);
-  const [framingOpen, setFramingOpen] = useState(false);
-  const [dropping, setDropping] = useState(false);
-  // The refusal of an upload is shown only on the picture the file was given to.
-  const [picked, setPicked] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const write = (url: string) => bridge.changeDraft((next) => { applyLiveImage(next, target, url); });
-  const uploading = bridge.uploadState === "uploading";
-  const upload = (file: File | undefined) => {
-    if (!file || uploading || !photoTypes.includes(file.type)) return;
-    setPicked(true);
-    setReplacing(false);
-    void bridge.uploadImage(file, write);
-  };
-  useEffect(() => {
-    if (!selected) return;
-    const outside = (event: PointerEvent) => { if (event.target instanceof Node && !ref.current?.contains(event.target)) setSelected(false); };
-    window.document.addEventListener("pointerdown", outside);
-    return () => window.document.removeEventListener("pointerdown", outside);
-  }, [selected]);
-  const label = target.kind === "virus-infected" ? liveCopy.infectedLabel : liveCopy.b.mutationPhoto;
-  return <div
-    ref={ref}
-    className={`live-image live-photo${selected || replacing ? " is-selected" : ""}${dropping ? " is-dropping" : ""}`}
-    onClick={() => setSelected(true)}
-    onDragOver={(event) => { if (!hasFiles(event)) return; event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setDropping(true); }}
-    onDragLeave={(event) => { if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setDropping(false); }}
-    onDrop={(event) => { if (!hasFiles(event)) return; event.preventDefault(); setDropping(false); upload(event.dataTransfer.files?.[0]); }}
-  >
-    {children}
-    <div className="live-photo-strip live-tools" role="toolbar" aria-label={`${liveCopy.b.photoTools}: ${label}`}>
-      <button type="button" className="live-photo-action" aria-expanded={replacing} disabled={uploading} onClick={() => setReplacing((current) => !current)}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg>{uploading && picked ? liveCopy.b.photoUploading : value ? liveCopy.b.photoReplace : liveCopy.b.photoAdd}
-      </button>
-      {value && <>
-        <span className="live-photo-sep" aria-hidden="true" />
-        <button type="button" className="live-photo-action" aria-haspopup="dialog" onClick={() => setFramingOpen(true)}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v16h16M2 6h16v16" /></svg>{liveCopy.b.photoFrame}
-        </button>
-        <span className="live-photo-sep" aria-hidden="true" />
-        <button type="button" className="live-photo-action is-danger" onClick={() => write("")}>{liveCopy.b.photoRemove}</button>
-      </>}
-      {replacing && <LivePopover onClose={() => setReplacing(false)}>
-        <div className="live-photo-replace">
-          <label className="editor-dropzone live-photo-file" aria-disabled={uploading || undefined}>
-            <input className="sr-only" type="file" accept={photoTypes.join(",")} onChange={(event) => { upload(event.target.files?.[0]); event.currentTarget.value = ""; }} />
-            <strong>{uploading ? liveCopy.b.photoUploading : liveCopy.b.photoFile}</strong>
-            <small>{liveCopy.b.photoFileNote}</small>
-          </label>
-          <label className="editor-field">
-            <span>{liveCopy.b.photoLink}</span>
-            <input value={value} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://…" onChange={(event) => write(event.target.value.trim())} />
-          </label>
-        </div>
-      </LivePopover>}
-    </div>
-    {picked && bridge.uploadState === "error" && bridge.uploadMessage && <span className="live-photo-note" role="alert">{bridge.uploadMessage}</span>}
-    {dropping && <span className="live-photo-drop" aria-hidden="true">{liveCopy.b.photoDrop}</span>}
-    {framingOpen && value && <ImageFrameDialog src={value} framing={framing} box={frameBoxOf[target.kind]} label={label} onChange={(frame) => bridge.changeDraft((next) => { applyLiveFraming(next, target, frame); })} onClose={() => setFramingOpen(false)} />}
-  </div>;
-}
-
-/**
- * Editor B: the right end of the header of a dossier — «Видят …» (who sees the virus; raising it may offer to change the addresses of its pictures), the site's status plate
- * with a quick choice of the statuses already used, and «⋯» with «Сделать копию» and «В корзину…» (the editor's own question). All dashed: none of it is the site's look.
- */
-function LiveRecordChips({ bridge, virusId, status, onCopied }: { bridge: LiveEditorBridge; virusId: string; status: ReactNode; onCopied?: (id: string) => void }) {
-  const virus = bridge.draft.viruses.find((item) => item.id === virusId);
-  if (!virus) return <>{status}</>;
-  return <div className="live-record-chips">
-    <LiveLevelChip bridge={bridge} virus={virus} />
-    <div className="live-record-status">{status}<LiveStatusPick bridge={bridge} virusId={virus.id} /></div>
-    <LiveMoreMenu bridge={bridge} virusId={virus.id} onCopied={onCopied} />
-  </div>;
-}
-
-function LiveLevelChip({ bridge, virus }: { bridge: LiveEditorBridge; virus: Virus }) {
-  const [open, setOpen] = useState(false);
-  const level = effectiveLevel(virus.level, 1);
-  const key = `virus:${virus.id}`;
-  const choose = (next: VisitorLevel) => {
-    bridge.rewrite?.raised(key, "virus", virus.id, virus, level, next);
-    bridge.changeDraft((draft) => { const item = draft.viruses.find((entry) => entry.id === virus.id); if (item) item.level = next; });
-  };
-  return <span className="live-tools live-chip-wrap">
-    <button type="button" className="live-chip" aria-haspopup="true" aria-expanded={open} aria-label={`${liveCopy.b.levelLabel}: ${levelCopy.pickerSummary(level)}`} onClick={() => setOpen((current) => !current)}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>{levelCopy.pickerSummary(level)}<span aria-hidden="true">▾</span>
-    </button>
-    {open && <LivePopover onClose={() => setOpen(false)}>
-      <fieldset className="live-level-list">
-        <legend>{liveCopy.b.levelLabel}</legend>
-        {visitorLevels.map((option) => <label key={option} className="live-level-option">
-          <input type="radio" name={`live-level-${virus.id}`} checked={level === option} onChange={() => choose(option)} />
-          <span>{levelCopy.pickerSummary(option)}</span>
-        </label>)}
-      </fieldset>
-      {bridge.rewrite?.action(key)}
-    </LivePopover>}
-  </span>;
-}
-
-function LiveStatusPick({ bridge, virusId }: { bridge: LiveEditorBridge; virusId: string }) {
-  const [open, setOpen] = useState(false);
-  const statuses = knownVirusStatuses(bridge.draft);
-  if (statuses.length < 2) return null;
-  return <span className="live-tools live-chip-wrap">
-    <button type="button" className="live-status-pick" aria-haspopup="true" aria-expanded={open} aria-label={liveCopy.b.statusPick} title={liveCopy.b.statusPick} onClick={() => setOpen((current) => !current)}><span aria-hidden="true">▾</span></button>
-    {open && <LivePopover onClose={() => setOpen(false)}>
-      <div className="live-menu" role="group" aria-label={liveCopy.b.statusList}>
-        {statuses.map((status) => <button key={status} type="button" className="live-menu-item" onClick={() => { bridge.changeDraft((next) => { applyLiveText(next, { kind: "virus-status", virusId }, status); }); setOpen(false); }}>{status}</button>)}
-      </div>
-    </LivePopover>}
-  </span>;
-}
-
-function LiveMoreMenu({ bridge, virusId, onCopied }: { bridge: LiveEditorBridge; virusId: string; onCopied?: (id: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const copy = () => {
-    const id = makeId("virus");
-    bridge.changeDraft((next) => { copyVirusInto(next, virusId, id); });
-    setOpen(false);
-    onCopied?.(id);
-  };
-  return <span className="live-tools live-chip-wrap">
-    <button type="button" className="live-more" aria-haspopup="true" aria-expanded={open} aria-label={liveCopy.b.more} title={liveCopy.b.more} onClick={() => setOpen((current) => !current)}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="19" cy="12" r="1.4" /></svg>
-    </button>
-    {open && <LivePopover onClose={() => setOpen(false)}>
-      <div className="live-menu" role="group" aria-label={liveCopy.b.more}>
-        <button type="button" className="live-menu-item" onClick={copy}>{liveCopy.b.copy}</button>
-        {bridge.recycleVirus && <button type="button" className="live-menu-item is-danger" onClick={() => { setOpen(false); bridge.recycleVirus?.(); }}>{liveCopy.b.recycle}</button>}
-      </div>
-    </LivePopover>}
-  </span>;
-}
-
 /**
  * A value chosen from a list, in place: a compact button with the chosen value; a press opens the editor's own field for it in a popover
  * (the classification field with its levels, the drop-down of the routes of transmission, the level picker of a scientist record).
  */
-export function LiveChoice({ bridge, target, value, label, options, display }: { bridge: LiveEditorBridge; target: LiveChoiceTarget; value: string; label: string; options?: readonly { value: string; label: string }[]; display?: ReactNode }) {
+export function LiveChoice({ bridge, target, value, label, options }: { bridge: LiveEditorBridge; target: LiveChoiceTarget; value: string; label: string; options?: readonly { value: string; label: string }[] }) {
   const [open, setOpen] = useState(false);
   const write = (next: string) => bridge.changeDraft((draft) => { applyLiveChoice(draft, target, next); });
   // O22-05 (owner 2026-11-22): the routes of transmission show «Неизвестно» when nothing is chosen; every other choice keeps «Не указан».
@@ -1183,7 +966,7 @@ export function LiveChoice({ bridge, target, value, label, options, display }: {
     ? shownTransmissionRoutes(value).join(TRANSMISSION_SEPARATOR)
     : options?.find((option) => option.value === value)?.label ?? (value || liveCopy.choiceEmpty);
   return <span className="live-tools live-choice">
-    <button type="button" className="live-choice-button" aria-haspopup="true" aria-expanded={open} aria-label={`${label}: ${shown}`} onClick={() => setOpen((current) => !current)}>{display ?? shown}</button>
+    <button type="button" className="live-choice-button" aria-haspopup="true" aria-expanded={open} aria-label={`${label}: ${shown}`} onClick={() => setOpen((current) => !current)}>{shown}</button>
     {open && <LivePopover onClose={() => setOpen(false)}>
       {target.kind === "virus-class"
         ? <ClassificationField label={label} classificationKey={target.axis} value={value} onChange={write} />
@@ -1235,19 +1018,7 @@ export function LiveCardsPicker({ bridge, target, cardIds }: { bridge: LiveEdito
 }
 
 /** The compact bar «Добавить: …» of a place; a card page also holds the way to its cover. */
-export function LiveAddBar({ bridge, container, onAdded, only }: { bridge: LiveEditorBridge; container: LiveContainer; onAdded?: LiveHooks["onAdded"]; only?: readonly LiveAddKind[] }) {
-  // Editor B: a bar of chosen kinds is the quiet dashed line «+ …» between the parts of the page, not the labelled bar.
-  if (only) return <div className="live-insert live-tools" role="toolbar" aria-label={liveCopy.addGroup}>
-    {liveAddKinds(container).filter((kind) => only.includes(kind)).map((kind) => {
-      const blocked = liveAddBlocked(bridge.draft, container, kind);
-      return <button key={kind} type="button" className="live-insert-button" disabled={blocked} title={blocked ? liveCopy.full : undefined} onClick={() => {
-        if (blocked) return;
-        const id = liveNewId(container, kind);
-        bridge.changeDraft((next) => { applyLiveAdd(next, container, kind, id); });
-        onAdded?.(kind, id, container);
-      }}>{liveCopy.b.insert[kind] ?? `+ ${liveCopy.kinds[kind]}`}</button>;
-    })}
-  </div>;
+export function LiveAddBar({ bridge, container, onAdded }: { bridge: LiveEditorBridge; container: LiveContainer; onAdded?: LiveHooks["onAdded"] }) {
   const card = container.kind === "guide-card" ? findGuide(bridge.draft.guideSections, container.cardId)?.card : null;
   const virus = container.kind === "virus" ? findLiveVirus(bridge.draft, container.virusId) : null;
   return <div className="live-add-bar live-tools" role="toolbar" aria-label={liveCopy.addGroup}>
@@ -1337,8 +1108,7 @@ export function AccessLiveTab({ manager, draft }: { manager: ReactNode; draft: P
     event.currentTarget.querySelector<HTMLElement>(`[data-state="${next.id}"]`)?.focus();
   };
   return <>
-    {/* Editor B (owner 2026-11-25): there is no live mode any more; this button only shows the visitor's screens. */}
-    <div className="etab-actions access-live-bar"><LiveModeToggle on={on} label={liveCopy.access.toggle} hint={liveCopy.access.toggleHint} onToggle={() => setOn((value) => !value)} /></div>
+    <div className="etab-actions access-live-bar"><LiveModeToggle on={on} onToggle={() => setOn((value) => !value)} /></div>
     <div hidden={on}>{manager}</div>
     {on && <div className="live-surface access-live" data-live-app="access" role="group" aria-label={liveCopy.access.surface}>
       <div className="access-live-views" role="group" aria-label={liveCopy.access.views}>

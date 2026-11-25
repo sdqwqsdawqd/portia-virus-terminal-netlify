@@ -80,18 +80,6 @@ function FramingBlock({ src, framing, box, label, onChange }: { src: string; fra
   </div>;
 }
 
-/**
- * Editor B (owner 2026-11-25): the dialog «Видимая часть» opened straight from the strip «Заменить · Кадр · Убрать» on a picture of the site, without the block
- * and its preview around it (the picture of the site itself is the preview). `onClose` runs after «Применить» and after «Отмена».
- */
-export function ImageFrameDialog({ src, framing, box, label, onChange, onClose }: { src: string; framing: ImageFraming | undefined; box: ImageFramingBox; label: string; onChange: (framing: ImageFraming | undefined) => void; onClose: () => void }) {
-  const [natural, setNatural] = useState<Size | undefined>();
-  const viewportWidth = useSyncExternalStore(subscribeResize, readViewportWidth, serverViewportWidth);
-  const reportSize = useCallback((size: Size) => setNatural((previous) => (previous && previous.width === size.width && previous.height === size.height ? previous : size)), []);
-  return <FramingDialog key={src} src={src} label={label} box={box} initial={normalizeImageFraming(framing)} natural={natural} onSize={reportSize} viewportWidth={viewportWidth}
-    onApply={(next) => { onChange(next); onClose(); }} onCancel={onClose} />;
-}
-
 /** The picture as the site draws it: a quiet skeleton until it loads, then the frame clips it and the numbers of the frame place it. Remounted per address. */
 function FramedPreview({ src, framing, fill, onSize }: { src: string; framing: ImageFraming | undefined; fill: boolean; onSize: (size: Size) => void }) {
   const [loaded, setLoaded] = useState(false);

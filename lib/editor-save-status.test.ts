@@ -12,8 +12,6 @@ import { contentRefusal } from "./editor-tabs.ts";
 
 const editor = readFileSync(new URL("../components/portia-editor.tsx", import.meta.url), "utf8");
 // 26.1-02: the component of «Сотрудники» moved out of the editor file into its seam (D-21).
-// Owner 2026-11-25 (editor B): the tabs and the save buttons of the editor are drawn by its frame; the editor file hands them the values.
-const frame = readFileSync(new URL("../components/portia-editor-frame.tsx", import.meta.url), "utf8");
 const employeesSeam = readFileSync(new URL("../components/portia-editor-employees.tsx", import.meta.url), "utf8");
 const desktop = readFileSync(new URL("../components/portia-desktop.tsx", import.meta.url), "utf8");
 const fixture = (): PortiaContent => structuredClone(portiaContentFixture);
@@ -54,8 +52,7 @@ test("«Сохранено» goes out after 4s, not 1.8s, and the save button ke
   assert.match(desktop, /setSaveState\("idle"\), 4000\)/);
   assert.doesNotMatch(desktop, /setSaveState\("idle"\), 1800\)/);
   assert.match(employeesSeam, /setState\("idle"\), 4000\)/);
-  assert.match(editor, /saving: saveState === "saving"/, "the editor tells the frame a save runs");
-  assert.match(frame, /className="editor-save" data-ready=\{ready \|\| undefined\} disabled=\{!ready\} aria-disabled=\{save\.saving \|\| undefined\}/, "the save button stays focusable while saving");
+  assert.match(editor, /aria-disabled=\{saveState === "saving" \|\| undefined\}/);
   assert.doesNotMatch(editor, /disabled=\{!dirty \|\| saveState === "saving"/);
 });
 
@@ -224,10 +221,9 @@ test("the desktop save passes the refused sections up without changing the API; 
   assert.match(editor, /partialSave\(/);
   assert.match(editor, /revertSections\(serverBase, wanted, refused\)/);
   assert.equal((editor.match(/await onSave\(/g) ?? []).length, 2, "one save and exactly one retry");
-  assert.match(frame, /data-save-error=/);
+  assert.match(editor, /data-save-error=/);
   assert.match(editor, /className="editor-section-error" role="alert"/);
-  assert.match(editor, /failed=\{refusedShown\} errorIdBase=\{errorIdBase\}/);
-  assert.match(frame, /aria-describedby=\{refused \? `\$\{errorIdBase\}-\$\{id\}` : undefined\}/);
+  assert.match(editor, /aria-describedby=\{failed \?/);
   assert.match(editor, /focusRequest\.current/);
 });
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { MAX_BLOCKS, MAX_SCIENTIST_LOGS, MAX_SUBSECTIONS } from "./content-limits.ts";
-import { accessPreviewStates, LIVE_EXCLUDED, LIVE_TABS, TEXT_LIMIT, applyLiveAdd, applyLiveCards, applyLiveFraming, applyLiveImage, applyLiveMove, applyLiveRemove, applyLiveText, liveAddKinds, liveAppForTab, liveMediaUrls, liveAddBlocked, liveBroadcastFeed, liveContainerFull, liveNewId, liveRemovedKeys, liveTextKey, applyLiveDate, applyLiveFlag, liveDateError, applyLiveChoice, applyLiveLogText, liveRecycleKeys, applyLivePhrase, liveFormatKey, livePhraseLines, livePhraseSlice, applyLiveSettings, liveSettingsOk, LIVE_SEAM_TABS, PROMO_NEW_TASK_TEXT, promoMoveId, promoNewQuestion, promoNextOrder, promoOrderChanges, promoQuestionEdit, liveCommitDecision, liveCommitSucceeded, createLiveCommandQueue, runLivePayloads, SITE_TABS, isSiteTab, copyVirusInto, knownVirusStatuses, virusCopySuffix } from "./live-edit.ts";
+import { accessPreviewStates, LIVE_EXCLUDED, LIVE_TABS, TEXT_LIMIT, applyLiveAdd, applyLiveCards, applyLiveFraming, applyLiveImage, applyLiveMove, applyLiveRemove, applyLiveText, liveAddKinds, liveAppForTab, liveMediaUrls, liveAddBlocked, liveBroadcastFeed, liveContainerFull, liveNewId, liveRemovedKeys, liveTextKey, applyLiveDate, applyLiveFlag, liveDateError, applyLiveChoice, applyLiveLogText, liveRecycleKeys, applyLivePhrase, liveFormatKey, livePhraseLines, livePhraseSlice, applyLiveSettings, liveSettingsOk, LIVE_SEAM_TABS, PROMO_NEW_TASK_TEXT, promoMoveId, promoNewQuestion, promoNextOrder, promoOrderChanges, promoQuestionEdit, liveCommitDecision, liveCommitSucceeded, createLiveCommandQueue, runLivePayloads } from "./live-edit.ts";
 import { broadcastFeed } from "./broadcasts.ts";
 import { accessGateLayout } from "./access-gate-view.ts";
 import { validateQuestionDraft } from "./portia-promotion-reviewer.ts";
@@ -139,13 +139,11 @@ test("LIVE-02: the seam makes rows with the held order and a confirmed remove, a
 test("LIVE-03: leaving the live mode keeps the draft: the toggle holds no content and the surface draws the editor's draft", () => {
   const seam = read("components/portia-editor-live.tsx");
   assert.match(seam, /sections=\{bridge\.draft\.guideSections\} formattedText=\{bridge\.draft\.formattedText\}/);
-  // Owner 2026-11-25 (editor B): there is no mode to leave — a site tab is the site, always on; the chip of the old fields (phase 1) holds no content either.
-  const mode = seam.slice(seam.indexOf("export function useSiteView"), seam.indexOf("export function LiveModeToggle"));
-  assert.ok(mode.length > 0, "useSiteView is found");
+  const mode = seam.slice(seam.indexOf("export function useLiveMode"), seam.indexOf("export function LiveModeToggle"));
   assert.doesNotMatch(mode, /changeDraft|draft/);
   const editor = read("components/portia-editor.tsx");
-  assert.match(editor, /const live = useSiteView\(tab,/);
-  assert.match(editor, /\{live\.site \? <LiveSurface tab=\{tab\} bridge=\{\{/);
+  assert.match(editor, /const live = useLiveMode\(tab,/);
+  assert.match(editor, /\{live\.on \? <LiveSurface tab=\{tab\} bridge=\{\{/);
 });
 
 test("LIVE-03: the seam keeps no content state of its own: every change goes through the editor bridge", () => {
@@ -1259,9 +1257,8 @@ test("LIVE-01 (26.1-13, 26.1-16, 26.1-19): the live surfaces are exactly the liv
   // the six apps of the draft are made by createLiveApi; «Повышение» writes the banks of the server, so its tools are its own (26.1-16); «Доступ» edits nothing (26.1-19)
   assert.deepEqual([...seam.matchAll(/createLiveApi\("([a-z]+)"/g)].map((match) => match[1]).sort(), apps.filter((app) => app !== "promo" && app !== "access"), "every surface makes the tools of its own app");
   assert.equal((seam.match(/LiveEditContext\.Provider value=/g) ?? []).length, 6, "one provider per live app");
-  // Owner 2026-11-25 (editor B): the surface of a tab is chosen only through liveAppForTab; which tabs are the site always on is SITE_TABS (no toggle)
-  assert.match(seam, /export function LiveSurface\(\{ tab, bridge \}: \{ tab: string; bridge: LiveEditorBridge \}\) \{\n  const app = liveAppForTab\(tab\);/);
-  assert.deepEqual([...SITE_TABS].sort(), apps.filter((app) => app !== "promo" && app !== "access"), "the six apps of the draft are the site tabs of editor B");
+  // the toggle is drawn for a tab only through liveAppForTab
+  assert.match(seam, /const app = liveAppForTab\(tab\);\n  const on = app !== null && enabled\.includes\(tab\);/);
 });
 
 test("LIVE-02 (26.1-13): the live Vivian blocks come after the live block and before users-tab in the style file", () => {
@@ -1325,10 +1322,9 @@ test("LIVE-01 (26.1-16): «Повышение» has its live mode; its toggle is
   assert.equal("promo" in LIVE_EXCLUDED, false);
   assert.equal("access" in LIVE_EXCLUDED, false, "26.1-19: «Доступ» left the list");
   const seam = read("components/portia-editor-live.tsx");
-  // Owner 2026-11-25 (editor B): the editor draws no toggle at all; «Повышение» and «Доступ» are not site tabs, they keep their forms and their own buttons.
-  const mode = seam.slice(seam.indexOf("export function useSiteView"), seam.indexOf("export function LiveModeToggle"));
-  assert.ok(mode.includes("isSiteTab(tab)") && !mode.includes("<LiveModeToggle"), "the editor's frame has no toggle of a live mode");
-  assert.ok(!isSiteTab("promo") && !isSiteTab("access"), "«Повышение» and «Доступ» keep their forms");
+  const mode = seam.slice(seam.indexOf("export function useLiveMode"), seam.indexOf("export function LiveModeToggle"));
+  assert.match(mode, /LIVE_SEAM_TABS/, "useLiveMode knows the tabs whose toggle lives in their own seam");
+  assert.match(mode, /const toggle = app === null \|\| seamTab \? null/, "no toggle in the draft row for a seam tab");
   const promo = read("components/portia-promotion-editor-main.tsx");
   assert.equal((promo.match(/<LiveModeToggle\b/g) ?? []).length, 1, "one button on the tab");
   assert.match(promo, /<EditorActionBar[^\n]*actions=\{/, "the button stands in the bar of the tab, not in the draft row");
@@ -1451,8 +1447,7 @@ test("LIVE-01 (26.1-19): «Доступ» has its live mode; the toggle is drawn
   assert.equal("access" in LIVE_EXCLUDED, false);
   assert.deepEqual(Object.keys(LIVE_EXCLUDED).sort(), ["employees", "search", "users"], "owner 2026-11-21, item 13: the final boundary");
   const seam = read("components/portia-editor-live.tsx");
-  // Owner 2026-11-25 (editor B): the draft row has no toggle any more; only «Доступ» keeps its button, which shows the visitor's screens.
-  assert.equal((seam.match(/<LiveModeToggle\b/g) ?? []).length, 1, "only the button of «Доступа»");
+  assert.equal((seam.match(/<LiveModeToggle\b/g) ?? []).length, 2, "the draft row's toggle and the one of «Доступа»");
   const tab = sliceOf(seam, "export function AccessLiveTab");
   assert.match(tab, /<LiveModeToggle\b/);
   assert.match(tab, /\{manager\}/, "the accounts of the editors stay the content of the tab");
@@ -1610,38 +1605,4 @@ test("26.2-12: applyLiveDate writes the publishing day of news and quests, refus
   assert.equal(applyLiveDate(draft, target, ""), true);
   assert.equal(draft.broadcasts[0].publishedAt, "");
   assert.equal(applyLiveDate(draft, { kind: "broadcast-published-at", broadcastId: "missing" }, "2026-11-24"), false);
-});
-
-// ---- Editor B «Прямо на сайте» (owner 2026-11-25, phase 1) ----
-
-test("editor B: «⋯ → Сделать копию» copies a virus after itself with its texts under the new id and new record ids", () => {
-  const draft = draftWithViruses();
-  draft.viruses[0].scientistLogs = [{ id: "log-1", title: "Запись", scientist: "У", lockedLevel: 2, content: ["т"] }] as never;
-  draft.formattedText[portiaTextKey.virus("a", "external")] = { runs: [{ text: "Внешность" }] };
-  draft.formattedText[portiaTextKey.mutation("a", 0)] = { runs: [{ text: "Мутация" }] };
-  draft.formattedText[portiaTextKey.virus("b", "external")] = { runs: [{ text: "Чужое" }] };
-  let next = 0;
-  assert.equal(copyVirusInto(draft, "a", "copy", () => `log-new-${(next += 1)}`), true);
-  assert.deepEqual(draft.viruses.map((virus) => virus.id), ["a", "copy", "b", "c"], "the copy stands right after its source");
-  const copy = draft.viruses[1];
-  assert.equal(copy.name, `Альфа${virusCopySuffix}`);
-  assert.deepEqual(copy.scientistLogs.map((log) => log.id), ["log-new-1"], "a record of the copy has an id of its own");
-  assert.equal(draft.viruses[0].scientistLogs[0].id, "log-1", "the source keeps its record");
-  assert.deepEqual(draft.formattedText[portiaTextKey.virus("copy", "external")], { runs: [{ text: "Внешность" }] });
-  assert.deepEqual(draft.formattedText[portiaTextKey.mutation("copy", 0)], { runs: [{ text: "Мутация" }] });
-  assert.notEqual(draft.formattedText[portiaTextKey.virus("copy", "external")], draft.formattedText[portiaTextKey.virus("a", "external")], "a copy, not the same document");
-  assert.equal(copyVirusInto(draft, "r", "x"), false, "a virus of the bin is not copied here");
-});
-
-test("editor B: the quick choice of a status offers the statuses of the archive and the bin, each once, in order", () => {
-  const draft = draftWithViruses();
-  const statuses = ["НАБЛЮДЕНИЕ", " КАРАНТИН ", "НАБЛЮДЕНИЕ"];
-  draft.viruses.forEach((virus, index) => { virus.status = statuses[index]; });
-  draft.recycledViruses[0].status = "ИЗОЛИРОВАН";
-  assert.deepEqual(knownVirusStatuses(draft), ["НАБЛЮДЕНИЕ", "КАРАНТИН", "ИЗОЛИРОВАН"]);
-});
-
-test("editor B: the site tabs are the six apps of the draft; the people and access tabs keep their forms", () => {
-  assert.deepEqual([...SITE_TABS], ["viruses", "info", "guide", "broadcasts", "recycle", "assistant"]);
-  for (const tab of ["search", "employees", "users", "promo", "access"]) assert.equal(isSiteTab(tab), false, tab);
 });
