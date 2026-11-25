@@ -28,13 +28,15 @@ export function guideCardPanel(card: GuideCard): GuideCardPanel {
   return { lead, side, gallery, main };
 }
 
-/** Owner 2026-11-25: a one-column card shows photos that follow each other as one strip of thumbnails; every other block stands alone, in the editor's order. */
+/** Owner 2026-11-25: a one-column card shows photos that follow each other as one strip of thumbnails; every other block stands alone, in the editor's order.
+ *  «Информация» uses the same runs (owner 2026-11-25, second request): its blocks have the same `type: "photo"` and `url`. */
 export type GuideBlockRun = { kind: "block"; id: string } | { kind: "photos"; ids: string[] };
+type RunBlock = { id: string; type: string; url?: string };
 /** `withEmpty`: the live mode counts a photo without an address as a photo too (its place to upload stands in the strip). */
-export function guideBlockRuns(blocks: GuideCard["blocks"], withEmpty = false): GuideBlockRun[] {
+export function guideBlockRuns(blocks: readonly RunBlock[], withEmpty = false): GuideBlockRun[] {
   const runs: GuideBlockRun[] = [];
   for (const block of blocks) {
-    if (block.type === "photo" && (withEmpty || block.url.trim())) {
+    if (block.type === "photo" && (withEmpty || (block.url ?? "").trim())) {
       const last = runs[runs.length - 1];
       if (last?.kind === "photos") last.ids.push(block.id);
       else runs.push({ kind: "photos", ids: [block.id] });

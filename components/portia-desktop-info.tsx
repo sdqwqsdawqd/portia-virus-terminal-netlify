@@ -5,7 +5,9 @@ import { formatQuestDay, questState } from "@/lib/broadcasts";
 import { broadcastType } from "@/lib/search-index";
 import type { InfoNextTarget } from "@/lib/info-phone-nav";
 import { FormattedText } from "@/components/portia-desktop-dossier";
-import { YoutubeFigure } from "@/components/portia-desktop-documents";
+import { useState } from "react";
+import { GuidePhotoViewer, YoutubeFigure, type GuideViewItem } from "@/components/portia-desktop-documents";
+import { guideBlockRuns } from "@/lib/guide-card-panel";
 import { PortiaImage } from "@/components/portia-desktop-media";
 import { mediaBox } from "@/lib/media-box";
 import { useLiveEdit } from "@/components/portia-live-edit";
@@ -25,20 +27,36 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
   onNext: (target: InfoNextTarget) => void;
 }) {
   const live = useLiveEdit("info");
+  // Owner 2026-11-25: the photo viewer of this article (null: closed). The caller keys the article by its id, so a new article starts closed.
+  const [viewing, setViewing] = useState<number | null>(null);
   const nextButton = next && <div className="info-next"><button type="button" onClick={() => onNext(next)}>Далее: {next.title}</button></div>;
   if (subsection) {
+    const blockById = new Map(subsection.blocks.map((block) => [block.id, block]));
+    const blockIndex = new Map(subsection.blocks.map((block, index) => [block.id, index]));
+    // The viewer walks through the photos the visitor sees in this article, in order; the live mode has none.
+    const viewItems: GuideViewItem[] = live ? [] : subsection.blocks.flatMap((block) => (block.type === "photo" && block.url.trim() ? [{ key: block.id, src: block.url, caption: "" }] : []));
+    const openView = (blockId: string) => { const index = viewItems.findIndex((item) => item.key === blockId); if (index >= 0) setViewing(index); };
+    const shownBlock = (id: string) => {
+      const block = blockById.get(id);
+      if (!block) return null;
+      const view = <InfoBlockView key={block.id} block={block} subsection={subsection} formattedText={formattedText} onViewPhoto={live ? undefined : openView} />;
+      if (!live) return view;
+      // LIVE-02: a block is a row of the order list; its keyboard button and its remove stand inside it (inside a strip too).
+      const order = live.order({ kind: "info-blocks", subsectionId: subsection.id }, blockIndex.get(id) ?? 0, "");
+      return <div className="live-block" key={block.id} {...order.rowProps}>{order.handle}{view}{live.remove({ kind: "info-block", subsectionId: subsection.id, blockId: block.id }, "")}</div>;
+    };
+    // Owner 2026-11-25: photos that follow each other form one strip of equal tiles, as in «Справочник»; the live mode counts an empty photo too.
+    const runs = guideBlockRuns(subsection.blocks, Boolean(live));
+    const title = subsection.title || "БЕЗ НАЗВАНИЯ";
     return <div className="content-fade">
       <span className="eyebrow">{section.title}</span>
-      <h1 tabIndex={phone ? -1 : undefined}>{live ? live.text({ kind: "info-subsection-title", subsectionId: subsection.id }, subsection.title) : subsection.title || "БЕЗ НАЗВАНИЯ"}</h1>
-      <div className="info-blocks">{subsection.blocks.map((block, blockIndex) => {
-        const view = <InfoBlockView key={block.id} block={block} subsection={subsection} formattedText={formattedText} />;
-        if (!live) return view;
-        // LIVE-02: a block is a row of the order list; its keyboard button and its remove stand inside it.
-        const order = live.order({ kind: "info-blocks", subsectionId: subsection.id }, blockIndex, "");
-        return <div className="live-block" key={block.id} {...order.rowProps}>{order.handle}{view}{live.remove({ kind: "info-block", subsectionId: subsection.id, blockId: block.id }, "")}</div>;
-      })}</div>
+      <h1 tabIndex={phone ? -1 : undefined}>{live ? live.text({ kind: "info-subsection-title", subsectionId: subsection.id }, subsection.title) : title}</h1>
+      <div className="info-blocks">{runs.map((run) => run.kind === "photos"
+        ? <div className="guide-photo-strip info-photo-strip" key={`strip-${run.ids[0]}`}>{run.ids.map((id) => shownBlock(id))}</div>
+        : shownBlock(run.id))}</div>
       {live && live.addBar({ kind: "info-subsection", subsectionId: subsection.id })}
       {nextButton}
+      {viewing !== null && viewItems.length > 0 && <GuidePhotoViewer items={viewItems} index={Math.min(viewing, viewItems.length - 1)} title={title} onIndex={setViewing} onClose={() => setViewing(null)} />}
     </div>;
   }
   return <div className="content-fade">
@@ -51,7 +69,7 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
 }
 
 // One block of a subsection. A visitor sees the empty ones left out (a table row with nothing in it, a video without a link, a photo without an address); the live mode shows every place so it can be filled.
-function InfoBlockView({ block, subsection, formattedText }: { block: InfoBlock; subsection: InfoSubsection; formattedText: PortiaContent["formattedText"] }) {
+function InfoBlockView({ block, subsection, formattedText, onViewPhoto }: { block: InfoBlock; subsection: InfoSubsection; formattedText: PortiaContent["formattedText"]; /** Owner 2026-11-25: a click on a photo opens it whole. */ onViewPhoto?: (blockId: string) => void }) {
   const live = useLiveEdit("info");
   if (block.type === "text") {
     return live
@@ -72,10 +90,23 @@ function InfoBlockView({ block, subsection, formattedText }: { block: InfoBlock;
     const figure = block.videoId ? <YoutubeFigure videoId={block.videoId} title={subsection.title} /> : null;
     return live ? <>{live.video({ kind: "info-video-url", subsectionId: subsection.id, blockId: block.id }, block.videoId)}{figure}</> : figure;
   }
-  // The picture is the visitor's PortiaImage in both views, so a GIF plays in the live mode as it does for a visitor (LIVE-05); the live mode only adds the way to change it.
+  return <InfoPhoto block={block} subsection={subsection} onView={onViewPhoto} />;
+}
+
+// Owner 2026-11-25: an «Информация» photo is a tile of the «Справочник» strip (same classes, same rules): 4:3, the whole picture never enlarged past its
+// pixels, or the editor's part covering it; the free part shows the picture blurred; the frame is the tile's. A click opens it whole (GuidePhotoViewer).
+// The picture is the visitor's PortiaImage in both views, so a GIF plays in the live mode as it does for a visitor (LIVE-05); the live mode only adds the way to change it.
+function InfoPhoto({ block, subsection, onView }: { block: Extract<InfoBlock, { type: "photo" }>; subsection: InfoSubsection; onView?: (blockId: string) => void }) {
+  const live = useLiveEdit("info");
+  const className = `info-block-photo guide-photo${block.framing ? " is-framed" : ""}`;
   const picture = block.url ? <PortiaImage src={block.url} alt={`Иллюстрация: ${subsection.title}`} recordId={block.id} priority="lazy" icon="info" framing={block.framing} box={mediaBox("info-photo", { framing: block.framing })} /> : null;
-  if (live) return <figure className="info-block-photo">{live.image({ kind: "info-photo-url", subsectionId: subsection.id, blockId: block.id }, { value: block.url, framing: block.framing, children: picture })}</figure>;
-  return picture ? <figure className="info-block-photo">{picture}</figure> : null;
+  if (live) return <figure className={className}>{live.image({ kind: "info-photo-url", subsectionId: subsection.id, blockId: block.id }, { value: block.url, framing: block.framing, children: picture })}</figure>;
+  if (!picture) return null;
+  return <figure className={className}>{onView ? <button type="button" className="guide-photo-open" aria-label={subsection.title ? `Открыть фото: ${subsection.title}` : "Открыть фото"} onClick={() => onView(block.id)}>
+    {/* Behind the picture its own copy, blurred: a tile never shows flat dark bands (as «Справочник»). */}
+    <PortiaImage src={block.url} alt="" recordId={`${block.id}:blur`} priority="lazy" icon="info" className="guide-photo-blur" />
+    {picture}
+  </button> : picture}</figure>;
 }
 
 /** The header of «Сводки», the same for the window and the live mode. */

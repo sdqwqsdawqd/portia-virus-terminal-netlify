@@ -399,11 +399,11 @@ function GuidePhoto({ block, cardId, onView }: { block: Extract<GuideBlock, { ty
   </figure>;
 }
 
-type GuideViewItem = { key: string; src: string; caption: string };
+export type GuideViewItem = { key: string; src: string; caption: string };
 
 // Owner 2026-11-25: the whole picture at its own size (limited only by the screen), over the 32px grid. A native modal dialog: focus stays
 // inside, Esc / × / a click on the backdrop close it, ← → step through the card's photos, focus returns to the thumbnail that opened it.
-function GuidePhotoViewer({ items, index, title, onIndex, onClose }: { items: GuideViewItem[]; index: number; title: string; onIndex: (index: number) => void; onClose: () => void }) {
+export function GuidePhotoViewer({ items, index, title, onIndex, onClose }: { items: GuideViewItem[]; index: number; title: string; onIndex: (index: number) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;

@@ -12,7 +12,8 @@ const documents = lf(readFileSync(new URL("../components/portia-desktop-document
 
 test("a frame with its own proportions keeps them and covers the box", () => {
   assert.deepEqual(mediaBox("guide-photo", { framing: { x: 40, y: 60, zoom: 120, ratio: 1778 }, height: 300 }), { ratio: "1.778", fit: "cover" });
-  assert.deepEqual(mediaBox("info-photo", { framing: { x: 50, y: 50, zoom: 100, ratio: 500 } }), { ratio: "0.5", fit: "cover" });
+  // Owner 2026-11-25: an «Информация» photo is always a 4:3 strip tile; a chosen part covers it.
+  assert.deepEqual(mediaBox("info-photo", { framing: { x: 50, y: 50, zoom: 100, ratio: 500 } }), { ratio: "4 / 3", fit: "cover" });
   assert.deepEqual(mediaBox("virus-photo", { framing: { x: 50, y: 50, zoom: 100, ratio: 1333 } }), { ratio: "1.333", fit: "cover" });
 });
 
@@ -24,14 +25,14 @@ test("a card photo without a frame: its height when it has one, otherwise 16:9 w
   assert.deepEqual(mediaBox("guide-photo", { framing: { x: 20, y: 30, zoom: 150 }, height: 200 }), { height: 200, fit: "cover" });
 });
 
-test("an information photo is boxed as a card photo", () => {
-  assert.deepEqual(mediaBox("info-photo", {}), { ratio: "16 / 9", fit: "contain" });
-  assert.deepEqual(mediaBox("info-photo", { framing: { x: 20, y: 30, zoom: 150 } }), { ratio: "16 / 9", fit: "contain" });
+test("owner 2026-11-25: an information photo is a 4:3 strip tile — the whole picture never enlarged, or the chosen part covering it", () => {
+  assert.deepEqual(mediaBox("info-photo", {}), { ratio: "4 / 3", fit: "scale-down" });
+  assert.deepEqual(mediaBox("info-photo", { framing: { x: 20, y: 30, zoom: 150 } }), { ratio: "4 / 3", fit: "cover" });
 });
 
-test("a virus photo without a frame keeps the proportion of its place (--portia-image-ratio) and shows the whole picture", () => {
-  assert.deepEqual(mediaBox("virus-photo", {}), { fit: "contain" });
-  assert.deepEqual(mediaBox("virus-photo", { framing: { x: 10, y: 90, zoom: 200 } }), { fit: "contain" });
+test("owner 2026-11-25: a virus photo keeps the proportion of its place; the whole picture is never enlarged, a chosen part covers the box", () => {
+  assert.deepEqual(mediaBox("virus-photo", {}), { fit: "scale-down" });
+  assert.deepEqual(mediaBox("virus-photo", { framing: { x: 10, y: 90, zoom: 200 } }), { fit: "cover" });
 });
 
 test("garbage numbers never reach the style (T-26.2-11)", () => {

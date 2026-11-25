@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { guideCardPanel } from "./guide-card-panel.ts";
 import type { GuideBlock, GuideCard } from "./portia-content.ts";
@@ -54,4 +55,28 @@ test("26.2-14: guideLeadMaxWidth never lets the 16:10 cut grow past the picture'
   assert.equal(guideLeadMaxWidth({ width: 800, height: 400 }, 200), 320);
   assert.equal(guideLeadMaxWidth({ width: 400, height: 300 }, 50), 400, "a zoom under 100 counts as 100");
   assert.equal(guideLeadMaxWidth({ width: 0, height: 10 }), undefined);
+});
+
+test("owner 2026-11-25: «Информация» blocks group into the same runs — photos in a row form one strip, an empty photo only in the live mode", async () => {
+  const { guideBlockRuns } = await import("./guide-card-panel.ts");
+  const blocks = [
+    { id: "t", type: "text" },
+    { id: "p1", type: "photo", url: "https://x/1.png" },
+    { id: "p2", type: "photo", url: "https://x/2.png" },
+    { id: "v", type: "video" },
+    { id: "p3", type: "photo", url: " " },
+  ];
+  assert.deepEqual(guideBlockRuns(blocks), [{ kind: "block", id: "t" }, { kind: "photos", ids: ["p1", "p2"] }, { kind: "block", id: "v" }, { kind: "block", id: "p3" }]);
+  assert.deepEqual(guideBlockRuns(blocks, true), [{ kind: "block", id: "t" }, { kind: "photos", ids: ["p1", "p2"] }, { kind: "block", id: "v" }, { kind: "photos", ids: ["p3"] }]);
+});
+
+test("owner 2026-11-25: the Info article draws photo strips with the guide's blurred tiles and viewer; the live mode has neither", () => {
+  const info = readFileSync(new URL("../components/portia-desktop-info.tsx", import.meta.url), "utf8").replace(/\r/g, "");
+  assert.ok(info.includes("const runs = guideBlockRuns(subsection.blocks, Boolean(live));"));
+  assert.ok(info.includes('className="guide-photo-strip info-photo-strip"'));
+  assert.ok(info.includes("<GuidePhotoViewer items={viewItems}"));
+  assert.ok(info.includes('className="guide-photo-blur"'));
+  const photo = info.slice(info.indexOf("function InfoPhoto("));
+  const liveBranch = photo.slice(photo.indexOf("if (live) return"), photo.indexOf("if (!picture) return null;"));
+  assert.ok(!liveBranch.includes("guide-photo-open") && !liveBranch.includes("guide-photo-blur"));
 });

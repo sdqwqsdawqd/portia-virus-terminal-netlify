@@ -10,13 +10,22 @@ export type MediaBoxPlace = "guide-photo" | "info-photo" | "virus-photo";
  * The box of a picture: `ratio` (a CSS aspect-ratio) or `height` (px) when the box is set by the content, neither when the place's own
  * `--portia-image-ratio` sets it; `fit` is how the picture sits in the box: `cover` for a chosen frame or height, `contain` (whole picture) otherwise.
  */
-export type MediaBox = { ratio?: string; height?: number; fit: "cover" | "contain" };
+export type MediaBox = { ratio?: string; height?: number; fit: "cover" | "contain" | "scale-down" };
+
+/** Owner 2026-11-25: the blurred backdrop of a dossier picture — the address as a CSS url() in a custom property, JSON-quoted so a quote
+ *  or a bracket in it cannot end the value. Used by the archive's card and by «Шаблон» (the same card, the same file). */
+export function subjectBlurStyle(src: string): Record<string, string> {
+  return { "--subject-blur": `url(${JSON.stringify(src)})` };
+}
 
 /** The stored height of a photo block is 0..600 px (normalizePortiaContent); 0 means «no height». Anything else is not a height. */
 export const mediaBoxHeightLimits = Object.freeze({ min: 1, max: 600 });
 
 /** A reasonable proportion for a photo place whose picture is not known yet. */
 export const mediaBoxDefaultRatio = "16 / 9";
+
+/** Owner 2026-11-25: an «Информация» photo is a 4:3 tile of a strip, as a «Справочник» strip tile. */
+export const mediaBoxInfoRatio = "4 / 3";
 
 function readHeight(value: unknown): number | undefined {
   if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
@@ -25,11 +34,16 @@ function readHeight(value: unknown): number | undefined {
 }
 
 export function mediaBox(place: MediaBoxPlace, { framing, height }: { framing?: unknown; height?: unknown }): MediaBox {
+  // «Информация» (owner 2026-11-25): one tile for every photo. A chosen part covers it around the editor's point; otherwise the whole
+  // picture, never enlarged past its own pixels (scale-down), the free part shows its blurred copy (CSS).
+  if (place === "info-photo") return { ratio: mediaBoxInfoRatio, fit: normalizeImageFraming(framing) ? "cover" : "scale-down" };
   // A frame «Видимая часть» of free proportions owns its box (the same number imageFramingStyles writes).
   const ratio = normalizeImageFraming(framing)?.ratio;
   if (ratio !== undefined) return { ratio: String(ratio / 1000), fit: "cover" };
   // A dossier place has its proportion in the style sheet (portrait on a PC, wide on a phone): the box keeps it, the whole picture shows.
-  if (place === "virus-photo") return { fit: "contain" };
+  // Owner 2026-11-25: never enlarged past its own pixels (scale-down), the free part of the box shows the picture blurred (CSS, --subject-blur);
+  // a chosen part («Видимая часть») covers the box around the editor's point.
+  if (place === "virus-photo") return { fit: normalizeImageFraming(framing) ? "cover" : "scale-down" };
   const fixed = readHeight(height);
   if (fixed !== undefined) return { height: fixed, fit: "cover" };
   return { ratio: mediaBoxDefaultRatio, fit: "contain" };

@@ -391,7 +391,7 @@ img[src$="/portia-logo.png"] { filter: var(--mark-filter); }
 /* UI-08 (D-14): the phone sections bar; at 901px and up the index column is the navigation. */
 .info-sections-bar { display: none; }
 .info-document { overflow-y: auto; padding: clamp(28px, 5vw, 58px); color: oklch(.919 calc(.012 * var(--accent-chroma)) var(--accent-hue)); }
-.info-document h1 { max-width: 780px; margin: 8px 0 30px; color: #f1f5f4; font: 700 clamp(29px, 4vw, 46px)/1.08 var(--display); letter-spacing: -.02em; }
+.info-document h1 { margin: 8px 0 30px; color: #f1f5f4; font: 700 clamp(29px, 4vw, 46px)/1.08 var(--display); letter-spacing: -.02em; }
 .formatted-content { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
 .embedded-rich-media { display: block; width: auto; max-width: min(480px, 100%); height: auto; max-height: 320px; margin: 10px auto; border: 1px solid oklch(.453 calc(.026 * var(--accent-chroma)) var(--accent-hue) / .32); border-radius: var(--radius-card); object-fit: contain; background: rgba(0,0,0,.1); }
 /* The «Информация» tree and guide blocks (D-11). */
@@ -434,9 +434,8 @@ img[src$="/portia-logo.png"] { filter: var(--mark-filter); }
 .info-block-video figcaption { margin-top: 8px; font: 12px var(--sans); }
 .info-block-video a { color: var(--teal); text-decoration: none; }
 .info-block-video a:hover { text-decoration: underline; }
-.info-block-photo { margin: 0; max-width: 820px; }
-.info-block-photo img { display: block; max-width: 100%; height: auto; max-height: 720px; object-fit: contain; border: 1px solid oklch(.407 calc(.035 * var(--accent-chroma)) var(--accent-hue)); }
-.info-document-copy { display: block; max-width: 82ch; color: oklch(.79 calc(.02 * var(--accent-chroma)) var(--accent-hue)); }
+.info-block-photo { margin: 0; } /* owner 2026-11-25: a photo is a strip tile (.guide-photo-strip); the frame is the tile's, never the <img>'s */
+.info-document-copy { display: block; max-width: none; color: oklch(.79 calc(.02 * var(--accent-chroma)) var(--accent-hue)); }
 .info-document-copy p { margin: 0 0 22px; color: oklch(.79 calc(.02 * var(--accent-chroma)) var(--accent-hue)); font-size: 16px; line-height: 1.78; white-space: pre-line; }
 .info-document-copy p:first-child { color: oklch(.897 calc(.013 * var(--accent-chroma)) var(--accent-hue)); font-size: 17px; }
 
@@ -3338,6 +3337,30 @@ body { -webkit-user-select: none; user-select: none; }
 :is(input, textarea, select, [contenteditable="true"], [contenteditable=""]),
 :is(.app-window[data-window-app="editor"], .content-editor, .live-surface) * { -webkit-user-select: text; user-select: text; }
 :is(.record-view, .info-document, .guide-page, .broadcast-card, .personnel-profile, .global-result-main) :is(button, [role="button"]) { -webkit-user-select: none; user-select: none; }
+/* Owner 2026-11-25 («Информация» like «Справочник»): the photos of an article are the guide's strip of equal 4:3 tiles (same classes and rules, above);
+   only the width of a tile is Info's — never wider than the pane, larger tiles in a wide maximized window. */
+.info-blocks > .guide-photo-strip { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
+.guide-photo-open img { cursor: inherit; }
+@media (width > 900px) {
+  .app-window.is-maximized.info-window .info-blocks > .guide-photo-strip { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+}
+/* Owner 2026-11-25 («База вирусов», «Шаблон»): a dossier picture never shows flat dark bars and is never enlarged past its own pixels. The box
+   keeps its place (the classification height beside it, its proportion alone), the whole picture sits in it at most at its own size (scale-down,
+   lib/media-box.ts), and the free part shows the same picture blurred (--subject-blur, set on the figure). A chosen part («Видимая часть») still
+   covers the box. The caption keeps its own plate. These rules travel into the «Шаблон» file with the card. */
+.subject-media.has-blur::before { content: ""; position: absolute; inset: 0; background: var(--subject-blur) center / cover no-repeat; filter: blur(18px) brightness(.62) saturate(1.15); transform: scale(1.2); pointer-events: none; }
+.subject-media.has-blur > .portia-image { position: relative; z-index: 1; background: transparent; }
+.subject-media.has-blur .portia-image img { background: transparent; }
+.subject-media.has-blur > figcaption { position: relative; z-index: 1; background: #ddd9ce; }
+.template-card-preview .subject-media .portia-image.is-fill:not([data-framing]) img { object-fit: scale-down; }
+/* Alone in its column (a narrow dossier) the picture takes the whole width in a 4:3 box, not a 540px portrait frame. */
+.subject-media .portia-image { --portia-image-ratio: 4 / 3; }
+@container (max-width: 840px) {
+  .record-hero > .subject-media { max-width: none; }
+}
+/* The picture chosen in the «Шаблон» form is a compact thumbnail that hugs it, not a 540px dark frame: the card beside it shows it full size. */
+.template-builder .editor-image-preview { width: fit-content; max-width: 100%; }
+.template-builder .editor-image-preview img { max-height: 220px; }
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }
@@ -3460,11 +3483,10 @@ body { -webkit-user-select: none; user-select: none; }
   .app-window.is-maximized .global-result { min-width: 0; }
   .app-window.is-maximized .global-search-header, .app-window.is-maximized .global-search-box { max-width: var(--field-max); }
   .app-window.is-maximized .global-search-empty { grid-column: 1 / -1; justify-self: stretch; }
-  /* Аудит окон (D-04): колонка списка у базы вирусов и сотрудников, сводка сеткой R1, документ «Информации» — колонка чтения 820px (R4).
+  /* Аудит окон (D-04): колонка списка у базы вирусов и сотрудников, сводка сеткой R1, документ «Информации» на всю ширину (владелец 2026-11-25).
      Владелец 2026-11-18 (круг 3): «Справочник» без колонки разделов — (26.1-01: плитки теперь по сетке до 5 в ряд, карточка — на всю ширину; колонка 820px осталась только у «Информации»). Закрытый «Устав» (R5) — в блоке access-levels: заглушку стилизует только он. */
   .app-window.is-maximized .archive-grid, .app-window.is-maximized .personnel-app { grid-template-columns: clamp(270px, 24%, 340px) minmax(0, 1fr); }
   .app-window.is-maximized .broadcast-grid { gap: 8px; grid-template-columns: repeat(auto-fill, minmax(max(var(--card-min), calc((100% - 24px) / 4)), 1fr)); }
-  .app-window.is-maximized .info-document > .content-fade { max-width: 820px; }
   /* D-19: карточки редактора в развёрнутом окне — только больше колонок той же ширины var(--editor-card-width), без 1fr. */
   .app-window.is-maximized .editor-card-columns, .app-window.is-maximized .editor-section-columns { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--editor-card-width)), var(--editor-card-width))); }
   /* UAT 2026-11-16 gap 3 (владелец: маленькая карточка посреди окна): «Повышение» участника — на всё развёрнутое окно.
