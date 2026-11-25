@@ -61,6 +61,19 @@ test("T-24-05 no component imports the server redaction or the response builder,
   }
 });
 
+// 26.2-15 (O24-21): the one exception, named here on purpose. The editor's «Сайт глазами уровня» runs the server's redaction over the
+// draft the editor already holds (lib/level-preview.ts). Only the preview component imports it, and only the editor's live seam draws
+// that component; the visitor's desktop never does, so what a visitor gets is still cut by the server alone.
+test("T-24-05 / O24-21: the level preview is imported only by its component, and that component only by the editor's live seam", () => {
+  const files = readdirSync(componentsDir).filter((name) => name.endsWith(".tsx"));
+  const importers = (pattern: RegExp) => files.filter((name) => pattern.test(componentSource(name))).sort();
+  assert.deepEqual(importers(/@\/lib\/level-preview\b/), ["portia-level-preview.tsx"]);
+  assert.deepEqual(importers(/@\/components\/portia-level-preview\b/), ["portia-editor-live.tsx"]);
+  for (const name of files.filter((file) => file.startsWith("portia-desktop"))) {
+    assert.doesNotMatch(componentSource(name), /level-preview|portia-editor-live/, `${name} must not reach the preview`);
+  }
+});
+
 test("T-24-36 the placeholder file imports only the icons and the copy", () => {
   const imports = [...redacted.matchAll(/^import .* from "([^"]+)";$/gm)].map((entry) => entry[1]);
   assert.deepEqual(imports, ["@/components/portia-icons", "@/lib/level-copy"]);

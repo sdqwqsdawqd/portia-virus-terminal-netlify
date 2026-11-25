@@ -1451,7 +1451,7 @@ test("LIVE-01 (26.1-19): «Доступ» has its live mode; the toggle is drawn
   assert.match(tab, /\{manager\}/, "the accounts of the editors stay the content of the tab");
   assert.match(tab, /data-live-app="access"/);
   const editor = read("components/portia-editor.tsx");
-  assert.equal((editor.match(/<AccessLiveTab manager=\{<EditorAccessManager \/>\} \/>/g) ?? []).length, 1);
+  assert.equal((editor.match(/<AccessLiveTab manager=\{<EditorAccessManager \/>\} draft=\{draft\} \/>/g) ?? []).length, 1, "26.2-15: the tab gets the draft to show the site as a level sees it");
   assert.equal((editor.match(/<EditorAccessManager \/>/g) ?? []).length, 1, "the manager is rendered only through the live tab");
 });
 

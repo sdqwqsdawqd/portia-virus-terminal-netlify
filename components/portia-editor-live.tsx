@@ -9,6 +9,7 @@ import { TrashFileRow, TrashHeader, TrashListHead, TrashViewer, type TrashEntry 
 import { ClassificationField, ConfirmDialog, ImageEditorField, OrderDragHandle } from "@/components/portia-editor-dossier";
 import { FormattedTextarea, findFormatField, type FormatTarget } from "@/components/portia-editor-rich-text";
 import { LevelPicker } from "@/components/portia-level-picker";
+import { LevelPreview } from "@/components/portia-level-preview";
 import { LiveEditContext, type LiveEditApi } from "@/components/portia-live-edit";
 import { EmbeddedMediaStrip, FormattedText } from "@/components/portia-virus-card";
 import { accessGateLayout } from "@/lib/access-gate-view";
@@ -205,6 +206,9 @@ export const liveCopy = {
     stateLabels: { checking: "Проверка", form: "Форма", "form-error": "Ошибка формы", pending: "Ожидание", approved: "Одобрено", rejected: "Отклонено", revoked: "Отозвано", error: "Ошибка связи" } satisfies Record<AccessPreviewId, string>,
     note: "Тексты экранов — часть сайта",
     submitNote: "Просмотр: заявка не отправляется",
+    views: "Что показать",
+    viewGate: "Экран входа",
+    viewLevel: "Сайт глазами уровня",
   },
 } as const;
 
@@ -1022,8 +1026,10 @@ export function LiveRemove({ bridge, item, title }: { bridge: LiveEditorBridge; 
  * The tab «Доступ» of the editor: the button «ЖИВОЙ РЕЖИМ» above the accounts of the editors (`manager`, kept mounted so nothing typed there is lost) and, with the mode on,
  * the screens of the visitor's gate in place of it, one tab per state (lib/live-edit.ts, accessPreviewStates). The texts of the screens are code of the site: shown, not edited.
  */
-export function AccessLiveTab({ manager }: { manager: ReactNode }) {
+export function AccessLiveTab({ manager, draft }: { manager: ReactNode; draft: PortiaContent }) {
   const [on, setOn] = useState(false);
+  // 26.2-15 (O24-21): the live «Доступ» shows either the gate screens or the site as a visitor of a chosen level sees it.
+  const [view, setView] = useState<"gate" | "level">("gate");
   const [current, setCurrent] = useState<AccessPreviewId>("form");
   const [nickname, setNickname] = useState("");
   const [origin, setOrigin] = useState<AccessGateFormState["origin"]>(null);
@@ -1042,6 +1048,11 @@ export function AccessLiveTab({ manager }: { manager: ReactNode }) {
     <div className="etab-actions access-live-bar"><LiveModeToggle on={on} onToggle={() => setOn((value) => !value)} /></div>
     <div hidden={on}>{manager}</div>
     {on && <div className="live-surface access-live" data-live-app="access" role="group" aria-label={liveCopy.access.surface}>
+      <div className="access-live-views" role="group" aria-label={liveCopy.access.views}>
+        <button type="button" className="access-live-state" aria-pressed={view === "gate"} onClick={() => setView("gate")}>{liveCopy.access.viewGate}</button>
+        <button type="button" className="access-live-state" aria-pressed={view === "level"} onClick={() => setView("level")}>{liveCopy.access.viewLevel}</button>
+      </div>
+      {view === "level" ? <LevelPreview draft={draft} onBack={() => { setOn(false); setView("gate"); }} /> : <>
       <div className="access-live-states" role="tablist" aria-label={liveCopy.access.states} onKeyDown={move}>
         {accessPreviewStates.map((item) => <button key={item.id} type="button" role="tab" className="access-live-state" data-state={item.id} aria-selected={item.id === state.id} tabIndex={item.id === state.id ? 0 : -1} onClick={() => setCurrent(item.id)}>{liveCopy.access.stateLabels[item.id]}</button>)}
       </div>
@@ -1058,6 +1069,7 @@ export function AccessLiveTab({ manager }: { manager: ReactNode }) {
           preview={{ note: liveCopy.access.submitNote }}
         />
       </div>
+      </>}
     </div>}
   </>;
 }

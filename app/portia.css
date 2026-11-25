@@ -3091,6 +3091,15 @@ span.live-editable:empty::before { content: attr(data-placeholder); opacity: .55
 .access-gate-live .access-card { box-shadow: none; }
 .access-gate-live .access-card button:disabled { cursor: not-allowed; }
 @media (max-width: 900px) { .access-live-state { min-height: var(--tap-target); } .access-live-bar, .access-live { padding-left: 12px; padding-right: 12px; } }
+/* 26.2-15 (владелец 24.11, п. 21): «Сайт глазами уровня» — уровень, окно сайта и само окно посетителя на всю ширину вкладки; без правки. */
+.access-live-views { display: flex; flex-wrap: wrap; gap: 6px; }
+.access-live-views .access-live-state[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
+.level-preview { display: grid; gap: 10px; min-width: 0; }
+.level-preview-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.level-preview-back { min-height: 32px; }
+.level-preview-surface { min-width: 0; min-height: 520px; border: 1px solid var(--line); background: var(--bg); color: var(--paper); overflow: auto; }
+.level-preview-surface > .archive-grid, .level-preview-surface > .info-library { min-height: 520px; }
+.level-preview-charter { padding: 24px; }
 /* Owner 2026-11-22 item 1 (variant A, 26.2-02): «О приложении» moved from the system bar to the very bottom of «Настройки», under the footer.
    A thin line on top, quiet 12px text, the links in the accent; on a phone each link is one tap target high. */
 .settings-about { margin-top: 24px; padding-top: 16px; border-top: 1px solid oklch(.38 calc(.031 * var(--accent-chroma)) var(--accent-hue)); color: oklch(.632 calc(.029 * var(--accent-chroma)) var(--accent-hue)); font-size: 12px; line-height: 1.55; }
