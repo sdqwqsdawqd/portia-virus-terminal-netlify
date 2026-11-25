@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { usePopoverFit } from "@/components/portia-popover-fit";
 
 // Phase 26 (UI-04, D-12, D-13): one layout for the editor tabs. The editor file only calls these parts (D-21), so the Russian
 // texts of the layout live here. Every text goes through React, never through raw HTML (T-26-11).
@@ -74,6 +75,9 @@ function unsavedMarkText(unsavedCount: number, tone: string) {
 function UnsavedMark({ unsavedCount, notice, tone, status, messages }: { unsavedCount: number; notice?: string; tone: string; status: string; messages: ReactNode[] }) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
+  // Owner 2026-11-25 (item 1): the details stay on the screen (lib/popover-fit.ts).
+  const detailsRef = useRef<HTMLDivElement>(null);
+  usePopoverFit(detailsRef, open);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Escape" || !open) return;
     event.stopPropagation();
@@ -92,7 +96,7 @@ function UnsavedMark({ unsavedCount, notice, tone, status, messages }: { unsaved
         <span className="etab-unsaved-dot" aria-hidden="true" />
         {notice ? (unsavedCount > 0 ? `Не сохранено: ${unsavedCount}` : unsavedCopy.notice) : unsavedMarkText(unsavedCount, tone)}
       </button>
-      <div className="etab-unsaved-details" id={detailsId} role="group" aria-label={unsavedCopy.details} data-open={open || undefined}>
+      <div className="etab-unsaved-details" ref={detailsRef} id={detailsId} role="group" aria-label={unsavedCopy.details} data-open={open || undefined}>
         <p className="etab-unsaved-status">{status}</p>
         <BarMessages messages={messages} />
       </div>

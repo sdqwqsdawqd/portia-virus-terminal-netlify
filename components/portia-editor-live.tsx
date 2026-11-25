@@ -9,6 +9,7 @@ import { TrashFileRow, TrashHeader, TrashListHead, TrashViewer, type TrashEntry 
 import { ClassificationField, ConfirmDialog, ImageEditorField, OrderDragHandle } from "@/components/portia-editor-dossier";
 import { FormattedTextarea, findFormatField, type FormatTarget } from "@/components/portia-editor-rich-text";
 import { LevelPicker } from "@/components/portia-level-picker";
+import { usePopoverFit } from "@/components/portia-popover-fit";
 import { LevelPreview } from "@/components/portia-level-preview";
 import { LiveEditContext, type LiveEditApi } from "@/components/portia-live-edit";
 import { EmbeddedMediaStrip, FormattedText } from "@/components/portia-virus-card";
@@ -903,6 +904,8 @@ export function LiveRich({ bridge, target, text, document, className }: { bridge
 /** A small popover over a place: closes with Escape, with «Готово» and with a press outside. */
 function LivePopover({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Owner 2026-11-25 (item 1): near the right or the bottom edge of the window or the screen the popover moves back inside (lib/popover-fit.ts).
+  usePopoverFit(ref, true);
   useEffect(() => {
     // Owner 2026-11-22: a layer the field inside opens over the page (the panel of the routes of transmission, drawn into document.body) belongs to
     // the popover; a press in it must reach its checkbox, not close the popover and the field with it.
