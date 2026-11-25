@@ -123,7 +123,10 @@ test("LIVE-05: the live text at rest is the visitor's FormattedText with its GIF
   assert.doesNotMatch(strip, /<FormattedText|embedMedia/);
   // Covers, section photos and photo blocks are the visitor's PortiaImage; the seam adds only the way to change them and draws no still frame, canvas or poster.
   const guide = read("components/portia-desktop-documents.tsx");
-  assert.match(guide, /children: block\.url \? picture : null/);
+  // owner 2026-11-26: the live photo is the visitor's own tile (blurred fill + the opener of the viewer) around the same PortiaImage.
+  assert.match(guide, /children: block\.url \? tile : null/);
+  assert.match(guide, /const tile = onView \? <button type="button" className="guide-photo-open"[\s\S]*?\{picture\}\s*<\/button> : picture;/);
+  assert.match(guide, /const viewItems: GuideViewItem\[\] = !card \? \[\] :/, "the live mode opens the viewer too");
   assert.doesNotMatch(seam, /<canvas|poster=|<PortiaImage/);
 });
 

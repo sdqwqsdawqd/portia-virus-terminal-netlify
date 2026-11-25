@@ -194,7 +194,8 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
   const blockById = new Map((card?.blocks ?? []).map((block) => [block.id, block]));
   const leadPhoto = lead?.kind === "photo" ? blockById.get(lead.blockId) : undefined;
   // The pictures the visitor sees on this page: the «Панель» cover (whole, not the cut) and every photo with an address; the viewer shows one group of them.
-  const viewItems: GuideViewItem[] = !card || live ? [] : [
+  // Owner 2026-11-26: the live mode opens the same viewer on a click on a picture (not on its tools).
+  const viewItems: GuideViewItem[] = !card ? [] : [
     ...(lead?.kind === "cover" ? [{ key: "cover", src: card.cover, caption: "" }] : []),
     ...card.blocks.flatMap((block) => (block.type === "photo" && block.url.trim() ? [{ key: block.id, src: block.url, caption: block.caption }] : [])),
   ];
@@ -228,8 +229,8 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
         {live ? <div className="guide-panel-lead live-panel-lead">
           {/* Owner 2026-11-26: the cover is replaced on the cover itself («Заменить», a dropped file), like an added photo. */}
           {lead.kind === "cover"
-            ? live.image({ kind: "guide-card-cover", cardId: card.id }, { value: card.cover, framing: card.coverFraming, children: <PortiaImage src={card.cover} alt="" recordId={`${card.id}:cover`} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(card.coverFraming)} /> })
-            : leadPhoto?.type === "photo" && live.image({ kind: "guide-photo-url", cardId: card.id, blockId: leadPhoto.id }, { value: leadPhoto.url, framing: leadPhoto.framing, children: <PortiaImage src={leadPhoto.url} alt={leadPhoto.caption} recordId={leadPhoto.id} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(leadPhoto.framing)} /> })}
+            ? live.image({ kind: "guide-card-cover", cardId: card.id }, { value: card.cover, framing: card.coverFraming, children: <button type="button" className="guide-photo-open live-lead-open" aria-label="Открыть фото целиком" onClick={() => openView("cover")}><PortiaImage src={card.cover} alt="" recordId={`${card.id}:cover`} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(card.coverFraming)} /></button> })
+            : leadPhoto?.type === "photo" && live.image({ kind: "guide-photo-url", cardId: card.id, blockId: leadPhoto.id }, { value: leadPhoto.url, framing: leadPhoto.framing, children: <button type="button" className="guide-photo-open live-lead-open" aria-label="Открыть фото целиком" onClick={() => openView(leadPhoto.id)}><PortiaImage src={leadPhoto.url} alt={leadPhoto.caption} recordId={leadPhoto.id} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(leadPhoto.framing)} /></button> })}
         </div> : <button type="button" className="guide-panel-lead" aria-label="Открыть фото целиком" onClick={() => openView(lead.kind === "cover" ? "cover" : lead.blockId)}>
           {lead.kind === "cover"
             // Owner 2026-11-24 (item 18): the lead picture shows the part cut for the card. Owner 2026-11-25: never distorted (cover), and one size
@@ -392,13 +393,14 @@ function GuidePhoto({ block, cardId, onView }: { block: Extract<GuideBlock, { ty
     : <PortiaImage src={block.url} alt={block.caption} recordId={block.id} priority="lazy" icon="guide" box={box} />;
   const width = block.framing?.ratio ? `min(100%, calc(var(--guide-photo-cap, min(45svh, 400px)) * ${block.framing.ratio / 1000}))` : "min(100%, calc(var(--guide-photo-cap, min(45svh, 400px)) * 16 / 9))";
   const caption = block.caption.trim();
+  // Owner 2026-11-26: the live mode draws the visitor's own tile (the blurred fill, the click that opens the viewer); its tools stand over it.
+  const tile = onView ? <button type="button" className="guide-photo-open" aria-label={caption ? `Открыть фото: ${caption}` : "Открыть фото"} onClick={() => onView(block.id)}>
+    {/* Owner 2026-11-25: a tile's free space shows the picture itself, blurred, not a flat dark field (as in the viewer). */}
+    <PortiaImage src={block.url} alt="" recordId={`${block.id}:blur`} priority="lazy" icon="guide" className="guide-photo-blur" />
+    {picture}
+  </button> : picture;
   return <figure className={`info-block-photo guide-photo${framed ? " is-framed" : ""}`} style={{ width }}>
-    {live ? live.image({ kind: "guide-photo-url", cardId, blockId: block.id }, { value: block.url, framing: block.framing, children: block.url ? picture : null })
-      : onView ? <button type="button" className="guide-photo-open" aria-label={caption ? `Открыть фото: ${caption}` : "Открыть фото"} onClick={() => onView(block.id)}>
-        {/* Owner 2026-11-25: a tile's free space shows the picture itself, blurred, not a flat dark field (as in the viewer). */}
-        <PortiaImage src={block.url} alt="" recordId={`${block.id}:blur`} priority="lazy" icon="guide" className="guide-photo-blur" />
-        {picture}
-      </button> : picture}
+    {live ? live.image({ kind: "guide-photo-url", cardId, blockId: block.id }, { value: block.url, framing: block.framing, children: block.url ? tile : null }) : tile}
     {live ? <figcaption>{live.text({ kind: "guide-photo-caption", cardId, blockId: block.id }, block.caption)}</figcaption> : caption && <figcaption>{block.caption}</figcaption>}
   </figure>;
 }
