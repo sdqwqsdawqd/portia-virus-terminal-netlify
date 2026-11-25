@@ -3048,6 +3048,7 @@ span.live-editable:empty::before { content: attr(data-placeholder); opacity: .55
 .live-surface .class-cell .live-choice { display: inline-flex; min-height: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: none; }
 .live-surface .class-cell .live-choice-button { min-height: 0; padding: 0; border: 0; line-height: normal; text-decoration: underline dashed color-mix(in oklch, currentColor 50%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .live-surface .class-cell .live-choice-button.route-list { display: inline-flex; flex-wrap: wrap; align-items: center; text-decoration: none; }
+.live-surface .class-cell .live-choice-button.route-list::after { margin-left: -8px; } /* the ▾ stands beside the last route, not a route gap away */
 .live-surface .class-cell .live-choice-button.route-list .route-item { text-decoration: inherit; text-decoration: underline dashed color-mix(in oklch, currentColor 50%, transparent); text-underline-offset: 3px; }
 .live-surface .class-cell .live-choice-button::after { content: "▾"; margin-left: 4px; font-size: .7em; opacity: .55; }
 /* The right side of the dossier header: who sees the virus (the form's «ВИДЯТ ВСЕ ▾», its plates 1..5 open under it on the dark panel of the
