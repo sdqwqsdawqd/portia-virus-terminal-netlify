@@ -6,7 +6,7 @@ import { GuideApp } from "@/components/portia-desktop-documents";
 import { RowBadges, ScientistDocument, VirusRecord } from "@/components/portia-desktop-dossier";
 import { BroadcastCard, BroadcastsHeader, InfoArticle, broadcastTabs } from "@/components/portia-desktop-info";
 import { TrashFileRow, TrashHeader, TrashListHead, TrashViewer, type TrashEntry } from "@/components/portia-desktop-trash";
-import { ClassificationField, ConfirmDialog, ImageEditorField, OrderDragHandle } from "@/components/portia-editor-dossier";
+import { ClassificationField, ConfirmDialog, ImageEditorField, OrderDragHandle, RemoveWithQuestion } from "@/components/portia-editor-dossier";
 import { FormattedTextarea, findFormatField, type FormatTarget } from "@/components/portia-editor-rich-text";
 import { LevelPicker } from "@/components/portia-level-picker";
 import { usePopoverFit } from "@/components/portia-popover-fit";
@@ -17,7 +17,7 @@ import { accessGateLayout } from "@/lib/access-gate-view";
 import { broadcastLead, localDateKey, type BroadcastTab } from "@/lib/broadcasts";
 import type { ImageFraming } from "@/lib/image-framing";
 import {
-  accessPreviewStates, applyLiveAdd, applyLiveCards, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveText, findLiveVirus, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlices, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS, LIVE_SEAM_TABS,
+  accessPreviewStates, applyLiveAdd, applyLiveCards, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveText, findLiveVirus, isSignificantRemoval, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlices, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS, LIVE_SEAM_TABS,
   type AccessPreviewId, type LiveAddKind, type LiveApp, type LivePhraseGroup, type LiveCardsTarget, type LiveChoiceTarget, type LiveContainer, type LiveDateTarget, type LiveFlagTarget, type LiveImageTarget, type LiveList, type LiveRemovable, type LiveSettingsPatch, type LiveTarget,
 } from "@/lib/live-edit";
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
@@ -1112,20 +1112,26 @@ export function LiveAddBar({ bridge, container, onAdded }: { bridge: LiveEditorB
   </div>;
 }
 
-/** The small remove button; the question comes first, and the formatting panel lets go of what is removed. */
+/**
+ * The small remove button; the formatting panel lets go of what is removed. Owner 2026-11-26: the question comes first only for a significant removal
+ * (isSignificantRemoval, the same rule as the form); a small one goes at once, ↶ / Ctrl+Z brings it back.
+ */
 export function LiveRemove({ bridge, item, title }: { bridge: LiveEditorBridge; item: LiveRemovable; title: string }) {
   const [asked, setAsked] = useState(false);
   const name = title ? `${liveCopy.removeNames[item.kind]} «${title}»` : liveCopy.removeNames[item.kind];
+  const remove = () => {
+    bridge.closeFormatterFor(...liveRemovedKeys(bridge.draft, item));
+    bridge.changeDraft((next) => { applyLiveRemove(next, item); });
+  };
   return <span className="live-tools live-remove-wrap">
-    <button type="button" className="live-remove" aria-label={`${liveCopy.removeLabel}: ${name}`} onClick={() => setAsked(true)}><span aria-hidden="true">×</span></button>
+    <button type="button" className="live-remove" aria-label={`${liveCopy.removeLabel}: ${name}`} onClick={() => { if (isSignificantRemoval(item, bridge.draft)) setAsked(true); else remove(); }}><span aria-hidden="true">×</span></button>
     {asked && <ConfirmDialog
       title={liveCopy.removeTitle}
       text={liveCopy.removeText(name)}
       onCancel={() => setAsked(false)}
       actions={[
         { label: liveCopy.removeConfirm, tone: "danger", onClick: () => {
-          bridge.closeFormatterFor(...liveRemovedKeys(bridge.draft, item));
-          bridge.changeDraft((next) => { applyLiveRemove(next, item); });
+          remove();
           setAsked(false);
         } },
         { label: liveCopy.removeCancel, tone: "secondary", autoFocus: true, onClick: () => setAsked(false) },
@@ -1135,24 +1141,12 @@ export function LiveRemove({ bridge, item, title }: { bridge: LiveEditorBridge; 
 }
 
 /**
- * Owner 2026-11-25 (UX-05): the remove button of a section, subsection or card in the form mode. A filled item asks the same question as the
- * live mode (focus on «ОТМЕНА», Escape closes); an empty one goes at once. The name is built here, so the editor file adds no Russian text.
+ * Owner 2026-11-25 (UX-05): the remove button of the form mode. A filled item asks the same question as the live mode (focus on «ОТМЕНА», Escape closes);
+ * an empty one goes at once. The name is built here, so the editor file adds no Russian text. Owner 2026-11-26: `filled` is isSignificantRemoval of the
+ * item (lib/live-edit.ts), the one rule of both modes.
  */
 export function ConfirmRemoveButton({ kind, title, filled, ariaLabel, disabled, onRemove }: { kind: LiveRemovable["kind"]; title: string; filled: boolean; ariaLabel?: string; disabled?: boolean; onRemove: () => void }) {
-  const [asked, setAsked] = useState(false);
-  const name = `${liveCopy.removeNames[kind]} «${title || liveCopy.untitled}»`;
-  return <>
-    <button type="button" aria-label={ariaLabel} disabled={disabled} onClick={() => (filled ? setAsked(true) : onRemove())}>{liveCopy.removeLabel}</button>
-    {asked && <ConfirmDialog
-      title={liveCopy.removeTitle}
-      text={liveCopy.removeText(name)}
-      onCancel={() => setAsked(false)}
-      actions={[
-        { label: liveCopy.removeConfirm, tone: "danger", onClick: () => { setAsked(false); onRemove(); } },
-        { label: liveCopy.removeCancel, tone: "secondary", autoFocus: true, onClick: () => setAsked(false) },
-      ]}
-    />}
-  </>;
+  return <RemoveWithQuestion significant={filled} name={`${liveCopy.removeNames[kind]} «${title || liveCopy.untitled}»`} label={liveCopy.removeLabel} ariaLabel={ariaLabel} disabled={disabled} onRemove={onRemove} />;
 }
 
 // ---- «Доступ» (26.1-19; owner 2026-11-21, item 13, checkpoint answered: option A) ----

@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { createPortal } from "react-dom";
 import { dossierTabs, type DossierTab } from "@/lib/editor-changes";
 import { makeId } from "@/lib/editor-items";
+import { isSignificantRemoval } from "@/lib/live-edit";
 import { classificationOptions, scientistLogPlainText, type Virus } from "@/lib/portia-content";
 import { LevelPicker } from "@/components/portia-level-picker";
 import { levelCopy } from "@/lib/level-copy";
@@ -367,7 +368,7 @@ export function ArchivedVirusEditor({ virus, uploadState, uploadMessage, onUploa
       <CardTabs label={cardTabsCopy.mutations} items={virus.mutations.map((mutation, index) => ({ id: String(index), title: mutation.name }))} activeId={cardTabs.active(`${virus.id}:mutations`, Object.keys(virus.mutations))} onSelect={(id) => cardTabs.select(`${virus.id}:mutations`, id)}
         add={{ onAdd: () => onChange((item) => { item.mutations.push({ name: "НОВАЯ МУТАЦИЯ", description: "", image: "" }); }), disabled: false, label: cardTabsCopy.addMutation }} />
       {virus.mutations.map((mutation, index) => String(index) === cardTabs.active(`${virus.id}:mutations`, Object.keys(virus.mutations)) && <div className="nested-editor-card" key={`${virus.id}-mutation-${index}`}>
-        <div className="nested-editor-head"><strong>МУТАЦИЯ {String(index + 1).padStart(2, "0")}</strong><button type="button" disabled={uploadState === "uploading"} onClick={() => onRemoveMutation(index)}>Удалить</button></div>
+        <div className="nested-editor-head"><strong>МУТАЦИЯ {String(index + 1).padStart(2, "0")}</strong><RemoveWithQuestion significant={isSignificantRemoval({ kind: "mutation", virusId: virus.id, index }, { recycledViruses: [virus] })} name={`мутацию «${mutation.name || "Без названия"}»`} disabled={uploadState === "uploading"} onRemove={() => onRemoveMutation(index)} /></div>
         <Field label="Название"><input value={mutation.name} onChange={(event) => onChange((item) => { item.mutations[index].name = event.target.value; })} /></Field>
         <Field label="Описание" wide><textarea value={mutation.description} onChange={(event) => onChange((item) => { item.mutations[index].description = event.target.value; })} /></Field>
         <ImageEditorField label="Изображение или GIF мутации" value={mutation.image} placement="mutation" maxHint="На странице: максимум 420 × 360 px" removeLabel="Убрать фото" uploadState={uploadState} uploadMessage={uploadMessage} framing={mutation.imageFraming} framingBox="natural" onFramingChange={(frame) => onChange((item) => { const target = item.mutations[index]; if (!target) return; if (frame) target.imageFraming = frame; else delete target.imageFraming; })} onChange={(value) => onChange((item) => { item.mutations[index].image = value; })} onUpload={(file) => onUpload(file, (url) => onChange((item) => { const target = item.mutations[index]; if (target) target.image = url; }))} />
@@ -378,7 +379,7 @@ export function ArchivedVirusEditor({ virus, uploadState, uploadMessage, onUploa
       <CardTabs label={cardTabsCopy.logs} items={virus.scientistLogs.map((log) => ({ id: log.id, title: log.title }))} activeId={cardTabs.active(`${virus.id}:logs`, virus.scientistLogs.map((log) => log.id))} onSelect={(id) => cardTabs.select(`${virus.id}:logs`, id)}
         add={{ onAdd: () => onChange((item) => { item.scientistLogs.push({ id: makeId("log"), title: `ЗАПИСЬ ${String(item.scientistLogs.length + 1).padStart(2, "0")}`, scientist: "ИМЯ УЧЁНОГО", lockedLevel: 1, content: [""] }); }), disabled: virus.scientistLogs.length >= MAX_SCIENTIST_LOGS, label: cardTabsCopy.addLog, note: `${virus.scientistLogs.length} / ${MAX_SCIENTIST_LOGS}` }} />
       {virus.scientistLogs.map((log, index) => log.id === cardTabs.active(`${virus.id}:logs`, virus.scientistLogs.map((item) => item.id)) && <div className="nested-editor-card" key={log.id}>
-        <div className="nested-editor-head"><strong>ЗАПИСЬ {String(index + 1).padStart(2, "0")}</strong><button type="button" onClick={() => onChange((item) => { item.scientistLogs.splice(index, 1); })}>Удалить</button></div>
+        <div className="nested-editor-head"><strong>ЗАПИСЬ {String(index + 1).padStart(2, "0")}</strong><RemoveWithQuestion significant={isSignificantRemoval({ kind: "log", virusId: virus.id, logId: log.id }, { recycledViruses: [virus] })} name={`запись «${log.title || "Без названия"}»`} onRemove={() => onChange((item) => { item.scientistLogs.splice(index, 1); })} /></div>
         <Field label="Название"><input value={log.title} onChange={(event) => onChange((item) => { item.scientistLogs[index].title = event.target.value; })} /></Field>
         <Field label="Псевдоним учёного"><input value={log.scientist} onChange={(event) => onChange((item) => { item.scientistLogs[index].scientist = event.target.value; })} /></Field>
         <LevelPicker name={`level-log-${log.id}`} value={log.lockedLevel} onChange={(level) => onChange((item) => { item.scientistLogs[index].lockedLevel = level; })} />
@@ -605,6 +606,26 @@ type ConfirmAction = { label: string; tone: "primary" | "secondary" | "danger"; 
 
 // A native modal dialog lives in the top layer: above the transformed editor window, the taskbar and the boot screen,
 // with focus trapped and the page inert. Never use window.confirm for new prompts: embedded browsers answer it "no" unseen.
+/**
+ * Owner 2026-11-26: «Удалить» of the form. A significant removal (isSignificantRemoval, lib/live-edit.ts — the rule of the form and the live mode) asks
+ * first, focus on «ОТМЕНА», Escape closes; a small one goes at once (↶ / Ctrl+Z brings it back). ConfirmRemoveButton of the live seam draws this one too.
+ */
+export function RemoveWithQuestion({ significant, name, label = "Удалить", ariaLabel, disabled, onRemove }: { significant: boolean; name: string; label?: string; ariaLabel?: string; disabled?: boolean; onRemove: () => void }) {
+  const [asked, setAsked] = useState(false);
+  return <>
+    <button type="button" aria-label={ariaLabel} disabled={disabled} onClick={() => (significant ? setAsked(true) : onRemove())}>{label}</button>
+    {asked && <ConfirmDialog
+      title="Удалить?"
+      text={`Удалить вместе с содержимым: ${name}.`}
+      onCancel={() => setAsked(false)}
+      actions={[
+        { label: "УДАЛИТЬ", tone: "danger", onClick: () => { setAsked(false); onRemove(); } },
+        { label: "ОТМЕНА", tone: "secondary", autoFocus: true, onClick: () => setAsked(false) },
+      ]}
+    />}
+  </>;
+}
+
 export function ConfirmDialog({ title, text, actions, onCancel }: { title: string; text: string; actions: ConfirmAction[]; onCancel: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();

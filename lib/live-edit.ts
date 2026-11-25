@@ -2,7 +2,7 @@ import type { ImageFraming } from "./image-framing.ts";
 import { broadcastFeed, questDateError, type BroadcastTab } from "./broadcasts.ts";
 import { MAX_BLOCKS, MAX_CONDITIONS, MAX_SCIENTIST_LOGS, MAX_SUBSECTIONS, MAX_TABLE_ROWS } from "./content-limits.ts";
 import { addBroadcast, blankVirus, makeId, removeBroadcast, removeGuideBlock, removeGuideCard, removeGuideSection, removeInfoBlock, removeInfoSection, removeInfoSubsection, removeMutation, removeRecycleFile, removeRecycledVirus } from "./editor-items.ts";
-import { classificationOptions, findGuide, findInfo, portiaTextKey, type Broadcast, type GuideBlock, type GuideCard, type InfoBlock, type InfoSubsection, type PortiaContent, type RichTextDocument, type RichTextStyle, type ScientistLog, type Virus } from "./portia-content.ts";
+import { classificationOptions, findGuide, findInfo, portiaTextKey, scientistLogPlainText, type Broadcast, type GuideBlock, type GuideCard, type InfoBlock, type InfoSubsection, type PortiaContent, type RichTextDocument, type RichTextStyle, type ScientistLog, type Virus } from "./portia-content.ts";
 import { parseYoutubeId } from "./portia-content-normalize.ts";
 import { ACCESS_LEVELS } from "./access-levels.ts";
 import { splitEmbeddedMedia } from "./rich-text-media.ts";
@@ -805,6 +805,61 @@ export function liveRemovedKeys(draft: PortiaContent, item: LiveRemovable): stri
     return [...Object.keys(draft.formattedText).filter((key) => key.startsWith(`virus:${item.virusId}:`)), ...(virus?.scientistLogs ?? []).map((log) => `scientist:${log.id}`)];
   }
   return [];
+}
+
+/** The parts of the draft the question «Удалить?» looks at; a caller that holds one virus of the bin (the form of the bin) passes just that. */
+export type RemovalDraft = Partial<Pick<PortiaContent, "guideSections" | "infoSections" | "broadcasts" | "viruses" | "recycledViruses" | "recycleFiles">>;
+
+const filledText = (text: string | undefined) => Boolean(text?.trim());
+
+/**
+ * Owner 2026-11-26: the editor asks «Удалить?» only when a removal takes a lot with it; everything else goes at once (↶ / Ctrl+Z brings it back).
+ * Significant: a section, subsection or card with blocks, cards, subsections, text or a picture; a filled news or quest; a mutation with a picture or a
+ * description; a scientist record with text; a file of the bin with text or a picture; a virus of the bin. Small (no question): a phrase, a table row,
+ * one block, an empty or blank item. The form and the live mode both ask this one function. Moving a virus to the bin keeps its own dialog.
+ */
+export function isSignificantRemoval(target: LiveRemovable, draft: RemovalDraft): boolean {
+  const guide = draft.guideSections ?? [];
+  const info = draft.infoSections ?? [];
+  switch (target.kind) {
+    case "guide-section": {
+      const section = guide.find((item) => item.id === target.sectionId);
+      return Boolean(section && (section.cards.length > 0 || filledText(section.photo)));
+    }
+    case "guide-card": {
+      const card = findGuide(guide, target.cardId)?.card;
+      return Boolean(card && (card.blocks.length > 0 || filledText(card.cover)));
+    }
+    case "info-section": {
+      const section = info.find((item) => item.id === target.sectionId);
+      return Boolean(section && (section.subsections.length > 0 || filledText(section.body)));
+    }
+    case "info-subsection": {
+      const subsection = info.find((item) => item.id === target.sectionId)?.subsections.find((item) => item.id === target.subsectionId);
+      return Boolean(subsection && subsection.blocks.length > 0);
+    }
+    case "broadcast": {
+      const item = (draft.broadcasts ?? []).find((entry) => entry.id === target.broadcastId);
+      return Boolean(item && (filledText(item.body) || filledText(item.conditions)));
+    }
+    case "mutation": {
+      const mutation = [...(draft.viruses ?? []), ...(draft.recycledViruses ?? [])].find((item) => item.id === target.virusId)?.mutations[target.index];
+      return Boolean(mutation && (filledText(mutation.image) || filledText(mutation.description)));
+    }
+    case "log": {
+      const log = [...(draft.viruses ?? []), ...(draft.recycledViruses ?? [])].find((item) => item.id === target.virusId)?.scientistLogs.find((item) => item.id === target.logId);
+      return Boolean(log && filledText(scientistLogPlainText(log)));
+    }
+    case "recycle-file": {
+      const file = (draft.recycleFiles ?? []).find((item) => item.id === target.fileId);
+      return Boolean(file && (filledText(file.content) || filledText(file.image)));
+    }
+    case "recycled-virus":
+      return (draft.recycledViruses ?? []).some((item) => item.id === target.virusId);
+    default:
+      // a phrase, a table row, one block of a card or a subsection
+      return false;
+  }
 }
 
 /** Removes the element with the formatting that belonged to it (lib/editor-items.ts); false when it is not there. */

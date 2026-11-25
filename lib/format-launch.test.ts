@@ -1570,6 +1570,21 @@ function applyFix7VirusHunk(text: string): string {
   return next;
 }
 
+// Owner 2026-11-26 (PORTIA-26.2-UX-FIX7-REMOVE): «Удалить?» only for a significant removal — the form asks isSignificantRemoval (lib/live-edit.ts), as the live mode does.
+function applyFix7RemoveHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, "import { AccessLiveTab, ConfirmRemoveButton, LiveSurface, useLiveMode } from \"@/components/portia-editor-live\";\n", "import { AccessLiveTab, ConfirmRemoveButton, LiveSurface, useLiveMode } from \"@/components/portia-editor-live\";\nimport { isSignificantRemoval } from \"@/lib/live-edit\";\n", "FIX7-REMOVE: import the removal rule");
+  next = replaceOnce(next, "filled={section.subsections.length > 0 || Boolean(section.body?.trim())}", "filled={isSignificantRemoval({ kind: \"info-section\", sectionId: section.id }, draft)}", "FIX7-REMOVE: info section");
+  next = replaceOnce(next, "filled={subsection.blocks.length > 0}", "filled={isSignificantRemoval({ kind: \"info-subsection\", sectionId: section.id, subsectionId: subsection.id }, draft)}", "FIX7-REMOVE: info subsection");
+  next = replaceOnce(next, "filled={section.cards.length > 0}", "filled={isSignificantRemoval({ kind: \"guide-section\", sectionId: section.id }, draft)}", "FIX7-REMOVE: guide section");
+  next = replaceOnce(next, "filled={card.blocks.length > 0}", "filled={isSignificantRemoval({ kind: \"guide-card\", cardId: card.id }, draft)}", "FIX7-REMOVE: guide card");
+  next = replaceOnce(next, "<button type=\"button\" onClick={() => { closeFormatterFor(portiaTextKey.broadcast(broadcast.id)); changeDraft((next) => removeBroadcast(next, broadcast.id)); }}>Удалить</button>", "<ConfirmRemoveButton kind=\"broadcast\" title={broadcast.title} filled={isSignificantRemoval({ kind: \"broadcast\", broadcastId: broadcast.id }, draft)} onRemove={() => { closeFormatterFor(portiaTextKey.broadcast(broadcast.id)); changeDraft((next) => removeBroadcast(next, broadcast.id)); }} />", "FIX7-REMOVE: broadcast");
+  next = replaceOnce(next, "<button type=\"button\" disabled={uploadState === \"uploading\"} onClick={() => { setFormatTarget(null); setFormatterOpen(false); changeDraft((next) => updateById(next.viruses, selectedVirus.id, (virus) => removeMutation(next, virus, index))); }}>Удалить</button>", "<ConfirmRemoveButton kind=\"mutation\" title={mutation.name} filled={isSignificantRemoval({ kind: \"mutation\", virusId: selectedVirus.id, index }, draft)} disabled={uploadState === \"uploading\"} onRemove={() => { setFormatTarget(null); setFormatterOpen(false); changeDraft((next) => updateById(next.viruses, selectedVirus.id, (virus) => removeMutation(next, virus, index))); }} />", "FIX7-REMOVE: mutation");
+  next = replaceOnce(next, "<button type=\"button\" onClick={() => updateVirus((virus) => { virus.scientistLogs.splice(index, 1); })}>Удалить</button>", "<ConfirmRemoveButton kind=\"log\" title={log.title} filled={isSignificantRemoval({ kind: \"log\", virusId: selectedVirus.id, logId: log.id }, draft)} onRemove={() => updateVirus((virus) => { virus.scientistLogs.splice(index, 1); })} />", "FIX7-REMOVE: scientist record");
+  next = replaceOnce(next, "<button className=\"danger-control\" type=\"button\" onClick={() => setDialog(\"delete-file\")}>УДАЛИТЬ ЭТОТ ФАЙЛ</button>", "<button className=\"danger-control\" type=\"button\" onClick={() => { if (isSignificantRemoval({ kind: \"recycle-file\", fileId: selectedRecycleFile.id }, draft)) setDialog(\"delete-file\"); else deleteSelectedRecycleFile(); }}>УДАЛИТЬ ЭТОТ ФАЙЛ</button>", "FIX7-REMOVE: recycle file");
+  return next;
+}
+
 const approvedEditorEdits: readonly { id: string; apply: (text: string) => string; normalizeActual?: (text: string) => string }[] = [
   { id: "D-57", apply: applyLaunchButtonHunk },
   { id: "D-62", apply: applyInfoAddSectionHunk },
@@ -1615,6 +1630,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-UX-09", apply: applyUxShortcutsHunk },
   { id: "PORTIA-26.2-UX-11", apply: applyUxConflictNoteHunk },
   { id: "PORTIA-26.2-FIX7-VIRUS", apply: applyFix7VirusHunk },
+  { id: "PORTIA-26.2-UX-FIX7-REMOVE", apply: applyFix7RemoveHunk } // anchors on the text of UX-05, so it is named with the UX hunks,
 ];
 
 function expectedEditor(sample: string): string {
