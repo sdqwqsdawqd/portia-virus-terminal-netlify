@@ -470,6 +470,37 @@ test("LIVE-02 (26.1-11): an id made beforehand is the id the new element gets, s
   assert.equal(draft.infoSections[0].subsections.at(-1)?.id, id);
 });
 
+test("owner 2026-11-26: the page of a section in the live mode adds a subsection of it (its text and photos go there), within the limit", () => {
+  const draft = draftWithInfoBlocks();
+  const container = { kind: "info-section", sectionId: "i1" } as const;
+  assert.deepEqual(liveAddKinds(container), ["subsection"]);
+  const id = liveNewId(container, "subsection");
+  const before = draft.infoSections[0].subsections.length;
+  assert.equal(applyLiveAdd(draft, container, "subsection", id), id);
+  assert.equal(draft.infoSections[0].subsections.length, before + 1);
+  assert.deepEqual(draft.infoSections[0].subsections.at(-1), { id, title: "НОВЫЙ ПОДРАЗДЕЛ", blocks: [] });
+  // then the subsection's own bar takes a text and a photo
+  assert.ok(applyLiveAdd(draft, { kind: "info-subsection", subsectionId: id }, "text"));
+  assert.ok(applyLiveAdd(draft, { kind: "info-subsection", subsectionId: id }, "photo"));
+  assert.deepEqual(draft.infoSections[0].subsections.at(-1)?.blocks.map((block) => block.type), ["text", "photo"]);
+  assert.equal(applyLiveAdd(draft, container, "section"), null, "the page of a section adds no section");
+  assert.equal(applyLiveAdd(draft, { kind: "info-section", sectionId: "nope" }, "subsection"), null);
+  draft.infoSections[0].subsections = Array.from({ length: MAX_SUBSECTIONS }, (_, index) => ({ id: `f${index}`, title: "", blocks: [] }));
+  assert.equal(liveAddBlocked(draft, container, "subsection"), true);
+  assert.equal(applyLiveAdd(draft, container, "subsection"), null);
+});
+
+test("owner 2026-11-26: «Информация» live follows the editor's bar, a section page has its add bar, a press that folds a formatted field still lands", () => {
+  const live = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
+  const info = live.slice(live.indexOf("function InfoSurface("), live.indexOf("function BroadcastsSurface("));
+  assert.match(info, /fromPick\.section\.id === fromEditor\.section\.id\) \? fromPick : fromEditor/, "a section tab or a new section of the bar is shown");
+  assert.match(info, /container\.kind === "info-section"\)\) select\(id, container\.sectionId\)/, "a subsection added on the page opens");
+  const page = readFileSync(new URL("../components/portia-desktop-info.tsx", import.meta.url), "utf8");
+  assert.match(page, /live\.addBar\(\{ kind: "info-section", sectionId: section\.id \}\)/);
+  const rich = live.slice(live.indexOf("export function LiveRich("), live.indexOf("function LivePopover("));
+  assert.match(rich, /afterPress\(\(\) => setEditing\(false\)\)/, "the open field folds after the press, so the button under it is not moved away");
+});
+
 test("LIVE-02 (26.1-11): the bar respects the limits of subsections and blocks", () => {
   const draft = draftWithInfoBlocks();
   draft.infoSections[1].subsections = Array.from({ length: MAX_SUBSECTIONS }, (_, index) => ({ id: `f${index}`, title: "", blocks: [] }));

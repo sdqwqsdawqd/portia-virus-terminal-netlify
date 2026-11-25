@@ -72,6 +72,8 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
     {live
       ? live.rich({ kind: "info-section-body", sectionId: section.id }, { text: section.body, document: formattedText[portiaTextKey.info(section.id)], className: "info-document-copy" })
       : <FormattedText className="info-document-copy" text={section.body} document={formattedText[portiaTextKey.info(section.id)]} />}
+    {/* Owner 2026-11-26: a section page of the live mode adds a subsection right here (its text and photos go there), as the section card of the form does. */}
+    {live && live.addBar({ kind: "info-section", sectionId: section.id })}
     {nextButton}
   </div>;
 }

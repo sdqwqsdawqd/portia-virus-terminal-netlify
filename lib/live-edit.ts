@@ -559,6 +559,8 @@ export type LiveContainer =
   | { kind: "guide-table"; cardId: string; blockId: string }
   /** The table of contents: a section anywhere, a subsection in `sectionId` (the section on show; "" when there is none). */
   | { kind: "info-index"; sectionId: string }
+  /** The page of a section (owner 2026-11-26): a subsection of it, opened at once, where its text and photos go. */
+  | { kind: "info-section"; sectionId: string }
   | { kind: "info-subsection"; subsectionId: string }
   | { kind: "info-table"; subsectionId: string; blockId: string }
   /** The feed of «Сводки»: a news or a quest, put at the top like the editor's own button does. */
@@ -629,6 +631,7 @@ export function liveAddKinds(container: LiveContainer): LiveAddKind[] {
   if (container.kind === "guide-section") return ["card"];
   if (container.kind === "guide-table" || container.kind === "info-table") return ["row"];
   if (container.kind === "info-index") return ["section", "subsection"];
+  if (container.kind === "info-section") return ["subsection"];
   if (container.kind === "info-subsection") return ["text", "table", "photo", "video"];
   if (container.kind === "broadcasts") return ["news", "quest"];
   if (container.kind === "viruses") return ["virus"];
@@ -706,7 +709,7 @@ export function applyLiveAdd(draft: PortiaContent, container: LiveContainer, kin
     virus.scientistLogs.push({ id, title: `ЗАПИСЬ ${String(virus.scientistLogs.length + 1).padStart(2, "0")}`, scientist: "ИМЯ УЧЁНОГО", lockedLevel: 1, content: [""], richContent: { runs: [{ text: "" }] } });
     return id;
   }
-  if (container.kind === "info-index") {
+  if (container.kind === "info-index" || container.kind === "info-section") {
     if (kind === "section") {
       draft.infoSections.push({ id, title: "НОВЫЙ РАЗДЕЛ", body: "", subsections: [] });
       return id;
@@ -883,7 +886,7 @@ export function liveAddBlocked(draft: PortiaContent, container: LiveContainer, k
   if (container.kind === "virus") return kind === "log" && (findLiveVirus(draft, container.virusId)?.scientistLogs.length ?? 0) >= MAX_SCIENTIST_LOGS;
   if (container.kind === "guide-section") return (draft.guideSections.find((item) => item.id === container.sectionId)?.cards.length ?? 0) >= MAX_SUBSECTIONS;
   if (container.kind === "guide-card") return (findGuide(draft.guideSections, container.cardId)?.card?.blocks.length ?? 0) >= MAX_BLOCKS;
-  if (container.kind === "info-index") {
+  if (container.kind === "info-index" || container.kind === "info-section") {
     if (kind === "section") return false;
     const section = infoSectionOf(draft, container.sectionId);
     return !section || section.subsections.length >= MAX_SUBSECTIONS;

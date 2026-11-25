@@ -307,8 +307,11 @@ const indexNumber = (index: number) => String(index + 1).padStart(2, "0");
 function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
   const [picked, setPicked] = useState(bridge.infoSection);
   const sections = bridge.draft.infoSections;
-  // What is shown: the picked article, else the section the editor has open, else the first section; a vanished id (a removed section) falls through.
-  const entry = findInfo(sections, picked) ?? findInfo(sections, bridge.infoSection) ?? (sections[0] ? { section: sections[0], subsection: null } : null);
+  // What is shown: the picked article while it lies in the section the editor has open, else that section, else the picked one, else the first section;
+  // a vanished id (a removed section) falls through. Owner 2026-11-26: so a section tab or «+ ДОБАВИТЬ РАЗДЕЛ» of the editor's bar shows its section here too.
+  const fromPick = findInfo(sections, picked);
+  const fromEditor = findInfo(sections, bridge.infoSection);
+  const entry = (fromPick && (!fromEditor || fromPick.section.id === fromEditor.section.id) ? fromPick : fromEditor) ?? fromPick ?? (sections[0] ? { section: sections[0], subsection: null } : null);
   // Item 25: as on the site (owner 2026-11-24, variant «в»), the counter of the subsections is a button of its own; a section folded or opened by it keeps that until another is picked.
   const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map());
   const select = (id: string, sectionId: string) => {
@@ -319,7 +322,7 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
   // A section or subsection the bar adds is put on show at once, and the editor's own selection follows.
   const live = createLiveApi("info", bridge, { onAdded: (kind, id, container) => {
     if (kind === "section") select(id, id);
-    else if (kind === "subsection" && container.kind === "info-index") select(id, container.sectionId);
+    else if (kind === "subsection" && (container.kind === "info-index" || container.kind === "info-section")) select(id, container.sectionId);
   } });
   return <div className="live-surface" data-live-app="info">
     <LiveEditContext.Provider value={live}>
@@ -848,6 +851,30 @@ function richAreaOf(target: LiveTarget): "lead" | "metric" | "mutation" | "scien
   return "info";
 }
 
+// Owner 2026-11-26: a press that takes the focus out of an open formatted field must land where it was aimed. The open field is taller than the text
+// at rest, so folding it at once moved what lies below (the bar «Добавить: …», the ×) away from under the pointer and the press was lost. The field
+// folds when the press ends, after its click.
+let pressing = false;
+let pressWatched = false;
+function watchPress() {
+  if (pressWatched) return;
+  pressWatched = true;
+  const up = () => { pressing = false; };
+  window.addEventListener("pointerdown", () => { pressing = true; }, true);
+  window.addEventListener("pointerup", up, true);
+  window.addEventListener("pointercancel", up, true);
+}
+function afterPress(run: () => void) {
+  if (!pressing) { run(); return; }
+  const done = () => {
+    window.removeEventListener("pointerup", done, true);
+    window.removeEventListener("pointercancel", done, true);
+    window.setTimeout(run, 0);
+  };
+  window.addEventListener("pointerup", done, true);
+  window.addEventListener("pointercancel", done, true);
+}
+
 /**
  * LIVE-05: a formatted text at rest is the visitor's own FormattedText (its GIFs play); pressed, it is the editor's field with the format panel,
  * and under the field the strip of the same GIFs, so a GIF keeps playing while its link is typed. Leaving the field goes back to rest.
@@ -859,6 +886,7 @@ export function LiveRich({ bridge, target, text, document, className }: { bridge
   const formatKey = liveFormatKey(target);
   const phrase = target.kind === "assistant-phrase";
   useEffect(() => { if (editing) findFormatField(formatKey)?.focus(); }, [editing, formatKey]);
+  useEffect(watchPress, []);
   if (!editing) {
     return <div
       className="live-rich live-editable"
@@ -883,7 +911,7 @@ export function LiveRich({ bridge, target, text, document, className }: { bridge
       const next = event.relatedTarget instanceof Element ? event.relatedTarget : null;
       // The format panel and the field's own parts keep the field open.
       if (next && (event.currentTarget.contains(next) || next.closest(".floating-text-format"))) return;
-      setEditing(false);
+      afterPress(() => setEditing(false));
     }}
   >
     <FormattedTextarea
