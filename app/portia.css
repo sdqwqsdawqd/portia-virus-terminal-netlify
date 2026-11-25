@@ -3473,6 +3473,8 @@ button.info-video-thumb { cursor: pointer; }
 /* Плашки: один бокс для меток, статусов и счётчиков; точки остаются круглыми. */
 .quest-badge, .manual-mark, small.manual-mark, .personnel-list > button > .manual-mark, .personnel-profile-identity > small.manual-mark, .users-plaque, .users-table-mark, .promotion-step-badge, .info-sub-marker, .global-result-mark, .search-recommendations button { padding: 4px 8px; border-style: solid; border-width: 1px; border-radius: var(--radius-plaque); font-size: 11px; font-weight: 700; line-height: 1.35; letter-spacing: .09em; white-space: nowrap; }
 .global-result-mark { border-color: var(--teal); }
+/* Owner 2026-11-25 (big screen): «FILE» was 2px (6px on a phone) wider than the fixed 38px/34px mark; the mark keeps its width, its side padding is 2px. */
+.global-result-mark { padding-inline: 2px; }
 .tab-count, .promotion-editor-branches button span, .promotion-queue-filters button span { min-width: 24px; padding: 0 8px; border-style: solid; border-width: 1px; border-radius: var(--radius-plaque); font-size: 11px; font-weight: 700; line-height: 1.35; letter-spacing: .09em; white-space: nowrap; }
 .promotion-editor-branches button span, .promotion-queue-filters button span { border-color: oklch(.358 calc(.031 * var(--accent-chroma)) var(--accent-hue)); }
 /* Поля: однострочные поля и select — один бокс; textarea заполняет колонку. */
@@ -3576,6 +3578,39 @@ button.info-video-thumb { cursor: pointer; }
   .app-window.is-maximized .virus-editor-form > :not(.editor-group), .app-window.is-maximized .virus-editor-form > .editor-group.stack { grid-column: 1 / -1; }
   .app-window.is-maximized .virus-editor-form > .editor-group { margin-bottom: 0; }
   .app-window.is-maximized .employee-profile-editor { max-width: 1320px; }
+}
+/* Владелец 2026-11-25 (большой экран, 1920–2560 px): развёрнутые окна без пустых полос — только раскладка, обычное окно и телефон не затронуты.
+   «Сотрудники»: профиль без потолка 1320px; от 2000px — три колонки (звание · оценки · биография), аватар выше.
+   «Информация»: колонка разделов clamp вместо 28% (на 2560 было 716px; снимки не тронуты — у них нет правил развёрнутого окна).
+   «Шаблон»: файл остаётся 1060px (D-55, кадр экспорта вне .template-wide-pane); шапка начинается от того же левого края, что и лист, а
+   предпросмотр на широком экране крупнее (zoom только у панели предпросмотра, файл не меняется).
+   «Настройки»: кнопки по своей подписи (не растягиваются до 400px), заголовки групп 12px. «Корзина»: колонки ближе к имени, рамка списка
+   кончается после последней строки. «База вирусов»: текст мутации от верха строки. «Повышение»: плашка ошибки по своему тексту. */
+@media (width > 900px) {
+  .app-window.is-maximized.info-window .info-library { grid-template-columns: clamp(340px, 18%, 380px) minmax(0, 1fr); }
+  .app-window.is-maximized.template-window .template-builder.is-wide .template-wide-pane .record-header { padding-inline: calc(max(0px, (100% - 1060px) / 2) + clamp(22px, 4vw, 50px)); }
+  .app-window.is-maximized .settings-app .setting-options > button { flex: 0 1 auto; min-width: 120px; }
+  .app-window.is-maximized .settings-app .settings-section h2 { font-size: 12px; }
+  .app-window.is-maximized .trash-list-head, .app-window.is-maximized .trash-file-row { grid-template-columns: minmax(320px, 2fr) minmax(260px, 1.4fr) 150px minmax(0, 1fr); }
+  .app-window.is-maximized .trash-app:not(.is-viewing) .trash-layout { flex: 0 1 auto; }
+  .app-window.is-maximized .archive-grid .mutation-copy { align-self: start; }
+  .app-window.is-maximized .promotion-gate > .promotion-error { justify-self: start; }
+}
+@media (min-width: 1281px) {
+  .app-window.is-maximized .personnel-profile-body { max-width: none; }
+}
+@media (width > 900px) and (min-width: 1800px) {
+  .app-window.is-maximized.template-window .template-builder.is-wide .template-wide-pane { zoom: 1.15; }
+}
+@media (width > 900px) and (min-width: 2000px) {
+  .app-window.is-maximized .personnel-profile-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr); }
+  .app-window.is-maximized .personnel-profile-body > .personnel-stats:only-of-type { grid-column: 1 / 3; }
+  .app-window.is-maximized .personnel-profile-body > .personnel-biography { grid-column: auto / -1; }
+  .app-window.is-maximized .personnel-profile-head { grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); }
+  .app-window.is-maximized .personnel-avatar-stage { height: clamp(278px, 30svh, 380px); }
+}
+@media (width > 900px) and (min-width: 2300px) {
+  .app-window.is-maximized.template-window .template-builder.is-wide .template-wide-pane { zoom: 1.3; }
 }
 /* Раскладка вкладок редактора (UI-04, D-13b): одна липкая панель nav · status · actions под строкой вкладок; цвета — вне блока.
    z-index 4: выше оглавления (.editor-toc, 3), ниже панели оформления, диалогов и уведомлений. Причины отказа — строки под панелью. */

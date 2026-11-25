@@ -847,14 +847,16 @@ const MAXIMIZED_WINDOWS: { app: string; outcome: "fixed" | "already conformant";
     assert.equal(lastDeclaration(portiaCss, body, "display", R3), "grid");
     assert.equal(lastDeclaration(portiaCss, body, "grid-template-columns", R3), R3_COLUMNS);
     assert.equal(lastDeclaration(portiaCss, body, "gap", R3), "24px");
-    assert.equal(lastDeclaration(portiaCss, body, "max-width", R3), "1320px");
+    // Owner 2026-11-25 big screen: the profile has no 1320px cap any more (860px stood empty at 2560); the virus form keeps it (the editor is later).
+    assert.equal(lastDeclaration(portiaCss, body, "max-width", R3), "none");
     for (const whole of [".personnel-profile-head", ".personnel-biography", ".personnel-stats:only-of-type"]) {
       assert.equal(lastDeclaration(portiaCss, at(`.personnel-profile-body > ${whole}`), "grid-column", R3), "1 / -1", whole);
     }
     assertFillsWindow(".personnel-app");
   } },
   { app: "info", outcome: "fixed", check: () => {
-    // The index column stays as it is; the document fills the pane (owner 2026-11-25: «all the space is used»).
+    // The index column of a normal window stays as it is; the document fills the pane (owner 2026-11-25: «all the space is used»).
+    // Owner 2026-11-25 big screen: a maximized «Информация» has a clamp index column (28% was 716px at 2560) — see the big-screen test.
     assert.equal(lastDeclaration(portiaCss, ".info-library", "grid-template-columns", DESKTOP), "minmax(210px, 28%) minmax(0, 1fr)");
     assert.equal(lastDeclaration(portiaCss, at(".info-library"), "grid-template-columns", DESKTOP), undefined);
     assert.equal(lastDeclaration(portiaCss, at(".info-document > .content-fade"), "max-width", DESKTOP), undefined);
@@ -1049,10 +1051,41 @@ test("UI-06 / D-02: no maximized rule stretches a control and the caps are 640/8
         const panelCap = rule.selectors.every((selector) => selector.startsWith(".app-window.is-maximized.guide-window .guide-app.is-panel ")) && /^calc\(220px \* 16 \/ 9\)$/u.test(value);
         // Owner 2026-11-22, item 11 («Глобальный поиск», approved): the field of a wide maximized search window takes the whole width.
         const wideSearchCap = rule.selectors.every((selector) => selector.startsWith(".app-window.is-maximized.global-search-window .global-search-app.is-wide ")) && value === "none";
-        if (name === "max-width" && !panelCap && !wideSearchCap) assert.match(value, /^(?:var\(--field-max\)|820px|1320px)$/u, `${file}: ${rule.selectors.join(", ")} cap`);
+        // Owner 2026-11-25 big screen: the employee profile of a maximized window takes the whole pane (no 1320px cap).
+        const profileUncapped = rule.selectors.every((selector) => selector === ".app-window.is-maximized .personnel-profile-body") && value === "none";
+        if (name === "max-width" && !panelCap && !wideSearchCap && !profileUncapped) assert.match(value, /^(?:var\(--field-max\)|820px|1320px)$/u, `${file}: ${rule.selectors.join(", ")} cap`);
       }
     }
   }
+});
+
+// Owner 2026-11-25 big screen (1920–2560px): maximized windows use the space by layout only — a normal window and the phone are not touched.
+test("owner 2026-11-25 big screen: maximized windows fill a 1920–2560px screen without caps or stretched controls", () => {
+  const wide = "(width > 900px) and (min-width: 2000px)";
+  // «Информация»: the index column is a clamp, not 28% of the window.
+  assert.equal(lastDeclaration(portiaCss, `${MAXIMIZED}.info-window .info-library`, "grid-template-columns", DESKTOP), "clamp(340px, 18%, 380px) minmax(0, 1fr)");
+  // «Сотрудники»: no cap; from 2000px rank · ratings · biography in three columns, a taller avatar.
+  assert.equal(lastDeclaration(portiaCss, at(".personnel-profile-body"), "grid-template-columns", wide), "minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr)");
+  assert.equal(lastDeclaration(portiaCss, at(".personnel-profile-body > .personnel-biography"), "grid-column", wide), "auto / -1");
+  assert.equal(lastDeclaration(portiaCss, at(".personnel-avatar-stage"), "height", wide), "clamp(278px, 30svh, 380px)");
+  // «Шаблон»: the header starts at the left edge of the 1060px sheet; only the preview pane is zoomed, the export frame (D-55) is outside it.
+  const pane = `${MAXIMIZED}.template-window .template-builder.is-wide .template-wide-pane`;
+  assert.equal(lastDeclaration(portiaCss, `${pane} .record-header`, "padding-inline", DESKTOP), "calc(max(0px, (100% - 1060px) / 2) + clamp(22px, 4vw, 50px))");
+  assert.equal(lastDeclaration(portiaCss, pane, "zoom", "(width > 900px) and (min-width: 2300px)"), "1.3");
+  assert.equal(lastDeclaration(portiaCss, ".template-export-frame", "width"), "1060px");
+  assert.ok(rulesOf(portiaCss).every((rule) => !declarations(rule.body).some(([name]) => name === "zoom") || rule.selectors.every((selector) => selector === pane)), "nothing else is zoomed");
+  // «Настройки»: a button is as wide as its label (compact), group headings 12px; a normal window keeps 1 1 auto.
+  assert.equal(lastDeclaration(portiaCss, at(".settings-app .setting-options > button"), "flex", DESKTOP), "0 1 auto");
+  assert.equal(lastDeclaration(portiaCss, at(".settings-app .settings-section h2"), "font-size", DESKTOP), "12px");
+  // «Корзина»: the columns sit near the name and the frame ends after the last row (not while a file is open).
+  assert.equal(lastDeclaration(portiaCss, at(".trash-file-row"), "grid-template-columns", DESKTOP), "minmax(320px, 2fr) minmax(260px, 1.4fr) 150px minmax(0, 1fr)");
+  assert.equal(lastDeclaration(portiaCss, at(".trash-app:not(.is-viewing) .trash-layout"), "flex", DESKTOP), "0 1 auto");
+  // Small items: the mutation text starts at the top, the promotion error is as wide as its text, «FILE» fits its mark.
+  assert.equal(lastDeclaration(portiaCss, at(".archive-grid .mutation-copy"), "align-self", DESKTOP), "start");
+  assert.equal(lastDeclaration(portiaCss, at(".promotion-gate > .promotion-error"), "justify-self", DESKTOP), "start");
+  assert.equal(lastDeclaration(portiaCss, ".global-result-mark", "padding-inline"), "2px");
+  // A normal window grows with the screen (at most 1.4×); «Справочник» keeps 820px (D-67).
+  assert.ok(desktopSource.includes('const scale = appId === "guide" ? 1 : Math.min(1.4, Math.max(1, Math.min(workspaceWidth / 1600, window.innerHeight / 900)));'));
 });
 
 // UAT 2026-11-16 gap 9: the native <dialog> opened by showModal() is centred by the browser through `margin: auto`, but the Tailwind 4
