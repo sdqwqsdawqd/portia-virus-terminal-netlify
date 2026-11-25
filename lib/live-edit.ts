@@ -684,11 +684,11 @@ export function applyLiveAdd(draft: PortiaContent, container: LiveContainer, kin
     return id;
   }
   if (container.kind === "assistant-group") {
-    // A phrase has no id: it is found by its position, and its new, empty line goes at the end of the group (the editor's field gets one by a line break).
+    // A phrase has no id: it is found by its position. Owner 2026-11-26: a new, empty phrase goes at the TOP of its group, under the add bar.
     const lines = readPhrases(draft, container.group);
-    lines.push({ text: "", styles: [] });
+    lines.unshift({ text: "", styles: [] });
     writePhrases(draft, container.group, lines);
-    return String(lines.length - 1);
+    return "0";
   }
   if (container.kind === "virus") {
     const virus = findLiveVirus(draft, container.virusId);

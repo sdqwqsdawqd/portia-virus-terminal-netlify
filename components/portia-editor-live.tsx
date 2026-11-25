@@ -504,6 +504,8 @@ function AssistantSurface({ bridge }: { bridge: LiveEditorBridge }) {
           const lines = livePhraseLines(bridge.draft, group);
           return <section key={group} className="assistant-live-group" data-group={group} aria-label={liveCopy.assistantGroups[group]}>
             <h2>{liveCopy.assistantGroups[group]}</h2>
+            {/* Owner 2026-11-26: adding a phrase is at the top of its group, and the new phrase appears there at once. */}
+            {live.addBar({ kind: "assistant-group", group })}
             <div className="assistant-live-list">
               {lines.map((line, index) => <div key={index} className="assistant-live-row">
                 <div className="assistant-bubble assistant-live-bubble">
@@ -515,7 +517,6 @@ function AssistantSurface({ bridge }: { bridge: LiveEditorBridge }) {
               </div>)}
               {!lines.length && <div className="assistant-live-empty empty-state"><span>{liveCopy.assistantEmpty}</span></div>}
             </div>
-            {live.addBar({ kind: "assistant-group", group })}
           </section>;
         })}
       </div>

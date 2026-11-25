@@ -1138,26 +1138,26 @@ test("LIVE-01/02/05 (26.1-13): the live «Вивьян» draws the bubbles of th
   assert.match(seam, /if \(app === "assistant"\) return <AssistantSurface bridge=\{bridge\} \/>;/);
 });
 
-test("LIVE-02 (26.1-13): a phrase is added to every group, empty, at the end; the document of the group stays fitted to the lines", () => {
+test("LIVE-02 (26.1-13, owner 2026-11-26): a phrase is added to every group, empty, at the top; the document of the group stays fitted to the lines", () => {
   for (const group of ["advice", "offended", "idle", "activity"] as const) {
     const draft = draftWithAssistant();
     const before = livePhraseLines(draft, group).length;
     assert.deepEqual(liveAddKinds({ kind: "assistant-group", group }), ["phrase"]);
     assert.equal(liveAddBlocked(draft, { kind: "assistant-group", group }, "phrase"), false);
     assert.equal(liveContainerFull(draft, { kind: "assistant-group", group }), false);
-    assert.equal(applyLiveAdd(draft, { kind: "assistant-group", group }, "phrase"), String(before));
+    assert.equal(applyLiveAdd(draft, { kind: "assistant-group", group }, "phrase"), "0");
     assert.equal(livePhraseLines(draft, group).length, before + 1, group);
-    assert.equal(livePhraseLines(draft, group)[before], "");
+    assert.equal(livePhraseLines(draft, group)[0], "");
   }
   const draft = draftWithAssistant();
   applyLiveAdd(draft, { kind: "assistant-group", group: "advice" }, "phrase");
   const doc = draft.formattedText[portiaTextKey.assistantAdvice];
-  assert.equal(doc.runs.map((run) => run.text).join(""), "Первый совет\nВторой совет\nТретий совет\n", "the new line is an empty line of the document");
-  assert.deepEqual(doc.runs[0], { text: "Первый совет", style: { fontWeight: 700 } });
+  assert.equal(doc.runs.map((run) => run.text).join(""), "\nПервый совет\nВторой совет\nТретий совет", "the new line is the first, empty line of the document");
+  assert.deepEqual(doc.runs.find((run) => run.text.includes("Первый совет")), { text: "Первый совет", style: { fontWeight: 700 } }, "the styles move with their phrase");
   assert.equal(applyLiveAdd(draft, { kind: "assistant-group", group: "advice" }, "row"), null, "a container takes only its own kind");
   // a phrase typed into the new line is written like any other
-  assert.equal(applyLiveText(draft, { kind: "assistant-phrase", group: "advice", index: 3 }, "Четвёртый"), true);
-  assert.deepEqual(draft.assistantAdvice, ["Первый совет", "Второй совет", "Третий совет", "Четвёртый"]);
+  assert.equal(applyLiveText(draft, { kind: "assistant-phrase", group: "advice", index: 0 }, "Четвёртый"), true);
+  assert.deepEqual(draft.assistantAdvice, ["Четвёртый", "Первый совет", "Второй совет", "Третий совет"]);
 });
 
 test("LIVE-02 (26.1-13): a phrase is removed with its formatting; the last phrase of obida, idle and activity stays (the save would bring a default back)", () => {
@@ -1240,6 +1240,8 @@ test("LIVE-02/03 (26.1-13): a wrong value is not written and nothing else of the
 test("LIVE-02 (26.1-13): the live Vivian has the bars of its groups, the cross of its phrases and the popover of the timing", () => {
   const seam = read("components/portia-editor-live.tsx");
   assert.match(seam, /live\.addBar\(\{ kind: "assistant-group", group \}\)/);
+  const surface = seam.slice(seam.indexOf("function AssistantSurface("));
+  assert.ok(surface.indexOf('live.addBar({ kind: "assistant-group", group })') < surface.indexOf('<div className="assistant-live-list">'), "owner 2026-11-26: the add bar stands above the phrases");
   assert.match(seam, /live\.remove\(\{ kind: "assistant-phrase", group, index \}/);
   assert.match(seam, /function LiveTiming\(/);
   assert.match(seam, /applyLiveSettings\(/);
