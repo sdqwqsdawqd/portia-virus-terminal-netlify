@@ -2293,11 +2293,9 @@ html[data-motion="off"] .assistant-button:active img { transform: none; }
 /* Promotion is a standalone PORTIA application: one calm path, two explicitly separate workflows. */
 .promotion-window { width: min(760px, calc(100% - 170px)); height: min(620px, calc(100% - 42px)); }
 /* Владелец 2026-11-18: «Шаблон» — отдельное окно (раньше конструктор подменял «Повышение»), шире: поля и предпросмотр рядом.
-   Окно открывается с плавным «листом»: лёгкий наклон и подъём при появлении; при reduced/off — без движения. */
+   Владелец 2026-11-25: «тряска» при открытии — содержимое не двигается само: ни наклона «листа», ни проявления; двигается только окно. */
 .template-window { width: min(1120px, calc(100% - 170px)); height: min(760px, calc(100% - 42px)); }
 .template-window .template-builder { min-height: 100%; }
-html[data-motion="full"] .template-window .template-shell { animation: template-sheet-in 360ms var(--ease-out) both; }
-@keyframes template-sheet-in { from { opacity: 0; transform: translateY(10px) rotate(-.6deg); transform-origin: left top; } }
 .promotion-app { height: calc(100% - 46px); overflow-y: auto; background: radial-gradient(circle at 50% 0, rgba(var(--desktop-glow), .07), transparent 42%), var(--panel); color: oklch(.866 calc(.018 * var(--accent-chroma)) var(--accent-hue)); }
 .promotion-gate, .promotion-shell { width: min(680px, 100%); min-height: 100%; box-sizing: border-box; margin: 0 auto; padding: 32px 24px 48px; }
 .promotion-gate { display: grid; align-content: center; grid-template-columns: 72px minmax(0, 1fr); gap: 24px; }
@@ -3226,7 +3224,8 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
   .record-hero > .subject-media { contain: size; display: flex; flex-direction: column; min-height: 280px; }
   .record-hero > .subject-media .portia-image { flex: 1 1 auto; min-height: 0; height: auto; aspect-ratio: auto !important; max-height: none; }
   .record-hero > .subject-media .portia-image img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; object-fit: cover; }
-  .record-hero > .subject-media.media-empty { aspect-ratio: auto; min-height: 280px; }
+  /* Owner 2026-11-25: the empty «ВИЗУАЛЬНЫЙ МАТЕРИАЛ» stands in the middle of the stretched box, not at its top. */
+  .record-hero > .subject-media.media-empty { aspect-ratio: auto; min-height: 280px; justify-content: center; align-items: center; }
 }
 /* Owner 2026-11-24 (26.2-11, item 9): in «Шаблон» and its file a route of transmission is a span, and the label rule `.class-cell span` (grey,
    11px, capitals) took it over; a route keeps the look of the value — the colour of the cell, the size and the case of the value. */
@@ -3406,8 +3405,6 @@ button.info-video-thumb { cursor: pointer; }
 /* The picture chosen in the «Шаблон» form is a compact thumbnail that hugs it, not a 540px dark frame: the card beside it shows it full size. */
 .template-builder .editor-image-preview { width: fit-content; max-width: 100%; }
 .template-builder .editor-image-preview img { max-height: 220px; }
-/* Owner 2026-11-25: the «Шаблон» builder mounts after the window's open animation (AfterOpenAnimation) and fades in instead of popping. */
-html:not([data-motion="off"]) .template-window .template-builder.is-standalone { animation: fade-in var(--motion-fast) ease-out; }
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }

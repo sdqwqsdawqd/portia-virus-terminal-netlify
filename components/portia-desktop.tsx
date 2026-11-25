@@ -2565,7 +2565,8 @@ function PromotionRetakeToast({ onDismiss }: { onDismiss: (openPromotion: boolea
 /** Owner 2026-11-21 item 28: one markup for every group of «Настройки» — the heading, then one row of options and actions; `className` marks only the row content, `sectionClassName` only the place of the group in the pane. */
 /**
  * Owner 2026-11-25: «Шаблон» opened with a crackle — the builder mounted in the middle of the window's open animation and its first render (about
- * 90 ms) dropped frames of it. Its content is mounted once the animation is over (the window shows its loading line until then) and fades in.
+ * 90 ms) dropped frames of it. Its content is mounted once the animation is over (the window stays empty until then) and appears as it is —
+ * no animation of its own (owner 2026-11-25: «тряска»).
  * A minimised window stays mounted, so a restore does not wait again.
  */
 function AfterOpenAnimation({ children }: { children: React.ReactNode }) {
@@ -2576,7 +2577,7 @@ function AfterOpenAnimation({ children }: { children: React.ReactNode }) {
     const timer = window.setTimeout(() => setReady(true), delay);
     return () => window.clearTimeout(timer);
   }, []);
-  return ready ? <>{children}</> : <div className="editor-empty">Загрузка…</div>;
+  return ready ? <>{children}</> : <div className="template-pending" aria-busy="true" />;
 }
 
 function SettingsCategory({ title, children, className, sectionClassName }: { title: string; children: React.ReactNode; className?: string; sectionClassName?: string }) {

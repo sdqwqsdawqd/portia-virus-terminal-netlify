@@ -823,7 +823,7 @@ test("a window appears smoothly under «Включены» and «Уменьше�
   assert.doesNotMatch(css, /prefers-reduced-motion|matchMedia/);
 });
 
-test("owner 2026-11-25: the «Шаблон» builder mounts after the window's open animation and fades in (no crackle at the start)", () => {
+test("owner 2026-11-25: the «Шаблон» builder mounts after the window's open animation and has no animation of its own (no crackle, no shake)", () => {
   const desktop = readFileSync(new URL("../components/portia-desktop.tsx", import.meta.url), "utf8").replace(/\r/g, "");
   assert.ok(desktop.includes("<AfterOpenAnimation><PortiaTemplateBuilder standalone"));
   assert.match(desktop, /const WINDOW_OPEN_MS = 240;/);
@@ -831,5 +831,7 @@ test("owner 2026-11-25: the «Шаблон» builder mounts after the window's o
   const css = readFileSync(new URL("../app/portia.css", import.meta.url), "utf8");
   assert.match(css, /\.app-window \{ animation: window-open var\(--motion-base\) ease-out; \}/, "the open animation the delay waits for");
   assert.match(css, /--motion-base: 240ms;/);
-  assert.match(css, /html:not\(\[data-motion="off"\]\) \.template-window \.template-builder\.is-standalone \{ animation: fade-in var\(--motion-fast\) ease-out; \}/);
+  assert.doesNotMatch(css, /template-sheet-in|\.template-builder\.is-standalone \{ animation/, "the content never moves by itself");
+  assert.ok(desktop.includes('<div className="template-pending" aria-busy="true" />'), "no loading line flashes before the builder");
+  assert.ok(css.includes(".record-hero > .subject-media.media-empty { aspect-ratio: auto; min-height: 280px; justify-content: center; align-items: center; }"), "the empty visual material text stands in the middle");
 });
