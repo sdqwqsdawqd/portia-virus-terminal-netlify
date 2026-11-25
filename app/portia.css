@@ -3039,6 +3039,46 @@ span.live-editable:empty::before { content: attr(data-placeholder); opacity: .55
 .live-surface .record-document .live-add-bar { margin: 18px 0 8px; }
 .live-log-row { position: relative; }
 .live-log-row .live-remove-wrap { top: 50%; right: 8px; transform: translateY(-50%); }
+/* Owner 2026-11-26 («База вирусов», direction «B»): the editor's tab is the visitor's window itself — the list and the dossier fill the editor under
+   its bar edge to edge and down to the bottom, so at the same width the dossier has the visitor's size; the list and the dossier scroll inside. */
+.content-editor > .live-surface[data-live-app="viruses"] { display: flex; flex-direction: column; flex: 1 1 0; width: auto; min-height: 480px; margin: 0 -28px -28px; }
+.content-editor > .live-surface[data-live-app="viruses"] > .archive-grid { flex: 1 1 auto; height: auto; min-height: 0; max-height: none; }
+/* A classification value keeps the visitor's look (its size, weight and colour; the label rule `.class-cell span` no longer reaches it); a dashed
+   underline and a small ▾ say it is a choice. */
+.live-surface .class-cell .live-choice { display: inline-flex; min-height: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: none; }
+.live-surface .class-cell .live-choice-button { min-height: 0; padding: 0; border: 0; line-height: normal; text-decoration: underline dashed color-mix(in oklch, currentColor 50%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.live-surface .class-cell .live-choice-button.route-list { display: inline-flex; flex-wrap: wrap; align-items: center; text-decoration: none; }
+.live-surface .class-cell .live-choice-button.route-list .route-item { text-decoration: inherit; text-decoration: underline dashed color-mix(in oklch, currentColor 50%, transparent); text-underline-offset: 3px; }
+.live-surface .class-cell .live-choice-button::after { content: "▾"; margin-left: 4px; font-size: .7em; opacity: .55; }
+/* The right side of the dossier header: who sees the virus (the form's «ВИДЯТ ВСЕ ▾», its plates 1..5 open under it on the dark panel of the
+   popovers), the status plate and «В КОРЗИНУ», all 32px high on the paper. */
+.live-record-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.live-record-tools .access-level-picker { position: relative; display: flex; flex-direction: column; align-items: flex-end; }
+.live-record-tools .access-level-picker > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.live-record-tools .access-level-toggle { margin-top: 0; border-color: #beb8aa; color: oklch(.418 calc(.014 * var(--accent-chroma)) var(--accent-hue)); }
+.live-record-tools .access-level-toggle:hover, .live-record-tools .access-level-toggle[aria-expanded="true"] { border-color: var(--teal-dim); color: var(--teal-dim); }
+.live-record-tools .access-level-options { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; flex-wrap: nowrap; margin: 0; padding: 8px; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 12px 28px rgba(0, 0, 0, .4); }
+.live-record-tools .access-level-picker > :is(.access-level-hint, .access-level-notice) { max-width: 260px; margin: 6px 0 0; color: oklch(.418 calc(.014 * var(--accent-chroma)) var(--accent-hue)); text-align: right; }
+.live-record-tools .access-level-picker > .secondary-control { margin-top: 6px; }
+.live-surface .live-record-tools > button.live-button { min-height: 32px; padding: 0 12px; border-color: #d0a49d; background: transparent; color: #b4433a; }
+.live-surface .live-record-tools > button.live-button:hover, .live-surface .live-record-tools > button.live-button:focus-visible { border-color: var(--danger); background: rgba(174, 64, 54, .08); }
+/* A dossier picture keeps its tools on its caption plate (they cover nothing of the picture): «Заменить» on the dark glass of the guide pictures
+   and the quick × of the live mode; the caption gives them room. A press on the picture opens it whole (the site's viewer). */
+.live-image:has(> .subject-media > figcaption) > .live-image-tools { top: auto; right: 5px; bottom: 4px; left: auto; display: flex; align-items: center; gap: 6px; }
+.live-surface .live-image:has(> .subject-media > figcaption) > .live-image-tools > button.live-button { min-height: 24px; padding: 0 9px; border-color: color-mix(in oklch, var(--teal) 55%, transparent); background: color-mix(in oklch, var(--panel) 88%, transparent); color: oklch(.93 calc(.02 * var(--accent-chroma)) var(--accent-hue)); }
+.live-surface .live-image:has(> .subject-media > figcaption) > .live-image-tools > button.live-button:hover { background: var(--panel); }
+.live-image:has(> .subject-media > figcaption) > .live-image-tools > .live-remove { width: 24px; height: 24px; opacity: 1; }
+.live-image:has(> .subject-media > figcaption) > .subject-media > figcaption { padding-right: 118px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.live-image.is-viewable > .subject-media { cursor: zoom-in; }
+/* «Добавить: Вирус» stands where the visitor's list has its footer: under the list, with the footer's edge and padding. */
+.live-surface .archive-browser > .live-add-bar { flex: none; margin: 0; padding: 10px 18px; border-top: 1px solid var(--line); }
+@media (max-width: 900px) {
+  .content-editor > .live-surface[data-live-app="viruses"] { flex: none; min-height: 0; margin: 0 -15px -42px; }
+  .content-editor > .live-surface[data-live-app="viruses"] > .archive-grid { flex: none; }
+  .live-image:has(> .subject-media > figcaption) > .live-image-tools > :is(button.live-button, .live-remove) { min-height: 32px; }
+  .live-image:has(> .subject-media > figcaption) > .live-image-tools > .live-remove { width: 32px; height: 32px; }
+  .live-image:has(> .subject-media > figcaption) > .subject-media > figcaption { padding-block: 13px; }
+}
 /* 26.1-12: «Корзина» — те же колонки, строки и просмотрщик, что у участника; просмотрщик лежит поверх списка и прокручивается внутри. */
 .live-surface .trash-app { height: auto; min-height: 520px; overflow: visible; }
 .live-surface .trash-layout { flex: none; height: min(76vh, 860px); min-height: 440px; max-height: none; }

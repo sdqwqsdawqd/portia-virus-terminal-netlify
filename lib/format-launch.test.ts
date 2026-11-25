@@ -1585,6 +1585,37 @@ function applyFix7RemoveHunk(text: string): string {
   return next;
 }
 
+/** Cuts the one block from `start` (included) up to `end` (excluded); both anchors must stand exactly once. */
+function cutOnce(text: string, start: string, end: string, label: string): string {
+  assert.equal(text.split(start).length - 1, 1, `${label}: exactly one approved start anchor`);
+  const from = text.indexOf(start);
+  const to = text.indexOf(end, from);
+  assert.ok(to > from, `${label}: the end anchor follows the start`);
+  return text.slice(0, from) + text.slice(to);
+}
+
+// Owner 2026-11-26 (PORTIA-26.2-VIRUS-B, direction «B»): «База вирусов» is always the visitor's list and dossier (the live surface), its form is gone.
+// The editor hands the page the virus's own LevelPicker (with the picture-address offer) and the «ПЕРЕМЕСТИТЬ В КОРЗИНУ» question; what only the form used goes.
+function applyVirusSiteHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, "  const [dossierTab, setDossierTab] = useState<DossierTab>(\"main\");\n", "", "VIRUS-B: no dossier tab");
+  next = replaceOnce(next, "  const liveVirusId = selectedVirus?.id;\n  const liveDossierChanged = useMemo(() => liveVirusId ? changedDossierTabs(history.baseline, draft, liveVirusId) : [], [history.baseline, draft, liveVirusId]);\n", "", "VIRUS-B: no changed dossier tabs");
+  next = cutOnce(next, "  // By id, not index: an upload that finishes after a reorder, or the open format panel's stored commit, would otherwise write into another record.\n  const updateVirus = ", "  const updateRecycleFile = ", "VIRUS-B: no updateVirus");
+  next = cutOnce(next, "\n  // The format panel keeps a target in the tab being hidden; leaving it open could write old text back (Pitfall 7).\n  const selectDossierTab = ", "\n  const shownBroadcasts = ", "VIRUS-B: no dossier tab switch");
+  next = replaceOnce(next, "  const live = useLiveMode(tab, () => { setFormatTarget(null); setFormatterOpen(false); });\n", "  const live = useLiveMode(tab, () => { setFormatTarget(null); setFormatterOpen(false); });\n  // Owner 2026-11-26 («База вирусов» is the site itself): the form's own level control of a virus, drawn in the header of its dossier.\n  const virusLevel = (virus: Virus) => <LevelPicker name={`level-virus-${virus.id}`} value={virus.level} action={rewrite.action(`virus:${virus.id}`)} onChange={(level) => { rewrite.raised(`virus:${virus.id}`, \"virus\", virus.id, virus, effectiveLevel(virus.level, 1), level); changeDraft((next) => updateById(next.viruses, virus.id, (item) => { item.level = level; })); }} />;\n", "VIRUS-B: the virus level for the page");
+  next = replaceOnce(next, "  const openVirus = (id: string) => { setSelectedVirusId(id); showRecord(true); };\n", "", "VIRUS-B: no form row opener");
+  next = replaceOnce(next, "  const virusTocItems: TocItem[] = draft.viruses.map((virus) => ({ id: virus.id, label: virus.name || \"БЕЗ НАЗВАНИЯ\", depth: 0 }));\n", "", "VIRUS-B: no form contents");
+  next = replaceOnce(next, "  // Same reason as selectDossierTab: the panel's target may sit in a card of the category being hidden (T-03.2-20).", "  // The format panel keeps a target in the tab being hidden (Pitfall 7): it may sit in a card of the category being hidden (T-03.2-20).", "VIRUS-B: the reason said in place");
+  next = replaceOnce(next, "broadcastTab: broadcastEditorTab, setBroadcastTab: selectBroadcastTab }} /> : <>", "broadcastTab: broadcastEditorTab, setBroadcastTab: selectBroadcastTab, virusLevel, recycleVirus: (id) => { setSelectedVirusId(id); setDialog(\"recycle\"); } }} /> : <>", "VIRUS-B: the page gets the level and the recycle question");
+  next = cutOnce(next, "      {tab === \"viruses\" && (\n        <div className=\"virus-editor-layout etab-body\"", "      {tab === \"info\" && (", "VIRUS-B: no form of «База вирусов»");
+  next = replaceOnce(next, "type DossierTab, ", "", "VIRUS-B: no dossier tab type");
+  next = replaceOnce(next, "  scientistLogPlainText,\n", "", "VIRUS-B: no record text of the form");
+  next = replaceOnce(next, "ClassificationField, ", "", "VIRUS-B: no classification field of the form");
+  next = replaceOnce(next, " DossierTabs, ", " ", "VIRUS-B: no dossier tabs of the form");
+  next = replaceOnce(next, "EditorEmptyDetail, ", "", "VIRUS-B: no empty detail");
+  return next;
+}
+
 const approvedEditorEdits: readonly { id: string; apply: (text: string) => string; normalizeActual?: (text: string) => string }[] = [
   { id: "D-57", apply: applyLaunchButtonHunk },
   { id: "D-62", apply: applyInfoAddSectionHunk },
@@ -1630,7 +1661,8 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-UX-09", apply: applyUxShortcutsHunk },
   { id: "PORTIA-26.2-UX-11", apply: applyUxConflictNoteHunk },
   { id: "PORTIA-26.2-FIX7-VIRUS", apply: applyFix7VirusHunk },
-  { id: "PORTIA-26.2-UX-FIX7-REMOVE", apply: applyFix7RemoveHunk } // anchors on the text of UX-05, so it is named with the UX hunks,
+  { id: "PORTIA-26.2-UX-FIX7-REMOVE", apply: applyFix7RemoveHunk }, // anchors on the text of UX-05, so it is named with the UX hunks
+  { id: "PORTIA-26.2-UX-VIRUS-B", apply: applyVirusSiteHunk }, // owner 2026-11-26: cuts the form that FIX7 and UX hunks wrote into, so it is named with the UX hunks
 ];
 
 function expectedEditor(sample: string): string {
@@ -1788,8 +1820,12 @@ test("D-64: the guard notices any other edit, a missing hunk, a changed text and
   const withoutSectionWidth = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26-G04").reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutSectionWidth), null, "a file without the PORTIA-26-G04 hunk is a difference");
   assert.throws(() => applySectionWidthHunk(expected), /exactly one approved anchor/, "the section width hunk cannot be applied twice");
-  const withoutRecycleButton = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26-G10").reduce((text, edit) => edit.apply(text), sample);
-  assert.notEqual(firstDifference(expected, withoutRecycleButton), null, "a file without the PORTIA-26-G10 hunk is a difference");
+  // Owner 2026-11-26: PORTIA-26.2-UX-VIRUS-B cuts the form whose head G10 changed, so G10 is told apart on the file before that cut.
+  const beforeVirusSite = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.2-UX-VIRUS-B").reduce((text, edit) => edit.apply(text), sample);
+  const withoutRecycleButton = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26-G10" && edit.id !== "PORTIA-26.2-UX-VIRUS-B").reduce((text, edit) => edit.apply(text), sample);
+  assert.notEqual(firstDifference(beforeVirusSite, withoutRecycleButton), null, "a file without the PORTIA-26-G10 hunk is a difference");
+  assert.notEqual(firstDifference(expected, beforeVirusSite), null, "a file without the PORTIA-26.2-UX-VIRUS-B hunk is a difference");
+  assert.throws(() => applyVirusSiteHunk(expected), /exactly one approved/, "the «База вирусов» hunk cannot be applied twice");
   assert.throws(() => applyRecycleButtonHunk(expected), /exactly one approved anchor/, "the recycle button hunk cannot be applied twice");
   const withoutEmployeesSeam = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-EMP").reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutEmployeesSeam), null, "a file without the PORTIA-26.1-EMP hunk is a difference");
@@ -1811,10 +1847,12 @@ test("D-64: the guard notices any other edit, a missing hunk, a changed text and
   assert.throws(() => applyInfoSubsectionTabsHunk(expected), /exactly one approved anchor/, "the info subsection tabs hunk cannot be applied twice");
   assert.ok(expected.includes("<CardTabs label={cardTabsCopy.subsections}"), "the approved editor shows the subsection tabs of an «Информация» section");
   // PORTIA-26.1-ADDTABS stands on the strips that PORTIA-26.1-TABS2 and TABS3 draw, so it leaves with them.
-  const withoutVirusItemTabs = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-TABS3" && edit.id !== "PORTIA-26.1-ADDTABS" && edit.id !== "PORTIA-26.1-ADDTABS2").reduce((text, edit) => edit.apply(text), sample);
-  assert.notEqual(firstDifference(expected, withoutVirusItemTabs), null, "a file without the PORTIA-26.1-TABS3 hunk is a difference");
-  assert.throws(() => applyVirusItemTabsHunk(expected), /exactly one approved anchor/, "the virus item tabs hunk cannot be applied twice");
-  assert.ok(expected.includes("<CardTabs label={cardTabsCopy.mutations}") && expected.includes("<CardTabs label={cardTabsCopy.logs}"), "the approved editor shows the tabs of the mutations and the scientist records");
+  // Owner 2026-11-26: the tabs of the mutations and records stood in the form of «База вирусов», which PORTIA-26.2-UX-VIRUS-B cuts; they are told apart before that cut.
+  const withoutVirusItemTabs = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-TABS3" && edit.id !== "PORTIA-26.1-ADDTABS" && edit.id !== "PORTIA-26.1-ADDTABS2" && edit.id !== "PORTIA-26.2-UX-VIRUS-B").reduce((text, edit) => edit.apply(text), sample);
+  assert.notEqual(firstDifference(beforeVirusSite, withoutVirusItemTabs), null, "a file without the PORTIA-26.1-TABS3 hunk is a difference");
+  assert.throws(() => applyVirusItemTabsHunk(beforeVirusSite), /exactly one approved anchor/, "the virus item tabs hunk cannot be applied twice");
+  assert.ok(beforeVirusSite.includes("<CardTabs label={cardTabsCopy.mutations}") && beforeVirusSite.includes("<CardTabs label={cardTabsCopy.logs}"), "the form before PORTIA-26.2-UX-VIRUS-B showed the tabs of the mutations and the scientist records");
+  assert.ok(!expected.includes("<CardTabs label={cardTabsCopy.mutations}") && !expected.includes("<CardTabs label={cardTabsCopy.logs}"), "the approved editor has no form of «База вирусов» any more");
   const withoutLiveMode = approvedEditorEdits.filter((edit) => !edit.id.startsWith("PORTIA-26.2-UX") /* owner 2026-11-25: the UX hunks anchor on text this hunk adds */ && edit.id !== "PORTIA-26.1-LIVE" && edit.id !== "PORTIA-26.1-LIVE-ACCESS" && edit.id !== "PORTIA-26.2-LEVEL-PREVIEW").reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutLiveMode), null, "a file without the PORTIA-26.1-LIVE hunk is a difference");
   assert.throws(() => applyLiveModeHunk(expected), /exactly one approved anchor/, "the live mode hunk cannot be applied twice");
@@ -1831,15 +1869,16 @@ test("D-64: the guard notices any other edit, a missing hunk, a changed text and
   assert.throws(() => applyGuideAddCardHunk(expected), /exactly one approved anchor/, "the add card hunk cannot be applied twice");
   assert.ok(expected.includes("add={{ onAdd:") && !expected.includes('limit-add" type="button" disabled={section.cards.length'), "the approved editor puts the add card action into the strip and has no button under the list");
   assert.ok(withoutAddCard.includes('limit-add" type="button" disabled={section.cards.length'), "without the hunk the button stands under the list");
-  const withoutAddTabs = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-ADDTABS").reduce((text, edit) => edit.apply(text), sample);
-  assert.notEqual(firstDifference(expected, withoutAddTabs), null, "a file without the PORTIA-26.1-ADDTABS hunk is a difference");
-  assert.throws(() => applyAddTabsHunk(expected), /exactly one approved anchor/, "the add tabs hunk cannot be applied twice");
-  assert.ok(expected.includes("label: cardTabsCopy.addLog") && !expected.includes(">+ ДОБАВИТЬ ЗАПИСЬ</button>"), "the approved editor puts the add record action into the strip and has no button under the list");
+  // Owner 2026-11-26: the add record and add mutation actions stood in the form of «База вирусов» (cut by PORTIA-26.2-UX-VIRUS-B); they are told apart before that cut.
+  const withoutAddTabs = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-ADDTABS" && edit.id !== "PORTIA-26.2-UX-VIRUS-B").reduce((text, edit) => edit.apply(text), sample);
+  assert.notEqual(firstDifference(beforeVirusSite, withoutAddTabs), null, "a file without the PORTIA-26.1-ADDTABS hunk is a difference");
+  assert.throws(() => applyAddTabsHunk(beforeVirusSite), /exactly one approved anchor/, "the add tabs hunk cannot be applied twice");
+  assert.ok(beforeVirusSite.includes("label: cardTabsCopy.addLog") && !beforeVirusSite.includes(">+ ДОБАВИТЬ ЗАПИСЬ</button>"), "the approved editor puts the add record action into the strip and has no button under the list");
   assert.ok(withoutAddTabs.includes(">+ ДОБАВИТЬ ЗАПИСЬ</button>"), "without the hunk the record button stands under the list");
-  const withoutAddTabs2 = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-ADDTABS2").reduce((text, edit) => edit.apply(text), sample);
-  assert.notEqual(firstDifference(expected, withoutAddTabs2), null, "a file without the PORTIA-26.1-ADDTABS2 hunk is a difference");
-  assert.throws(() => applyAddTabs2Hunk(expected), /exactly one approved anchor/, "the add tabs 2 hunk cannot be applied twice");
-  assert.ok(expected.includes("label: cardTabsCopy.addMutation") && expected.includes("label: cardTabsCopy.addSubsection"), "the approved editor puts the add mutation and add subsection actions into their strips");
+  const withoutAddTabs2 = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-ADDTABS2" && edit.id !== "PORTIA-26.2-UX-VIRUS-B").reduce((text, edit) => edit.apply(text), sample);
+  assert.notEqual(firstDifference(beforeVirusSite, withoutAddTabs2), null, "a file without the PORTIA-26.1-ADDTABS2 hunk is a difference");
+  assert.throws(() => applyAddTabs2Hunk(beforeVirusSite), /exactly one approved anchor/, "the add tabs 2 hunk cannot be applied twice");
+  assert.ok(beforeVirusSite.includes("label: cardTabsCopy.addMutation") && expected.includes("label: cardTabsCopy.addSubsection"), "the approved editor puts the add mutation and add subsection actions into their strips");
   assert.ok(!expected.includes(">+ ДОБАВИТЬ МУТАЦИЮ</button>") && !expected.includes(">+ ПОДРАЗДЕЛ</button>"), "… and has no button under those lists");
   assert.ok(withoutAddTabs2.includes(">+ ДОБАВИТЬ МУТАЦИЮ</button>") && withoutAddTabs2.includes(">+ ПОДРАЗДЕЛ</button>"), "without the hunk the buttons stand under the lists");
   // Изменённая подсказка (D-58) ловится по набору русских строк.

@@ -14,6 +14,7 @@ const employeesSeam = family.find((part) => part.file === "portia-editor-employe
 // 26.1-08 (OWN-09): the order button and the hold gesture live in the dossier seam.
 const dossierSeam = family.find((part) => part.file === "portia-editor-dossier.tsx")?.text ?? "";
 const styles = lf(readFileSync(new URL("../app/portia.css", import.meta.url), "utf8"));
+const read = (file: string) => lf(readFileSync(new URL(`../${file}`, import.meta.url), "utf8"));
 const PHONE = "max-width: 900px";
 
 const stripComments = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]*\/\/.*$/gm, "");
@@ -241,14 +242,14 @@ test("D-13b phone: one sticky bar in two rows under the 48px system bar, held by
 
 const dossier = family.find((part) => part.file === "portia-editor-dossier.tsx")?.text ?? "";
 
-test("D-12: «База вирусов» is a list/detail body; the old classes stay beside the new ones", () => {
-  const viruses = editorSlice('{tab === "viruses" && (', '{tab === "info" && (');
-  assert.ok(viruses.includes('<div className="virus-editor-layout etab-body" ref={layoutRef} data-mobile-view={recordOpen && selectedVirus ? "record" : "list"}>'), "the body keeps its phone view switch");
-  assert.ok(viruses.includes('<aside className="editor-record-list etab-list">'), "the list pane");
-  assert.ok(viruses.includes('<div className="editor-form virus-editor-form etab-detail">'), "the detail pane");
-  assert.ok(viruses.includes('aria-current={virus.id === selectedVirusId ? "true" : undefined}'), "the picked row is the current one");
-  assert.ok(viruses.includes(') : draft.viruses.length ? <EditorEmptyDetail /> : <div className="editor-empty">Добавьте первую запись вируса.</div>}'), "nothing picked: the empty detail; no record at all: the old line");
-  assert.ok(viruses.includes("editor-back-to-list"), "the phone back button stays");
+test("D-12 → owner 2026-11-26: «База вирусов» has no form any more — its tab is always the visitor's list and dossier (the live surface)", () => {
+  const code = stripComments(editor);
+  assert.ok(!code.includes('{tab === "viruses" && ('), "no form body of its own");
+  assert.ok(!code.includes('<div className="editor-form virus-editor-form etab-detail">'), "no detail pane of a form");
+  assert.ok(code.includes("{live.on ? <LiveSurface tab={tab} bridge={{"), "the tab is drawn by the live surface");
+  const seam = stripComments(read("components/portia-editor-live.tsx"));
+  assert.ok(seam.includes('export const LIVE_ALWAYS_TABS = ["viruses"] as const;'), "«База вирусов» is always the site");
+  assert.ok(seam.includes("const toggle = app === null || seamTab || always ? null :"), "and has no «ЖИВОЙ РЕЖИМ» switch");
 });
 
 test("D-12: «Корзина» is a list/detail body with a read-only viewer on the right", () => {
@@ -399,17 +400,14 @@ test("UAT 2026-11-16 gap 4: the open add-section form takes a whole row of the b
   assert.equal(declared(".editor-section-create[hidden]", "display"), "none", "a closed form stays hidden");
 });
 
-test("UAT 2026-11-16 gap 10: the recycle button stands in the record head beside the dossier tabs", () => {
-  const form = editorSlice('<div className="editor-form virus-editor-form etab-detail">', ') : draft.viruses.length ? <EditorEmptyDetail />');
-  const head = form.indexOf('<div className="virus-editor-head">');
-  const tabs = form.indexOf("<DossierTabs active={dossierTab} changed={liveDossierChanged} onSelect={selectDossierTab} />");
-  const button = form.indexOf('<button className="danger-control" type="button" onClick={() => setDialog("recycle")}>ПЕРЕМЕСТИТЬ В КОРЗИНУ</button>');
-  const headEnd = form.indexOf("</div>", button);
-  const firstGroup = form.indexOf('{dossierTab === "main" &&');
-  assert.ok(head >= 0 && tabs > head && button > tabs && headEnd > button && firstGroup > headEnd, "the head holds the tabs and then the button, before the first group");
-  assert.ok(form.slice(0, head).trim().endsWith('<div className="editor-form virus-editor-form etab-detail">'), "the head is the first line of the form");
-  assert.equal(form.split("ПЕРЕМЕСТИТЬ В КОРЗИНУ").length - 1, 1, "one recycle button in the markup of the tab; none stays below the groups");
-  assert.ok(form.indexOf("setDialog(") === form.indexOf('setDialog("recycle")'), "the same handler opens the confirmation dialog (T-26-40)");
+test("UAT 2026-11-16 gap 10 → owner 2026-11-26: «В КОРЗИНУ» stands in the dossier header beside the status; it asks the editor's own question", () => {
+  // Owner 2026-11-26: the form and its head are gone; the button stands on the right of the dossier header (LiveRecordTools), the dialog is the editor's.
+  const seam = stripComments(read("components/portia-editor-live.tsx"));
+  const tools = seam.slice(seam.indexOf("function LiveRecordTools("), seam.indexOf("/**", seam.indexOf("function LiveRecordTools(")));
+  assert.ok(tools.indexOf("{bridge.virusLevel?.(virus)}") < tools.indexOf("{status}") && tools.indexOf("{status}") < tools.indexOf("liveCopy.recycle}"), "who sees it, the status, then the recycle button");
+  assert.ok(tools.includes('className="danger-control live-button"') && tools.includes("onClick={() => bridge.recycleVirus?.(virus.id)}"));
+  assert.ok(stripComments(editor).includes('recycleVirus: (id) => { setSelectedVirusId(id); setDialog("recycle"); }'), "the same confirmation dialog (T-26-40)");
+  assert.equal(stripComments(editor).split("ПЕРЕМЕСТИТЬ В КОРЗИНУ").length - 1, 1, "the title of that dialog; no second button in the editor");
   assert.equal(declared(".virus-editor-head", "display"), "flex");
   assert.equal(declared(".virus-editor-head", "flex-wrap"), "wrap");
   assert.equal(declared(".virus-editor-head", "align-items"), "center");
@@ -1031,17 +1029,12 @@ test("owner 2026-11-20 OWN-10: the subsections of an «Информация» se
 });
 
 // Mutations have no id (their texts are bound to the number), so their tabs only switch; scientist records are tabs by id. A selected tab is the only card drawn.
-test("owner 2026-11-20 OWN-10: the mutations and the scientist records of a virus are tabs; the mutation tabs have no order button, the panel closes on a switch", () => {
-  const virus = editorSlice('{dossierTab === "mutations" && <EditorGroup title="Мутации" stack>', '{tab === "info" && (');
-  const mutations = virus.slice(virus.indexOf("<CardTabs label={cardTabsCopy.mutations}"), virus.indexOf("\n                {selectedVirus.mutations.map("));
-  assert.ok(mutations.length > 0 && mutations.includes("items={selectedVirus.mutations.map((mutation, index) => ({ id: String(index), title: mutation.name }))}"), "a mutation tab is its number, its title is the name");
-  assert.ok(!mutations.includes("onMove"), "no order for mutations: the texts are bound to the number");
-  assert.ok(mutations.includes("setFormatTarget(null); setFormatterOpen(false); cardTabs.select(`${selectedVirus.id}:mutations`, id);"), "T-26.1-20: the panel closes before another mutation shows");
-  assert.ok(virus.includes("{selectedVirus.mutations.map((mutation, index) => String(index) === cardTabs.active(`${selectedVirus.id}:mutations`, Object.keys(selectedVirus.mutations)) && ("), "only the selected mutation is drawn");
-  const logs = virus.slice(virus.indexOf("<CardTabs label={cardTabsCopy.logs}"), virus.indexOf("\n                {selectedVirus.scientistLogs.map("));
-  assert.ok(logs.includes("items={selectedVirus.scientistLogs.map((log) => ({ id: log.id, title: log.title }))}") && !logs.includes("onMove"), "a record tab is its id; the records have no order either");
-  assert.ok(logs.includes("setFormatTarget(null); setFormatterOpen(false); cardTabs.select(`${selectedVirus.id}:logs`, id);"));
-  assert.ok(virus.includes("{selectedVirus.scientistLogs.map((log, index) => log.id === cardTabs.active(`${selectedVirus.id}:logs`, selectedVirus.scientistLogs.map((item) => item.id)) && ("), "only the selected record is drawn");
+test("owner 2026-11-20 OWN-10 → owner 2026-11-26: the mutations and the scientist records of a virus in «База вирусов» are the visitor's own, edited in place", () => {
+  // Owner 2026-11-26: the form's strips of tabs left with the form; the dossier shows every mutation and record as the visitor does, «Добавить: Мутацию / Запись учёного» under it.
+  assert.ok(!stripComments(editor).includes("cardTabsCopy.mutations") && !stripComments(editor).includes("cardTabsCopy.logs"), "no strips of the form");
+  const card = stripComments(read("components/portia-virus-card.tsx"));
+  assert.ok(card.includes('live.remove({ kind: "mutation", virusId: virus.id, index }, mutation.name)'), "a mutation is removed in place");
+  assert.ok(card.includes('live.addBar({ kind: "virus", virusId: virus.id })'), "mutations and records are added under the dossier");
 });
 
 test("owner 2026-11-20 OWN-10: the full record of a virus in the recycle bin has the same tabs; the groups are told apart by the virus", () => {
@@ -1068,7 +1061,8 @@ test("owner 2026-11-20 OWN-10: the mutations of «Шаблон» are tabs of the
 test("owner 2026-11-20 OWN-10: where the strip is not drawn: blocks inside a card, the feed, the lists that are already list and detail, the recommendations", () => {
   const all = stripComments(editor);
   // Blocks of a card and a subsection stay a page feed, in the card; the order of a feed is its content.
-  assert.equal(all.split("<CardTabs ").length - 1, 4, "the guide cards, the info subsections, the mutations and the records of the viruses: four strips, no other place in the editor");
+  // Owner 2026-11-26: the strips of the mutations and records left with the form of «База вирусов».
+  assert.equal(all.split("<CardTabs ").length - 1, 2, "the guide cards and the info subsections: two strips, no other place in the editor");
   const feed = editorSlice('{tab === "broadcasts" && (', '{tab === "recycle" && (');
   assert.ok(!feed.includes("<CardTabs"), "«Сводка» is a feed by date with its own filter and contents");
   const recycle = editorSlice('{tab === "recycle" && (', '{tab === "search" && (');
@@ -1155,23 +1149,22 @@ test("owner 2026-11-21 item 34: the seam holds the labels of every strip; the st
   assert.ok(styles.trimEnd().endsWith("/* ui-unify:end */"), "the block of ui-unify stays the last");
 });
 
-test("owner 2026-11-21 item 34: the strip of the scientist records of a virus ends with «+ ДОБАВИТЬ ЗАПИСЬ»; the button under the records is gone", () => {
-  const logsGroup = editorSlice('{dossierTab === "logs" && <EditorGroup title="Записи учёных" stack>', '{tab === "info" && (');
-  const strip = logsGroup.slice(logsGroup.indexOf("<CardTabs label={cardTabsCopy.logs}"), logsGroup.indexOf("\n                {selectedVirus.scientistLogs.map("));
-  assert.ok(strip.includes("add={{ onAdd: () => { setFormatTarget(null); setFormatterOpen(false); updateVirus((virus) => virus.scientistLogs.push({ id: makeId(\"log\")"), "the same add action; the format panel closes as on a switch");
-  assert.ok(strip.includes("disabled: selectedVirus.scientistLogs.length >= MAX_SCIENTIST_LOGS, label: cardTabsCopy.addLog, note: `${selectedVirus.scientistLogs.length} / ${MAX_SCIENTIST_LOGS}` }}"), "the limit, the label of the seam and the count");
-  const records = logsGroup.slice(0, logsGroup.indexOf("</EditorGroup>}"));
-  assert.ok(!records.includes("scientist-log-actions") && !records.includes("+ ДОБАВИТЬ ЗАПИСЬ"), "no button under the records");
+test("owner 2026-11-21 item 34 → owner 2026-11-26: a scientist record of «База вирусов» is added under the dossier, at most five", () => {
+  // Owner 2026-11-26: the form's strip is gone; the add bar of the dossier adds a record and stops at the limit.
+  const model = read("lib/live-edit.ts");
+  assert.ok(model.includes('if (container.kind === "virus") return ["mutation", "log"];'));
+  assert.ok(model.includes('if (container.kind === "virus") return kind === "log" && (findLiveVirus(draft, container.virusId)?.scientistLogs.length ?? 0) >= MAX_SCIENTIST_LOGS;'), "the limit of five");
 });
 
 test("owner 2026-11-21 item 34: every strip of tabs — the guide cards, the info subsections, the mutations and records of a virus, the full record in the bin, «Шаблон» — ends with its add button; no old button under a list", () => {
   const strips = (code: string) => code.split("<CardTabs ").slice(1).map((part) => part.slice(0, part.indexOf("/>\n")));
   const builder = stripComments(lf(readFileSync(new URL("../components/portia-template-builder.tsx", import.meta.url), "utf8")));
   const places = [...strips(stripComments(editor)), ...strips(stripComments(dossierSeam)), ...strips(builder)];
-  assert.equal(places.length, 7, "four strips in the editor, two in the bin record, one in «Шаблон»");
+  // Owner 2026-11-26: the two strips of «База вирусов» left with its form.
+  assert.equal(places.length, 5, "two strips in the editor, two in the bin record, one in «Шаблон»");
   for (const strip of places) assert.ok(strip.includes("add={{ onAdd: "), `the strip ${strip.slice(0, 60)}… has its add action`);
   const labelled = places.map((strip) => strip.match(/label: cardTabsCopy\.(\w+)/)?.[1] ?? "addCard (default)");
-  assert.deepEqual(labelled, ["addMutation", "addLog", "addSubsection", "addCard (default)", "addMutation", "addLog", "addMutation"], "each strip names what it adds with a label of the seam");
+  assert.deepEqual(labelled, ["addSubsection", "addCard (default)", "addMutation", "addLog", "addMutation"], "each strip names what it adds with a label of the seam");
   for (const [name, code] of [["editor", stripComments(editor)], ["bin record", stripComments(dossierSeam)], ["«Шаблон»", builder]] as const) {
     for (const old of [">+ ДОБАВИТЬ МУТАЦИЮ</button>", ">+ ДОБАВИТЬ ЗАПИСЬ</button>", ">+ ПОДРАЗДЕЛ</button>", ">+ ДОБАВИТЬ КАРТОЧКУ</button>"]) assert.ok(!code.includes(old), `${name}: no ${old} under a list`);
   }
@@ -1184,8 +1177,10 @@ test("owner 2026-11-21 item 34: every strip of tabs — the guide cards, the inf
   const recycle = editorSlice('{tab === "recycle" && (', '{tab === "search" && (');
   const column = recycle.slice(recycle.indexOf('<aside className="editor-record-list etab-list">'), recycle.indexOf("</aside>"));
   assert.ok(column.indexOf(">+ ДОБАВИТЬ ФАЙЛ</button>") > column.indexOf("orderedRecycleKeys.map("), "the add file button ends the list column");
-  const viruses = editorSlice('{tab === "viruses" && (', "</aside>");
-  assert.ok(viruses.indexOf(">+ ДОБАВИТЬ ВИРУС</button>") > viruses.indexOf("draft.viruses.map("), "… as the add virus button ends its column");
+  // Owner 2026-11-26: «База вирусов» is the visitor's list; «Добавить: Вирус» ends its column.
+  const live = stripComments(read("components/portia-editor-live.tsx"));
+  const surface = live.slice(live.indexOf("function VirusesSurface("), live.indexOf("</aside>", live.indexOf("function VirusesSurface(")));
+  assert.ok(surface.indexOf('live.addBar({ kind: "viruses" })') > surface.indexOf("rows.map("), "… as «Добавить: Вирус» ends the list of viruses");
 });
 
 test("owner 2026-11-21 item 17: the editor gives the strip of the guide cards its add action and no longer draws the button under the list", () => {

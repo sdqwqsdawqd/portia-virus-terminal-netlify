@@ -99,11 +99,12 @@ test("owner 2026-11-26: the form and the live mode both ask the one rule", () =>
   const live = read("components/portia-editor-live.tsx");
   assert.match(live, /if \(isSignificantRemoval\(item, bridge\.draft\)\) setAsked\(true\); else remove\(\);/, "the × of the live mode");
   const editor = read("components/portia-editor.tsx");
-  for (const kind of ["info-section", "info-subsection", "guide-section", "guide-card", "broadcast", "mutation", "log"]) {
+  // Owner 2026-11-26: the mutations and records of «База вирусов» are removed on the page (the × of the live mode above); the form of that tab is gone.
+  for (const kind of ["info-section", "info-subsection", "guide-section", "guide-card", "broadcast"]) {
     assert.match(editor, new RegExp(`<ConfirmRemoveButton kind="${kind}"[^\\n]*?filled=\\{isSignificantRemoval\\(\\{ kind: "${kind}"`), `the form's «Удалить» of ${kind}`);
   }
   assert.match(editor, /if \(isSignificantRemoval\(\{ kind: "recycle-file", fileId: selectedRecycleFile\.id \}, draft\)\) setDialog\("delete-file"\); else deleteSelectedRecycleFile\(\);/);
-  assert.match(editor, /onClick=\{\(\) => setDialog\("recycle"\)\}>ПЕРЕМЕСТИТЬ В КОРЗИНУ/, "moving a virus to the bin keeps its dialog");
+  assert.match(editor, /recycleVirus: \(id\) => \{ setSelectedVirusId\(id\); setDialog\("recycle"\); \}/, "moving a virus to the bin keeps its dialog");
   const dossier = read("components/portia-editor-dossier.tsx");
   assert.equal(dossier.match(/<RemoveWithQuestion significant=\{isSignificantRemoval\(/g)?.length, 2, "the mutation and the record of a virus of the bin");
 });

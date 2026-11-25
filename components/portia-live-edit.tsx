@@ -5,7 +5,7 @@ import type { LiveApp, LiveCardsTarget, LiveChoiceTarget, LiveContainer, LiveDat
 
 export type { LiveVirusField } from "@/lib/live-edit";
 import type { ImageFraming } from "@/lib/image-framing";
-import type { RichTextDocument } from "@/lib/portia-content";
+import type { RichTextDocument, Virus } from "@/lib/portia-content";
 
 // LIVE-04 (26.1-10): the one door between the visitor's components and the tools of the editor's live mode.
 // A component of the visitor's app asks useLiveEdit(app); without a provider it gets null and draws exactly its old markup.
@@ -40,6 +40,8 @@ export type LiveEditApi = {
   choice: (target: LiveChoiceTarget, value: string, options: { label: string; options?: readonly { value: string; label: string }[] }) => ReactNode;
   /** The small remove button with its question. */
   remove: (item: LiveRemovable, title: string) => ReactNode;
+  /** The right side of a dossier header: `status` (the visitor's status plate, editable) with the editor's tools of the virus around it (owner 2026-11-26: who sees it, «В КОРЗИНУ»); only the archive adds tools. */
+  recordTools: (virus: Virus, status: ReactNode) => ReactNode;
 };
 
 export const LiveEditContext = createContext<LiveEditApi | null>(null);

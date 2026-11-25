@@ -212,6 +212,9 @@ const realEnv: SourceEnv = {
   read: (path) => readFileSync(`${root}${path}`, "utf8"),
 };
 
+/** Owner 2026-11-26 («База вирусов» is the site itself): the hint of the old scientist-records form left with that form; the records are edited on the page. */
+const retiredWithVirusForm = new Set(["h-37"]);
+
 const registry = () => parseRegistry(readFileSync(`${root}${registryPath}`, "utf8"));
 
 test("D-56 (20-37): the register has a row for every hint and the rows are well formed", () => {
@@ -233,7 +236,7 @@ test("D-56 (20-37): the register and the sources agree (old texts gone, new text
     hintPaths: () => realEnv.hintPaths().filter((path) => !replacedCopy.has(path) && path !== movedSeam),
     read: (path: string) => (path === "components/portia-desktop.tsx" ? `${realEnv.read(path)}\n${realEnv.read(movedSeam)}` : realEnv.read(path)),
   };
-  const errors = validateRegistry(registry().filter((row) => !replacedCopy.has(row.file)), historicEnv, appliedFiles.filter((path) => !replacedCopy.has(path)));
+  const errors = validateRegistry(registry().filter((row) => !replacedCopy.has(row.file) && !retiredWithVirusForm.has(row.id)), historicEnv, appliedFiles.filter((path) => !replacedCopy.has(path)));
   assert.deepEqual(errors, [], `\n${errors.join("\n")}\n`);
 });
 
@@ -251,7 +254,7 @@ test("D-56 (20-37): every file of the register is applied and the «Итог» n
 });
 
 test("D-58: every editor row keeps its text and no hint of the editor file is shortened or removed", () => {
-  const rows = registry().filter((row) => row.file === editorFile);
+  const rows = registry().filter((row) => row.file === editorFile && !retiredWithVirusForm.has(row.id));
   assert.ok(rows.length > 0);
   const source = norm(realEnv.read(editorFile));
   for (const row of rows) {

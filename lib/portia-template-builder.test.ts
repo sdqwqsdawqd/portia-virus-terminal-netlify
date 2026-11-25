@@ -202,10 +202,13 @@ test("the builder imports the editor's own form components from the editor's mod
   const code = stripComments(subjectSource());
   const dossier = namedImports(code, "@/components/portia-editor-dossier");
   const richText = namedImports(code, "@/components/portia-editor-rich-text");
+  // Owner 2026-11-26: the editor's form of «База вирусов» is gone (the page is edited); the bin's full record and the page's pick share these parts.
   for (const name of ["DossierTabs", "EditorGroup", "Field", "ClassificationField"]) {
     assert.ok(dossier.includes(name), `${name} comes from @/components/portia-editor-dossier`);
-    assert.ok(editorImports("@/components/portia-editor-dossier").includes(name), `the editor imports ${name} from the same module`);
+    assert.match(read("components/portia-editor-dossier.tsx"), new RegExp(`export function ${name}\\(`), `${name} is the shared one of the dossier module`);
   }
+  for (const name of ["EditorGroup", "Field"]) assert.ok(editorImports("@/components/portia-editor-dossier").includes(name), `the editor imports ${name} from the same module`);
+  assert.ok(namedImports(stripComments(read("components/portia-editor-live.tsx")), "@/components/portia-editor-dossier").includes("ClassificationField"), "the page's pick of a classification is the same field");
   for (const name of ["FormattedTextarea", "FloatingTextFormatPanel", "ActiveFormatContext"]) {
     assert.ok(richText.includes(name), `${name} comes from @/components/portia-editor-rich-text`);
     assert.ok(editorImports("@/components/portia-editor-rich-text").includes(name), `the editor imports ${name} from the same module`);
@@ -223,14 +226,6 @@ test("the builder has no scientist records tab", () => {
 });
 
 const sliceStart = '<DossierTabs active={dossierTab}';
-const sliceEnd = '{dossierTab === "logs"';
-
-function formSlice(source: string) {
-  const start = source.indexOf(sliceStart);
-  const end = source.indexOf(sliceEnd, start);
-  assert.ok(start >= 0 && end > start, "the live card form is found in the editor source");
-  return source.slice(start, end);
-}
 
 function builderSlice(source: string) {
   const start = source.indexOf('<DossierTabs');
@@ -249,7 +244,15 @@ function formFeatures(slice: string) {
 }
 
 test("the builder's form has the live editor card's groups, labels, text areas, classification and PPU captions in the same order", () => {
-  const live = formFeatures(formSlice(read("components/portia-editor.tsx")));
+  // Owner 2026-11-26: the editor's card form left with «База вирусов» becoming the site; its features as they were (commit a862b3f9) stay the reference of the builder.
+  const live = {
+    groups: ["main: Основные данные", "text: Описание", "text: Характеристики PPU", "main: Классификация", "mutations: Мутации"],
+    labels: ["Название", "Код", "Статус", "Внешние характеристики", "Физиологические характеристики", "Название", "Описание"],
+    areas: ["lead", "lead", "metric", "mutation"],
+    classification: ["danger=Общий уровень опасности", "spread=Распространение", "transmission=Способ распространения", "escapeRisk=Угроза и риск побега", "mind=Разум", "appearance=Вид / внешность", "behavior=Поведение"],
+    ppu: ["Здоровье|Скорость|Способности"],
+  };
+  assert.ok(!read("components/portia-editor.tsx").includes(sliceStart), "the editor has no card form of its own any more");
   const mine = formFeatures(builderSlice(stripComments(subjectSource())));
   assert.ok(live.groups.length === 5 && live.labels.length === 7 && live.areas.length === 4 && live.classification.length === 7 && live.ppu.length === 1, "the live slice is read as expected");
   assert.deepEqual(mine.groups, live.groups);

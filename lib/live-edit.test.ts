@@ -1320,7 +1320,8 @@ test("LIVE-01 (26.1-13, 26.1-16, 26.1-19): the live surfaces are exactly the liv
   assert.deepEqual([...seam.matchAll(/createLiveApi\("([a-z]+)"/g)].map((match) => match[1]).sort(), apps.filter((app) => app !== "promo" && app !== "access"), "every surface makes the tools of its own app");
   assert.equal((seam.match(/LiveEditContext\.Provider value=/g) ?? []).length, 6, "one provider per live app");
   // the toggle is drawn for a tab only through liveAppForTab
-  assert.match(seam, /const app = liveAppForTab\(tab\);\n  const on = app !== null && enabled\.includes\(tab\);/);
+  // Owner 2026-11-26: «База вирусов» (LIVE_ALWAYS_TABS) is always on, with no toggle.
+  assert.match(seam, /const app = liveAppForTab\(tab\);\n[^\n]*\n  const always = \(LIVE_ALWAYS_TABS as readonly string\[\]\)\.includes\(tab\);\n  const on = app !== null && \(always \|\| enabled\.includes\(tab\)\);/);
 });
 
 test("LIVE-02 (26.1-13): the live Vivian blocks come after the live block and before users-tab in the style file", () => {
@@ -1386,7 +1387,7 @@ test("LIVE-01 (26.1-16): «Повышение» has its live mode; its toggle is
   const seam = read("components/portia-editor-live.tsx");
   const mode = seam.slice(seam.indexOf("export function useLiveMode"), seam.indexOf("export function LiveModeToggle"));
   assert.match(mode, /LIVE_SEAM_TABS/, "useLiveMode knows the tabs whose toggle lives in their own seam");
-  assert.match(mode, /const toggle = app === null \|\| seamTab \? null/, "no toggle in the draft row for a seam tab");
+  assert.match(mode, /const toggle = app === null \|\| seamTab \|\| always \? null/, "no toggle in the draft row for a seam tab (nor, owner 2026-11-26, for a tab that is always the site)");
   const promo = read("components/portia-promotion-editor-main.tsx");
   assert.equal((promo.match(/<LiveModeToggle\b/g) ?? []).length, 1, "one button on the tab");
   assert.match(promo, /<EditorActionBar[^\n]*actions=\{/, "the button stands in the bar of the tab, not in the draft row");

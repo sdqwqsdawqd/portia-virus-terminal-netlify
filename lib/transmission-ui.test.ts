@@ -82,7 +82,9 @@ test("OWN-03 the shared ClassificationField draws the picker for the transmissio
   // The property list of ClassificationField is unchanged, so the three callers need no edit.
   assert.match(classificationField, /export function ClassificationField\(\{ label, classificationKey, value, onChange \}: \{/);
   assert.match(builder, /<ClassificationField key=\{key\}/);
-  assert.match(editor, /<ClassificationField key=\{key\}/);
+  // Owner 2026-11-26: «База вирусов» picks a value on the page; the popover of the pick is the same field.
+  assert.doesNotMatch(editor, /<ClassificationField key=\{key\}/);
+  assert.match(readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8"), /<ClassificationField label=\{label\} classificationKey=\{target\.axis\} value=\{value\} onChange=\{write\} \/>/);
   assert.match(dossier, /<ClassificationField key=\{key\} label=\{label\} classificationKey=\{key\} value=\{virus\.classification\[key\]\}/, "the recycle bin");
 });
 
@@ -302,7 +304,10 @@ test("O22-05 shownTransmissionRoutes: nothing chosen reads as «Неизвест
 test("O22-05 the live mode: the button of the transmission axis shows «Неизвестно» when empty; the other choices keep «Не указан»", () => {
   const live = read("../components/portia-editor-live.tsx");
   const choice = sliceOf(live, /export function LiveChoice\(/, /\n\}\n/);
-  assert.match(choice, /target\.kind === "virus-class" && target\.axis === "transmission"\s*\? shownTransmissionRoutes\(value\)\.join\(TRANSMISSION_SEPARATOR\)/);
+  // Owner 2026-11-26: the routes are read once (each drawn with its icon, as the visitor's), their names joined for the button's label.
+  assert.match(choice, /const routes = target\.kind === "virus-class" && target\.axis === "transmission" \? shownTransmissionRoutes\(value\) : null;/);
+  assert.match(choice, /routes\s*\? routes\.join\(TRANSMISSION_SEPARATOR\)/);
+  assert.match(choice, /<span className="route-item is-still" key=\{name\}>\{icon && <PortiaIcon name=\{icon\} className="class-badge" \/>\}\{name\}<\/span>/, "the visitor's still route in place");
   assert.match(choice, /\(value \|\| liveCopy\.choiceEmpty\)/, "every other choice is unchanged");
   assert.match(live, /choiceEmpty: "Не указан",/);
   assert.match(live, /import \{[^}]*\bshownTransmissionRoutes\b[^}]*\} from "@\/lib\/transmission-routes"/);
