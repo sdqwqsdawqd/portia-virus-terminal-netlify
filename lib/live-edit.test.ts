@@ -493,13 +493,15 @@ test("owner 2026-11-26: the page of a section in the live mode adds a subsection
   assert.equal(applyLiveAdd(draft, container, "subsection"), null);
 });
 
-test("owner 2026-11-26: «Информация» live follows the editor's bar, a section page has its add bar, a press that folds a formatted field still lands", () => {
+test("owner 2026-11-26: «Информация» live follows the editor's bar, a subsection is added from the index only, a press that folds a formatted field still lands", () => {
   const live = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
   const info = live.slice(live.indexOf("function InfoSurface("), live.indexOf("function BroadcastsSurface("));
   assert.match(info, /fromPick\.section\.id === fromEditor\.section\.id\) \? fromPick : fromEditor/, "a section tab or a new section of the bar is shown");
   assert.match(info, /container\.kind === "info-section"\)\) select\(id, container\.sectionId\)/, "a subsection added on the page opens");
   const page = readFileSync(new URL("../components/portia-desktop-info.tsx", import.meta.url), "utf8");
-  assert.match(page, /live\.addBar\(\{ kind: "info-section", sectionId: section\.id \}\)/);
+  // owner 2026-11-26 (later): the page-level «Добавить: Подраздел» was a misunderstanding — a subsection is added from the left index under its section.
+  assert.doesNotMatch(page, /live\.addBar\(\{ kind: "info-section"/);
+  assert.match(live, /live\.addBar\(\{ kind: "info-index", sectionId: entry\?\.section\.id \?\? "" \}\)/, "the index keeps its «Подраздел»");
   const rich = live.slice(live.indexOf("export function LiveRich("), live.indexOf("function LivePopover("));
   assert.match(rich, /afterPress\(\(\) => setEditing\(false\)\)/, "the open field folds after the press, so the button under it is not moved away");
 });
