@@ -119,8 +119,10 @@ export async function DELETE(request: Request) {
       return Response.json({ error: mediaRewriteRefusal.inUse, code: "media-in-use" }, { status: 409, headers: noStoreHeaders });
     }
 
-    const { error } = await supabase.storage.from(PORTIA_MEDIA_BUCKET).remove([parsed.path]);
+    const { data: removed, error } = await supabase.storage.from(PORTIA_MEDIA_BUCKET).remove([parsed.path]);
     if (error) throw error;
+    // RLS25-13: the delete policy (RLS25-09) refuses a file a record shows without an error: an empty answer is "still in use", not success.
+    if ((removed?.length ?? 0) !== 1) return Response.json({ error: mediaRewriteRefusal.inUse, code: "media-in-use" }, { status: 409, headers: noStoreHeaders });
     return Response.json({ removed: true }, { headers: noStoreHeaders });
   } catch (error) {
     console.error("PORTIA media delete failed", error);

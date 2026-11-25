@@ -51,6 +51,10 @@ const migrationHashes: Record<string, string> = {
   // Quick 261118: the owner may decide a row filed with their own nickname (self guard skips the owner). Pinned the day it was written;
   // applied nowhere, the owner applies it by hand (ОЖИДАЕТ ВЛАДЕЛЬЦА).
   "20261118000000_portia_owner_self_decision.sql": "cadb1475fd4b1f32412231a54b7de5a43cf3d378ac475ed4f6e18b8ce48972cc",
+  // Quick 261125-sec (RLS25-09, owner decision 2026-11-25): the key shape and the in-use rule in the Storage policies of portia-media,
+  // no update policy. Pinned the day it was written; applied nowhere, the owner applies it by hand on an isolated project first
+  // (ОЖИДАЕТ ВЛАДЕЛЬЦА). A fix the review requires before it is applied anywhere re-pins it in that fix commit.
+  "20261125000000_portia_media_storage_paths.sql": "17feaeedaced1bfee67ef6c2d7dd17990cafb0a33545a1889c638c8f43a85a38",
 };
 
 const baselineName = "20261101000000_portia_baseline.sql";

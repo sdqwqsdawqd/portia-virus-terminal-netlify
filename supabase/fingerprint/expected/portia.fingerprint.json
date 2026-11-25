@@ -2806,6 +2806,34 @@
         "src_sha256": "480998c8c5a4a436194a31198a6c66e68f58d32db84a61d4e425da842475c007",
         "volatility": "s"
       },
+      "public.portia_media_in_use(p_name text)": {
+        "acl": [
+          "authenticated:EXECUTE",
+          "service_role:EXECUTE"
+        ],
+        "config": [
+          "search_path=\"\""
+        ],
+        "kind": "f",
+        "returns": "boolean",
+        "secdef": true,
+        "src_sha256": "cee3b116f740f81e07fdc996efca0d4e8c5e391f636ef362ce0e880a8befa8d3",
+        "volatility": "s"
+      },
+      "public.portia_media_path_allowed(p_name text)": {
+        "acl": [
+          "authenticated:EXECUTE",
+          "service_role:EXECUTE"
+        ],
+        "config": [
+          "search_path=\"\""
+        ],
+        "kind": "f",
+        "returns": "boolean",
+        "secdef": false,
+        "src_sha256": "9a19fb1199094c0621157eef14c1d43b87e34897b3bed5f33570afb0d6284908",
+        "volatility": "i"
+      },
       "public.portia_owner_email()": {
         "acl": [
           "service_role:EXECUTE"
@@ -3741,7 +3769,7 @@
         "roles": [
           "authenticated"
         ],
-        "using": "((bucket_id = 'portia-media'::text) AND ( SELECT portia_can_edit() AS portia_can_edit))"
+        "using": "((bucket_id = 'portia-media'::text) AND ( SELECT portia_can_edit() AS portia_can_edit) AND portia_media_path_allowed(name) AND (NOT portia_media_in_use(name)))"
       },
       "storage.objects:Editors can read PORTIA media": {
         "check": null,
@@ -3752,17 +3780,8 @@
         ],
         "using": "((bucket_id = 'portia-media'::text) AND ( SELECT portia_can_edit() AS portia_can_edit))"
       },
-      "storage.objects:Editors can update PORTIA media": {
-        "check": "((bucket_id = 'portia-media'::text) AND ( SELECT portia_can_edit() AS portia_can_edit))",
-        "cmd": "w",
-        "permissive": true,
-        "roles": [
-          "authenticated"
-        ],
-        "using": "((bucket_id = 'portia-media'::text) AND ( SELECT portia_can_edit() AS portia_can_edit))"
-      },
       "storage.objects:Editors can upload PORTIA media": {
-        "check": "((bucket_id = 'portia-media'::text) AND ( SELECT portia_can_edit() AS portia_can_edit))",
+        "check": "((bucket_id = 'portia-media'::text) AND ( SELECT portia_can_edit() AS portia_can_edit) AND portia_media_path_allowed(name))",
         "cmd": "a",
         "permissive": true,
         "roles": [
