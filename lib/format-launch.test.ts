@@ -1562,6 +1562,14 @@ function applyUxConflictNoteHunk(text: string): string {
   return next;
 }
 
+// Owner 2026-11-26 (PORTIA-26.2-FIX7-VIRUS): «База вирусов» — the photo fields of a virus and of a mutation get «Убрать фото», as in the live mode.
+function applyFix7VirusHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, "placement=\"dossier\" maxHint=\"На странице: максимум 540 × 620 px\" uploadState", "placement=\"dossier\" maxHint=\"На странице: максимум 540 × 620 px\" removeLabel=\"Убрать фото\" uploadState", "FIX7-VIRUS: remove the virus photo");
+  next = replaceOnce(next, "placement=\"mutation\" maxHint=\"На странице: максимум 420 × 360 px\" uploadState={uploadState}", "placement=\"mutation\" maxHint=\"На странице: максимум 420 × 360 px\" removeLabel=\"Убрать фото\" uploadState={uploadState}", "FIX7-VIRUS: remove the mutation photo");
+  return next;
+}
+
 const approvedEditorEdits: readonly { id: string; apply: (text: string) => string; normalizeActual?: (text: string) => string }[] = [
   { id: "D-57", apply: applyLaunchButtonHunk },
   { id: "D-62", apply: applyInfoAddSectionHunk },
@@ -1606,6 +1614,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-UX-08", apply: applyUxResetWordHunk },
   { id: "PORTIA-26.2-UX-09", apply: applyUxShortcutsHunk },
   { id: "PORTIA-26.2-UX-11", apply: applyUxConflictNoteHunk },
+  { id: "PORTIA-26.2-FIX7-VIRUS", apply: applyFix7VirusHunk },
 ];
 
 function expectedEditor(sample: string): string {

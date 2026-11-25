@@ -51,3 +51,15 @@ test("owner 2026-11-25 item 1: the live mode's popovers and the unsaved details 
   assert.match(hook, /popup\.closest\("\.app-window"\)/, "the window the pop-up belongs to is part of its room");
   assert.match(hook, /new ResizeObserver/);
 });
+
+test("owner 2026-11-26: a sticky bar above the pop-up's place takes the top of the room, so a pop-up that turns upward stays under the bar", () => {
+  // The editor's sticky bar ends at 253; the clipping box starts at 90. A photo's button at 639..660 with no room below.
+  const room = popoverRoom([{ left: 0, top: 0, right: 1600, bottom: 950 }, { left: 0, top: 90, right: 1600, bottom: 906 }, { left: -Infinity, top: 253, right: Infinity, bottom: Infinity }]);
+  assert.equal(room.top, 261);
+  const fit = popoverFit({ left: 66, top: 664, right: 706, bottom: 664 + 537 }, { left: 66, top: 639, right: 160, bottom: 660 }, room);
+  const top = 664 + fit.dy;
+  assert.ok(top >= room.top, `the pop-up starts under the bar (${top})`);
+  assert.ok(fit.maxHeight !== undefined, "it is capped and scrolls instead of going under the bar");
+  const hook = readFileSync(new URL("../components/portia-popover-fit.ts", import.meta.url), "utf8");
+  assert.match(hook, /previousElementSibling[^]*?position !== "sticky"/, "the hook counts the sticky bars before the pop-up's place");
+});

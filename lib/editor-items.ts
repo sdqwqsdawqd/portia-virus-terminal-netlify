@@ -3,6 +3,30 @@ import { localDateKey } from "./broadcasts.ts";
 
 export const makeId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
+// Owner 2026-11-26: a new virus of the live mode, the same as the editor's «+ ДОБАВИТЬ ВИРУС» makes (blankVirus of components/portia-editor.tsx;
+// lib/live-edit.test.ts holds the two equal), with the id the live mode picked beforehand.
+export const blankVirus = (id: string = makeId("virus")): Virus => ({
+  id,
+  code: "VIR-",
+  name: "НОВЫЙ ВИРУС",
+  status: "НАБЛЮДЕНИЕ",
+  infectedImage: "",
+  external: "",
+  ppu: { health: "", speed: "", abilities: "" },
+  physiology: "",
+  mutations: [],
+  classification: {
+    danger: "Гефест",
+    spread: "Номос",
+    transmission: "Неизвестно",
+    escapeRisk: "Предупреждение",
+    mind: "Транзитиум",
+    appearance: "Изоморф",
+    behavior: "Стабилар",
+  },
+  scientistLogs: [],
+});
+
 // A post added at the top, a delete or a reorder shifts every index that a handler or the open format panel captured (uat-03-owner-broadcast-duplicates).
 export function updateById<T extends { id: string }>(items: T[], id: string, update: (item: T) => void): void {
   const item = items.find((candidate) => candidate.id === id);

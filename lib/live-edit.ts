@@ -1,7 +1,7 @@
 import type { ImageFraming } from "./image-framing.ts";
 import { broadcastFeed, questDateError, type BroadcastTab } from "./broadcasts.ts";
 import { MAX_BLOCKS, MAX_CONDITIONS, MAX_SCIENTIST_LOGS, MAX_SUBSECTIONS, MAX_TABLE_ROWS } from "./content-limits.ts";
-import { addBroadcast, makeId, removeBroadcast, removeGuideBlock, removeGuideCard, removeGuideSection, removeInfoBlock, removeInfoSection, removeInfoSubsection, removeMutation, removeRecycleFile, removeRecycledVirus } from "./editor-items.ts";
+import { addBroadcast, blankVirus, makeId, removeBroadcast, removeGuideBlock, removeGuideCard, removeGuideSection, removeInfoBlock, removeInfoSection, removeInfoSubsection, removeMutation, removeRecycleFile, removeRecycledVirus } from "./editor-items.ts";
 import { classificationOptions, findGuide, findInfo, portiaTextKey, type Broadcast, type GuideBlock, type GuideCard, type InfoBlock, type InfoSubsection, type PortiaContent, type RichTextDocument, type RichTextStyle, type ScientistLog, type Virus } from "./portia-content.ts";
 import { parseYoutubeId } from "./portia-content-normalize.ts";
 import { ACCESS_LEVELS } from "./access-levels.ts";
@@ -549,7 +549,7 @@ export function applyLiveCards(draft: PortiaContent, target: LiveCardsTarget, ca
 }
 
 /** What the bar «Добавить: …» can add (`row` is a row of a table block). The cover is not here: it is a picture place, not a new element. */
-export type LiveAddKind = "section" | "subsection" | "card" | "heading" | "text" | "table" | "photo" | "video" | "callout" | "cards" | "row" | "news" | "quest" | "mutation" | "log" | "file" | "phrase";
+export type LiveAddKind = "section" | "subsection" | "card" | "heading" | "text" | "table" | "photo" | "video" | "callout" | "cards" | "row" | "news" | "quest" | "mutation" | "log" | "file" | "phrase" | "virus";
 
 /** A place that takes new elements: the list of sections, one section (cards), one card (blocks), one table block (rows); in «Информации» the table of contents (sections and subsections), one subsection (blocks), one table block (rows). */
 export type LiveContainer =
@@ -563,6 +563,8 @@ export type LiveContainer =
   | { kind: "info-table"; subsectionId: string; blockId: string }
   /** The feed of «Сводки»: a news or a quest, put at the top like the editor's own button does. */
   | { kind: "broadcasts" }
+  /** The list of the archive: a new virus at its end, as the editor's «+ ДОБАВИТЬ ВИРУС» (owner 2026-11-26: the live mode adds one too). */
+  | { kind: "viruses" }
   /** The end of a virus card: a mutation, a scientist record (the photo after infection is a picture place, drawn beside the bar). */
   | { kind: "virus"; virusId: string }
   /** The bin: a new file (a virus is written in the editor, its fields are the card's). */
@@ -629,6 +631,7 @@ export function liveAddKinds(container: LiveContainer): LiveAddKind[] {
   if (container.kind === "info-index") return ["section", "subsection"];
   if (container.kind === "info-subsection") return ["text", "table", "photo", "video"];
   if (container.kind === "broadcasts") return ["news", "quest"];
+  if (container.kind === "viruses") return ["virus"];
   if (container.kind === "virus") return ["mutation", "log"];
   if (container.kind === "recycle") return ["file"];
   if (container.kind === "assistant-group") return ["phrase"];
@@ -646,6 +649,7 @@ export function liveNewId(container: LiveContainer, kind: LiveAddKind): string {
   if (kind === "file") return makeId("file");
   if (kind === "mutation") return makeId("mutation");
   if (kind === "phrase") return makeId("phrase");
+  if (kind === "virus") return makeId("virus");
   return makeId("block");
 }
 
@@ -689,6 +693,10 @@ export function applyLiveAdd(draft: PortiaContent, container: LiveContainer, kin
     lines.unshift({ text: "", styles: [] });
     writePhrases(draft, container.group, lines);
     return "0";
+  }
+  if (container.kind === "viruses") {
+    draft.viruses.push(blankVirus(id));
+    return id;
   }
   if (container.kind === "virus") {
     const virus = findLiveVirus(draft, container.virusId);
@@ -871,7 +879,7 @@ export function liveMediaUrls(text: string): string[] {
 
 /** True when the container takes no more of `kind` (the bar then disables that button instead of recording an edit that changes nothing). */
 export function liveAddBlocked(draft: PortiaContent, container: LiveContainer, kind: LiveAddKind): boolean {
-  if (container.kind === "guide-root" || container.kind === "broadcasts" || container.kind === "recycle" || container.kind === "assistant-group") return false;
+  if (container.kind === "guide-root" || container.kind === "broadcasts" || container.kind === "recycle" || container.kind === "assistant-group" || container.kind === "viruses") return false;
   if (container.kind === "virus") return kind === "log" && (findLiveVirus(draft, container.virusId)?.scientistLogs.length ?? 0) >= MAX_SCIENTIST_LOGS;
   if (container.kind === "guide-section") return (draft.guideSections.find((item) => item.id === container.sectionId)?.cards.length ?? 0) >= MAX_SUBSECTIONS;
   if (container.kind === "guide-card") return (findGuide(draft.guideSections, container.cardId)?.card?.blocks.length ?? 0) >= MAX_BLOCKS;

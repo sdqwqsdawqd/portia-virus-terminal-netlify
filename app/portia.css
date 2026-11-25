@@ -2961,6 +2961,8 @@ span.live-editable:empty::before { content: attr(data-placeholder); opacity: .55
 .live-add-label { color: var(--muted); font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; }
 .live-image { position: relative; min-height: 36px; }
 .live-image > .live-image-tools { position: absolute; top: 6px; left: 6px; z-index: 3; }
+/* Owner 2026-11-26: the tools with their popover open stand over the tools of the next pictures (a mutation below, a photo beside). */
+.live-image > .live-image-tools:has(> .live-popover) { z-index: 25; }
 .live-section-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .live-fold { display: flex; flex: none; align-items: center; min-height: 32px; padding: 0 4px; border: 0; background: transparent; cursor: pointer; }
 .guide-section-head.has-photo .live-fold { position: relative; z-index: 2; }

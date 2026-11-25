@@ -17,6 +17,14 @@ function roomOf(popup: HTMLElement): FitRect {
   const frame = popup.closest(".app-window");
   if (frame) boxes.push(frame.getBoundingClientRect());
   for (let element = popup.parentElement; element && element !== document.body; element = element.parentElement) {
+    // Owner 2026-11-26: a sticky bar before the pop-up's place (the editor's bar over the live mode, a record's header) is drawn over it, so the room starts under that bar.
+    // A sticky column beside it (the side of the «Панель») is not over it: only a bar above the same columns counts.
+    const own = element.getBoundingClientRect();
+    for (let before = element.previousElementSibling; before; before = before.previousElementSibling) {
+      if (getComputedStyle(before).position !== "sticky") continue;
+      const bar = before.getBoundingClientRect();
+      if (bar.left < own.right && bar.right > own.left && bar.bottom <= own.bottom) boxes.push({ left: -Infinity, top: bar.bottom, right: Infinity, bottom: Infinity });
+    }
     if (clips(element)) { boxes.push(element.getBoundingClientRect()); break; }
   }
   return popoverRoom(boxes);

@@ -38,7 +38,7 @@ export const liveCopy = {
   untitled: "Без названия",
   addLabel: "Добавить:",
   addGroup: "Добавить элемент",
-  kinds: { section: "Раздел", card: "Карточку", heading: "Заголовок", text: "Текст", table: "Таблицу", photo: "Фото", video: "Видео", callout: "Врезку", cards: "Карточки", row: "Строку", subsection: "Подраздел", news: "Новость", quest: "Квест", mutation: "Мутацию", log: "Запись учёного", file: "Файл", phrase: "Фразу" } satisfies Record<LiveAddKind, string>,
+  kinds: { section: "Раздел", card: "Карточку", heading: "Заголовок", text: "Текст", table: "Таблицу", photo: "Фото", video: "Видео", callout: "Врезку", cards: "Карточки", row: "Строку", subsection: "Подраздел", news: "Новость", quest: "Квест", mutation: "Мутацию", log: "Запись учёного", file: "Файл", phrase: "Фразу", virus: "Вирус" } satisfies Record<LiveAddKind, string>,
   cover: "Обложку",
   coverLabel: "Обложка",
   full: "Больше нельзя",
@@ -405,7 +405,8 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
   // What is shown: the picked virus, else the one the editor has open, else the first; a vanished id (a removed virus) falls through.
   const virus = viruses.find((item) => item.id === picked) ?? viruses.find((item) => item.id === bridge.virusId) ?? viruses[0] ?? null;
   const select = (id: string) => { setPicked(id); setOpenLog(null); bridge.setVirusId(id); };
-  const live = createLiveApi("viruses", bridge);
+  // Owner 2026-11-26: a virus the bar under the list adds is chosen at once, as the editor's «+ ДОБАВИТЬ ВИРУС» does.
+  const live = createLiveApi("viruses", bridge, { onAdded: (kind, id) => { if (kind === "virus") select(id); } });
   return <div className="live-surface" data-live-app="viruses">
     <LiveEditContext.Provider value={live}>
       <div className="archive-grid">
@@ -426,6 +427,7 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
             })}
             {!viruses.length && <div className="list-empty">{liveCopy.virusesEmpty}</div>}
           </div>
+          {live.addBar({ kind: "viruses" })}
         </aside>
         <article className="record-view">
           {!virus

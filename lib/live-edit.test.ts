@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { MAX_BLOCKS, MAX_SCIENTIST_LOGS, MAX_SUBSECTIONS } from "./content-limits.ts";
+import { blankVirus } from "./editor-items.ts";
 import { accessPreviewStates, LIVE_EXCLUDED, LIVE_TABS, TEXT_LIMIT, applyLiveAdd, applyLiveCards, applyLiveFraming, applyLiveImage, applyLiveMove, applyLiveRemove, applyLiveText, liveAddKinds, liveAppForTab, liveMediaUrls, liveAddBlocked, liveBroadcastFeed, liveContainerFull, liveNewId, liveRemovedKeys, liveTextKey, applyLiveDate, applyLiveFlag, liveDateError, applyLiveChoice, applyLiveLogText, liveRecycleKeys, applyLivePhrase, liveFormatKey, livePhraseLines, livePhraseSlice, applyLiveSettings, liveSettingsOk, LIVE_SEAM_TABS, PROMO_NEW_TASK_TEXT, promoMoveId, promoNewQuestion, promoNextOrder, promoOrderChanges, promoQuestionEdit, liveCommitDecision, liveCommitSucceeded, createLiveCommandQueue, runLivePayloads } from "./live-edit.ts";
 import { broadcastFeed } from "./broadcasts.ts";
 import { accessGateLayout } from "./access-gate-view.ts";
@@ -840,6 +841,28 @@ test("LIVE-02 (26.1-12): the bar of a virus adds a mutation and a scientist reco
   assert.deepEqual(draft.viruses[0].scientistLogs[2], { id, title: "ЗАПИСЬ 03", scientist: "ИМЯ УЧЁНОГО", lockedLevel: 1, content: [""], richContent: { runs: [{ text: "" }] } });
   assert.equal(applyLiveAdd(draft, { kind: "virus", virusId: "nope" }, "mutation"), null);
   assert.equal(applyLiveAdd(draft, { kind: "virus", virusId: "a" }, "text"), null, "a virus takes no other kind");
+});
+
+test("owner 2026-11-26: the list of the archive in the live mode adds a new virus at its end, the same one the editor's «+ ДОБАВИТЬ ВИРУС» makes", () => {
+  const draft = draftWithCard();
+  const container = { kind: "viruses" } as const;
+  assert.deepEqual(liveAddKinds(container), ["virus"]);
+  const id = liveNewId(container, "virus");
+  assert.match(id, /^virus-/);
+  const before = draft.viruses.length;
+  assert.equal(applyLiveAdd(draft, container, "virus", id), id);
+  assert.equal(draft.viruses.length, before + 1);
+  assert.deepEqual(draft.viruses.at(-1), blankVirus(id));
+  assert.equal(draft.viruses.at(-1)?.name, "НОВЫЙ ВИРУС");
+  assert.equal(liveAddBlocked(draft, container, "virus"), false);
+  assert.equal(applyLiveAdd(draft, container, "mutation"), null, "the list takes only a virus");
+  // the editor's own blankVirus (a protected file) makes the same fields: every line of the lib one but the id stands in it
+  const editor = readFileSync(new URL("../components/portia-editor.tsx", import.meta.url), "utf8");
+  const local = editor.slice(editor.indexOf("const blankVirus = (): Virus => ({"), editor.indexOf("const blankRecycleFile"));
+  for (const [key, value] of Object.entries(blankVirus("x")).filter(([key]) => key !== "id")) {
+    if (typeof value === "string") assert.ok(local.includes(`${key}: ${JSON.stringify(value)},`), `${key} matches the editor`);
+    else if (key === "classification") for (const [axis, name] of Object.entries(value)) assert.ok(local.includes(`${axis}: ${JSON.stringify(name)},`), `${axis} matches the editor`);
+  }
 });
 
 test("LIVE-02 (26.1-12): the records of scientists stop at the limit of the editor and the bar disables the button", () => {
