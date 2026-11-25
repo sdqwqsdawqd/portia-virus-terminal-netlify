@@ -43,3 +43,12 @@ test("the login actions and page use the mapping", () => {
   assert.ok(actions.includes("signInErrorParam(") && actions.includes("signUpErrorParam(") && actions.includes("signUpReturnedExistingAccount("));
   assert.ok(page.includes("ownerLoginErrorText(error)"));
 });
+
+test("RLS25-11: sign-up answers an existing account exactly like a new one, so it tells no one which approved emails are registered", async () => {
+  const actions = readFileSync(new URL("../app/owner-login/actions.ts", import.meta.url), "utf8");
+  const signUp = actions.slice(actions.indexOf("export async function editorSignUp"), actions.indexOf("export async function ownerLogout"));
+  assert.ok(!signUp.includes("error=exists"), "no distinct answer for an existing account");
+  assert.ok(signUp.includes('if (error && signUpErrorParam(error.code) === "exists") redirect("/owner-login?success=registered");'));
+  assert.ok(signUp.includes('if (signUpReturnedExistingAccount(data.user)) redirect("/owner-login?success=registered");'));
+  assert.ok(signUp.indexOf('=== "exists") redirect') < signUp.indexOf("if (error) redirect("), "the neutral answer comes before the error answers");
+});

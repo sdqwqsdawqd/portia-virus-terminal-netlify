@@ -119,5 +119,7 @@ export function retirableUrls(queue: Iterable<string>, savedPayloadText: string)
 export const mediaRewriteRefusal = {
   url: "Адрес не относится к картинкам сайта.",
   inUse: "Файл ещё используется: на него ссылается сохранённая запись.",
+  // RLS25-18: the delete policy (RLS25-14) keeps a fresh file of another editor; it can be removed by them, by the owner, or after a day.
+  notYours: "Файл оставлен: его недавно загрузил другой редактор. Удалить его можно через сутки.",
   server: "Не удалось сменить адрес картинки.",
 } as const;

@@ -41,9 +41,11 @@ export async function editorSignUp(formData: FormData) {
   if (!approved) redirect("/owner-login?error=not-approved");
 
   const { data, error } = await supabase.auth.signUp({ email, password });
+  // RLS25-11 (owner 2026-11-25): an already registered email gets the same neutral answer as a new account, so an anonymous caller
+  // cannot learn which approved emails already have an account. The answer tells both cases what to do next.
+  if (error && signUpErrorParam(error.code) === "exists") redirect("/owner-login?success=registered");
   if (error) redirect(`/owner-login?error=${signUpErrorParam(error.code)}`);
-  // An already registered email: say so instead of «Аккаунт создан», which sent no letter.
-  if (signUpReturnedExistingAccount(data.user)) redirect("/owner-login?error=exists");
+  if (signUpReturnedExistingAccount(data.user)) redirect("/owner-login?success=registered");
 
   if (data.user && data.session) {
     const access = await getEditorAccess(supabase, data.user);

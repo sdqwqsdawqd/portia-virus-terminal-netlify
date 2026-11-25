@@ -121,8 +121,9 @@ export async function DELETE(request: Request) {
 
     const { data: removed, error } = await supabase.storage.from(PORTIA_MEDIA_BUCKET).remove([parsed.path]);
     if (error) throw error;
-    // RLS25-13: the delete policy (RLS25-09) refuses a file a record shows without an error: an empty answer is "still in use", not success.
-    if ((removed?.length ?? 0) !== 1) return Response.json({ error: mediaRewriteRefusal.inUse, code: "media-in-use" }, { status: 409, headers: noStoreHeaders });
+    // RLS25-13 / RLS25-18: the delete policies refuse without an error, so an empty answer is not success. The check above found no record that
+    // shows the file, so the refusal is the rule of RLS25-14 (a fresh file of another editor), not «in use».
+    if ((removed?.length ?? 0) !== 1) return Response.json({ error: mediaRewriteRefusal.notYours, code: "media-not-yours" }, { status: 409, headers: noStoreHeaders });
     return Response.json({ removed: true }, { headers: noStoreHeaders });
   } catch (error) {
     console.error("PORTIA media delete failed", error);

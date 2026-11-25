@@ -17,9 +17,10 @@
     "20261115000100_portia_closure_contract.sql",
     "20261117000000_portia_qualification_rules.sql",
     "20261118000000_portia_owner_self_decision.sql",
-    "20261125000000_portia_media_storage_paths.sql"
+    "20261125000000_portia_media_storage_paths.sql",
+    "20261125000100_portia_media_delete_own.sql"
   ],
-  "generated_from": "all supabase/migrations SQL text replayed in version order (grant/revoke/policy/raise lines); not from observed behavior. Phase 21 adds the portia_access_* functions and tables (migration 20261109000000_portia_access_foundation.sql). Phase 23 adds approved-request Promotion RPC wrappers (offline evidence only). Phase 23 (23-10) turns site closure ON by default (20261114000000_portia_access_closure_default_on.sql restates the grants of portia_access_closure_enabled unchanged). Phase 25 (25-01) adds the server-signed read functions portia_content_read and portia_employees_read (20261115000000_portia_server_read_expand.sql, additive expand; offline evidence only). Phase 25 (25-04) contract 20261115000100_portia_closure_contract.sql removes the anonymous select grant and the public read policies of portia_content, portia_employee_profiles and portia_manual_employees and the public read policy of the media bucket (offline evidence only; the anonymous refusal and the listing are BLOCKED until an isolated staging project proves them). Quick 261117-px5 adds portia_promo_save_qualification_rules and redefines portia_promo_current_test and portia_promo_bank_state (20261117000000_portia_qualification_rules.sql, additive; offline evidence only, applied nowhere). Quick 261118 redefines portia_access_target_guard and portia_access_list so the owner may decide a row filed with their own nickname (20261118000000_portia_owner_self_decision.sql; grants unchanged; offline evidence only, applied nowhere). Quick 261125-sec adds portia_media_path_allowed and portia_media_in_use and rewrites the insert and delete policies of the media bucket, dropping its update policy (20261125000000_portia_media_storage_paths.sql; offline evidence only, applied nowhere). Quick 261125-sec adds portia_media_path_allowed and portia_media_in_use and rewrites the insert and delete policies of the media bucket, dropping its update policy (20261125000000_portia_media_storage_paths.sql; offline evidence only, applied nowhere).",
+  "generated_from": "all supabase/migrations SQL text replayed in version order (grant/revoke/policy/raise lines); not from observed behavior. Phase 21 adds the portia_access_* functions and tables (migration 20261109000000_portia_access_foundation.sql). Phase 23 adds approved-request Promotion RPC wrappers (offline evidence only). Phase 23 (23-10) turns site closure ON by default (20261114000000_portia_access_closure_default_on.sql restates the grants of portia_access_closure_enabled unchanged). Phase 25 (25-01) adds the server-signed read functions portia_content_read and portia_employees_read (20261115000000_portia_server_read_expand.sql, additive expand; offline evidence only). Phase 25 (25-04) contract 20261115000100_portia_closure_contract.sql removes the anonymous select grant and the public read policies of portia_content, portia_employee_profiles and portia_manual_employees and the public read policy of the media bucket (offline evidence only; the anonymous refusal and the listing are BLOCKED until an isolated staging project proves them). Quick 261117-px5 adds portia_promo_save_qualification_rules and redefines portia_promo_current_test and portia_promo_bank_state (20261117000000_portia_qualification_rules.sql, additive; offline evidence only, applied nowhere). Quick 261118 redefines portia_access_target_guard and portia_access_list so the owner may decide a row filed with their own nickname (20261118000000_portia_owner_self_decision.sql; grants unchanged; offline evidence only, applied nowhere). Quick 261125-sec adds portia_media_path_allowed and portia_media_in_use and rewrites the insert and delete policies of the media bucket, dropping its update policy (20261125000000_portia_media_storage_paths.sql; offline evidence only, applied nowhere). Quick 261125-sec adds portia_media_path_allowed and portia_media_in_use and rewrites the insert and delete policies of the media bucket, dropping its update policy (20261125000000_portia_media_storage_paths.sql; offline evidence only, applied nowhere). Quick 261125-sec (RLS25-14) narrows the delete policy of the media bucket to the uploader, the owner or a day-old file (20261125000100_portia_media_delete_own.sql; offline evidence only, applied nowhere).",
   "roles": {
     "anon": {
       "session": false
@@ -5834,7 +5835,7 @@
       "image/webp",
       "image/gif"
     ],
-    "note": "Tab restrictions (closed_tabs) are not checked by Storage policies: the same API-level class as D-11. Objects live under {prefix}/. Phase 25 (25-04): the public read policy is replaced by an editor-only one, so the listing is closed for anon and outsider; the bucket stays public and an exact file link does not depend on a select policy (assumption A5, BLOCKED until staging). Quick 261125-sec (RLS25-09, 20261125000000_portia_media_storage_paths.sql): insert needs a key of the site's shape (<folder>/<uuid>.<ext>, folder list of lib/media-path.ts or the old recycle/), there is no update policy (rls-deny for every role), delete needs that shape and a file no saved record shows (portia_media_in_use: content row or employee photo; a key in use is rls-empty even for an editor). Offline evidence only, applied nowhere. Quick 261125-sec (RLS25-09, 20261125000000_portia_media_storage_paths.sql): insert needs a key of the site's shape (<folder>/<uuid>.<ext>, folder list of lib/media-path.ts or the old recycle/), there is no update policy (rls-deny for every role), delete needs that shape and a file no saved record shows (portia_media_in_use: content row or employee photo; a key in use is rls-empty even for an editor). Offline evidence only, applied nowhere.",
+    "note": "Tab restrictions (closed_tabs) are not checked by Storage policies: the same API-level class as D-11. Objects live under {prefix}/. Phase 25 (25-04): the public read policy is replaced by an editor-only one, so the listing is closed for anon and outsider; the bucket stays public and an exact file link does not depend on a select policy (assumption A5, BLOCKED until staging). Quick 261125-sec (RLS25-09, 20261125000000_portia_media_storage_paths.sql): insert needs a key of the site's shape (<folder>/<uuid>.<ext>, folder list of lib/media-path.ts or the old recycle/), there is no update policy (rls-deny for every role), delete needs that shape and a file no saved record shows (portia_media_in_use: content row or employee photo; a key in use is rls-empty even for an editor). Offline evidence only, applied nowhere. Quick 261125-sec (RLS25-09, 20261125000000_portia_media_storage_paths.sql): insert needs a key of the site's shape (<folder>/<uuid>.<ext>, folder list of lib/media-path.ts or the old recycle/), there is no update policy (rls-deny for every role), delete needs that shape and a file no saved record shows (portia_media_in_use: content row or employee photo; a key in use is rls-empty even for an editor). Offline evidence only, applied nowhere. Quick 261125-sec (RLS25-14, 20261125000100_portia_media_delete_own.sql): delete also needs the caller to be the uploader (owner_id), the owner, or the file to be older than one day; the allow cells mean the caller's own file or a day-old one (another editor's fresh file is rls-empty).",
     "ops": {
       "read": {
         "anon": {
@@ -5985,29 +5986,29 @@
       "delete": {
         "anon": {
           "outcome": "rls-empty",
-          "source": "supabase/migrations/20261125000000_portia_media_storage_paths.sql:64",
+          "source": "supabase/migrations/20261125000100_portia_media_delete_own.sql:9",
           "verify_live": true
         },
         "outsider": {
           "outcome": "rls-empty",
-          "source": "supabase/migrations/20261125000000_portia_media_storage_paths.sql:64",
+          "source": "supabase/migrations/20261125000100_portia_media_delete_own.sql:9",
           "verify_live": true
         },
         "editor-full": {
           "outcome": "allow",
-          "source": "supabase/migrations/20261125000000_portia_media_storage_paths.sql:64"
+          "source": "supabase/migrations/20261125000100_portia_media_delete_own.sql:9"
         },
         "editor-restricted": {
           "outcome": "allow",
-          "source": "supabase/migrations/20261125000000_portia_media_storage_paths.sql:64"
+          "source": "supabase/migrations/20261125000100_portia_media_delete_own.sql:9"
         },
         "promo-reviewer": {
           "outcome": "allow",
-          "source": "supabase/migrations/20261125000000_portia_media_storage_paths.sql:64"
+          "source": "supabase/migrations/20261125000100_portia_media_delete_own.sql:9"
         },
         "owner": {
           "outcome": "allow",
-          "source": "supabase/migrations/20261125000000_portia_media_storage_paths.sql:64"
+          "source": "supabase/migrations/20261125000100_portia_media_delete_own.sql:9"
         }
       }
     }

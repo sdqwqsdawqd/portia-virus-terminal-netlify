@@ -55,6 +55,9 @@ const migrationHashes: Record<string, string> = {
   // no update policy. Pinned the day it was written; applied nowhere, the owner applies it by hand on an isolated project first
   // (ОЖИДАЕТ ВЛАДЕЛЬЦА). A fix the review requires before it is applied anywhere re-pins it in that fix commit.
   "20261125000000_portia_media_storage_paths.sql": "17feaeedaced1bfee67ef6c2d7dd17990cafb0a33545a1889c638c8f43a85a38",
+  // Quick 261125-sec (RLS25-14, owner decision 2026-11-25): a file is deleted only by its uploader, the owner, or once it is a day old.
+  // Pinned the day it was written; applied nowhere (ОЖИДАЕТ ВЛАДЕЛЬЦА), after 20261125000000.
+  "20261125000100_portia_media_delete_own.sql": "d259a79e251f4a9fbf8f52980c77e0de1eba440a26ee254dfedb6fe0b53d4eb0",
 };
 
 const baselineName = "20261101000000_portia_baseline.sql";

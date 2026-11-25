@@ -3769,7 +3769,7 @@
         "roles": [
           "authenticated"
         ],
-        "using": "((bucket_id = 'portia-media'::text) AND ( SELECT portia_can_edit() AS portia_can_edit) AND portia_media_path_allowed(name) AND (NOT portia_media_in_use(name)))"
+        "using": "((bucket_id = 'portia-media'::text) AND ( SELECT portia_can_edit() AS portia_can_edit) AND portia_media_path_allowed(name) AND (NOT portia_media_in_use(name)) AND ((owner_id = ( SELECT (auth.uid())::text AS uid)) OR ( SELECT portia_is_owner() AS portia_is_owner) OR (created_at < (now() - '1 day'::interval))))"
       },
       "storage.objects:Editors can read PORTIA media": {
         "check": null,

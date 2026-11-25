@@ -64,13 +64,15 @@ export function useImageRewrite(changeDraft: (updater: (next: PortiaContent) => 
   // D-13: called after the server stored the record. Only addresses that the saved record no longer shows are removed.
   const retire = async (saved: PortiaContent) => {
     let kept = false;
+    let notYours = false;
     for (const url of retirableUrls(queue.current, JSON.stringify(saved))) {
       const outcome = await retireImageUrl(url);
       if (outcome === "failed") continue;
       queue.current.delete(url);
       if (outcome === "in-use") kept = true;
+      if (outcome === "not-yours") notYours = true;
     }
-    if (kept) setReport({ key: lastKey.current, text: levelCopy.imageRetireKept });
+    if (kept || notYours) setReport({ key: lastKey.current, text: kept ? levelCopy.imageRetireKept : levelCopy.imageRetireNotYours });
   };
 
   const action = (key: string): ReactNode => {

@@ -48,7 +48,7 @@ export default async function OwnerLoginPage({
               <span>Пароль</span>
               <input name="password" type="password" autoComplete="current-password" minLength={8} required />
             </label>
-            {success && <div className="owner-login-success">Аккаунт создан. Подтвердите email и войдите.</div>}
+            {success && <div className="owner-login-success">Готово. Подтвердите email, если аккаунт новый, и войдите.</div>}
             {error === "denied" && <div className="owner-login-alert">Этот аккаунт существует, но владелец не выдал ему доступ.</div>}
             {error === "not-approved" && <div className="owner-login-alert">Владелец ещё не добавил этот email в список редакторов.</div>}
             {error === "unconfirmed" && <div className="owner-login-alert">Почта не подтверждена. Откройте письмо от Supabase и войдите снова.</div>}

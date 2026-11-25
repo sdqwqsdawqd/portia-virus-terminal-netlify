@@ -35,6 +35,8 @@ export const levelCopy = {
   imageRewriteExternal: (count: number) => `Внешние ссылки не меняются: ${count}.`,
   imageRewriteFailed: "Не удалось сменить адрес картинки. Повторите.",
   imageRetireKept: "Старый файл оставлен: на него ещё ссылается сохранённая запись.",
+  // RLS25-18: a fresh file another editor uploaded is kept by the database (RLS25-14) until it is a day old.
+  imageRetireNotYours: "Старый файл оставлен: его недавно загрузил другой редактор.",
   logsEmptyEditor: "Записей учёных нет. Карточку можно сохранить без них.",
   editorIncomplete: {
     heading: "Содержимое загружено не полностью.",

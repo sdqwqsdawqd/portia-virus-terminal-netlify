@@ -18,13 +18,16 @@ export async function rewriteImageUrl(url: string): Promise<RewriteResult> {
   return { error: typeof payload.error === "string" ? payload.error : uploadRefusal.server };
 }
 
-export type RetireResult = "removed" | "in-use" | "failed";
+export type RetireResult = "removed" | "in-use" | "not-yours" | "failed";
 
 // D-13: called only after the record that dropped the address was saved. 409 means the server still sees a reference.
 export async function retireImageUrl(url: string): Promise<RetireResult> {
   try {
     const response = await fetch("/api/uploads", { method: "DELETE", headers: JSON_HEADERS, body: JSON.stringify({ url }) });
-    if (response.status === 409) return "in-use";
+    if (response.status === 409) {
+      const body = (await response.json().catch(() => null)) as { code?: unknown } | null;
+      return body?.code === "media-not-yours" ? "not-yours" : "in-use";
+    }
     return response.ok ? "removed" : "failed";
   } catch {
     return "failed";

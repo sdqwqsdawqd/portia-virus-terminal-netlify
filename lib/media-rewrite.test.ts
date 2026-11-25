@@ -184,7 +184,7 @@ test("retirableUrls: only queue addresses whose path is absent from the saved pa
 });
 
 test("mediaRewriteRefusal: fixed Russian texts in the style of uploadRefusal", () => {
-  assert.deepEqual(Object.keys(mediaRewriteRefusal).sort(), ["inUse", "server", "url"]);
+  assert.deepEqual(Object.keys(mediaRewriteRefusal).sort(), ["inUse", "notYours", "server", "url"]);
   for (const value of Object.values(mediaRewriteRefusal)) assert.match(value, /[А-Яа-яЁё]/);
 });
 
@@ -234,6 +234,10 @@ test("retireImageUrl: DELETE with the address; 409 is in-use, any other refusal 
   await withFetch(() => Response.json({ error: "x", code: "media-in-use" }, { status: 409 }), async () => {
     assert.equal(await retireImageUrl("u"), "in-use");
   });
+  // RLS25-18: a fresh file of another editor kept by the database is its own answer, not «in use».
+  await withFetch(() => Response.json({ error: "x", code: "media-not-yours" }, { status: 409 }), async () => {
+    assert.equal(await retireImageUrl("u"), "not-yours");
+  });
   await withFetch(() => Response.json({ error: "x" }, { status: 503 }), async () => {
     assert.equal(await retireImageUrl("u"), "failed");
   });
@@ -242,7 +246,7 @@ test("retireImageUrl: DELETE with the address; 409 is in-use, any other refusal 
   });
 });
 
-test("RLS26-01: the dot before the extension is a real dot — `/png`, `_png` and other characters in its place are refused", () => {
+test("RLS25-08: the dot before the extension is a real dot — `/png`, `_png` and other characters in its place are refused", () => {
   const base = `${HOST}/storage/v1/object/public/portia-media/viruses/${UUID}`;
   assert.deepEqual(parsePortiaMediaUrl(`${base}.png`, HOST), { path: `viruses/${UUID}.png`, ext: "png" });
   for (const shape of ["/png", "_png", "!png", "xpng", "-webp"]) assert.equal(parsePortiaMediaUrl(`${base}${shape}`, HOST), null, shape);

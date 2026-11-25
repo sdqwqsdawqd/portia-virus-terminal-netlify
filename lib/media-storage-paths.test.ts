@@ -51,6 +51,15 @@ test("RLS25-13: the route treats an empty answer of remove (the delete policy re
   const route = readFileSync(new URL("../app/api/uploads/route.ts", import.meta.url), "utf8").replace(/\r/g, "");
   const del = route.slice(route.indexOf("export async function DELETE"));
   assert.ok(del.includes("const { data: removed, error } = await supabase.storage.from(PORTIA_MEDIA_BUCKET).remove([parsed.path]);"));
-  const refuse = del.indexOf('if ((removed?.length ?? 0) !== 1) return Response.json({ error: mediaRewriteRefusal.inUse, code: "media-in-use" }, { status: 409');
+  const refuse = del.indexOf('if ((removed?.length ?? 0) !== 1) return Response.json({ error: mediaRewriteRefusal.notYours, code: "media-not-yours" }, { status: 409');
   assert.ok(refuse > 0 && refuse < del.indexOf("removed: true"), "the 409 comes before the success answer");
+});
+
+const deleteOwn = readFileSync(new URL("../supabase/migrations/20261125000100_portia_media_delete_own.sql", import.meta.url), "utf8").replace(/\r/g, "");
+
+test("RLS25-14: delete keeps every rule of 20261125000000 and adds «uploader, owner, or a day old»; nothing else changes", () => {
+  assert.equal((deleteOwn.match(/create policy/g) ?? []).length, 1, "only the delete policy is replaced");
+  const policy = deleteOwn.slice(deleteOwn.indexOf('create policy "Editors can delete PORTIA media"'));
+  assert.match(policy, /for delete\nto authenticated\nusing \(\n {2}bucket_id = 'portia-media'\n {2}and \(select public\.portia_can_edit\(\)\)\n {2}and public\.portia_media_path_allowed\(name\)\n {2}and not public\.portia_media_in_use\(name\)\n {2}and \(\n {4}owner_id = \(select auth\.uid\(\)::text\)\n {4}or \(select public\.portia_is_owner\(\)\)\n {4}or created_at < pg_catalog\.now\(\) - interval '1 day'\n {2}\)\n\);/);
+  assert.ok(!/grant|revoke|create or replace function|for (insert|update|select)/i.test(deleteOwn));
 });
