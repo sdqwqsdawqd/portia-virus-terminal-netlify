@@ -858,7 +858,9 @@ const MAXIMIZED_WINDOWS: { app: string; outcome: "fixed" | "already conformant";
     assert.equal(lastDeclaration(portiaCss, ".info-library", "grid-template-columns", DESKTOP), "minmax(210px, 28%) minmax(0, 1fr)");
     assert.equal(lastDeclaration(portiaCss, at(".info-library"), "grid-template-columns", DESKTOP), undefined);
     assert.equal(lastDeclaration(portiaCss, at(".info-document > .content-fade"), "max-width", DESKTOP), undefined);
-    assert.equal(lastDeclaration(portiaCss, ".app-window.is-maximized.info-window .info-blocks > .guide-photo-strip", "grid-template-columns", DESKTOP), "repeat(auto-fill, minmax(220px, 1fr))", "larger tiles in a wide maximized window");
+    // owner 2026-11-25 (second request): photos are article figures — two large columns, one below 600px (container query), no maximized rule.
+    assert.equal(lastDeclaration(portiaCss, ".info-figures", "grid-template-columns", DESKTOP), "repeat(2, minmax(0, 1fr))", "two large columns, one column below 600px (container query)");
+    assert.equal(lastDeclaration(portiaCss, at(".info-figures"), "grid-template-columns", DESKTOP), undefined, "no maximized rule");
     assertFillsWindow(".info-library");
   } },
   { app: "guide", outcome: "fixed", check: () => {
@@ -1118,7 +1120,7 @@ test("owner 2026-11-20 OWN-02: content columns fill the window (guide card, nest
   assert.equal(lastDeclaration(portiaCss, ".guide-page .info-document-copy", "max-width"), "none", "the text of an open card takes the card width");
   assert.equal(lastDeclaration(portiaCss, ".guide-page .info-block-video", "max-width"), "none", "owner 2026-11-20: a video inside a card takes the card width");
   assert.equal(lastDeclaration(portiaCss, ".guide-app", "scrollbar-gutter"), "stable", "owner 2026-11-22: opening a section that brings the scrollbar does not narrow the sections and tiles");
-  // Owner 2026-11-25: «Информация» uses the whole pane too — text, title and photos (a strip of 4:3 tiles) have no px column.
+  // Owner 2026-11-25: «Информация» uses the whole pane too — text, title and photos (article figures; owner 2026-11-25 (second request)) have no px column.
   assert.equal(lastDeclaration(portiaCss, ".info-document-copy", "max-width"), "none");
   assert.equal(lastDeclaration(portiaCss, ".info-document h1", "max-width"), undefined);
   assert.equal(lastDeclaration(portiaCss, ".info-block-photo", "max-width"), undefined);

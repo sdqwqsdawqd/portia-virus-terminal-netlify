@@ -24,9 +24,6 @@ export const mediaBoxHeightLimits = Object.freeze({ min: 1, max: 600 });
 /** A reasonable proportion for a photo place whose picture is not known yet. */
 export const mediaBoxDefaultRatio = "16 / 9";
 
-/** Owner 2026-11-25: an «Информация» photo is a 4:3 tile of a strip, as a «Справочник» strip tile. */
-export const mediaBoxInfoRatio = "4 / 3";
-
 function readHeight(value: unknown): number | undefined {
   if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
   const rounded = Math.round(value);
@@ -34,9 +31,10 @@ function readHeight(value: unknown): number | undefined {
 }
 
 export function mediaBox(place: MediaBoxPlace, { framing, height }: { framing?: unknown; height?: unknown }): MediaBox {
-  // «Информация» (owner 2026-11-25): one tile for every photo. A chosen part covers it around the editor's point; otherwise the whole
-  // picture, never enlarged past its own pixels (scale-down), the free part shows its blurred copy (CSS).
-  if (place === "info-photo") return { ratio: mediaBoxInfoRatio, fit: normalizeImageFraming(framing) ? "cover" : "scale-down" };
+  // «Информация» (owner 2026-11-25, third pass): the box is the figure's cell (its proportion in the style sheet, .info-figures [data-cell]).
+  // A chosen part covers it around the editor's point; otherwise the whole picture, never enlarged past its own pixels (scale-down), the free part
+  // shows its blurred copy (CSS).
+  if (place === "info-photo") return { fit: normalizeImageFraming(framing) ? "cover" : "scale-down" };
   // A frame «Видимая часть» of free proportions owns its box (the same number imageFramingStyles writes).
   const ratio = normalizeImageFraming(framing)?.ratio;
   if (ratio !== undefined) return { ratio: String(ratio / 1000), fit: "cover" };

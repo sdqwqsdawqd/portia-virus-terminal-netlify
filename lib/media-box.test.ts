@@ -12,8 +12,8 @@ const documents = lf(readFileSync(new URL("../components/portia-desktop-document
 
 test("a frame with its own proportions keeps them and covers the box", () => {
   assert.deepEqual(mediaBox("guide-photo", { framing: { x: 40, y: 60, zoom: 120, ratio: 1778 }, height: 300 }), { ratio: "1.778", fit: "cover" });
-  // Owner 2026-11-25: an «Информация» photo is always a 4:3 strip tile; a chosen part covers it.
-  assert.deepEqual(mediaBox("info-photo", { framing: { x: 50, y: 50, zoom: 100, ratio: 500 } }), { ratio: "4 / 3", fit: "cover" });
+  // owner 2026-11-25 (second request): the box of an «Информация» photo is the figure's cell (style sheet); a chosen part covers it.
+  assert.deepEqual(mediaBox("info-photo", { framing: { x: 50, y: 50, zoom: 100, ratio: 500 } }), { fit: "cover" });
   assert.deepEqual(mediaBox("virus-photo", { framing: { x: 50, y: 50, zoom: 100, ratio: 1333 } }), { ratio: "1.333", fit: "cover" });
 });
 
@@ -25,9 +25,10 @@ test("a card photo without a frame: its height when it has one, otherwise 16:9 w
   assert.deepEqual(mediaBox("guide-photo", { framing: { x: 20, y: 30, zoom: 150 }, height: 200 }), { height: 200, fit: "cover" });
 });
 
-test("owner 2026-11-25: an information photo is a 4:3 strip tile — the whole picture never enlarged, or the chosen part covering it", () => {
-  assert.deepEqual(mediaBox("info-photo", {}), { ratio: "4 / 3", fit: "scale-down" });
-  assert.deepEqual(mediaBox("info-photo", { framing: { x: 20, y: 30, zoom: 150 } }), { ratio: "4 / 3", fit: "cover" });
+// owner 2026-11-25 (second request): no 4:3 strip tile any more — the proportion comes from the figure's cell (.info-figures [data-cell]).
+test("owner 2026-11-25: an information photo takes its figure's cell — the whole picture never enlarged, or the chosen part covering it", () => {
+  assert.deepEqual(mediaBox("info-photo", {}), { fit: "scale-down" });
+  assert.deepEqual(mediaBox("info-photo", { framing: { x: 20, y: 30, zoom: 150 } }), { fit: "cover" });
 });
 
 test("owner 2026-11-25: a virus photo keeps the proportion of its place; the whole picture is never enlarged, a chosen part covers the box", () => {

@@ -444,6 +444,7 @@ export function GuidePhotoViewer({ items, index, title, onIndex, onClose }: { it
 }
 
 // The one YouTube figure for «Информация» and «Справочник»: nocookie embed, id validated by normalizePortiaContent (D-09); default referrer policy, YouTube refuses embeds without a Referer.
-export function YoutubeFigure({ videoId, title }: { videoId: string; title: string }) {
-  return <figure className="info-block-video"><iframe title={`Видео YouTube: ${title}`} loading="lazy" sandbox={embedSandbox} allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" src={`https://www.youtube-nocookie.com/embed/${videoId}`} /><figcaption><a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noopener noreferrer">Открыть на YouTube ↗</a></figcaption></figure>;
+// Owner 2026-11-25: «Информация» draws it only in the dialog of its video card, after the visitor's own click, so there it starts playing (autoplay).
+export function YoutubeFigure({ videoId, title, autoplay = false }: { videoId: string; title: string; autoplay?: boolean }) {
+  return <figure className="info-block-video"><iframe title={`Видео YouTube: ${title}`} loading="lazy" sandbox={embedSandbox} allow={`${autoplay ? "autoplay; " : ""}accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share`} allowFullScreen referrerPolicy="strict-origin-when-cross-origin" src={`https://www.youtube-nocookie.com/embed/${videoId}${autoplay ? "?autoplay=1" : ""}`} /><figcaption><a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noopener noreferrer">Открыть на YouTube ↗</a></figcaption></figure>;
 }

@@ -5,9 +5,10 @@ import { formatQuestDay, questState } from "@/lib/broadcasts";
 import { broadcastType } from "@/lib/search-index";
 import type { InfoNextTarget } from "@/lib/info-phone-nav";
 import { FormattedText } from "@/components/portia-desktop-dossier";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GuidePhotoViewer, YoutubeFigure, type GuideViewItem } from "@/components/portia-desktop-documents";
 import { guideBlockRuns } from "@/lib/guide-card-panel";
+import { infoFigureCells, infoYoutubeThumb, type InfoFigureCell } from "@/lib/info-figures";
 import { PortiaImage } from "@/components/portia-desktop-media";
 import { mediaBox } from "@/lib/media-box";
 import { useLiveEdit } from "@/components/portia-live-edit";
@@ -29,6 +30,8 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
   const live = useLiveEdit("info");
   // Owner 2026-11-25: the photo viewer of this article (null: closed). The caller keys the article by its id, so a new article starts closed.
   const [viewing, setViewing] = useState<number | null>(null);
+  // Owner 2026-11-25 (third pass): the video playing in the dialog (its id; null: none). Drawn beside the photo viewer, outside the blocks.
+  const [video, setVideo] = useState<string | null>(null);
   const nextButton = next && <div className="info-next"><button type="button" onClick={() => onNext(next)}>Далее: {next.title}</button></div>;
   if (subsection) {
     const blockById = new Map(subsection.blocks.map((block) => [block.id, block]));
@@ -36,27 +39,31 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
     // The viewer walks through the photos the visitor sees in this article, in order; the live mode has none.
     const viewItems: GuideViewItem[] = live ? [] : subsection.blocks.flatMap((block) => (block.type === "photo" && block.url.trim() ? [{ key: block.id, src: block.url, caption: "" }] : []));
     const openView = (blockId: string) => { const index = viewItems.findIndex((item) => item.key === blockId); if (index >= 0) setViewing(index); };
-    const shownBlock = (id: string) => {
+    const shownBlock = (id: string, cell?: InfoFigureCell) => {
       const block = blockById.get(id);
       if (!block) return null;
-      const view = <InfoBlockView key={block.id} block={block} subsection={subsection} formattedText={formattedText} onViewPhoto={live ? undefined : openView} />;
+      const view = <InfoBlockView key={block.id} block={block} subsection={subsection} formattedText={formattedText} cell={cell} onViewPhoto={live ? undefined : openView} onPlayVideo={live ? undefined : setVideo} />;
       if (!live) return view;
-      // LIVE-02: a block is a row of the order list; its keyboard button and its remove stand inside it (inside a strip too).
+      // LIVE-02: a block is a row of the order list; its keyboard button and its remove stand inside it. In a run of figures the row itself is the cell.
       const order = live.order({ kind: "info-blocks", subsectionId: subsection.id }, blockIndex.get(id) ?? 0, "");
-      return <div className="live-block" key={block.id} {...order.rowProps}>{order.handle}{view}{live.remove({ kind: "info-block", subsectionId: subsection.id, blockId: block.id }, "")}</div>;
+      return <div className="live-block" key={block.id} data-cell={cell} {...order.rowProps}>{order.handle}{view}{live.remove({ kind: "info-block", subsectionId: subsection.id, blockId: block.id }, "")}</div>;
     };
-    // Owner 2026-11-25: photos that follow each other form one strip of equal tiles, as in «Справочник»; the live mode counts an empty photo too.
+    // Owner 2026-11-25: photos that follow each other form one run; the live mode counts an empty photo too.
     const runs = guideBlockRuns(subsection.blocks, Boolean(live));
     const title = subsection.title || "БЕЗ НАЗВАНИЯ";
     return <div className="content-fade">
       <span className="eyebrow">{section.title}</span>
       <h1 tabIndex={phone ? -1 : undefined}>{live ? live.text({ kind: "info-subsection-title", subsectionId: subsection.id }, subsection.title) : title}</h1>
-      <div className="info-blocks">{runs.map((run) => run.kind === "photos"
-        ? <div className="guide-photo-strip info-photo-strip" key={`strip-${run.ids[0]}`}>{run.ids.map((id) => shownBlock(id))}</div>
-        : shownBlock(run.id))}</div>
+      <div className="info-blocks">{runs.map((run) => {
+        if (run.kind === "block") return shownBlock(run.id);
+        // Owner 2026-11-25 (third pass): a run is a set of article figures, its cells by its count (lib/info-figures.ts).
+        const cells = infoFigureCells(run.ids.length, runs.length === 1);
+        return <div className="info-figures" data-count={run.ids.length} key={`figures-${run.ids[0]}`}>{run.ids.map((id, index) => shownBlock(id, cells[index]))}</div>;
+      })}</div>
       {live && live.addBar({ kind: "info-subsection", subsectionId: subsection.id })}
       {nextButton}
       {viewing !== null && viewItems.length > 0 && <GuidePhotoViewer items={viewItems} index={Math.min(viewing, viewItems.length - 1)} title={title} onIndex={setViewing} onClose={() => setViewing(null)} />}
+      {video && <InfoVideoViewer videoId={video} title={title} onClose={() => setVideo(null)} />}
     </div>;
   }
   return <div className="content-fade">
@@ -69,7 +76,17 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
 }
 
 // One block of a subsection. A visitor sees the empty ones left out (a table row with nothing in it, a video without a link, a photo without an address); the live mode shows every place so it can be filled.
-function InfoBlockView({ block, subsection, formattedText, onViewPhoto }: { block: InfoBlock; subsection: InfoSubsection; formattedText: PortiaContent["formattedText"]; /** Owner 2026-11-25: a click on a photo opens it whole. */ onViewPhoto?: (blockId: string) => void }) {
+function InfoBlockView({ block, subsection, formattedText, cell, onViewPhoto, onPlayVideo }: {
+  block: InfoBlock;
+  subsection: InfoSubsection;
+  formattedText: PortiaContent["formattedText"];
+  /** Owner 2026-11-25 (third pass): the figure cell of a photo in its run. */
+  cell?: InfoFigureCell;
+  /** Owner 2026-11-25: a click on a photo opens it whole. */
+  onViewPhoto?: (blockId: string) => void;
+  /** Owner 2026-11-25 (third pass): «Смотреть» opens the video in the dialog; absent in the live mode. */
+  onPlayVideo?: (videoId: string) => void;
+}) {
   const live = useLiveEdit("info");
   if (block.type === "text") {
     return live
@@ -86,27 +103,82 @@ function InfoBlockView({ block, subsection, formattedText, onViewPhoto }: { bloc
     return <dl className="info-ledger info-classification">{block.rows.filter((row) => row.key || row.value).map((row, rowIndex) => <div key={rowIndex}><dt>{row.key}</dt><dd>{row.value}</dd></div>)}</dl>;
   }
   if (block.type === "video") {
-    // nocookie embed, id validated by normalizePortiaContent (D-09); default referrer policy, YouTube refuses embeds without a Referer.
-    const figure = block.videoId ? <YoutubeFigure videoId={block.videoId} title={subsection.title} /> : null;
-    return live ? <>{live.video({ kind: "info-video-url", subsectionId: subsection.id, blockId: block.id }, block.videoId)}{figure}</> : figure;
+    // The id is validated by normalizePortiaContent (D-09); the player itself is the shared YoutubeFigure, in the dialog.
+    const card = block.videoId ? <InfoVideo videoId={block.videoId} title={subsection.title} onPlay={onPlayVideo} /> : null;
+    return live ? <>{live.video({ kind: "info-video-url", subsectionId: subsection.id, blockId: block.id }, block.videoId)}{card}</> : card;
   }
-  return <InfoPhoto block={block} subsection={subsection} onView={onViewPhoto} />;
+  return <InfoPhoto block={block} subsection={subsection} cell={cell} onView={onViewPhoto} />;
 }
 
-// Owner 2026-11-25: an «Информация» photo is a tile of the «Справочник» strip (same classes, same rules): 4:3, the whole picture never enlarged past its
-// pixels, or the editor's part covering it; the free part shows the picture blurred; the frame is the tile's. A click opens it whole (GuidePhotoViewer).
-// The picture is the visitor's PortiaImage in both views, so a GIF plays in the live mode as it does for a visitor (LIVE-05); the live mode only adds the way to change it.
-function InfoPhoto({ block, subsection, onView }: { block: Extract<InfoBlock, { type: "photo" }>; subsection: InfoSubsection; onView?: (blockId: string) => void }) {
+// Owner 2026-11-25 (third pass): an «Информация» photo is a figure of the article: its box is its cell (.info-figures [data-cell], known before loading),
+// the whole picture sits in it at most at its own pixels, or the editor's part covers it; the free part shows the picture blurred; the frame is the figure's.
+// A click opens it whole (GuidePhotoViewer). The picture is the visitor's PortiaImage in both views, so a GIF plays in the live mode as it does for a
+// visitor (LIVE-05); the live mode only adds the way to change it, and an empty photo keeps its full place there.
+function InfoPhoto({ block, subsection, cell = "wide", onView }: { block: Extract<InfoBlock, { type: "photo" }>; subsection: InfoSubsection; cell?: InfoFigureCell; onView?: (blockId: string) => void }) {
   const live = useLiveEdit("info");
-  const className = `info-block-photo guide-photo${block.framing ? " is-framed" : ""}`;
+  const className = `info-block-photo info-figure${block.framing ? " is-framed" : ""}`;
   const picture = block.url ? <PortiaImage src={block.url} alt={`Иллюстрация: ${subsection.title}`} recordId={block.id} priority="lazy" icon="info" framing={block.framing} box={mediaBox("info-photo", { framing: block.framing })} /> : null;
-  if (live) return <figure className={className}>{live.image({ kind: "info-photo-url", subsectionId: subsection.id, blockId: block.id }, { value: block.url, framing: block.framing, children: picture })}</figure>;
+  if (live) return <figure className={className} data-cell={cell}>{live.image({ kind: "info-photo-url", subsectionId: subsection.id, blockId: block.id }, { value: block.url, framing: block.framing, children: picture ?? <span className="info-figure-empty">Фото не выбрано</span> })}</figure>;
   if (!picture) return null;
-  return <figure className={className}>{onView ? <button type="button" className="guide-photo-open" aria-label={subsection.title ? `Открыть фото: ${subsection.title}` : "Открыть фото"} onClick={() => onView(block.id)}>
-    {/* Behind the picture its own copy, blurred: a tile never shows flat dark bands (as «Справочник»). */}
+  return <figure className={className} data-cell={cell}>{onView ? <button type="button" className="guide-photo-open info-figure-open" aria-label={subsection.title ? `Открыть фото: ${subsection.title}` : "Открыть фото"} onClick={() => onView(block.id)}>
+    {/* Behind the picture its own copy, blurred: a figure never shows flat dark bands. */}
     <PortiaImage src={block.url} alt="" recordId={`${block.id}:blur`} priority="lazy" icon="info" className="guide-photo-blur" />
     {picture}
   </button> : picture}</figure>;
+}
+
+// Owner 2026-11-25 (third pass): a video of «Информация» is a compact card, never a 820px frame: YouTube's 320px preview (never enlarged), the
+// title and two actions. It plays in a dialog over the page, so the article stays tidy and nothing of YouTube's player loads before the click;
+// the preview comes through PortiaImage (checked link, no Referer, lazy). The live mode shows the card without the dialog (its link stays).
+function InfoVideo({ videoId, title, onPlay }: { videoId: string; title: string; onPlay?: (videoId: string) => void }) {
+  const name = title || "Без названия";
+  const preview = <>
+    <PortiaImage src={infoYoutubeThumb(videoId)} alt="" recordId={`${videoId}:preview`} priority="lazy" icon="info" />
+    <span className="info-video-play" aria-hidden="true">▶</span>
+  </>;
+  return <figure className="info-video-card">
+    {onPlay ? <button type="button" className="info-video-thumb" aria-label={`Смотреть видео: ${name}`} onClick={() => onPlay(videoId)}>{preview}</button>
+      : <div className="info-video-thumb">{preview}</div>}
+    <figcaption>
+      <span className="info-video-kind">Видео · YouTube</span>
+      <strong>{name}</strong>
+      <span className="info-video-actions">
+        {onPlay && <button type="button" onClick={() => onPlay(videoId)}>▶ Смотреть</button>}
+        <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noopener noreferrer">Открыть на YouTube ↗</a>
+      </span>
+    </figcaption>
+  </figure>;
+}
+
+// Owner 2026-11-25 (third pass): the video at its full size, the shared YoutubeFigure in a native modal dialog that always fits the screen (16:9 plus its bar).
+// Esc / × / a click on the backdrop close it and remove the player (playback stops); focus returns to the button that opened it.
+function InfoVideoViewer({ videoId, title, onClose }: { videoId: string; title: string; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (element && !element.open) element.showModal();
+    // The first focusable place of the dialog is the player's frame: there Esc would never reach the dialog, so × takes the focus.
+    close.current?.focus({ preventScroll: true });
+    return () => {
+      if (element?.open) element.close();
+      opener?.focus({ preventScroll: true });
+    };
+  }, []);
+  return <dialog ref={dialog} className="portia-dialog info-video-viewer" aria-label={`Видео: ${title}`}
+    onCancel={(event) => { event.preventDefault(); onClose(); }}
+    onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); } }}>
+    <div className="info-video-viewer-body">
+      <YoutubeFigure videoId={videoId} title={title} autoplay />
+      <div className="guide-viewer-bar">
+        <span className="guide-viewer-caption">{title}</span>
+        <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noopener noreferrer">Открыть на YouTube ↗</a>
+        <button type="button" ref={close} onClick={onClose} aria-label="Закрыть">×</button>
+      </div>
+    </div>
+  </dialog>;
 }
 
 /** The header of «Сводки», the same for the window and the live mode. */

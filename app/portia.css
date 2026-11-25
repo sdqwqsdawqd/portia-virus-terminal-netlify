@@ -434,7 +434,7 @@ img[src$="/portia-logo.png"] { filter: var(--mark-filter); }
 .info-block-video figcaption { margin-top: 8px; font: 12px var(--sans); }
 .info-block-video a { color: var(--teal); text-decoration: none; }
 .info-block-video a:hover { text-decoration: underline; }
-.info-block-photo { margin: 0; } /* owner 2026-11-25: a photo is a strip tile (.guide-photo-strip); the frame is the tile's, never the <img>'s */
+.info-block-photo { margin: 0; } /* owner 2026-11-25: a photo is a figure of the article (.info-figures); the frame is the figure's, never the <img>'s */
 .info-document-copy { display: block; max-width: none; color: oklch(.79 calc(.02 * var(--accent-chroma)) var(--accent-hue)); }
 .info-document-copy p { margin: 0 0 22px; color: oklch(.79 calc(.02 * var(--accent-chroma)) var(--accent-hue)); font-size: 16px; line-height: 1.78; white-space: pre-line; }
 .info-document-copy p:first-child { color: oklch(.897 calc(.013 * var(--accent-chroma)) var(--accent-hue)); font-size: 17px; }
@@ -3337,13 +3337,58 @@ body { -webkit-user-select: none; user-select: none; }
 :is(input, textarea, select, [contenteditable="true"], [contenteditable=""]),
 :is(.app-window[data-window-app="editor"], .content-editor, .live-surface) * { -webkit-user-select: text; user-select: text; }
 :is(.record-view, .info-document, .guide-page, .broadcast-card, .personnel-profile, .global-result-main) :is(button, [role="button"]) { -webkit-user-select: none; user-select: none; }
-/* Owner 2026-11-25 («Информация» like «Справочник»): the photos of an article are the guide's strip of equal 4:3 tiles (same classes and rules, above);
-   only the width of a tile is Info's — never wider than the pane, larger tiles in a wide maximized window. */
-.info-blocks > .guide-photo-strip { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
 .guide-photo-open img { cursor: inherit; }
-@media (width > 900px) {
-  .app-window.is-maximized.info-window .info-blocks > .guide-photo-strip { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+/* Owner 2026-11-25 (third pass: «Информация» is not «Справочник»): the photos of an article are figures, as large as the pane allows. A run of
+   photos takes its cells by count (lib/info-figures.ts): the only block of a subsection → one tall 3:2 figure; one photo → a full-width 16:9
+   figure; an even count → pairs of 4:3 halves; an odd count → one full-width figure, then pairs. A box comes from the pane and its cell alone
+   (known before loading, the same for every source); a height cap keeps it on the screen. The whole picture sits in it at most at its own
+   pixels (scale-down, mediaBox), its blurred copy fills the rest; a chosen part covers the box. Narrower than 600px (a normal window, a phone,
+   a narrow live surface) every photo takes the whole width. A click opens it whole (GuidePhotoViewer). */
+.info-blocks { container: info-blocks / inline-size; }
+.info-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+.info-figures > * { min-width: 0; }
+.info-figures > :is([data-cell="solo"], [data-cell="wide"]) { grid-column: 1 / -1; }
+.info-figures [data-cell="solo"] { --portia-image-ratio: 3 / 2; --info-figure-cap: min(72svh, 720px); }
+.info-figures [data-cell="wide"] { --portia-image-ratio: 16 / 9; --info-figure-cap: min(62svh, 560px); }
+.info-figures [data-cell="half"] { --portia-image-ratio: 4 / 3; --info-figure-cap: min(48svh, 440px); }
+@container info-blocks (max-width: 599px) {
+  .info-figures { grid-template-columns: minmax(0, 1fr); }
+  .info-figures :is([data-cell="wide"], [data-cell="half"]) { --portia-image-ratio: 3 / 2; --info-figure-cap: min(60svh, 480px); }
 }
+.info-figure { position: relative; min-width: 0; }
+.info-figure .portia-image:not(.guide-photo-blur), .info-figure .portia-image.is-loaded:not(.guide-photo-blur) { width: 100%; max-height: var(--info-figure-cap); aspect-ratio: var(--portia-image-ratio, 4 / 3) !important; }
+.info-figure > .info-figure-open { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); }
+.info-figure-open > .portia-image.guide-photo-blur, .info-figure-open > .portia-image.guide-photo-blur.is-loaded { position: absolute; inset: 0; width: auto; max-height: none; aspect-ratio: auto; border: 0; background: var(--panel); }
+.info-figure-open > .portia-image.guide-photo-blur img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; filter: blur(18px) brightness(.62) saturate(1.15); scale: 1.2; }
+.info-figure-open > .portia-image.guide-photo-blur :is(.portia-image-skeleton, .portia-image-placeholder) { display: none; }
+.info-figure-open > .portia-image:not(.guide-photo-blur), .info-figure-open > .portia-image.is-loaded:not(.guide-photo-blur) { position: relative; background: transparent; }
+/* The live mode: the picture keeps the figure's frame; an empty photo keeps its whole place with the tool over it, so uploading moves nothing. */
+.info-figure > .live-image > .portia-image { border: 1px solid var(--line); border-radius: var(--radius-card); }
+.info-figure-empty { display: grid; place-items: center; width: 100%; aspect-ratio: var(--portia-image-ratio, 4 / 3); max-height: var(--info-figure-cap, none); border: 1px dashed var(--line); border-radius: var(--radius-card); background: var(--panel-2); color: var(--muted); font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; }
+/* Owner 2026-11-25 (third pass): a video of «Информация» is a low card over the whole width — YouTube's preview (at most 240px, never enlarged),
+   the title and two compact actions; it plays in a dialog sized to the screen (16:9 plus its bar). The 820px .info-block-video stays for the dialog's
+   shared player and «Справочник». */
+.info-video-card { display: grid; grid-template-columns: clamp(128px, 26%, 240px) minmax(0, 1fr); align-items: center; gap: 14px; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-card); background: color-mix(in oklch, var(--panel) 65%, transparent); }
+.info-video-thumb { position: relative; display: block; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-card); background: var(--panel-2); color: inherit; }
+button.info-video-thumb { cursor: pointer; }
+.info-video-thumb:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.info-video-thumb .portia-image, .info-video-thumb .portia-image.is-loaded { aspect-ratio: 16 / 9; }
+.info-video-thumb .portia-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+@media (hover: hover) { button.info-video-thumb:hover img { filter: brightness(1.1); } }
+.info-video-play { position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 40px; height: 40px; translate: -50% -50%; border-radius: var(--radius-round); background: rgba(0, 0, 0, .62); color: #fff; font: 700 15px/1 var(--sans); pointer-events: none; }
+.info-video-card figcaption { display: grid; gap: 6px; min-width: 0; }
+.info-video-kind { color: var(--teal); font: 700 11px/1.3 var(--sans); letter-spacing: .11em; text-transform: uppercase; }
+.info-video-card strong { color: oklch(.926 calc(.011 * var(--accent-chroma)) var(--accent-hue)); font: 600 15px/1.35 var(--sans); overflow-wrap: anywhere; }
+.info-video-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.info-video-actions button { min-height: var(--control-height-compact); padding: 0 12px; border: 1px solid var(--teal-dim); border-radius: var(--radius-control); background: var(--teal-soft); color: var(--teal); font: 700 11px var(--sans); letter-spacing: .05em; cursor: pointer; }
+.info-video-actions button:hover, .info-video-actions button:focus-visible { border-color: var(--teal); }
+.info-video-actions a { color: var(--teal); font: 600 12px var(--sans); text-decoration: none; }
+.info-video-actions a:hover { text-decoration: underline; }
+.portia-dialog.info-video-viewer { width: min(1280px, calc(100vw - 32px), calc((100svh - 82px) * 16 / 9)); max-width: none; max-height: calc(100svh - 32px); padding: 0; overflow: hidden; }
+.portia-dialog.info-video-viewer > .info-video-viewer-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+.info-video-viewer .info-block-video { max-width: none; }
+.info-video-viewer .info-block-video figcaption { display: none; }
+.info-video-viewer .guide-viewer-bar a { flex: none; color: var(--teal); font: 600 12px var(--sans); text-decoration: none; }
 /* Owner 2026-11-25 («База вирусов», «Шаблон»): a dossier picture never shows flat dark bars and is never enlarged past its own pixels. The box
    keeps its place (the classification height beside it, its proportion alone), the whole picture sits in it at most at its own size (scale-down,
    lib/media-box.ts), and the free part shows the same picture blurred (--subject-blur, set on the figure). A chosen part («Видимая часть») still

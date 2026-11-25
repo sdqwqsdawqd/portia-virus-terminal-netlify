@@ -70,10 +70,12 @@ test("owner 2026-11-25: «Информация» blocks group into the same runs
   assert.deepEqual(guideBlockRuns(blocks, true), [{ kind: "block", id: "t" }, { kind: "photos", ids: ["p1", "p2"] }, { kind: "block", id: "v" }, { kind: "photos", ids: ["p3"] }]);
 });
 
-test("owner 2026-11-25: the Info article draws photo strips with the guide's blurred tiles and viewer; the live mode has neither", () => {
+// owner 2026-11-25 (second request): Info photo runs are article figures (lib/info-figures.ts), no longer the guide's strip.
+test("owner 2026-11-25: the Info article draws photo runs as article figures with the blurred fill and the viewer; the live mode has neither", () => {
   const info = readFileSync(new URL("../components/portia-desktop-info.tsx", import.meta.url), "utf8").replace(/\r/g, "");
   assert.ok(info.includes("const runs = guideBlockRuns(subsection.blocks, Boolean(live));"));
-  assert.ok(info.includes('className="guide-photo-strip info-photo-strip"'));
+  assert.ok(info.includes('className="info-figures"'));
+  assert.ok(info.includes("infoFigureCells(run.ids.length, runs.length === 1)"));
   assert.ok(info.includes("<GuidePhotoViewer items={viewItems}"));
   assert.ok(info.includes('className="guide-photo-blur"'));
   const photo = info.slice(info.indexOf("function InfoPhoto("));
