@@ -49,10 +49,14 @@ export async function removeUnusedMedia(supabase: SupabaseClient, { due, pending
     if (!due.length && !sweep) return 0;
     const texts = await storedTexts(supabase);
     if (!texts) return 0;
-    const objects = sweep ? await storedObjects(supabase) : [];
+    const objects = await storedObjects(supabase);
+    if (!objects) return 0;
+    // RLS25-29: a note can be forged by writing the row directly, so a due key goes only when its file is itself older than a week — the
+    // same rule as the sweep; a fresh file of another editor is never taken because of a note.
+    const old = new Set(sweepCandidates(objects, now));
     const waiting = new Set(pending);
-    const swept = (objects ? sweepCandidates(objects, now) : []).filter((key) => !waiting.has(key));
-    const keys = unusedMediaKeys([...due, ...swept], texts);
+    const swept = sweep ? [...old].filter((key) => !waiting.has(key)) : [];
+    const keys = unusedMediaKeys([...due.filter((key) => old.has(key)), ...swept], texts);
     if (!keys.length) return 0;
     const { data, error } = await supabase.storage.from(PORTIA_MEDIA_BUCKET).remove(keys);
     if (error) throw error;

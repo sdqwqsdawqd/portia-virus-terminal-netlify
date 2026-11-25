@@ -65,6 +65,8 @@ test("RLS25-21: a dropped picture is noted, not removed; it is due only a week l
   // The stored notes are untrusted: garbage, look-alikes and duplicates go.
   assert.deepEqual(normalizeMediaTrash([{ folder: "viruses", name: A.split("/")[1], at: "2026-11-25T12:00:00Z" }, { folder: "viruses", name: A.split("/")[1], at: "2026-11-25T12:00:00Z" }, { folder: "secret", name: "x.png", at: "2026-11-25" }, { folder: "guide", name: "../x.png", at: "x" }, "x", null]).length, 1);
   assert.deepEqual(normalizeMediaTrash("x"), []);
+  // RLS25-29: a note dated in the future (written directly into the row) is taken as now, so it cannot shield a file forever.
+  assert.equal(normalizeMediaTrash([{ folder: "viruses", name: A.split("/")[1], at: "2099-01-01T00:00:00Z" }], now)[0].at, new Date(now).toISOString());
 });
 
 test("the content save notes and removes after the write, with the editor's own session; a failure never fails the save", async () => {
@@ -75,8 +77,7 @@ test("the content save notes and removes after the write, with the editor's own 
   assert.ok(put.indexOf('.select("payload, revision")') < put.indexOf(".update(row)"), "the stored copy is read before the write");
   assert.ok(put.indexOf("await removeUnusedMedia(") > put.indexOf("await purgeCacheTag(contentCacheTag);"), "removal only after the save is stored");
   assert.ok(put.includes("sweep: !restricted"), "RLS25-26: only an editor with every tab open sweeps");
-  assert.ok(put.includes("if (readError && restricted) throw readError;"), "RLS25-27: an unrestricted save survives a failed read");
-  assert.ok(put.includes("if (!readError) await removeUnusedMedia("), "nothing is removed when the stored copy was not read");
+  assert.ok(put.includes("if (readError) throw readError;"), "RLS25-30: a failed read fails the save, so the notes are never erased by a blind write");
   assert.ok(!put.includes("mediaRemoved"), "RLS25-28: the answer says nothing about removed files");
   assert.ok(!/body\.content\.mediaTrash|body\.mediaTrash/.test(put), "the notes never come from the client");
   assert.doesNotMatch(read("app/api/employees/route.ts"), /removeUnusedMedia/, "a replaced employee photo waits for the week-long sweep");
@@ -88,6 +89,7 @@ test("the content save notes and removes after the write, with the editor's own 
   assert.ok(run.includes('if (!content.data.some((row: { id: unknown }) => row.id === "main")) return null;'), "RLS25-23: an empty read removes nothing");
   assert.ok(run.includes("if (photos.count === null || photos.count !== photos.data.length) return null;"), "RLS25-23: a cut-short read removes nothing");
   assert.ok(run.includes(".filter((key) => !waiting.has(key))"), "the sweep never takes a picture still waiting its week");
+  assert.ok(run.includes("unusedMediaKeys([...due.filter((key) => old.has(key)), ...swept], texts)"), "RLS25-29: a due key goes only when its file is a week old too");
   assert.ok(run.includes("delete rest.mediaTrash;"), "the notes are not read as a use");
 });
 

@@ -71,7 +71,7 @@ export const MEDIA_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 const MEDIA_TRASH_LIMIT = 500;
 export type MediaTrashEntry = { folder: string; name: string; at: string };
 
-export function normalizeMediaTrash(value: unknown): MediaTrashEntry[] {
+export function normalizeMediaTrash(value: unknown, now = Date.now()): MediaTrashEntry[] {
   if (!Array.isArray(value)) return [];
   const shape = new RegExp(`^${KEY}$`);
   const seen = new Set<string>();
@@ -83,7 +83,8 @@ export function normalizeMediaTrash(value: unknown): MediaTrashEntry[] {
     const key = `${folder}/${name}`;
     if (!shape.test(key) || seen.has(key) || !Number.isFinite(Date.parse(at))) continue;
     seen.add(key);
-    entries.push({ folder, name, at: new Date(Date.parse(at)).toISOString() });
+    // RLS25-29: the row can be written directly, so a note is untrusted: a time in the future is taken as now.
+    entries.push({ folder, name, at: new Date(Math.min(Date.parse(at), now)).toISOString() });
     if (entries.length >= MEDIA_TRASH_LIMIT) break;
   }
   return entries;
