@@ -1781,3 +1781,14 @@ test("owner 2026-11-25 item 5: decorative pictures are never dragged nor selecte
   for (const declaration of ["user-select: none", "-webkit-user-drag: none", "pointer-events: none"]) assert.ok(rule.includes(declaration), declaration);
   assert.match(styles, /:is\(\.portia-image img, img\.embedded-rich-media\) \{ -webkit-user-drag: none; \}/);
 });
+
+// Owner 2026-11-25 (item 4): in the live mode the virus photo sits in .live-image, which the stretch rules of .record-hero > .subject-media missed,
+// so it kept its own 4:3 box and was bigger than on the site. The wrapper is now the stretched item, the figure fills it.
+test("owner 2026-11-25 item 4: the live mode's virus photo is as high as the classification, as on the site", () => {
+  const block = styles.slice(styles.indexOf("@container (min-width: 841px) {\n  .record-hero { align-items: stretch; }"));
+  const rules = block.slice(0, block.indexOf("\n}\n"));
+  assert.match(rules, /\.record-hero > \.subject-media \{ contain: size;/);
+  assert.match(rules, /\.record-hero > \.live-image:has\(> \.subject-media\) \{ contain: size; display: flex; flex-direction: column; min-height: 280px; \}/);
+  assert.match(rules, /\.record-hero > \.live-image > \.subject-media \.portia-image \{ flex: 1 1 auto; min-height: 0; height: auto; aspect-ratio: auto !important; max-height: none; \}/);
+  assert.match(rules, /\.record-hero > \.live-image > \.subject-media \.portia-image img \{ position: absolute; inset: 0;/);
+});
