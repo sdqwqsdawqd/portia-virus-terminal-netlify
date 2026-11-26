@@ -38,7 +38,8 @@ test("users component exposes the accessible live badge contract", () => {
   assert.match(component, /className="sr-only"/u);
   assert.match(component, /role="status" aria-live="polite"/u);
   assert.match(component, /30_000/u);
-  assert.match(component, /10_000/u);
+  // owner 2026-11-25: the list no longer polls every 10 s; it runs on the calm schedule of lib/editor-poll.ts (see editor-poll.test.ts).
+  assert.match(component, /useCalmPoll\(/u);
   assert.match(component, /document\.visibilityState/u);
   assert.doesNotMatch(component, /(?:\p{Script=Cyrillic}+[\s,.:;—-]+){6}\p{Script=Cyrillic}+/u);
 });
@@ -193,7 +194,7 @@ test("roster marks are visible on PC and phone with bounded sharp lists", () => 
 
 test("single approval keeps the POST decision-time mark through a cached list refresh", () => {
   const postAction = component.slice(component.indexOf("const postAction ="), component.indexOf("const approve ="));
-  const load = component.slice(component.indexOf("const load = useCallback"), component.indexOf("const openDialog ="));
+  const load = component.slice(component.indexOf("const fetchList = useCallback"), component.indexOf("const openDialog ="));
   assert.match(postAction, /responseJson\.tableMark[\s\S]*recentDecisionMarks\.current\.set/u);
   assert.match(load, /recentDecisionMarks\.current\.get\(row\.id\)[\s\S]*tableMark: recent\.mark/u);
   assert.match(load, /value\.until <= now/u, "the override must expire after the roster cache window");
@@ -244,7 +245,7 @@ test("after a PC decision the next row is picked and focused; none left focuses 
 
 // Review WR-03: load() returns nothing for a request that a poll or a new query took over; the follow-up of a decision must not depend on it.
 test("the follow-up of a PC decision is bound to the next accepted list, so a superseded reload does not lose the pick and the focus", () => {
-  const load = component.slice(component.indexOf("const load = useCallback("), component.indexOf("const openDialog ="));
+  const load = component.slice(component.indexOf("const fetchList = useCallback("), component.indexOf("const openDialog ="));
   const postAction = component.slice(component.indexOf("const postAction ="), component.indexOf("const approve ="));
   assert.match(component, /const afterDecision = useRef<\(\(list: UsersList\) => void\) \| null>\(null\);/u);
   // The accepted list runs the follow-up once, right after it is stored, whichever request it came from.
@@ -252,7 +253,8 @@ test("the follow-up of a PC decision is bound to the next accepted list, so a su
   assert.ok(load.indexOf("settle?.(parsed)") > load.indexOf("if (requestId !== requestEpoch.current) return;"), "a stale response never settles it");
   assert.doesNotMatch(postAction, /if \(!refreshed\) return;/u, "an undefined return (superseded) no longer drops the follow-up");
   assert.match(postAction, /afterDecision\.current = \(refreshed\) => \{[\s\S]*nextUsersSelection\(rowsBefore, decidedKey\)[\s\S]*focusPcSelection\(/u, "the follow-up closes over the rows before the decision");
-  assert.match(postAction, /if \(\(await load\(\)\) === false\) afterDecision\.current = null;/u, "only a failed reload cancels it");
+  // owner 2026-11-25: the reload goes through the calm schedule; "error" and "stop" are its failed outcomes.
+  assert.match(postAction, /if \(\(await refreshList\("restart"\)\) !== "ok"\) afterDecision\.current = null;/u, "only a failed reload cancels it");
   // A pick or a section switch of the user wins over a pending follow-up.
   for (const name of ["selectRow", "switchSection"]) {
     const body = component.slice(component.indexOf(`const ${name} = useCallback(`), component.indexOf("}, [", component.indexOf(`const ${name} = useCallback(`)));

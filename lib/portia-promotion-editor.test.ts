@@ -32,7 +32,8 @@ test("request badges count every request visible in the queue, not pending rows 
 });
 
 test("promotion editor polls only while visible and preserves its selected request", () => {
-  assert.ok(main.includes("if (!visible || document.visibilityState !== \"visible\") return"));
+  // owner 2026-11-25: the queue runs on the calm schedule (lib/editor-poll.ts): the window state gates only the background refresh.
+  assert.ok(main.includes("useCalmPoll((signal) => loadQueue(signal), visible)"));
   assert.ok(main.includes("setSelectedRequestId((current)"));
   assert.ok(main.includes("Запрос уже взят другим проверяющим."));
 });

@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AppDeniedPanel, AppFatalPanel, AppSkeleton, AppStaleBanner } from "@/components/portia-desktop-states";
+import { useCalmPoll } from "@/components/portia-calm-poll";
 import { ConfirmDialog } from "@/components/portia-editor-dossier";
 import { EditorActionBar, EditorDraftBar, EditorEmptyDetail, EditorTabBody } from "@/components/portia-editor-tab-shell";
 import { failureFromResponse, type AppFailure } from "@/lib/app-state";
+import { isAbortError, requestTimeoutSignal, type PollOutcome, type PollReason } from "@/lib/editor-poll";
 import type { AccessLevel } from "@/lib/access-levels";
 import { usersCopy } from "@/lib/users-copy";
 import { parseUsersBulk, parseUsersCount, parseUsersHistory, parseUsersListReply, type TableMark, type UsersBulk, type UsersHistoryEntry, type UsersList } from "@/lib/users-model";
@@ -368,8 +370,16 @@ function focusPcSelection(section: UsersSectionKind, key: string | null) {
   }));
 }
 
+// Owner 2026-11-25: the tab body is mounted again on every switch to «Пользователи»; the last list (no search) is shown at once
+// and refreshed quietly, so a switch never brings the skeleton back. A closed access drops it.
+const usersListCacheMs = 5 * 60_000;
+let usersListCache: { list: UsersList; at: number } | null = null;
+function cachedUsersList() {
+  return usersListCache && Date.now() - usersListCache.at < usersListCacheMs ? usersListCache.list : null;
+}
+
 export function UsersTab({ visible, canManageEditors, onPendingCount }: UsersTabProps) {
-  const [list, setList] = useState<UsersList | null>(null);
+  const [list, setList] = useState<UsersList | null>(cachedUsersList);
   const [failure, setFailure] = useState<AppFailure | null>(null);
   const [denied, setDenied] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -412,10 +422,11 @@ export function UsersTab({ visible, canManageEditors, onPendingCount }: UsersTab
     historyRequestEpoch.current[nicknameKey] = requestId;
     setHistoryByKey((current) => ({
       ...current,
-      [nicknameKey]: { entries: current[nicknameKey]?.entries ?? [], loading: true, error: false },
+      // A history already shown is refreshed quietly; only a first or failed one shows its loading state.
+      [nicknameKey]: { entries: current[nicknameKey]?.entries ?? [], loading: !current[nicknameKey] || current[nicknameKey].error, error: false },
     }));
     try {
-      const response = await fetch(`/api/users?view=history&key=${encodeURIComponent(nicknameKey)}`, { cache: "no-store" });
+      const response = await fetch(`/api/users?view=history&key=${encodeURIComponent(nicknameKey)}`, { cache: "no-store", signal: requestTimeoutSignal() });
       const body = await responseBody(response);
       if (!response.ok) throw new Error("history-unavailable");
       const entries = parseUsersHistory(body);
@@ -430,15 +441,18 @@ export function UsersTab({ visible, canManageEditors, onPendingCount }: UsersTab
     }
   }, []);
 
-  const load = useCallback(async () => {
+  // Owner 2026-11-25: one request per load, run by the calm schedule (lib/editor-poll.ts). Only a press of «Повторить» shows «Загружаем…»;
+  // a background refresh is silent. A hung request is cut off by the schedule's signal and counts as a failure.
+  const fetchList = useCallback(async (signal: AbortSignal, reason: PollReason) => {
     const requestId = ++requestEpoch.current;
-    setRetrying(true);
+    if (reason === "manual") setRetrying(true);
     try {
       const search = debouncedQuery.trim();
-      const response = await fetch(`/api/users?view=list${search ? `&q=${encodeURIComponent(search)}` : ""}`, { cache: "no-store" });
+      const response = await fetch(`/api/users?view=list${search ? `&q=${encodeURIComponent(search)}` : ""}`, { cache: "no-store", signal });
       const body = await responseBody(response);
       if (requestId !== requestEpoch.current) return;
       if (response.status === 403 && typeof body.code !== "string") {
+        usersListCache = null;
         setDenied(true);
         onPendingCount(null);
         return false;
@@ -458,6 +472,7 @@ export function UsersTab({ visible, canManageEditors, onPendingCount }: UsersTab
         return recent ? { ...row, tableMark: recent.mark } : row;
       });
       latestList.current = parsed;
+      if (!search) usersListCache = { list: parsed, at: Date.now() };
       setList(parsed);
       const settle = afterDecision.current;
       afterDecision.current = null;
@@ -471,13 +486,28 @@ export function UsersTab({ visible, canManageEditors, onPendingCount }: UsersTab
       return parsed;
     } catch (error) {
       if (requestId !== requestEpoch.current) return;
-      setFailure(error instanceof TypeError ? "offline" : "unexpected");
+      // A request cut off by the timeout is an outage (failureFromResponse), not a broken reply.
+      setFailure(isAbortError(error) ? failureFromResponse(null, true) : error instanceof TypeError ? "offline" : "unexpected");
       onPendingCount(null);
       return false;
     } finally {
       if (requestId === requestEpoch.current) setRetrying(false);
     }
   }, [debouncedQuery, loadHistory, onPendingCount]);
+
+  // undefined: a newer request took over and settles the tab, so the schedule goes on.
+  const refreshList = useCalmPoll(async (signal, reason): Promise<PollOutcome> => {
+    const result = await fetchList(signal, reason);
+    return result === false ? "error" : "ok";
+  }, visible);
+
+  // A new search replaces the running request; the first value is the list the tab opened with.
+  const shownQuery = useRef(debouncedQuery);
+  useEffect(() => {
+    if (shownQuery.current === debouncedQuery) return;
+    shownQuery.current = debouncedQuery;
+    void refreshList("restart");
+  }, [debouncedQuery, refreshList]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedQuery(query), 300);
@@ -491,18 +521,6 @@ export function UsersTab({ visible, canManageEditors, onPendingCount }: UsersTab
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
-
-  useEffect(() => {
-    if (!visible || document.visibilityState !== "visible") return;
-    queueMicrotask(() => void load());
-    const poll = () => { if (document.visibilityState === "visible") void load(); };
-    const timer = window.setInterval(poll, 10_000);
-    document.addEventListener("visibilitychange", poll);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", poll);
-    };
-  }, [load, visible]);
 
   const openDialog = useCallback((context: RowContext, opener: HTMLButtonElement) => {
     openerRef.current = opener;
@@ -590,7 +608,7 @@ export function UsersTab({ visible, canManageEditors, onPendingCount }: UsersTab
         }
       };
       // false: this reload itself failed or was refused, so there is no list to follow; undefined: a newer request owns the epoch and settles it.
-      if ((await load()) === false) afterDecision.current = null;
+      if ((await refreshList("restart")) !== "ok") afterDecision.current = null;
     } catch {
       setNotes((current) => ({ ...current, [noteKey]: usersCopy.actionFailed }));
       setDialogContext(null);
@@ -599,7 +617,7 @@ export function UsersTab({ visible, canManageEditors, onPendingCount }: UsersTab
     } finally {
       setBusy(null);
     }
-  }, [clearSelection, load, selectRow]);
+  }, [clearSelection, refreshList, selectRow]);
 
   const approve = useCallback((context: RowContext, level: AccessLevel | undefined, fromPhone: boolean) => {
     if (!("canDecide" in context.row.source)) return;
@@ -698,18 +716,18 @@ export function UsersTab({ visible, canManageEditors, onPendingCount }: UsersTab
     setAnnouncement(bulkSummary(result));
     setBulkDialog(null);
     setBulkRunning(false);
-    await load();
-  }, [bulkDialog, bulkRunning, callerIsOwner, load]);
+    await refreshList("restart");
+  }, [bulkDialog, bulkRunning, callerIsOwner, refreshList]);
 
   if (denied) return <AppDeniedPanel />;
-  if (!list && failure) return <AppFatalPanel failure={failure} retrying={retrying} onRetry={() => void load()} illustration="flaskEmpty" />;
+  if (!list && failure) return <AppFatalPanel failure={failure} retrying={retrying} onRetry={() => void refreshList("manual")} illustration="flaskEmpty" />;
   if (!list) return <AppSkeleton shape="employees" />;
 
   const view = buildUsersView(list, debouncedQuery, new Date());
   const searchEmpty = view.emptyKind === "search";
   const ownerBulk = bulkButtonState({ ...list, callerIsOwner }, bulk);
   // WR-06: the stale line rides inside the sticky bar (PC, or the draft bar of a phone), so the bar never covers it.
-  const staleBanner = failure && lastGoodAt ? <AppStaleBanner lastGoodAt={lastGoodAt} retrying={retrying} onRetry={() => void load()} /> : null;
+  const staleBanner = failure && lastGoodAt ? <AppStaleBanner lastGoodAt={lastGoodAt} retrying={retrying} onRetry={() => void refreshList("manual")} /> : null;
   const handlers: ActionHandlers = { onApprove: approve, onReject: requestReject, onSetLevel: setLevel, onRevoke: requestRevoke, onClearCooldown: clearCooldown };
   const activeView = view[activeSection];
   const selectedIndex = selectedKey === null ? -1 : activeView.rows.findIndex((row) => row.key === selectedKey);
@@ -825,25 +843,37 @@ export function useUsersPendingCount({ enabled, visible, tabActive }: { enabled:
   const [count, setCount] = useState<number | null>(null);
   const report = useCallback((count: number | null) => setCount(count), []);
 
+  // When the badge was last asked for: a focus of the window or a tab switch does not ask again within the interval.
+  const lastAskedAt = useRef(0);
+
   useEffect(() => {
     if (!enabled) {
+      lastAskedAt.current = 0;
       queueMicrotask(() => setCount(null));
       return;
     }
+    // Owner 2026-11-25: while «Пользователи» is open its list reports the count (onPendingCount); the badge does not ask in parallel.
+    if (tabActive) return;
     let cancelled = false;
+    let failed = false;
     const publish = (value: number | null) => { if (!cancelled) setCount(value); };
     const load = async () => {
+      lastAskedAt.current = Date.now();
       try {
-        const response = await fetch("/api/users?view=count", { cache: "no-store" });
+        const response = await fetch("/api/users?view=count", { cache: "no-store", signal: requestTimeoutSignal() });
+        failed = !response.ok;
         if (!response.ok) return publish(null);
         publish(parseUsersCount(await responseBody(response)));
       } catch {
+        failed = true;
         publish(null);
       }
     };
-    queueMicrotask(() => void load());
+    const due = () => !failed && Date.now() - lastAskedAt.current >= 30_000;
+    if (due()) queueMicrotask(() => void load());
     if (!visible) return () => { cancelled = true; };
-    const poll = () => { if (document.visibilityState === "visible") void load(); };
+    // A failed count is not asked for again every 30 s; it is asked once more when the window or the tab comes back.
+    const poll = () => { if (document.visibilityState === "visible" && due()) void load(); };
     const timer = window.setInterval(poll, 30_000);
     document.addEventListener("visibilitychange", poll);
     return () => {
