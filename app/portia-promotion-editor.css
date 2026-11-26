@@ -32,11 +32,15 @@
   gap: 2px;
 }
 
-.promotion-request-list > button:hover,
 .promotion-request-list > button:focus-visible,
-.promotion-bank-list > button:hover,
 .promotion-bank-list > button:focus-visible {
   background: var(--teal-soft);
+}
+@media (hover: hover) {
+.promotion-request-list > button:hover,
+.promotion-bank-list > button:hover {
+    background: var(--teal-soft);
+}
 }
 
 .promotion-device-reset {
@@ -75,15 +79,21 @@
   background: rgba(255,255,255,.045);
   color: inherit;
 }
-.promotion-request-actions button:not(:disabled):hover,
 .promotion-request-actions button:not(:disabled):focus-visible,
-.promotion-device-reset button:not(:disabled):hover,
 .promotion-device-reset button:not(:disabled):focus-visible,
-.promotion-preview-actions button:not(:disabled):hover,
 .promotion-preview-actions button:not(:disabled):focus-visible {
   border-color: var(--teal);
   background: var(--teal-soft);
   color: var(--teal);
+}
+@media (hover: hover) {
+.promotion-request-actions button:not(:disabled):hover,
+.promotion-device-reset button:not(:disabled):hover,
+.promotion-preview-actions button:not(:disabled):hover {
+    border-color: var(--teal);
+    background: var(--teal-soft);
+    color: var(--teal);
+}
 }
 
 .promotion-bank-workflow { display: flex; flex: 1 0 auto; min-width: 0; flex-direction: column; gap: 10px; }

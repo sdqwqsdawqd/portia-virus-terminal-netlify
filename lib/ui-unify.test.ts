@@ -13,6 +13,9 @@ const promotionCss = lf(readFileSync(new URL("../app/portia-promotion-editor.css
 const cascadeCss = `${portiaCss}\n${promotionCss}`;
 
 const PHONE = "max-width: 900px";
+// Owner 2026-11-27 (audit step 4): every :hover rule lives in @media (hover: hover), so a tapped button on a touch screen never keeps the
+// hover look; the hover pins read that context (on a phone-width window with a mouse the same values apply).
+const HOVER = "hover: hover";
 
 type Rule = { selectors: string[]; body: string; context: string | null };
 
@@ -406,7 +409,7 @@ test("UI-03 (D-11 step 4): the submit buttons are the soft primary, 44px; the se
   assert.match(lastDeclaration(portiaCss, ".access-reopen", "background") ?? "", /var\(--teal-soft\)[\s\S]*var\(--panel\)/u);
   assert.match(borderColour(".access-reopen"), /var\(--teal-dim\)/u);
   assert.equal(lastDeclaration(portiaCss, ".access-reopen", "color"), "var(--teal)");
-  assert.equal(lastDeclaration(portiaCss, `${ACCESS_SUBMIT}:hover:not(:disabled)`, "border-color"), "var(--teal)", "hover strengthens the border");
+  assert.equal(lastDeclaration(portiaCss, `${ACCESS_SUBMIT}:hover:not(:disabled)`, "border-color", HOVER), "var(--teal)", "hover strengthens the border");
   assert.doesNotMatch(portiaCss, /background:\s*var\(--teal\);\s*color:\s*var\(--desktop-base\)/u, "the solid accent fill is gone");
   assert.equal(lastDeclaration(portiaCss, ".owner-login-actions button:last-child", "background"), "transparent");
   assert.equal(lastDeclaration(portiaCss, ".owner-login-actions button:last-child", "color"), lastDeclaration(portiaCss, ".secondary-control", "color"), "the shared secondary text");
@@ -448,9 +451,9 @@ test("UI-05: the window controls sit flush in the top-right corner of the title 
   );
   assert.equal(lastDeclaration(portiaCss, '.window-controls button[data-window-action="close"]', "font-size"), "18px");
   // Hover keeps the existing neutral and danger colours.
-  assert.match(lastDeclaration(portiaCss, ".window-controls button:hover", "background") ?? "", /^oklch\(\.31 /u);
-  assert.equal(lastDeclaration(portiaCss, ".window-controls button:last-child:hover", "background"), "#5d2d29");
-  assert.equal(lastDeclaration(portiaCss, ".window-controls button:last-child:hover", "border-color"), "#a65750");
+  assert.match(lastDeclaration(portiaCss, ".window-controls button:hover", "background", HOVER) ?? "", /^oklch\(\.31 /u);
+  assert.equal(lastDeclaration(portiaCss, ".window-controls button:last-child:hover", "background", HOVER), "#5d2d29");
+  assert.equal(lastDeclaration(portiaCss, ".window-controls button:last-child:hover", "border-color", HOVER), "#a65750");
   // N and E edges still resize; the NE corner stays in place under the controls.
   assert.equal(lastDeclaration(portiaCss, ".window-edge-n", "top"), "0");
   assert.equal(lastDeclaration(portiaCss, ".window-edge-e", "right"), "0");
@@ -506,8 +509,8 @@ test("UI-05 / D-22: on a phone the window controls are 46x46 too, flush in the c
     }
   }
   assert.doesNotMatch(lastDeclaration(portiaCss, WINDOW_BUTTON, "isolation", PHONE) ?? "", /isolate/u);
-  assert.equal(lastDeclaration(portiaCss, ".window-controls button:last-child:hover", "background", PHONE), "#5d2d29");
-  assert.match(lastDeclaration(portiaCss, ".window-controls button:hover", "background", PHONE) ?? "", /^oklch\(\.31 /u);
+  assert.equal(lastDeclaration(portiaCss, ".window-controls button:last-child:hover", "background", HOVER), "#5d2d29");
+  assert.match(lastDeclaration(portiaCss, ".window-controls button:hover", "background", HOVER) ?? "", /^oklch\(\.31 /u);
 });
 
 test("UI-05: the window markup keeps three controls with close last and none on a locked window", () => {
@@ -558,7 +561,7 @@ test("UI-05: the shared corner cross is 44x44, flush in the corner, sharp, with 
       assert.equal(lastDeclaration(portiaCss, selector, "background", context), "transparent", `${at} background`);
       assert.equal(lastDeclaration(portiaCss, selector, "color", context), "inherit", `${at} colour`);
     }
-    assert.equal(lastDeclaration(portiaCss, `${selector}:hover`, "background"), "#5d2d29", `${selector} danger hover`);
+    assert.equal(lastDeclaration(portiaCss, `${selector}:hover`, "background", HOVER), "#5d2d29", `${selector} danger hover`);
   }
   // The old offsets of the request card cross are gone from the cascade.
   assert.equal(lastDeclaration(portiaCss, ".access-close", "right"), "12px", "the old rule stays as history, overridden below");
