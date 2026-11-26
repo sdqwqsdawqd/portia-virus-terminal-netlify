@@ -8,7 +8,7 @@ import { changedDossierTabs, changedSections, deniedSections, editorSections, re
 import { draftEdits, partialSave, rebaseDecision, SaveConflictError, SectionClosedError, saveStatusText, type DraftEdit, type SaveStatus } from "@/lib/editor-save-status";
 import { closedMessage, closedSectionsOf, openTabIds, tabRegistry, type TabDef } from "@/lib/editor-tabs";
 import { shortcutOf } from "@/lib/editor-shortcuts";
-import { columnMajor } from "@/lib/editor-columns";
+import { addRecommendation } from "@/lib/recommendation-suggestions";
 import {
   trimRecommendationSections,
 } from "@/lib/editor-outline";
@@ -38,6 +38,7 @@ import { EmployeeProfilesEditor, useEmployeeDraftStore } from "@/components/port
 import { ActiveFormatContext, FloatingTextFormatPanel, FormatLaunchButton, FormattedTextarea, findFormatField, replaceRichText, type EditorPreviewSurface, type FormatTarget } from "@/components/portia-editor-rich-text";
 import { PromotionEditor } from "@/components/portia-promotion-editor";
 import { LevelPicker } from "@/components/portia-level-picker";
+import { RecommendationBoard } from "@/components/portia-editor-recommendations";
 import { levelCopy } from "@/lib/level-copy";
 import { effectiveLevel, raiseChildren } from "@/lib/level-hierarchy";
 import { useImageRewrite } from "@/components/portia-image-rewrite";
@@ -175,19 +176,6 @@ function CollapsibleCard({ id, label, title, open, onToggle, sortIndex, handle, 
         {actions}
       </div>
       <div className="nested-editor-body" id={bodyId} hidden={!open}>{children}</div>
-    </div>
-  );
-}
-
-// D-40/D-41: section cards run top to bottom in columns of five. Each card keeps its source index in data-sort-index, so ordering, undo and the stored order are unchanged; a card that crosses a column boundary remounts.
-function SectionColumns<T>({ items, render }: { items: readonly T[]; render: (item: T, index: number) => ReactNode }) {
-  return (
-    <div className="editor-section-columns" data-sort-columns>
-      {columnMajor(items).map((column, columnIndex) => (
-        <div className="editor-section-column" data-sort-column key={columnIndex}>
-          {column.map(({ item, index }) => render(item, index))}
-        </div>
-      ))}
     </div>
   );
 }
@@ -1304,13 +1292,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
               next.searchRecommendations = text.split("\n");
               next.searchRecommendationSections = [];
             })} />
-          <div className="recommendation-preview" aria-label="Список вариантов рекомендаций">
-            <h3>Все варианты</h3>
-            <SectionColumns items={draft.searchRecommendations.map((text, index) => ({ text, index })).filter(({ text }) => text.trim())} render={({ text, index }) => (
-              <div className="recommendation-preview-item" key={index}><small>{String(index + 1).padStart(2, "0")}</small><span>{text}</span></div>
-            )} />
-            {draft.searchRecommendations.every((text) => !text.trim()) && <p className="editor-empty compact-empty">Пока нет вариантов. Добавьте первую строку в поле выше.</p>}
-          </div>
+          <RecommendationBoard draft={draft} onAdd={(text) => changeDraft((next) => { addRecommendation(next, text); })} empty={draft.searchRecommendations.every((text) => !text.trim()) && <p className="editor-empty compact-empty">Пока нет вариантов. Добавьте первую строку в поле выше.</p>} />
         </div>
       )}
 

@@ -1661,6 +1661,18 @@ function applyInfoSiteHunk(text: string): string {
   return next;
 }
 
+// Owner 2026-11-26 (PORTIA-26.2-UX-REC-CHIPS, batch 9): «Рекомендации» — the phrases flow left to right as chips and wrap (the board lives in
+// components/portia-editor-recommendations.tsx), and «Можно добавить» offers what of the site is not recommended yet; the list of rows in columns goes.
+function applyRecommendationChipsHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, "import { columnMajor } from \"@/lib/editor-columns\";\n", "import { addRecommendation } from \"@/lib/recommendation-suggestions\";\n", "REC-CHIPS: the list adds a suggestion, no columns");
+  next = replaceOnce(next, "import { LevelPicker } from \"@/components/portia-level-picker\";\n", "import { LevelPicker } from \"@/components/portia-level-picker\";\nimport { RecommendationBoard } from \"@/components/portia-editor-recommendations\";\n", "REC-CHIPS: the board of chips and suggestions");
+  next = cutOnce(next, "// D-40/D-41: section cards run top to bottom in columns of five.", "function SectionTabs(", "REC-CHIPS: no columns of the list");
+  next = cutOnce(next, "          <div className=\"recommendation-preview\" aria-label=\"Список вариантов рекомендаций\">\n", "        </div>\n      )}\n\n      {tab === \"assistant\" && (", "REC-CHIPS: the old list of rows goes");
+  next = replaceOnce(next, "            })} />\n        </div>\n      )}\n\n      {tab === \"assistant\" && (", "            })} />\n          <RecommendationBoard draft={draft} onAdd={(text) => changeDraft((next) => { addRecommendation(next, text); })} empty={draft.searchRecommendations.every((text) => !text.trim()) && <p className=\"editor-empty compact-empty\">Пока нет вариантов. Добавьте первую строку в поле выше.</p>} />\n        </div>\n      )}\n\n      {tab === \"assistant\" && (", "REC-CHIPS: chips that flow and wrap, and the suggestions");
+  return next;
+}
+
 const approvedEditorEdits: readonly { id: string; apply: (text: string) => string; normalizeActual?: (text: string) => string }[] = [
   { id: "D-57", apply: applyLaunchButtonHunk },
   { id: "D-62", apply: applyInfoAddSectionHunk },
@@ -1710,6 +1722,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-UX-VIRUS-B", apply: applyVirusSiteHunk }, // owner 2026-11-26: cuts the form that FIX7 and UX hunks wrote into, so it is named with the UX hunks
   { id: "PORTIA-26.2-UX-GUIDE-B", apply: applyGuideSiteHunk }, // owner 2026-11-26: «Справочник» is the site itself; cuts the form that FIX7 and UX hunks wrote into
   { id: "PORTIA-26.2-UX-INFO-B", apply: applyInfoSiteHunk }, // owner 2026-11-26: «Информация» is the site itself; cuts the form that FIX7, UX and GUIDE-B hunks wrote into
+  { id: "PORTIA-26.2-UX-REC-CHIPS", apply: applyRecommendationChipsHunk }, // owner 2026-11-26 (batch 9): «Рекомендации» chips and suggestions
 ];
 
 function expectedEditor(sample: string): string {

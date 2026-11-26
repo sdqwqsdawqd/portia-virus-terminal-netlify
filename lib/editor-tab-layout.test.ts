@@ -372,8 +372,9 @@ test("UAT 2026-11-16 gap 4 â†’ owner 2026-11-26: no section of a form is left â€
   const code = stripComments(editor);
   assert.ok(!code.includes('{tab === "info" && (') && !code.includes('{tab === "guide" && ('), "no form body of either");
   assert.ok(!code.includes('<div className="editor-section-single">'), "no single-section wrapper of a form");
-  const recommendations = code.split("<SectionColumns items=").length - 1;
-  assert.equal(recommendations, 1, "SectionColumns stays only for the recommendations, which show all their cards");
+  // owner 2026-11-26 (batch 9): the recommendations flow as chips (RecommendationBoard), so no SectionColumns is left
+  assert.equal(code.split("<SectionColumns items=").length - 1, 0, "no columns of cards are left in the editor");
+  assert.ok(code.includes("<RecommendationBoard draft={draft}"), "the recommendations are chips that wrap");
   assert.equal(declared(".editor-section-single", "grid-column"), "1 / -1");
   assert.equal(declared(":root", "--editor-card-width") ?? "340px", "340px", "the card width of the grids is not touched (D-19)");
   assert.match(styles, /--editor-card-width: 340px;/);
