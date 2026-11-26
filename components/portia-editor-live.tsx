@@ -1120,6 +1120,7 @@ export function LiveImage({ bridge, target, value, framing, children, label, fie
         placement={placementOf[target.kind]}
         maxHint={liveCopy.imageHint}
         showPreview={false}
+        compact
         removeLabel={liveCopy.imageRemove}
         uploadState={bridge.uploadState}
         uploadMessage={bridge.uploadMessage}

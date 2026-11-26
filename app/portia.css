@@ -2982,6 +2982,26 @@ span.live-editable:empty::before { content: attr(data-placeholder); opacity: .55
 .live-remove { width: 22px; height: 22px; padding: 0; border: 1px solid var(--line); background: var(--panel-2); color: #b96a63; font: 700 14px/1 var(--sans); cursor: pointer; opacity: .75; }
 .live-remove:hover, .live-remove:focus-visible { border-color: var(--danger); color: var(--danger); opacity: 1; }
 .live-popover { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; display: grid; gap: 10px; width: min(var(--field-max), 90vw); padding: 12px; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 12px 28px rgba(0, 0, 0, .4); }
+/* Owner 2026-11-26 (polish): the picture popover is compact — the link, «Файл…» and «Убрать фото» in one row, the drop hint one short line, a
+   small preview of the visible part beside «Изменить»; a file dragged over the field shows the dropzone's dashed edge. */
+.live-popover:has(> .image-editor-field.is-compact) { width: min(460px, 90vw); gap: 8px; padding: 10px; }
+.live-popover:has(> .image-editor-field.is-compact) > .live-popover-done { justify-self: end; min-height: var(--control-height-compact); padding: 0 12px; }
+.image-editor-field.is-compact { gap: 6px; }
+.image-editor-field.is-compact[data-drop-over] { outline: 2px dashed var(--teal); outline-offset: 4px; }
+.image-editor-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; min-width: 0; }
+.image-editor-field.is-compact .image-editor-row > input { flex: 1 1 180px; width: auto; min-width: 0; min-height: var(--control-height-compact); padding: 4px 10px; font-size: 12px; }
+.image-editor-row > .secondary-control { display: inline-flex; flex: none; align-items: center; min-height: var(--control-height-compact); padding: 0 12px; white-space: nowrap; }
+.image-editor-row > label.image-editor-file { cursor: pointer; }
+.image-editor-row > label.image-editor-file:hover, .image-editor-row > label.image-editor-file:focus-within { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
+.image-editor-field.is-compact .image-framing { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 6px 8px; }
+.image-editor-field.is-compact .image-framing-preview { grid-column: 1; grid-row: 1; }
+.image-editor-field.is-compact .image-framing-preview.tile { width: 96px; }
+.image-editor-field.is-compact .image-framing-preview.band { width: 160px; }
+.image-editor-field.is-compact .image-framing-head { grid-column: 2; grid-row: 1; justify-content: flex-start; flex-wrap: wrap; gap: 8px; }
+.image-editor-field.is-compact .image-framing-change { min-height: var(--control-height-compact); padding: 0 12px; }
+@media (max-width: 900px) {
+  .image-editor-field.is-compact .image-editor-row > input, .image-editor-row > .secondary-control, .image-editor-field.is-compact .image-framing-change, .live-popover:has(> .image-editor-field.is-compact) > .live-popover-done { min-height: var(--tap-target); }
+}
 .live-video { display: grid; gap: 4px; }
 .live-video input { width: 100%; max-width: var(--field-max); }
 .live-cards-list { display: grid; gap: 8px; max-height: 260px; margin: 0; padding: 0; border: 0; overflow: auto; }

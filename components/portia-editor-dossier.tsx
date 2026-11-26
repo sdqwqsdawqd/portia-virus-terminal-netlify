@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { dossierTabs, type DossierTab } from "@/lib/editor-changes";
 import { makeId } from "@/lib/editor-items";
@@ -672,7 +672,7 @@ export function Field({ label, children, wide = false, error, errorId }: { label
   return <label className={`editor-field${wide ? " wide" : ""}${error ? " is-invalid" : ""}`}><span>{label}</span>{children}{error && <small id={errorId} className="editor-field-error" aria-hidden="true">{error}</small>}</label>;
 }
 
-export function ImageEditorField({ label, value, placement, maxHint, removeLabel, showPreview = true, uploadState = "idle", uploadMessage = "", framing, framingBox, onFramingChange, onChange, onUpload }: {
+export function ImageEditorField({ label, value, placement, maxHint, removeLabel, showPreview = true, compact = false, uploadState = "idle", uploadMessage = "", framing, framingBox, onFramingChange, onChange, onUpload }: {
   label: string;
   value: string;
   placement: ImagePlacement;
@@ -680,6 +680,9 @@ export function ImageEditorField({ label, value, placement, maxHint, removeLabel
   // When set and the field holds an image, a button with this text clears it.
   removeLabel?: string;
     showPreview?: boolean;
+  // Owner 2026-11-26 (polish): the picture popover of the live mode — the link and a small «Файл…» in one row, the drop hint a short line (the
+  // whole field takes a dropped file), a small preview of the visible part, «Убрать фото» beside the link. Every function of the full field stays.
+  compact?: boolean;
   uploadState?: "idle" | "uploading" | "error";
   // Server or network refusal text, shown under the field; the value itself is never touched on refusal.
   uploadMessage?: string;
@@ -719,6 +722,33 @@ export function ImageEditorField({ label, value, placement, maxHint, removeLabel
     if (file && onUpload) onUpload(file);
   };
   const refusal = picked && uploadState === "error" ? uploadMessage : "";
+  const [over, setOver] = useState(false);
+  const addressInput = <input value={value} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="Прямая HTTPS-ссылка на изображение или .gif" onChange={(event) => changeAddress(event.target.value)} onBlur={(event) => changeAddress(mediaUrlFromText(event.currentTarget.value))} onPaste={(event) => { const text = event.clipboardData.getData("text"); const url = mediaUrlFromText(text); if (url && url !== text) { event.preventDefault(); changeAddress(url); } }} />;
+  const fileInput = <input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => { receiveFile(event.target.files?.[0]); event.currentTarget.value = ""; }} />;
+  const framingEditor = value && !previewFailed && framingBox && onFramingChange ? <ImageFramingEditor src={value} framing={framing} box={framingBox} label={label} small={compact} onChange={onFramingChange} /> : null;
+
+  if (compact) {
+    const files = (event: ReactDragEvent) => Array.from(event.dataTransfer.types).includes("Files");
+    return <div
+      className={`editor-field wide image-editor-field is-compact image-placement-${placement}`}
+      data-drop-over={over || undefined}
+      // the field takes the file itself: the picture place around the popover must not upload it a second time
+      onDragOver={onUpload ? (event) => { if (!files(event)) return; event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = "copy"; setOver(true); } : undefined}
+      onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false); }}
+      onDrop={onUpload ? (event) => { if (!files(event)) return; event.preventDefault(); event.stopPropagation(); setOver(false); receiveFile(event.dataTransfer.files?.[0]); } : undefined}
+    >
+      <span>{label}</span>
+      <div className="image-editor-row">
+        {addressInput}
+        {onUpload && <label className="secondary-control image-editor-file" aria-disabled={uploading || undefined}>{fileInput}{uploading ? "Загружаем…" : "Файл…"}</label>}
+        {value && removeLabel && <button type="button" className="secondary-control image-editor-remove" onClick={() => changeAddress("")}>{removeLabel}</button>}
+      </div>
+      <small className="editor-media-hint">{onUpload ? "Или перетащите файл · до 4 МБ · " : ""}Tenor: <b>media.tenor.com</b></small>
+      {refusal && <span className="editor-media-error" role="alert">{refusal}</span>}
+      {framingEditor}
+      {value && previewFailed && <span className="editor-media-error">Не удалось открыть. Нужна прямая HTTPS-ссылка на файл.</span>}
+    </div>;
+  }
 
   return <div className={`editor-field wide image-editor-field image-placement-${placement}`}>
     <span>{label}</span>

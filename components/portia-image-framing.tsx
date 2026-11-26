@@ -25,9 +25,12 @@ const readViewportWidth = () => window.innerWidth;
 const serverViewportWidth = () => 1440;
 
 // The preview of a picture that lies whole fits this box; a band takes the width of the block (up to the cap in the style sheet), a cover is 4:3.
-const naturalPreviewBox: Size = { width: 200, height: 112 };
+const bigPreviewBox: Size = { width: 200, height: 112 };
+// Owner 2026-11-26 (polish): the compact picture popover of the live mode keeps a small preview of the visible part.
+const smallPreviewBox: Size = { width: 96, height: 56 };
 
-function previewStyle(box: ImageFramingBox, aspect: number, natural: Size | undefined): React.CSSProperties {
+function previewStyle(box: ImageFramingBox, aspect: number, natural: Size | undefined, small = false): React.CSSProperties {
+  const naturalPreviewBox = small ? smallPreviewBox : bigPreviewBox;
   if (box === "free") {
     const fit = Math.min(naturalPreviewBox.width / aspect, naturalPreviewBox.height);
     return { width: fit * aspect, height: fit };
@@ -37,19 +40,21 @@ function previewStyle(box: ImageFramingBox, aspect: number, natural: Size | unde
   return natural ? { width: natural.width * fit, height: natural.height * fit } : { width: naturalPreviewBox.height * (4 / 3), height: naturalPreviewBox.height };
 }
 
-export function ImageFramingEditor({ src, framing, box, label, onChange }: {
+export function ImageFramingEditor({ src, framing, box, label, small = false, onChange }: {
   src: string;
   framing: ImageFraming | undefined;
   box: ImageFramingBox;
   /** The label of the picture field: read after the caption, so that several blocks on one page differ for a screen reader. */
   label: string;
+  /** Owner 2026-11-26 (polish): a small preview, for the compact picture popover of the live mode. */
+  small?: boolean;
   onChange: (framing: ImageFraming | undefined) => void;
 }) {
   // A new address is a new picture: the size, the open dialog and the preview start over.
-  return <FramingBlock key={src} src={src} framing={framing} box={box} label={label} onChange={onChange} />;
+  return <FramingBlock key={src} src={src} framing={framing} box={box} label={label} small={small} onChange={onChange} />;
 }
 
-function FramingBlock({ src, framing, box, label, onChange }: { src: string; framing: ImageFraming | undefined; box: ImageFramingBox; label: string; onChange: (framing: ImageFraming | undefined) => void }) {
+function FramingBlock({ src, framing, box, label, small, onChange }: { src: string; framing: ImageFraming | undefined; box: ImageFramingBox; label: string; small: boolean; onChange: (framing: ImageFraming | undefined) => void }) {
   const titleId = useId();
   const fieldId = useId();
   const changeRef = useRef<HTMLButtonElement>(null);
@@ -73,7 +78,7 @@ function FramingBlock({ src, framing, box, label, onChange }: { src: string; fra
       <button ref={changeRef} type="button" className="secondary-control image-framing-change" aria-haspopup="dialog" onClick={() => setOpen(true)}>Изменить</button>
     </div>
     <span id={fieldId} className="sr-only">{label}</span>
-    <div className={`image-framing-preview ${box}`} style={previewStyle(box, aspect, natural)}>
+    <div className={`image-framing-preview ${box}`} style={previewStyle(box, aspect, natural, small)}>
       <FramedPreview src={src} framing={current} fill onSize={reportSize} />
     </div>
     {open && <FramingDialog src={src} label={label} box={box} initial={current} natural={natural} onSize={reportSize} viewportWidth={viewportWidth}
