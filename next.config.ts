@@ -43,8 +43,15 @@ const contentSecurityPolicyCandidate = [
   "frame-src https://docs.google.com https://sdqwqsdawqd.github.io https://www.youtube.com https://www.youtube-nocookie.com",
 ].join("; ");
 
+// RLS25-32: the build of this deploy, inlined at build time into the server code that tags a viewer's copy of the content
+// (lib/content-response.ts), so a deploy that changes the redaction or a document address without a new revision sends every tab
+// the whole copy once. DEPLOY_ID and COMMIT_REF are Netlify build variables and say nothing secret; outside Netlify it is empty and
+// the server makes its own value at start.
+const portiaBuildId = [process.env.DEPLOY_ID, process.env.COMMIT_REF].filter((part) => part && /^[A-Za-z0-9._-]{1,80}$/.test(part)).join(":");
+
 const nextConfig: NextConfig = {
   agentRules: false,
+  env: { PORTIA_BUILD_ID: portiaBuildId },
   // A package lock exists above the repository on this workstation; pinning the root keeps
   // Turbopack from treating the user profile as part of this application.
   turbopack: { root: process.cwd() },

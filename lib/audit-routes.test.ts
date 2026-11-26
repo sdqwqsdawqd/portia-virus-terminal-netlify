@@ -74,3 +74,37 @@ test("an upload is stopped after a minute, and a second file is told the upload 
   assert.ok(dossier.includes('const refusal = picked && uploadState !== "idle" ? uploadMessage : "";'));
   assert.ok(dossier.includes("if (uploading) { if (file && onUpload) { setPicked(true); onUpload(file); } return; }"));
 });
+
+// Security review 2026-11-27 of 48e6b99f, b57260c6, a7a2a86a (round 3): the LOW findings RLS25-32, -33, -36 and -37.
+test("RLS25-32: the content tag changes with the build and with a document address, not only with the revision", async () => {
+  const { contentTagFor, CONTENT_BUILD_ID } = await import("./content-response.ts");
+  const secret = "s".repeat(40);
+  const body = { revision: 3, updatedAt: "2026-11-27T10:00:00.000Z", viewer: { level: 2 as const, editor: false }, documents: { charter: { src: "https://a.example/doc/", external: "https://a.example/doc/" } } };
+  const tag = contentTagFor(body, secret, "build-1");
+  assert.equal(contentTagFor(body, secret, "build-1"), tag, "stable within one build");
+  assert.notEqual(contentTagFor(body, secret, "build-2"), tag, "another deploy, another tag");
+  assert.notEqual(contentTagFor({ ...body, documents: { charter: { src: "https://b.example/doc/", external: "https://a.example/doc/" } } }, secret, "build-1"), tag, "another document address");
+  assert.notEqual(contentTagFor({ ...body, documents: { charter: { src: "https://a.example/doc/", external: "https://b.example/doc/" } } }, secret, "build-1"), tag, "another external address");
+  assert.notEqual(contentTagFor({ ...body, documents: {} }, secret, "build-1"), tag, "no document");
+  assert.match(CONTENT_BUILD_ID, /\S/);
+  assert.equal(contentTagFor(body, secret), contentTagFor(body, secret, CONTENT_BUILD_ID), "the default is this server's build");
+  const lib = withoutComments(source("lib/content-response.ts"));
+  assert.ok(lib.includes("process.env.PORTIA_BUILD_ID || `start-${randomUUID()}`"), "a server without a build id makes one at start");
+});
+
+test("RLS25-32: next.config.ts inlines the Netlify deploy and commit as PORTIA_BUILD_ID, and nothing else", async () => {
+  const proc = process.env as Record<string, string | undefined>;
+  const saved = { DEPLOY_ID: proc.DEPLOY_ID, COMMIT_REF: proc.COMMIT_REF };
+  try {
+    proc.DEPLOY_ID = "6747a1b2c3d4e5f6a7b8c9d0";
+    proc.COMMIT_REF = "457ddba4";
+    const netlify = (await import(new URL("../next.config.ts?case=rls25-32-netlify", import.meta.url).href)) as { default: { env?: Record<string, string> } };
+    assert.deepEqual(netlify.default.env, { PORTIA_BUILD_ID: "6747a1b2c3d4e5f6a7b8c9d0:457ddba4" });
+    delete proc.DEPLOY_ID;
+    delete proc.COMMIT_REF;
+    const local = (await import(new URL("../next.config.ts?case=rls25-32-local", import.meta.url).href)) as { default: { env?: Record<string, string> } };
+    assert.deepEqual(local.default.env, { PORTIA_BUILD_ID: "" });
+  } finally {
+    for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete proc[key]; else proc[key] = value; }
+  }
+});

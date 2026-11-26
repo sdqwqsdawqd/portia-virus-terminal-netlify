@@ -1,5 +1,5 @@
 // Phase 24: the body of GET /api/content, built per viewer. Server only.
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import type { Viewer } from "./access-viewer.ts";
 import { embeddedDocuments } from "./embedded-documents.ts";
 import { redactContentForViewer, withoutViewerMarkers, type SlotKey } from "./level-redact.ts";
@@ -55,18 +55,23 @@ export function contentBodyFor(viewer: Viewer, row: ContentRow, options: { slotO
 
 // Audit 2026-11-27 (step 2): the tag of one viewer's copy, so a poll that already holds it is answered with { unchanged: true }
 // instead of the whole content. HMAC-SHA256 with the session secret of the revision, the time of the save, the viewer key (editor
-// or level-N) and the document links that viewer gets: a copy of another level or another revision has another tag, and the tag
-// says nothing about the content (it cannot be turned back, and without the secret it cannot be made for a guessed revision).
-// The bump of CONTENT_TAG_VERSION invalidates every tag when the shape of the answer changes.
+// or level-N), the document links that viewer gets (their addresses, not only their ids) and the build of the server: a copy of
+// another level, another revision, another document address or another deploy has another tag, and the tag says nothing about the
+// content (it cannot be turned back, and without the secret it cannot be made for a guessed revision).
+// RLS25-32: a deploy that changes the redaction code or a document address without a new revision must not leave a tab on the old
+// copy, so the build is part of the tag. PORTIA_BUILD_ID is set by next.config.ts at build time from Netlify's DEPLOY_ID and
+// COMMIT_REF; where neither exists (a local server) it is a value made once per server start, so a restart sends every tab the
+// whole copy once. The bump of CONTENT_TAG_VERSION invalidates every tag when the shape of the answer changes.
 export const CONTENT_TAG_HEADER = "x-portia-content-tag";
-const CONTENT_TAG_VERSION = "v1";
+const CONTENT_TAG_VERSION = "v2";
+export const CONTENT_BUILD_ID: string = process.env.PORTIA_BUILD_ID || `start-${randomUUID()}`;
 
-export function contentTagFor(body: Pick<ContentBody, "revision" | "updatedAt" | "viewer" | "documents">, secret: string): string {
+export function contentTagFor(body: Pick<ContentBody, "revision" | "updatedAt" | "viewer" | "documents">, secret: string, build: string = CONTENT_BUILD_ID): string {
   if (secret.length < 32) throw new Error("Content tag secret must contain at least 32 characters.");
   const viewer = body.viewer.editor ? "editor" : `level-${body.viewer.level}`;
-  const documents = LEVELED_APP_IDS.filter((id) => body.documents[id]).join(",");
+  const documents = JSON.stringify(LEVELED_APP_IDS.map((id) => body.documents[id] ? [id, body.documents[id].src, body.documents[id].external] : null));
   return createHmac("sha256", secret)
-    .update(`content-tag:${CONTENT_TAG_VERSION}|${body.revision}|${body.updatedAt ?? ""}|${viewer}|${documents}`)
+    .update(`content-tag:${CONTENT_TAG_VERSION}|${build}|${body.revision}|${body.updatedAt ?? ""}|${viewer}|${documents}`)
     .digest("base64url").slice(0, 22);
 }
 
