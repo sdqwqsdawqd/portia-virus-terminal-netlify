@@ -289,8 +289,8 @@ function FramingDialog({ src, label, box, initial, natural, onSize, viewportWidt
         aria-label="Положение картинки"
         aria-valuemin={imageFramingLimits.position.min}
         aria-valuemax={imageFramingLimits.position.max}
-        aria-valuenow={draft.x}
-        aria-valuetext={`по горизонтали ${draft.x} %, по вертикали ${draft.y} %`}
+        aria-valuenow={Math.round(draft.x)}
+        aria-valuetext={`по горизонтали ${Math.round(draft.x)} %, по вертикали ${Math.round(draft.y)} %`}
         data-step={imageFramingStep}
         onKeyDown={onStageKeyDown}
         onPointerDown={onStagePointerDown}

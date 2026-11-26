@@ -46,6 +46,10 @@ const epsilon = 1e-6;
 const finite = (value: number, fallback: number) => (Number.isFinite(value) ? value : fallback);
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const clampPosition = (value: number) => clamp(Math.round(value), imageFramingLimits.position.min, imageFramingLimits.position.max);
+// Owner 2026-11-26 (batch 9): a drag keeps the exact position (no rounding), so the picture follows the pointer pixel for pixel; a whole percent
+// of a picture zoomed far is several screen pixels, and rounding each move made it stand still under a slow pointer and then jump. «Применить»
+// rounds (normalizeImageFraming), as it always did.
+const clampPositionFine = (value: number) => clamp(value, imageFramingLimits.position.min, imageFramingLimits.position.max);
 const clampZoom = (value: number) => clamp(Math.round(value), imageFramingLimits.zoom.min, imageFramingLimits.zoom.max);
 const framingOf = (framing: ImageFraming | undefined): ImageFraming => (framing ? { x: framing.x, y: framing.y, zoom: framing.zoom } : { ...defaultImageFraming });
 
@@ -125,8 +129,8 @@ export function framingFromDrag(start: ImageFraming | undefined, delta: { dx: nu
   const spanX = layout.image.width - layout.frame.width;
   const spanY = layout.image.height - layout.frame.height;
   return {
-    x: layout.canMoveX && spanX > 0 ? clampPosition(from.x - (finite(delta.dx, 0) / spanX) * 100) : defaultImageFraming.x,
-    y: layout.canMoveY && spanY > 0 ? clampPosition(from.y - (finite(delta.dy, 0) / spanY) * 100) : defaultImageFraming.y,
+    x: layout.canMoveX && spanX > 0 ? clampPositionFine(from.x - (finite(delta.dx, 0) / spanX) * 100) : defaultImageFraming.x,
+    y: layout.canMoveY && spanY > 0 ? clampPositionFine(from.y - (finite(delta.dy, 0) / spanY) * 100) : defaultImageFraming.y,
     zoom: from.zoom,
   };
 }

@@ -127,7 +127,7 @@ test("D-67 natural at 100%: the frame IS the picture (rectangles equal to 1 px) 
   assert.ok(zoomed.image.width > zoomed.frame.width && zoomed.image.height > zoomed.frame.height, "the zoomed picture leaves the frame");
 });
 
-test("D-66 framingFromDrag: the picture moves with the pointer, x and y go the other way by dx / (picture width - frame width) * 100, whole numbers in range", () => {
+test("D-66 framingFromDrag: the picture moves with the pointer, x and y go the other way by dx / (picture width - frame width) * 100, in range", () => {
   const stage = { width: 528, height: 340 };
   const image = { width: 1536, height: 1024 };
   const aspect = 4 / 3;
@@ -136,17 +136,17 @@ test("D-66 framingFromDrag: the picture moves with the pointer, x and y go the o
   const spanX = layout.image.width - layout.frame.width;
   const spanY = layout.image.height - layout.frame.height;
   const moved = framingFromDrag(start, { dx: 20, dy: -10 }, layout);
-  assert.equal(moved.x, Math.round(50 - (20 / spanX) * 100));
-  assert.equal(moved.y, Math.round(50 + (10 / spanY) * 100));
+  // owner 2026-11-26 (batch 9): exact while dragging (pixel for pixel); «Применить» rounds through normalizeImageFraming
+  near(moved.x, 50 - (20 / spanX) * 100, 1e-9, "x");
+  near(moved.y, 50 + (10 / spanY) * 100, 1e-9, "y");
   assert.equal(moved.zoom, 200);
-  assert.ok(Number.isInteger(moved.x) && Number.isInteger(moved.y));
   const right = framingFromDrag(start, { dx: 1e6, dy: -1e6 }, layout);
   assert.deepEqual(right, { x: 0, y: 100, zoom: 200 }, "the picture dragged far right and up: the left-top part is not reachable beyond 0 / 100");
   const left = framingFromDrag(start, { dx: -1e6, dy: 1e6 }, layout);
   assert.deepEqual(left, { x: 100, y: 0, zoom: 200 });
   // After the picture moved, the frame of the stage shows the same part the numbers promise.
   const after = stageLayout({ image, frameAspect: aspect, framing: moved, stage });
-  near(after.image.x - layout.image.x, 20, spanX / 200 + 1e-6, "the picture moved by the pointer distance, to the nearest whole percent");
+  near(after.image.x - layout.image.x, 20, 1e-6, "the picture moved by the pointer distance (owner 2026-11-26: 1:1)");
 });
 
 test("D-67 an axis the picture does not leave stays at 50 whatever the pointer or the keys do", () => {
@@ -192,14 +192,16 @@ test("D-67 a zoom that leaves an axis without room puts that axis at 50; the fra
   assert.deepEqual(settleFraming({ x: 20, y: 80, zoom: 150 }, band), { x: 20, y: 80, zoom: 150 });
 });
 
-test("D-67 results never leave imageFramingLimits and are whole numbers", () => {
+test("D-67 results never leave imageFramingLimits (owner 2026-11-26: a drag is exact, «Применить» makes whole numbers)", () => {
   const stage = { width: 300, height: 200 };
   const image = { width: 1234, height: 987 };
   const layout = stageLayout({ image, frameAspect: 3, framing: { x: 33, y: 66, zoom: 175 }, stage });
   for (const [dx, dy] of [[0.4, 0.4], [7.3, -3.9], [1e9, 1e9], [-1e9, -1e9], [Number.NaN, 5]]) {
     const result = framingFromDrag({ x: 33, y: 66, zoom: 175 }, { dx, dy }, layout);
-    assert.ok(Number.isInteger(result.x) && result.x >= imageFramingLimits.position.min && result.x <= imageFramingLimits.position.max, `x ${result.x}`);
-    assert.ok(Number.isInteger(result.y) && result.y >= imageFramingLimits.position.min && result.y <= imageFramingLimits.position.max, `y ${result.y}`);
+    assert.ok(Number.isFinite(result.x) && result.x >= imageFramingLimits.position.min && result.x <= imageFramingLimits.position.max, `x ${result.x}`);
+    assert.ok(Number.isFinite(result.y) && result.y >= imageFramingLimits.position.min && result.y <= imageFramingLimits.position.max, `y ${result.y}`);
+    const applied = normalizeImageFraming(result);
+    if (applied) assert.ok(Number.isInteger(applied.x) && Number.isInteger(applied.y), "applied: whole numbers");
     assert.equal(result.zoom, 175);
   }
   assert.equal(framingFromDrag({ x: 33, y: 66, zoom: 175 }, { dx: 1e9, dy: 1e9 }, layout).x, 0, "dragged far right: the left edge of the picture");
@@ -235,4 +237,51 @@ test("D-67 guard: the band constants come from the sources (window «Справ�
   assert.match(css, /\.guide-tile-cover \{[^}]*aspect-ratio: 16 \/ 10/, "the cover is 16:10 (owner 2026-11-20), the same as tileAspect");
   assert.equal(bandFrameHeight, 64 - 1);
   assert.deepEqual(defaultImageFraming, { x: 50, y: 50, zoom: 100 });
+});
+
+// Owner 2026-11-26 (batch 9): «moving the picture is hard — it moves only one way, it needs a big mouse effort». The picture follows the pointer
+// pixel for pixel in screen pixels, both ways on both axes, for any proportions and zoom, and stops exactly at the picture's edge.
+test("owner 2026-11-26: a drag moves the picture 1:1 with the pointer both ways on both axes, for any proportions and zoom, and stops at the edge", () => {
+  const stage = { width: 640, height: 360 };
+  const cases = [
+    { image: { width: 1536, height: 1024 }, aspect: 4 / 3, zoom: 180 },
+    { image: { width: 800, height: 2000 }, aspect: 16 / 10, zoom: 120 },
+    { image: { width: 3000, height: 600 }, aspect: 1, zoom: 300 },
+    { image: { width: 1000, height: 1000 }, aspect: 754 / 63, zoom: 100 },
+    { image: { width: 4000, height: 3000 }, aspect: 4 / 3, zoom: 300 },
+  ];
+  for (const { image, aspect, zoom } of cases) {
+    const start = { x: 50, y: 50, zoom };
+    const layout = stageLayout({ image, frameAspect: aspect, framing: start, stage });
+    const roomX = (layout.image.width - layout.frame.width) / 2;
+    const roomY = (layout.image.height - layout.frame.height) / 2;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [3, -2], [-7, 5], [roomX * 0.9, roomY * 0.9], [-roomX * 0.9, -roomY * 0.9]]) {
+      const moved = stageLayout({ image, frameAspect: aspect, framing: framingFromDrag(start, { dx, dy }, layout), stage });
+      const label = `${image.width}x${image.height} aspect ${aspect.toFixed(2)} zoom ${zoom} drag ${dx},${dy}`;
+      near(moved.image.x - layout.image.x, layout.canMoveX ? dx : 0, 1e-6, `${label}: x`);
+      near(moved.image.y - layout.image.y, layout.canMoveY ? dy : 0, 1e-6, `${label}: y`);
+    }
+    // Far beyond the room the picture stops with its edge on the frame's edge, never leaving a gap.
+    for (const sign of [1, -1]) {
+      const far = stageLayout({ image, frameAspect: aspect, framing: framingFromDrag(start, { dx: sign * 1e5, dy: sign * 1e5 }, layout), stage });
+      const edgeX = sign > 0 ? far.image.x - far.frame.x : far.frame.x + far.frame.width - (far.image.x + far.image.width);
+      const edgeY = sign > 0 ? far.image.y - far.frame.y : far.frame.y + far.frame.height - (far.image.y + far.image.height);
+      if (layout.canMoveX) near(edgeX, 0, 1e-6, `${image.width}x${image.height}: x edge ${sign}`);
+      if (layout.canMoveY) near(edgeY, 0, 1e-6, `${image.width}x${image.height}: y edge ${sign}`);
+    }
+  }
+});
+
+test("owner 2026-11-26: a slow pointer moves the picture at once (no whole-percent steps that stand still and then jump)", () => {
+  const stage = { width: 640, height: 360 };
+  const image = { width: 4000, height: 3000 };
+  const start = { x: 50, y: 50, zoom: 300 };
+  const layout = stageLayout({ image, frameAspect: 4 / 3, framing: start, stage });
+  assert.ok(layout.image.width - layout.frame.width > 400, "a whole percent is several pixels here");
+  let previous = layout.image.x;
+  for (let dx = 1; dx <= 6; dx += 1) {
+    const now = stageLayout({ image, frameAspect: 4 / 3, framing: framingFromDrag(start, { dx, dy: 0 }, layout), stage }).image.x;
+    assert.ok(now > previous, `the picture moved at ${dx}px`);
+    previous = now;
+  }
 });
