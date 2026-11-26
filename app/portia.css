@@ -3074,6 +3074,16 @@ span.live-editable:empty::before { content: attr(data-placeholder); opacity: .55
 /* the × on the paper of the dossier (a record, a mutation) is a paper control too: dark red on light, the paper's edge */
 .live-surface .record-document .live-remove { border-color: #beb8aa; background: transparent; color: #9c3b33; opacity: 1; }
 .live-surface .record-document .live-remove:hover, .live-surface .record-document .live-remove:focus-visible { border-color: #9c3b33; background: color-mix(in oklch, #9c3b33 8%, transparent); }
+/* Owner 2026-11-26: on the light paper of the editor's dossier the scientist records and their signatures carry no blue frames — they distracted.
+   The rows of the records keep the paper's own edge (the teal edge of an open record is gone, the × cell is the same edge); a text of the paper
+   (a title, «УЧЁНЫЙ», a record's text) shows a dashed underline in its own ink on hover and while typed, not a teal box; the record's level is the
+   value with the dashed underline and ▾ of the classification, not a dashed box. */
+.live-surface .scientist-log-row.available { border-color: #bbb5a8; }
+.live-surface :is(.record-document, .archive-document-paper) span.live-editable:is(:hover, :focus, :focus-visible) { outline-color: transparent; text-decoration: underline dashed color-mix(in oklch, currentColor 55%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.live-surface :is(.record-document, .archive-document-paper) div.live-rich:is(:hover, :focus, :focus-visible) { outline-color: #a9a294; }
+.live-surface :is(.record-document, .archive-document-paper) .live-rich-edit .formatted-rich-input, .live-surface :is(.record-document, .archive-document-paper) .live-rich-edit .formatted-rich-input:is(:focus, .is-editor-active) { outline-color: #a9a294; }
+.live-surface .archive-document-meta .live-choice-button { min-height: 0; padding: 0; border: 0; letter-spacing: inherit; text-decoration: underline dashed color-mix(in oklch, currentColor 50%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.live-surface .archive-document-meta .live-choice-button::after { content: "▾"; margin-left: 4px; font-size: .75em; opacity: .55; }
 /* Owner 2026-11-26 («База вирусов», direction «B»): the editor's tab is the visitor's window itself — the list and the dossier fill the editor under
    its bar edge to edge and down to the bottom, so at the same width the dossier has the visitor's size; the list and the dossier scroll inside. */
 .content-editor > .live-surface[data-live-app="viruses"] { display: flex; flex-direction: column; flex: 1 1 0; width: auto; min-height: 480px; margin: 0 -28px -28px; }
