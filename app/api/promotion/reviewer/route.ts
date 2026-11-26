@@ -16,7 +16,28 @@ async function reviewerState(supabase: Awaited<ReturnType<typeof createServerSup
   return error ? null : data;
 }
 
+// Audit 2026-11-27 (RLS25-37): a thrown error (session, network, database client, sheet) answers a generic JSON with no-store, never
+// an HTML error page; only the name of the error is logged. A read answers 503 (try again), a command 500 (it was not done).
+async function guarded(action: "read" | "command", run: () => Promise<Response>): Promise<Response> {
+  try {
+    return await run();
+  } catch (error) {
+    console.error(`PORTIA promotion reviewer ${action} failed`, error instanceof Error ? error.name : "unknown");
+    return action === "read"
+      ? Response.json({ error: "Проверка доступа временно недоступна.", code: "reviewer-unavailable" }, { status: 503, headers: noStoreHeaders })
+      : Response.json({ error: "Команда не выполнена.", code: "command-failed" }, { status: 500, headers: noStoreHeaders });
+  }
+}
+
 export async function GET() {
+  return guarded("read", () => readReviewer());
+}
+
+export async function POST(request: Request) {
+  return guarded("command", () => commandReviewer(request));
+}
+
+async function readReviewer(): Promise<Response> {
   const supabase = await createServerSupabaseClient();
   const auth = await requirePromotionReviewer(supabase);
   if (auth.status !== "allowed") return denied(auth.status);
@@ -39,7 +60,7 @@ async function rosterStillMatches(state: unknown, kind: string, requestId: strin
   return entry?.titleId === row.titleId ? "ok" as const : "changed" as const;
 }
 
-export async function POST(request: Request) {
+async function commandReviewer(request: Request): Promise<Response> {
   const supabase = await createServerSupabaseClient();
   const auth = await requirePromotionReviewer(supabase);
   if (auth.status !== "allowed") return denied(auth.status);

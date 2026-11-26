@@ -142,3 +142,17 @@ test("RLS25-36: PUT /api/content reads its body with the byte limit as it stream
   assert.ok(put.includes('if (read.status !== "ok") return Response.json({ error: "Некорректные данные." }, { status: 400, headers: noStoreHeaders });'));
   assert.ok(put.indexOf("getEditorAccess(") < put.indexOf("readLimitedJsonObject("), "the body is read only for an editor");
 });
+
+test("RLS25-37: /api/promotion/reviewer answers a thrown error with generic JSON no-store; every /api/employees answer is no-store", () => {
+  const reviewer = withoutComments(source("app/api/promotion/reviewer/route.ts"));
+  assert.match(reviewer, /export async function GET\(\) \{\n {2}return guarded\("read", \(\) => readReviewer\(\)\);\n\}/);
+  assert.match(reviewer, /export async function POST\(request: Request\) \{\n {2}return guarded\("command", \(\) => commandReviewer\(request\)\);\n\}/);
+  const guard = reviewer.slice(reviewer.indexOf("async function guarded("), reviewer.indexOf("export async function GET"));
+  assert.match(guard, /catch \(error\) \{[\s\S]*status: 503, headers: noStoreHeaders[\s\S]*status: 500, headers: noStoreHeaders/);
+  assert.ok(guard.includes('error instanceof Error ? error.name : "unknown"'), "only the name of the error is logged");
+  for (const answer of responses(reviewer)) assert.ok(answer.includes("noStoreHeaders"), answer.slice(0, 80));
+  const employees = withoutComments(source("app/api/employees/route.ts"));
+  const answers = responses(employees);
+  assert.ok(answers.length >= 20);
+  for (const answer of answers) assert.ok(answer.includes("noStoreHeaders"), answer.slice(0, 80));
+});

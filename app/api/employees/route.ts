@@ -59,16 +59,16 @@ export async function PATCH(request: Request) {
     const supabase = await createServerSupabaseClient();
     const { data } = await supabase.auth.getUser();
     const access = await getEditorAccess(supabase, data.user);
-    if (!data.user || !access.canEdit) return Response.json({ error: "Нет доступа к редактору." }, { status: 403 });
-    if (!access.openTabs.includes("employees")) return Response.json({ error: closedMessage(["employees"]) }, { status: 403 });
+    if (!data.user || !access.canEdit) return Response.json({ error: "Нет доступа к редактору." }, { status: 403, headers: noStoreHeaders });
+    if (!access.openTabs.includes("employees")) return Response.json({ error: closedMessage(["employees"]) }, { status: 403, headers: noStoreHeaders });
 
     const body = await parseLimitedJsonObject(request, MAX_PROFILE_PATCH_BYTES);
-    if (!body) return Response.json({ error: "Некорректные данные." }, { status: 400 });
+    if (!body) return Response.json({ error: "Некорректные данные." }, { status: 400, headers: noStoreHeaders });
     const id = typeof body.id === "string" && body.id.length <= 128 ? body.id : "";
     const changes = sanitizeEmployeeUpdate(body.changes);
     // Title, rank and callsign follow the same partial rule; they only take effect for a manual employee.
     const details = body.details === undefined ? {} : sanitizeManualDetails(body.details);
-    if (!id || !changes || !details) return Response.json({ error: "Некорректные данные." }, { status: 400 });
+    if (!id || !changes || !details) return Response.json({ error: "Некорректные данные." }, { status: 400, headers: noStoreHeaders });
     // The nickname only lets the server check a never-saved sheet employee against the sheet (no Roblox call).
     const nickname = typeof body.nickname === "string" ? body.nickname.trim().slice(0, 64) : "";
 
@@ -81,7 +81,7 @@ export async function PATCH(request: Request) {
         "details-failed": { error: "Не удалось сохранить звание, ранг и позывной. Профиль не изменён.", status: 500 },
       };
       const { error, status } = refusals[result.status];
-      return Response.json({ error }, { status });
+      return Response.json({ error }, { status, headers: noStoreHeaders });
     }
     await purgeCacheTag(employeesCacheTag);
     resetEmployeesSnapshot();
@@ -89,7 +89,7 @@ export async function PATCH(request: Request) {
     return Response.json({ employee, ratingsPending, detailsPending }, { headers: noStoreHeaders });
   } catch (error) {
     console.error("PORTIA employee update failed", error);
-    return Response.json({ error: "Не удалось сохранить профиль." }, { status: 500 });
+    return Response.json({ error: "Не удалось сохранить профиль." }, { status: 500, headers: noStoreHeaders });
   }
 }
 
@@ -99,13 +99,13 @@ export async function POST(request: Request) {
     const supabase = await createServerSupabaseClient();
     const { data } = await supabase.auth.getUser();
     const access = await getEditorAccess(supabase, data.user);
-    if (!data.user || !access.canEdit) return Response.json({ error: "Нет доступа к редактору." }, { status: 403 });
-    if (!access.openTabs.includes("employees")) return Response.json({ error: closedMessage(["employees"]) }, { status: 403 });
+    if (!data.user || !access.canEdit) return Response.json({ error: "Нет доступа к редактору." }, { status: 403, headers: noStoreHeaders });
+    if (!access.openTabs.includes("employees")) return Response.json({ error: closedMessage(["employees"]) }, { status: 403, headers: noStoreHeaders });
 
     const input = sanitizeManualEmployee(await parseLimitedJsonObject(request, MAX_SMALL_BODY_BYTES));
-    if (!input) return Response.json({ error: "Некорректные данные." }, { status: 400 });
+    if (!input) return Response.json({ error: "Некорректные данные." }, { status: 400, headers: noStoreHeaders });
     const { employees, profilesRead, profiles } = await loadEmployees(supabase);
-    if (!profilesRead) return Response.json({ error: "Профили сотрудников не загрузились. Обновите страницу через минуту." }, { status: 503 });
+    if (!profilesRead) return Response.json({ error: "Профили сотрудников не загрузились. Обновите страницу через минуту." }, { status: 503, headers: noStoreHeaders });
 
     const result = await addManualEmployee(supabase, input, employees, data.user.id);
     if (result.status !== "added") {
@@ -116,7 +116,7 @@ export async function POST(request: Request) {
         "pending-database": { error: "База данных ещё не обновлена: добавление заработает после обновления.", status: 503 },
       };
       const { error, status } = refusals[result.status];
-      return Response.json({ error }, { status });
+      return Response.json({ error }, { status, headers: noStoreHeaders });
     }
 
     await purgeCacheTag(employeesCacheTag);
@@ -124,7 +124,7 @@ export async function POST(request: Request) {
     return Response.json({ employee: withProfile(result.employee, profiles) }, { status: 201, headers: noStoreHeaders });
   } catch (error) {
     console.error("PORTIA employee add failed", error);
-    return Response.json({ error: "Не удалось добавить сотрудника." }, { status: 500 });
+    return Response.json({ error: "Не удалось добавить сотрудника." }, { status: 500, headers: noStoreHeaders });
   }
 }
 
@@ -134,25 +134,25 @@ export async function DELETE(request: Request) {
     const supabase = await createServerSupabaseClient();
     const { data } = await supabase.auth.getUser();
     const access = await getEditorAccess(supabase, data.user);
-    if (!data.user || !access.canEdit) return Response.json({ error: "Нет доступа к редактору." }, { status: 403 });
-    if (!access.openTabs.includes("employees")) return Response.json({ error: closedMessage(["employees"]) }, { status: 403 });
+    if (!data.user || !access.canEdit) return Response.json({ error: "Нет доступа к редактору." }, { status: 403, headers: noStoreHeaders });
+    if (!access.openTabs.includes("employees")) return Response.json({ error: closedMessage(["employees"]) }, { status: 403, headers: noStoreHeaders });
 
     const body = await parseLimitedJsonObject(request, MAX_SMALL_BODY_BYTES);
     const id = typeof body?.id === "string" ? body.id : "";
-    if (!id) return Response.json({ error: "Некорректные данные." }, { status: 400 });
+    if (!id) return Response.json({ error: "Некорректные данные." }, { status: 400, headers: noStoreHeaders });
     const { employees, manualRead } = await loadEmployees(supabase);
-    if (!manualRead) return Response.json({ error: "Список сотрудников не загрузился. Попробуйте через минуту." }, { status: 503 });
+    if (!manualRead) return Response.json({ error: "Список сотрудников не загрузился. Попробуйте через минуту." }, { status: 503, headers: noStoreHeaders });
 
     const result = await removeManualEmployee(supabase, employees, id);
     // The editor tells this refusal from an expired session by `code`, never by the text.
-    if (result.status === "sheet") return Response.json({ error: "Нельзя удалить сотрудника из таблицы.", code: "sheet-employee" }, { status: 403 });
-    if (result.status === "not-found") return Response.json({ error: "Сотрудник не найден. Обновите страницу." }, { status: 404 });
+    if (result.status === "sheet") return Response.json({ error: "Нельзя удалить сотрудника из таблицы.", code: "sheet-employee" }, { status: 403, headers: noStoreHeaders });
+    if (result.status === "not-found") return Response.json({ error: "Сотрудник не найден. Обновите страницу." }, { status: 404, headers: noStoreHeaders });
 
     await purgeCacheTag(employeesCacheTag);
     resetEmployeesSnapshot();
     return Response.json({ id }, { headers: noStoreHeaders });
   } catch (error) {
     console.error("PORTIA employee delete failed", error);
-    return Response.json({ error: "Не удалось удалить сотрудника." }, { status: 500 });
+    return Response.json({ error: "Не удалось удалить сотрудника." }, { status: 500, headers: noStoreHeaders });
   }
 }
