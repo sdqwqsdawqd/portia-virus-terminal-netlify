@@ -3670,7 +3670,8 @@ button.info-video-thumb { cursor: pointer; }
 .template-builder .editor-image-preview img { max-height: 220px; }
 /* Owner 2026-11-26: the editor's main tabs («База вирусов», «Информация», …) are words, not boxed buttons — smaller, an underline marks the open one. */
 .content-editor > .editor-tabs { gap: 2px 18px; margin: 8px 0 10px; border-bottom: 1px solid var(--line); }
-.content-editor > .editor-tabs button { min-height: 32px; padding: 0 2px; border: 0; background: transparent; box-shadow: none; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font-size: 12px; font-weight: 600; }
+/* Owner 2026-11-26 (batch 9): the words stand on one line in every state — a count, a ✓ or a dot is centred beside the word and never lifts it. */
+.content-editor > .editor-tabs button { display: inline-flex; align-items: center; min-height: 32px; padding: 0 2px; border: 0; background: transparent; box-shadow: none; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font-size: 12px; font-weight: 600; }
 .content-editor > .editor-tabs button:hover { background: transparent; color: oklch(.9 calc(.012 * var(--accent-chroma)) var(--accent-hue)); }
 .content-editor > .editor-tabs button.active { background: transparent; color: oklch(.967 calc(.008 * var(--accent-chroma)) var(--accent-hue)); box-shadow: inset 0 -2px 0 var(--teal); }
 .content-editor > .editor-tabs button[data-save-error] { box-shadow: inset 0 -2px 0 var(--danger); }
@@ -3949,8 +3950,10 @@ button.info-video-thumb { cursor: pointer; }
 .etab-empty { display: grid; justify-items: center; align-content: start; gap: 8px; padding: 48px 24px; text-align: center; }
 /* На ПК sticky отсчитывается от внутреннего края панели с отступом 28px: верхний отступ переходит в отступ шапки, и панель прилегает к краю. */
 @media (width > 900px) {
-  .content-editor:has(> .etab-bar), .content-editor:has(> .users-tab > .etab-bar) { padding-top: 0; }
-  .content-editor:has(> .etab-bar) > .editor-header, .content-editor:has(> .users-tab > .etab-bar) > .editor-header { margin-top: 16px; }
+  /* Owner 2026-11-26 (batch 9): every tab, not only those whose bar is the editor's own .etab-bar — «Сотрудники», «Повышение» and «Доступ»
+     draw their bars inside their own blocks, and the header with the tab words stood 12px lower there (the words «dropped and rose»). */
+  .content-editor { padding-top: 0; }
+  .content-editor > .editor-header { margin-top: 16px; }
   /* Owner 2026-11-25 (UX-10): «ЖИВОЙ РЕЖИМ» stands a little apart from the undo/discard/save group. */
   .etab-actions > .live-toggle { margin-right: 8px; }
 }
