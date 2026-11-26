@@ -3386,6 +3386,58 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
   .live-surface.is-wide .guide-app.is-panel .live-panel-lead .portia-image { border-radius: var(--radius-card); overflow: hidden; }
   .live-surface.is-wide .guide-app.is-panel .live-panel-lead-tools { position: relative; display: flex; align-items: center; gap: 8px; }
 }
+/* Owner 2026-11-26 («Справочник», direction «B»): the editor's tab is the visitor's window itself — the guide fills the editor under its bar edge
+   to edge and down to the bottom and scrolls inside, so at the same width its tiles, card page and photos have the visitor's size. */
+.content-editor > .live-surface[data-live-app="guide"] { display: flex; flex-direction: column; flex: 1 1 0; width: auto; min-height: 480px; margin: 0 -28px -28px; }
+.content-editor > .live-surface[data-live-app="guide"] > .guide-app { flex: 1 1 auto; height: auto; min-height: 0; overflow-y: auto; }
+/* What the form set for a section or a card stands in a compact row of the page: «Фото раздела» / «Обложку» and who sees it (the form's own
+   «ВИДЯТ ВСЕ ▾», its plates drop down on the popover panel, as in «База вирусов»). */
+.live-level-tools { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; min-width: 0; }
+.live-level-tools .access-level-picker { position: relative; display: flex; flex-direction: column; align-items: flex-start; }
+.live-level-tools .access-level-picker > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.live-level-tools .access-level-toggle { min-height: 28px; margin-top: 0; font-size: 11px; }
+.live-level-tools .access-level-options { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; flex-wrap: nowrap; margin: 0; padding: 8px; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 12px 28px rgba(0, 0, 0, .4); }
+.live-level-tools .access-level-picker > :is(.access-level-hint, .access-level-notice) { max-width: 320px; margin: 4px 0 0; }
+.live-level-tools .access-level-picker > .secondary-control { margin-top: 6px; }
+.live-section-tools > .live-level-tools { display: contents; }
+.live-guide-card-tools { margin: -6px 0 16px; }
+/* The section over a card's title is a choice (another section takes the card): the eyebrow keeps its look, with a dashed underline and ▾. */
+.live-surface .guide-page .eyebrow .live-choice { display: inline-block; }
+.live-surface .guide-page .eyebrow .live-choice-button { min-height: 0; padding: 0; border: 0; letter-spacing: inherit; text-decoration: underline dashed color-mix(in oklch, currentColor 50%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.live-surface .guide-page .eyebrow .live-choice-button::after { content: "▾"; margin-left: 4px; font-size: .8em; opacity: .7; }
+.live-surface .guide-page .eyebrow .live-popover { font: 400 12px/1.4 var(--sans); letter-spacing: 0; }
+/* The place to add a card is the next tile of the grid: the visitor's empty tile with a dashed edge and a «+». */
+.live-surface .guide-tile.live-add-tile { border-style: dashed; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); }
+.live-surface .guide-tile.live-add-tile:hover:not(:disabled), .live-surface .guide-tile.live-add-tile:focus-visible { border-color: var(--teal); color: var(--teal); }
+.live-surface .guide-tile.live-add-tile:disabled { opacity: .45; cursor: not-allowed; }
+.live-add-tile-mark { font: 300 34px/1 var(--sans); }
+/* The tools of a picture no longer cover it: «Заменить» and the × of a photo stand on a line of their own under its caption (a thumbnail of the
+   «Панель» is too narrow to share it), the × of a tile on its title, the «Заменить» of the «Панель» cover under the cover. */
+.live-surface .guide-photo-strip .guide-photo:has(> .live-image > .guide-photo-open) { padding-bottom: 28px; }
+.live-surface .guide-photo-strip .live-image:has(> .guide-photo-open) > .live-image-tools { top: calc(100% + 32px); right: 28px; left: auto; }
+.live-surface .guide-app .guide-photo-strip .live-image:has(> .guide-photo-open) > .live-image-tools > button.live-button { min-height: 22px; padding: 0 8px; }
+.live-surface .guide-photo-strip .live-image:has(> .guide-photo-open) ~ figcaption { min-height: 22px; line-height: 22px; }
+.live-surface .guide-photo-strip > .live-block > .live-remove-wrap { top: auto; right: 0; bottom: 0; }
+.live-surface .live-tile > .live-remove-wrap { top: auto; right: 6px; bottom: 6px; }
+.live-surface .live-tile > .guide-tile .guide-tile-title { padding-right: 32px; }
+@media (max-width: 900px) {
+  .content-editor > .live-surface[data-live-app="guide"] { flex: none; min-height: 0; margin: 0 -15px -42px; }
+  .content-editor > .live-surface[data-live-app="guide"] > .guide-app { flex: none; overflow: visible; }
+  .live-surface .live-tile > .guide-tile .guide-tile-title { padding-right: 52px; }
+  /* on a phone the × of a block stands over its top edge, in the gap the blocks keep for it, not on its first line */
+  .live-surface .guide-page .guide-blocks { row-gap: 26px; }
+  .live-surface .guide-page .guide-blocks > .live-block > .live-remove-wrap { top: -20px; right: 0; }
+  .live-surface .guide-page .guide-blocks > .live-block > .live-remove-wrap .live-remove { width: 32px; height: 32px; }
+}
+@media (width > 900px) {
+  .live-surface.is-wide .guide-app.is-panel .live-panel-lead > .live-image > .live-image-tools { top: calc(100% + 8px); right: 0; left: auto; }
+  .live-surface.is-wide .guide-app.is-panel .live-panel-lead:not(:has(+ .live-panel-lead-tools)) { margin-bottom: 26px; }
+  .live-surface.is-wide .guide-app.is-panel .live-panel-lead:has(+ .live-panel-lead-tools) > .live-image > .live-image-tools { right: 30px; }
+  .live-surface.is-wide .guide-app.is-panel .live-panel-lead-tools { min-height: 24px; padding-right: 108px; }
+  .live-surface.is-wide .guide-app.is-panel .live-panel-lead-tools > .live-remove-wrap { position: absolute; top: 0; right: 0; }
+  /* the × of a text, a table or a callout stands on the top edge of its frame, not on its first line */
+  .live-surface .guide-page .guide-blocks > .live-block > .live-remove-wrap { top: -11px; right: 10px; }
+}
 .guide-photo-open { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: zoom-in; }
 .guide-photo-open:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 @media (hover: hover) { .guide-photo-open:hover img { filter: brightness(1.1); } }

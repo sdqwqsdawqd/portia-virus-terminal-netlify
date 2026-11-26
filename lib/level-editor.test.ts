@@ -195,14 +195,17 @@ test("T-24-26 the editor still takes the scale only through the picker", () => {
 test("LVL-02/D-16 the picker stands at the info section, the subsection, the guide section and the card", () => {
   // Owner 2026-11-26: the record's picker of «База вирусов» left the editor file for the page (see D-16 above).
   assert.ok(count(editor, "<LevelPicker") >= 6, "the virus and the apps of 24-07 plus 4 of 24-08");
+  // Owner 2026-11-26 («Справочник» is the site itself): the section and card pickers are the editor's guideLevel, drawn on the page under the
+  // section head and under the card title (LiveGuideTools), so they follow no form field any more.
   for (const name of ["level-info-${section.id}", "level-sub-${subsection.id}", "level-guide-${section.id}", "level-card-${card.id}"]) {
     assert.ok(editor.includes(`name={\`${name}\`}`), `${name}: one group per record, named by its id`);
   }
   // Each picker follows the title field of its form.
   assert.match(editor, /<Field label="Заголовок"><input value=\{section\.title\}[^\n]*\n\s*<LevelPicker name=\{`level-info-/);
   assert.match(editor, /<Field label="Заголовок подраздела">[^\n]*\n\s*<LevelPicker name=\{`level-sub-/);
-  assert.match(editor, /<Field label="Заголовок раздела">[^\n]*\n\s*<LevelPicker name=\{`level-guide-/);
-  assert.match(editor, /<Field label="Заголовок карточки">[^\n]*\n\s*<LevelPicker name=\{`level-card-/);
+  assert.match(editor, /const guideLevel = \(id: string\) => \{[\s\S]*?if \(card\) return <LevelPicker name=\{`level-card-[\s\S]*?return <LevelPicker name=\{`level-guide-/);
+  const documents = readFileSync(new URL("../components/portia-desktop-documents.tsx", import.meta.url), "utf8");
+  assert.ok(documents.includes("{live.guideTools(section.id)}") && documents.includes("{live.guideTools(card.id)}"), "the page draws them at the section and the card");
   assert.ok(editor.includes('import { effectiveLevel, raiseChildren } from "@/lib/level-hierarchy"'));
 });
 

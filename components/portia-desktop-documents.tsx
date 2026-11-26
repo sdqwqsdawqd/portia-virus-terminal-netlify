@@ -245,17 +245,21 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
         {panel.side.map((id) => shownBlock(id, true))}
       </aside>
       <article className="guide-page" tabIndex={-1} ref={page}>
-        <span className="eyebrow">{found.section.title || "Без названия"}</span>
+        <span className="eyebrow">{live ? live.cardSection(card.id, found.section.title) : found.section.title || "Без названия"}</span>
         <h1 className={hitId === card.id ? "search-hit" : undefined} {...(hitId === card.id ? { "data-search-hit": "true", "aria-current": "true" as const } : {})}>{live ? live.text({ kind: "guide-card-title", cardId: card.id }, card.title) : card.title || "Без названия"}</h1>
+        {/* Owner 2026-11-26 («Справочник» is the site itself): the card's cover and who sees the card. */}
+        {live && <div className="live-section-tools live-guide-card-tools">{live.guideTools(card.id)}</div>}
         <div className="guide-blocks">{panel.main.map((id) => shownBlock(id))}</div>
         {live && live.addBar({ kind: "guide-card", cardId: card.id })}
       </article>
     </div> : found && card ? <>
       {backBar}
       <article className="guide-page" tabIndex={-1} ref={page}>
-        <span className="eyebrow">{found.section.title || "Без названия"}</span>
+        <span className="eyebrow">{live ? live.cardSection(card.id, found.section.title) : found.section.title || "Без названия"}</span>
         {/* The title carries the mark: a long page centred as a whole would hide its top. */}
         <h1 className={hitId === card.id ? "search-hit" : undefined} {...(hitId === card.id ? { "data-search-hit": "true", "aria-current": "true" as const } : {})}>{live ? live.text({ kind: "guide-card-title", cardId: card.id }, card.title) : card.title || "Без названия"}</h1>
+        {/* Owner 2026-11-26 («Справочник» is the site itself): the card's cover and who sees the card. */}
+        {live && <div className="live-section-tools live-guide-card-tools">{live.guideTools(card.id)}</div>}
         {!card.blocks.length && <p className="guide-section-empty">В карточке пока нет содержимого</p>}
         <div className="guide-blocks">{runs.map((run) => run.kind === "photos"
           // Owner 2026-11-25: photos that follow each other form one strip of thumbnails; text stays above or below, never beside them.
@@ -291,16 +295,17 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
           <span className="guide-section-title">{section.title || "Без названия"}</span>
           <span className="guide-section-chevron" aria-hidden="true" />
         </button>}
-        {live && <div className="live-section-tools">{live.image({ kind: "guide-section-photo", sectionId: section.id }, { value: section.photo, framing: section.photoFraming })}</div>}
+        {live && <div className="live-section-tools">{live.image({ kind: "guide-section-photo", sectionId: section.id }, { value: section.photo, framing: section.photoFraming })}{live.guideTools(section.id)}</div>}
         <div className="guide-grid" id={gridId} hidden={shut} ref={guideColumns}>
-          {!cardRows.length && <p className="guide-section-empty">В разделе пока нет карточек</p>}
+          {!cardRows.length && !live && <p className="guide-section-empty">В разделе пока нет карточек</p>}
           {cardRows.map((cardRow, cardIndex) => {
             if (cardRow.kind === "redacted") return <RedactedPlaceholder key={cardRow.slot} variant="tile" level={cardRow.requiredLevel} />;
             const tileOrder = live ? live.order({ kind: "guide-cards", sectionId: section.id }, cardIndex, cardRow.item.title) : null;
             return <GuideTile key={cardRow.item.id} item={cardRow.item} hit={hitId === cardRow.item.id} onOpen={openTile} live={live && tileOrder ? { order: tileOrder, remove: live.remove({ kind: "guide-card", cardId: cardRow.item.id }, cardRow.item.title) } : undefined} />;
           })}
+          {/* Owner 2026-11-26: the place to add a card is the next tile of the grid. */}
+          {live && live.addTile({ kind: "guide-section", sectionId: section.id })}
         </div>
-        {live && live.addBar({ kind: "guide-section", sectionId: section.id })}
       </section>;
     })}
     {live && live.addBar({ kind: "guide-root" })}
@@ -361,8 +366,10 @@ function GuideBlockView({ block, cardId, formattedText, cardTitle, sections, onO
     // Only cards this visitor has: a closed or deleted card is left out, and an empty block draws nothing.
     const cards = block.cardIds.map((id) => findGuide(sections, id)?.card).filter((item): item is NonNullable<typeof item> => !!item);
     const grid = cards.length ? <div className="guide-grid guide-nested-cards" ref={guideColumns}>{cards.map((item) => <GuideTile key={item.id} item={item} hit={false} onOpen={onOpenCard} />)}</div> : null;
-    if (labelled && grid && !live) return <div className="guide-panel-cards"><span className="guide-panel-cards-label">Карточки</span>{grid}</div>;
-    return live ? <>{grid}{live.cards({ kind: "guide-cards-block", cardId, blockId: block.id }, block.cardIds)}</> : grid;
+    const picker = live ? live.cards({ kind: "guide-cards-block", cardId, blockId: block.id }, block.cardIds) : null;
+    // Owner 2026-11-26: the live «Панель» draws the visitor's labelled frame of the block too, so its tiles have the visitor's size.
+    if (labelled && (grid || live)) return <div className="guide-panel-cards"><span className="guide-panel-cards-label">Карточки</span>{grid}{picker}</div>;
+    return live ? <>{grid}{picker}</> : grid;
   }
   if (block.type === "heading") return live ? <h2 className="guide-heading">{live.text({ kind: "guide-heading", cardId, blockId: block.id }, block.text)}</h2> : block.text.trim() ? <h2 className="guide-heading">{block.text}</h2> : null;
   if (block.type === "text") return live ? live.rich(richKey, { text: block.text, document: formattedText[portiaTextKey.guideBlock(block.id)], className: "info-document-copy" }) : <FormattedText className="info-document-copy" text={block.text} document={formattedText[portiaTextKey.guideBlock(block.id)]} />;

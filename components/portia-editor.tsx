@@ -1,6 +1,5 @@
 "use client";
 
-import { ImageFramingEditor } from "@/components/portia-image-framing";
 import { CardTabs, cardTabsCopy, useCardTabSelection } from "@/components/portia-editor-card-tabs";
 import { useEffect, useId, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -20,14 +19,13 @@ import { uploadRefusal } from "@/lib/image-upload";
 import { dropFields, mergeFragments, removeFragmentAt } from "@/lib/format-fragments";
 import { historyReducer, initHistory, type EditorHistory, type HistoryAction } from "@/lib/editor-history";
 import { broadcastTabOf, categoryChange, questDateError, type BroadcastTab } from "@/lib/broadcasts";
-import { addBroadcast, makeId, moveGuideCard, removeBroadcast, removeGuideBlock, removeGuideCard, removeGuideSection, removeInfoBlock, removeInfoSection, removeInfoSubsection, removeMutation, removeRecycleFile, removeRecycledVirus, updateById } from "@/lib/editor-items";
+import { addBroadcast, makeId, removeBroadcast, removeInfoBlock, removeInfoSection, removeInfoSubsection, removeMutation, removeRecycleFile, removeRecycledVirus, updateById } from "@/lib/editor-items";
 import {
   LEVELED_APP_IDS,
   findGuide,
   findInfo,
   portiaTextKey,
   type Broadcast,
-  type GuideBlock,
   type PortiaContent,
   type RecycleFile,
   type RichTextDocument,
@@ -89,16 +87,6 @@ const infoBlockHeads = {
   video: { label: "видео", title: "ВИДЕО YOUTUBE" },
 } as const;
 
-const guideBlockHeads = {
-  heading: { label: "заголовок", title: "ЗАГОЛОВОК" },
-  text: { label: "текст", title: "ТЕКСТ" },
-  table: { label: "таблица", title: "ТАБЛИЦА" },
-  photo: { label: "фото", title: "ФОТО" },
-  video: { label: "видео", title: "ВИДЕО" },
-  callout: { label: "врезка", title: "ВРЕЗКА" },
-  cards: { label: "карточки", title: "КАРТОЧКИ" },
-} as const;
-
 const clone = (content: PortiaContent) => JSON.parse(JSON.stringify(content)) as PortiaContent;
 const editorReducer = (state: EditorHistory<PortiaContent>, action: HistoryAction<PortiaContent>) => historyReducer(state, action, clone);
 const initEditorHistory = (value: PortiaContent) => initHistory(value, clone);
@@ -137,20 +125,6 @@ function moveArrayItem<T>(items: T[], from: number, to: number) {
 // Table rows are located by block id, then by their current index inside the same changeDraft call.
 function editTableRows(content: PortiaContent, subsectionId: string, blockId: string, edit: (rows: { id: string; key: string; value: string }[]) => void) {
   const block = findInfo(content.infoSections, subsectionId)?.subsection?.blocks.find((item) => item.id === blockId);
-  if (block?.type === "table") edit(block.rows);
-}
-
-// Guide blocks are found by card id and block id, so an upload that ends after a reorder or delete still writes the right block (T-13-09).
-function findGuideBlock(content: PortiaContent, cardId: string, blockId: string) {
-  return findGuide(content.guideSections, cardId)?.card?.blocks.find((item) => item.id === blockId);
-}
-
-const guideNo = (index: number) => String(index + 1).padStart(2, "0");
-const firstLine = (value: string) => value.split("\n").map((line) => line.trim()).find(Boolean);
-const guideBlockTitle = (block: GuideBlock) => (block.type === "heading" || block.type === "text" ? firstLine(block.text) : block.type === "callout" ? firstLine(block.label) ?? firstLine(block.text) : block.type === "cards" && block.cardIds.length ? `${block.cardIds.length} шт.` : undefined);
-
-function editGuideTableRows(content: PortiaContent, cardId: string, blockId: string, edit: (rows: { id: string; key: string; value: string }[]) => void) {
-  const block = findGuideBlock(content, cardId, blockId);
   if (block?.type === "table") edit(block.rows);
 }
 
@@ -252,53 +226,6 @@ function SectionTabs({ label, sections, activeId, onSelect, onMove }: {
         <button type="button" aria-current={section.id === activeId ? "true" : undefined} onClick={() => onSelect(section.id)}>{section.title || "Без названия"}</button>
       </span>)}
     </nav>
-  </div>;
-}
-
-// Owner 2026-11-18: one standard for every picture — the photo block of a card is framed in the same window «Видимая часть» as covers and bands
-// (a free frame: its proportions are dragged by the handles), not by the old sliders «Кадр по горизонтали / вертикали». Applying a frame drops the
-// old height and focus numbers of the block, so the site shows exactly what the window showed.
-function GuidePhotoLayoutEditor({ block, onChange }: {
-  block: Extract<GuideBlock, { type: "photo" }>;
-  onChange: (edit: (photo: Extract<GuideBlock, { type: "photo" }>) => void) => void;
-}) {
-  return <div className="guide-photo-layout">
-    <strong>Видимая часть фото</strong>
-    {block.url && <ImageFramingEditor src={block.url} framing={block.framing} box="free" label="Фото" onChange={(framing) => onChange((photo) => {
-      if (framing) photo.framing = framing; else delete photo.framing;
-      delete photo.height; delete photo.focusX; delete photo.focusY;
-    })} />}
-  </div>;
-}
-
-// Owner 2026-11-18: the block «Карточки» — other cards of «Справочник» shown inside this card. Picked from one list grouped by section, kept in the chosen order.
-function GuideCardsBlockEditor({ block, cardId, sections, onChange }: {
-  block: Extract<GuideBlock, { type: "cards" }>;
-  cardId: string;
-  sections: PortiaContent["guideSections"];
-  onChange: (cardIds: string[]) => void;
-}) {
-  const titleOf = (id: string) => {
-    const found = findGuide(sections, id);
-    return found?.card ? `${found.card.title || "Без названия"} · ${found.section.title || "Без названия"}` : "Карточка удалена";
-  };
-  return <div className="guide-cards-editor">
-    {block.cardIds.length ? <ol className="guide-cards-editor-list">
-      {block.cardIds.map((id, index) => <li key={id}>
-        <span>{titleOf(id)}</span>
-        <button type="button" className="secondary-control" aria-label={`Выше: ${titleOf(id)}`} disabled={index === 0} onClick={() => { const next = [...block.cardIds]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; onChange(next); }}>↑</button>
-        <button type="button" className="secondary-control" aria-label={`Убрать: ${titleOf(id)}`} onClick={() => onChange(block.cardIds.filter((item) => item !== id))}>×</button>
-      </li>)}
-    </ol> : <p className="guide-section-empty">Карточки ещё не выбраны</p>}
-    <label className="editor-field">
-      <span>Добавить карточку</span>
-      <select value="" disabled={block.cardIds.length >= 24} onChange={(event) => { if (event.target.value) onChange([...block.cardIds, event.target.value]); }}>
-        <option value="">Выберите карточку…</option>
-        {sections.map((section) => <optgroup key={section.id} label={section.title || "Без названия"}>
-          {section.cards.filter((item) => item.id !== cardId && !block.cardIds.includes(item.id)).map((item) => <option key={item.id} value={item.id}>{item.title || "Без названия"}</option>)}
-        </optgroup>)}
-      </select>
-    </label>
   </div>;
 }
 
@@ -746,6 +673,20 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
   const closeFormatterFor = (...keys: string[]) => dropFormatFields((key) => keys.includes(key));
   const live = useLiveMode(tab, () => { setFormatTarget(null); setFormatterOpen(false); });
   // Owner 2026-11-26 («База вирусов» is the site itself): the form's own level control of a virus, drawn in the header of its dossier.
+  // Owner 2026-11-26 («Справочник» is the site itself): the form's own level controls of a section (it raises its cards, with the notice) and of a card.
+  const guideLevel = (id: string) => {
+    const found = findGuide(draft.guideSections, id);
+    if (!found) return null;
+    const { section, card } = found;
+    if (card) return <LevelPicker name={`level-card-${card.id}`} min={effectiveLevel(section.level, 1)} value={card.level} action={rewrite.action(`guide:${card.id}`)} onChange={(level) => { rewrite.raised(`guide:${card.id}`, "guide-card", card.id, card, effectiveLevel(card.level, effectiveLevel(section.level, 1)), level); changeDraft((next) => { const target = findGuide(next.guideSections, card.id)?.card; if (target) target.level = level; }); setRaisedNotice(null); }} />;
+    return <LevelPicker name={`level-guide-${section.id}`} value={section.level} notice={raisedNotice?.parentId === section.id ? raisedNotice.text : undefined} action={rewrite.action(`guide:${section.id}`)} onChange={(level) => {
+      rewrite.raised(`guide:${section.id}`, "guide-section", section.id, section, effectiveLevel(section.level, 1), level);
+      const raised = section.cards.filter((child) => effectiveLevel(child.level, 1) < level).length;
+      changeDraft((next) => updateById(next.guideSections, section.id, (item) => { item.level = level; raiseChildren(item.cards, level); }));
+      setSelectedGuideSection(section.id);
+      setRaisedNotice(raised > 0 ? { parentId: section.id, text: levelCopy.raisedCards(level, raised) } : null);
+    }} />;
+  };
   const virusLevel = (virus: Virus) => <LevelPicker name={`level-virus-${virus.id}`} value={virus.level} action={rewrite.action(`virus:${virus.id}`)} onChange={(level) => { rewrite.raised(`virus:${virus.id}`, "virus", virus.id, virus, effectiveLevel(virus.level, 1), level); changeDraft((next) => updateById(next.viruses, virus.id, (item) => { item.level = level; })); }} />;
 
   const shownBroadcasts = draft.broadcasts.filter((item) => broadcastTabOf(item.type) === broadcastEditorTab);
@@ -771,26 +712,6 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
     if (found?.subsection) cardTabs.select(found.section.id, id);
     setOpen(found ? [found.section.id, id] : [id], true);
     jumpToCard(id);
-  };
-  const writeGuideBlock = (cardId: string, blockId: string, write: (block: GuideBlock) => void) => changeDraft((next) => {
-    const block = findGuideBlock(next, cardId, blockId);
-    if (block) write(block);
-  });
-  const guideTocItems: TocItem[] = draft.guideSections.filter((section) => section.id === activeGuideSection).flatMap((section) => [
-    { id: section.id, label: section.title || "БЕЗ НАЗВАНИЯ", depth: 0 as const },
-    ...section.cards.map((card) => ({ id: card.id, label: card.title || "БЕЗ НАЗВАНИЯ", depth: 1 as const })),
-  ]);
-  const guideCardIds = draft.guideSections.flatMap((section) => [section.id, ...section.cards.flatMap((card) => [card.id, ...card.blocks.map((block) => block.id)])]);
-  const jumpGuide = (id: string) => {
-    const found = findGuide(draft.guideSections, id);
-    if (found?.card) cardTabs.select(found.section.id, id);
-    setOpen(found ? [found.section.id, id] : [id], true);
-    jumpToCard(id);
-  };
-  const addGuideBlock = (cardId: string, make: (id: string) => GuideBlock) => {
-    const id = makeId("block");
-    changeDraft((next) => { findGuide(next.guideSections, cardId)?.card?.blocks.push(make(id)); });
-    setOpen([id], true);
   };
   const broadcastTocItems: TocItem[] = shownBroadcasts.map((broadcast) => ({ id: broadcast.id, label: broadcast.title || "БЕЗ НАЗВАНИЯ", depth: 0 }));
   // The row button and its TOC entry share these two handlers, so the TOC never duplicates selection logic.
@@ -1228,8 +1149,6 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
               const id = makeId("guide");
               changeDraft((next) => { next.guideSections.push({ id, title: title || "НОВЫЙ РАЗДЕЛ", photo: "", cards: [] }); });
               setSelectedGuideSection(id);
-              setOpen([id], true);
-              requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`#card-${id} > .nested-editor-body input`)?.focus());
             }} />
             <SectionTabs label="Разделы справочника" sections={draft.guideSections} activeId={activeGuideSection} onSelect={setSelectedGuideSection} onMove={(from, to) => changeDraft((next) => moveArrayItem(next.guideSections, from, to))} />
           </> : tab === "info" ? <>
@@ -1281,7 +1200,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
 
       <FormatLaunchButton target={formatTarget} open={formatterOpen} onToggle={() => setFormatterOpen((current) => !current)} />
 
-      {live.on ? <LiveSurface tab={tab} bridge={{ draft, changeDraft, changeFormattedText, activateFormatter, closeFormatterFor, uploadImage, uploadState, uploadMessage, guideSection: activeGuideSection, setGuideSection: setSelectedGuideSection, infoSection: activeInfoSection, setInfoSection: setSelectedInfoSection, virusId: selectedVirusId, setVirusId: setSelectedVirusId, recycledVirusId: selectedRecycledVirusId, setRecycledVirusId: setSelectedRecycledVirusId, recycleFileId: selectedRecycleFileId, setRecycleFileId: setSelectedRecycleFileId, broadcastTab: broadcastEditorTab, setBroadcastTab: selectBroadcastTab, virusLevel, recycleVirus: (id) => { setSelectedVirusId(id); setDialog("recycle"); } }} /> : <>
+      {live.on ? <LiveSurface tab={tab} bridge={{ draft, changeDraft, changeFormattedText, activateFormatter, closeFormatterFor, uploadImage, uploadState, uploadMessage, guideSection: activeGuideSection, setGuideSection: setSelectedGuideSection, infoSection: activeInfoSection, setInfoSection: setSelectedInfoSection, virusId: selectedVirusId, setVirusId: setSelectedVirusId, recycledVirusId: selectedRecycledVirusId, setRecycledVirusId: setSelectedRecycledVirusId, recycleFileId: selectedRecycleFileId, setRecycleFileId: setSelectedRecycleFileId, broadcastTab: broadcastEditorTab, setBroadcastTab: selectBroadcastTab, virusLevel, guideLevel, recycleVirus: (id) => { setSelectedVirusId(id); setDialog("recycle"); } }} /> : <>
       {tab === "info" && (
         <EditorTabBody list={infoTocItems.length >= 5 && <EditorToc items={infoTocItems} onJump={jumpInfo} onAll={(open) => setAllOpen(infoCardIds, open)} />} detail={
         <div className="editor-form flat-editor-form editor-card-columns">
@@ -1333,97 +1252,6 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
                         <button className="secondary-control limit-add" type="button" disabled={subsection.blocks.length >= MAX_BLOCKS} aria-describedby={`limit-blocks-${subsection.id}`} onClick={() => { const id = makeId("block"); changeDraft((next) => { findInfo(next.infoSections, subsection.id)?.subsection?.blocks.push({ id, type: "photo", url: "" }); }); setOpen([id], true); }}>+ ФОТО</button>
                       </div>
                       <LimitNote id={`limit-blocks-${subsection.id}`} count={subsection.blocks.length} max={MAX_BLOCKS} />
-                    </div>
-                  </CollapsibleCard>
-                ))}
-              </div>
-            </CollapsibleCard>
-          ))}</div>
-        </div>
-        } />
-      )}
-
-      {tab === "guide" && (
-        <EditorTabBody list={guideTocItems.length >= 5 && <EditorToc items={guideTocItems} onJump={jumpGuide} onAll={(open) => setAllOpen(guideCardIds, open)} />} detail={
-        <div className="editor-form flat-editor-form editor-card-columns">
-          <p className="editor-guidance">Справочник на рабочем столе состоит из разделов, в разделах лежат карточки-плитки. Нажатие на плитку открывает страницу карточки из блоков в любом порядке. Подразделы раздела — его карточки-плитки.</p>
-          {draft.guideSections.length === 0 && <div className="editor-empty">Разделов пока нет. Добавьте первый раздел кнопкой «+ ДОБАВИТЬ РАЗДЕЛ».</div>}
-          <div className="editor-section-single">{draft.guideSections.map((section, index) => section.id === activeGuideSection && (
-            <CollapsibleCard key={section.id} id={section.id} sortIndex={index} label={`РАЗДЕЛ ${guideNo(index)}`} title={section.title} open={isOpen(section.id)} onToggle={() => toggleCard(section.id)} cardProps={{ "data-drop-group": section.id }}
-              handle={<OrderDragHandle index={index} label={section.title || "раздел"} itemId={section.id} onMove={(from, to) => { const refocus = keepSectionHandleFocus(section.id); changeDraft((next) => moveArrayItem(next.guideSections, from, to)); refocus(); }} />}
-              actions={<div className="nested-editor-actions"><ConfirmRemoveButton kind="guide-section" ariaLabel={`Удалить раздел «${section.title || "Без названия"}» вместе с карточками`} title={section.title} filled={isSignificantRemoval({ kind: "guide-section", sectionId: section.id }, draft)} onRemove={() => { closeFormatterFor(...section.cards.flatMap((card) => card.blocks.map((block) => portiaTextKey.guideBlock(block.id)))); changeDraft((next) => removeGuideSection(next, section.id)); }} /></div>}>
-              <Field label="Заголовок раздела"><input maxLength={300} value={section.title} onChange={(event) => changeDraft((next) => updateById(next.guideSections, section.id, (item) => { item.title = event.target.value; }))} /></Field>
-              <LevelPicker name={`level-guide-${section.id}`} value={section.level} notice={raisedNotice?.parentId === section.id ? raisedNotice.text : undefined} action={rewrite.action(`guide:${section.id}`)} onChange={(level) => {
-                rewrite.raised(`guide:${section.id}`, "guide-section", section.id, section, effectiveLevel(section.level, 1), level);
-                const raised = section.cards.filter((child) => effectiveLevel(child.level, 1) < level).length;
-                changeDraft((next) => updateById(next.guideSections, section.id, (item) => { item.level = level; raiseChildren(item.cards, level); }));
-                setRaisedNotice(raised > 0 ? { parentId: section.id, text: levelCopy.raisedCards(level, raised) } : null);
-              }} />
-              <ImageEditorField label="Фото раздела" value={section.photo} placement="guide" maxHint="За заголовком раздела: низкая полоса во всю ширину" removeLabel="Убрать фото" uploadState={uploadState} uploadMessage={uploadMessage} framing={section.photoFraming} framingBox="band" onFramingChange={(frame) => changeDraft((next) => updateById(next.guideSections, section.id, (item) => { if (frame) item.photoFraming = frame; else delete item.photoFraming; }))}
-                onChange={(value) => changeDraft((next) => updateById(next.guideSections, section.id, (item) => { item.photo = value; }))}
-                onUpload={(file) => uploadImage(file, (url) => changeDraft((next) => updateById(next.guideSections, section.id, (item) => { item.photo = url; })))} />
-              <CardTabs label={cardTabsCopy.cards} items={section.cards.map((card) => ({ id: card.id, title: card.title }))} activeId={cardTabs.active(section.id, section.cards.map((card) => card.id))}
-                onSelect={(id) => { closeFormatterFor(...section.cards.flatMap((card) => card.blocks.map((block) => portiaTextKey.guideBlock(block.id)))); cardTabs.select(section.id, id); setOpen([id], true); }}
-                onMove={(from, to) => changeDraft((next) => { const target = findGuide(next.guideSections, section.id)?.section; if (target) moveArrayItem(target.cards, from, to); })}
-                add={{ onAdd: () => { const id = makeId("card"); changeDraft((next) => { updateById(next.guideSections, section.id, (item) => { item.cards.push({ id, title: "НОВАЯ КАРТОЧКА", cover: "", blocks: [] }); }); }); setOpen([id], true); }, disabled: section.cards.length >= MAX_SUBSECTIONS, note: <LimitNote id={`limit-cards-${section.id}`} count={section.cards.length} max={MAX_SUBSECTIONS} /> }} />
-              <div className="info-subsection-list" data-sort-group="guide-cards" data-group-id={section.id}>
-                {section.cards.length === 0 && <div className="editor-empty compact-empty">В разделе нет карточек. Добавьте первую кнопкой «+ ДОБАВИТЬ КАРТОЧКУ».</div>}
-                {section.cards.map((card, cardIndex) => card.id === cardTabs.active(section.id, section.cards.map((item) => item.id)) && (
-                  <CollapsibleCard key={card.id} id={card.id} sortIndex={cardIndex} label={`КАРТОЧКА ${guideNo(cardIndex)}`} title={card.title} open={isOpen(card.id)} onToggle={() => toggleCard(card.id)}
-                    handle={<OrderDragHandle index={cardIndex} label={card.title || "карточка"} itemId={card.id} onMoveAcross={(groupId, toIndex) => changeDraft((next) => moveGuideCard(next, card.id, groupId, toIndex))}
-                      onMove={(from, to) => {
-                      // Keyboard only: ArrowUp on the first card or ArrowDown on the last goes to the neighbouring section (D-11); pointer drags never pass an out-of-range target.
-                      const neighbour = to < 0 ? draft.guideSections[index - 1] : to >= section.cards.length ? draft.guideSections[index + 1] : undefined;
-                      if (!neighbour) { changeDraft((next) => { const target = findGuide(next.guideSections, section.id)?.section; if (target) moveArrayItem(target.cards, from, to); }); return; }
-                      changeDraft((next) => moveGuideCard(next, card.id, neighbour.id, to < 0 ? Number.MAX_SAFE_INTEGER : 0));
-                      setOpen([neighbour.id], true);
-                      requestAnimationFrame(() => document.getElementById(`card-${card.id}`)?.querySelector<HTMLElement>(":scope > .nested-editor-head .order-drag-handle")?.focus());
-                    }} />}
-                    actions={<div className="nested-editor-actions"><ConfirmRemoveButton kind="guide-card" ariaLabel={`Удалить карточку «${card.title || "Без названия"}»`} title={card.title} filled={isSignificantRemoval({ kind: "guide-card", cardId: card.id }, draft)} onRemove={() => { closeFormatterFor(...card.blocks.map((block) => portiaTextKey.guideBlock(block.id))); changeDraft((next) => removeGuideCard(next, card.id)); }} /></div>}>
-                    <Field label="Заголовок карточки"><input maxLength={300} value={card.title} onChange={(event) => changeDraft((next) => { const target = findGuide(next.guideSections, card.id)?.card; if (target) target.title = event.target.value; })} /></Field>
-                    <LevelPicker name={`level-card-${card.id}`} min={effectiveLevel(section.level, 1)} value={card.level} action={rewrite.action(`guide:${card.id}`)} onChange={(level) => { rewrite.raised(`guide:${card.id}`, "guide-card", card.id, card, effectiveLevel(card.level, effectiveLevel(section.level, 1)), level); changeDraft((next) => { const target = findGuide(next.guideSections, card.id)?.card; if (target) target.level = level; }); setRaisedNotice(null); }} />
-                    <ImageEditorField label="Обложка" value={card.cover} placement="guide" maxHint="На плитке: 4:3, края обрезаются" removeLabel="Убрать обложку" uploadState={uploadState} uploadMessage={uploadMessage} framing={card.coverFraming} framingBox="tile" onFramingChange={(frame) => changeDraft((next) => { const target = findGuide(next.guideSections, card.id)?.card; if (target) { if (frame) target.coverFraming = frame; else delete target.coverFraming; } })}
-                      onChange={(value) => changeDraft((next) => { const target = findGuide(next.guideSections, card.id)?.card; if (target) target.cover = value; })}
-                      onUpload={(file) => uploadImage(file, (url) => changeDraft((next) => { const target = findGuide(next.guideSections, card.id)?.card; if (target) target.cover = url; }))} />
-                    <div className="info-block-list">
-                      {card.blocks.map((block, blockIndex) => (
-                        <CollapsibleCard key={block.id} id={block.id} sortIndex={blockIndex} label={guideBlockHeads[block.type].title} title={guideBlockTitle(block)} open={isOpen(block.id)} onToggle={() => toggleCard(block.id)}
-                          handle={<OrderDragHandle index={blockIndex} label={guideBlockHeads[block.type].label} onMove={(from, to) => changeDraft((next) => { const target = findGuide(next.guideSections, card.id)?.card; if (target) moveArrayItem(target.blocks, from, to); })} />}
-                          actions={<div className="nested-editor-actions"><button type="button" onClick={() => { closeFormatterFor(portiaTextKey.guideBlock(block.id)); changeDraft((next) => removeGuideBlock(next, card.id, block.id)); }} disabled={block.type === "photo" && uploadState === "uploading"}>Удалить</button></div>}>
-                          {block.type === "heading" && <Field label="Заголовок"><input maxLength={300} value={block.text} onChange={(event) => writeGuideBlock(card.id, block.id, (item) => { if (item.type === "heading") item.text = event.target.value; })} /></Field>}
-                          {block.type === "text" && <FormattedTextarea area="info" label="Текст" tall value={block.text} document={draft.formattedText[portiaTextKey.guideBlock(block.id)]} formatKey={portiaTextKey.guideBlock(block.id)} onActivate={activateFormatter} onChange={(value, document) => changeFormattedText(portiaTextKey.guideBlock(block.id), value, document, (next, text) => { const target = findGuideBlock(next, card.id, block.id); if (target?.type === "text") target.text = text; })} />}
-                          {block.type === "table" && <TableBlockEditor blockId={block.id} rows={block.rows} onEdit={(edit) => changeDraft((next) => editGuideTableRows(next, card.id, block.id, edit))} />}
-                          {block.type === "photo" && (
-                            <>
-                              <ImageEditorField label="Фото" value={block.url} placement="guide" maxHint="Размер и видимая часть настраиваются ниже" showPreview={false} uploadState={uploadState} uploadMessage={uploadMessage}
-                                onChange={(value) => writeGuideBlock(card.id, block.id, (item) => { if (item.type === "photo") item.url = value; })}
-                                onUpload={(file) => uploadImage(file, (url) => writeGuideBlock(card.id, block.id, (item) => { if (item.type === "photo") item.url = url; }))} />
-                              <GuidePhotoLayoutEditor block={block} onChange={(edit) => writeGuideBlock(card.id, block.id, (item) => { if (item.type === "photo") edit(item); })} />
-                              <Field label="Подпись"><input maxLength={300} value={block.caption} onChange={(event) => writeGuideBlock(card.id, block.id, (item) => { if (item.type === "photo") item.caption = event.target.value; })} /></Field>
-                            </>
-                          )}
-                          {block.type === "video" && <YoutubeField videoId={block.videoId} onChange={(videoId) => writeGuideBlock(card.id, block.id, (item) => { if (item.type === "video") item.videoId = videoId; })} />}
-                          {block.type === "cards" && <GuideCardsBlockEditor block={block} cardId={card.id} sections={draft.guideSections} onChange={(cardIds) => writeGuideBlock(card.id, block.id, (item) => { if (item.type === "cards") item.cardIds = cardIds; })} />}
-                          {block.type === "callout" && (
-                            <>
-                              <Field label="Подпись врезки"><input maxLength={300} value={block.label} onChange={(event) => writeGuideBlock(card.id, block.id, (item) => { if (item.type === "callout") item.label = event.target.value; })} /></Field>
-                              <FormattedTextarea area="info" label="Текст врезки" tall value={block.text} document={draft.formattedText[portiaTextKey.guideBlock(block.id)]} formatKey={portiaTextKey.guideBlock(block.id)} onActivate={activateFormatter} onChange={(value, document) => changeFormattedText(portiaTextKey.guideBlock(block.id), value, document, (next, text) => { const target = findGuideBlock(next, card.id, block.id); if (target?.type === "callout") target.text = text; })} />
-                            </>
-                          )}
-                        </CollapsibleCard>
-                      ))}
-                    </div>
-                    <div className="scientist-log-actions">
-                      <div className="limit-buttons">
-                        <button className="secondary-control limit-add" type="button" disabled={card.blocks.length >= MAX_BLOCKS} aria-describedby={`limit-blocks-${card.id}`} onClick={() => addGuideBlock(card.id, (id) => ({ id, type: "heading", text: "" }))}>+ ЗАГОЛОВОК</button>
-                        <button className="secondary-control limit-add" type="button" disabled={card.blocks.length >= MAX_BLOCKS} aria-describedby={`limit-blocks-${card.id}`} onClick={() => addGuideBlock(card.id, (id) => ({ id, type: "text", text: "" }))}>+ ТЕКСТ</button>
-                        <button className="secondary-control limit-add" type="button" disabled={card.blocks.length >= MAX_BLOCKS} aria-describedby={`limit-blocks-${card.id}`} onClick={() => addGuideBlock(card.id, (id) => ({ id, type: "table", rows: [{ id: makeId("row"), key: "", value: "" }] }))}>+ ТАБЛИЦА</button>
-                        <button className="secondary-control limit-add" type="button" disabled={card.blocks.length >= MAX_BLOCKS} aria-describedby={`limit-blocks-${card.id}`} onClick={() => addGuideBlock(card.id, (id) => ({ id, type: "photo", url: "", caption: "" }))}>+ ФОТО</button>
-                        <button className="secondary-control limit-add" type="button" disabled={card.blocks.length >= MAX_BLOCKS} aria-describedby={`limit-blocks-${card.id}`} onClick={() => addGuideBlock(card.id, (id) => ({ id, type: "video", videoId: "" }))}>+ ВИДЕО</button>
-                        <button className="secondary-control limit-add" type="button" disabled={card.blocks.length >= MAX_BLOCKS} aria-describedby={`limit-blocks-${card.id}`} onClick={() => addGuideBlock(card.id, (id) => ({ id, type: "callout", label: "", text: "" }))}>+ ВРЕЗКА</button>
-                        <button className="secondary-control limit-add" type="button" disabled={card.blocks.length >= MAX_BLOCKS} aria-describedby={`limit-blocks-${card.id}`} onClick={() => addGuideBlock(card.id, (id) => ({ id, type: "cards", cardIds: [] }))}>+ КАРТОЧКИ</button>
-                      </div>
-                      <LimitNote id={`limit-blocks-${card.id}`} count={card.blocks.length} max={MAX_BLOCKS} />
                     </div>
                   </CollapsibleCard>
                 ))}

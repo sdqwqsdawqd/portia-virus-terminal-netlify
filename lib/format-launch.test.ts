@@ -1616,6 +1616,25 @@ function applyVirusSiteHunk(text: string): string {
   return next;
 }
 
+// Owner 2026-11-26 (PORTIA-26.2-GUIDE-B, direction «B»): «Справочник» is always the visitor's sections, tiles and card pages (the live surface), its form
+// is gone. The editor hands the page the form's own LevelPicker of a section (it raises the cards, with the notice) and of a card; a section added by the
+// bar is shown on the page; what only the form used goes.
+function applyGuideSiteHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, "import { ImageFramingEditor } from \"@/components/portia-image-framing\";\n", "", "GUIDE-B: no framing block of the form");
+  next = replaceOnce(next, "import { addBroadcast, makeId, moveGuideCard, removeBroadcast, removeGuideBlock, removeGuideCard, removeGuideSection, removeInfoBlock,", "import { addBroadcast, makeId, removeBroadcast, removeInfoBlock,", "GUIDE-B: no guide item helpers of the form");
+  next = replaceOnce(next, "  type GuideBlock,\n", "", "GUIDE-B: no guide block type");
+  next = cutOnce(next, "const guideBlockHeads = {\n", "const clone = ", "GUIDE-B: no guide block heads");
+  next = cutOnce(next, "// Guide blocks are found by card id and block id, so an upload that ends after a reorder or delete still writes the right block (T-13-09).\nfunction findGuideBlock", "function recycleKeys(", "GUIDE-B: no guide block finders of the form");
+  next = cutOnce(next, "// Owner 2026-11-18: one standard for every picture — the photo block of a card is framed", "// A section moved across a column boundary remounts its handle", "GUIDE-B: no photo and cards block editors of the form");
+  next = cutOnce(next, "  const writeGuideBlock = (cardId: string, blockId: string, write: (block: GuideBlock) => void) => changeDraft((next) => {\n", "  const broadcastTocItems: TocItem[] = ", "GUIDE-B: no guide contents and block adders of the form");
+  next = replaceOnce(next, "              changeDraft((next) => { next.guideSections.push({ id, title: title || \"НОВЫЙ РАЗДЕЛ\", photo: \"\", cards: [] }); });\n              setSelectedGuideSection(id);\n              setOpen([id], true);\n              requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`#card-${id} > .nested-editor-body input`)?.focus());\n", "              changeDraft((next) => { next.guideSections.push({ id, title: title || \"НОВЫЙ РАЗДЕЛ\", photo: \"\", cards: [] }); });\n              setSelectedGuideSection(id);\n", "GUIDE-B: a new section is shown on the page, not in a form");
+  next = replaceOnce(next, "setBroadcastTab: selectBroadcastTab, virusLevel, recycleVirus:", "setBroadcastTab: selectBroadcastTab, virusLevel, guideLevel, recycleVirus:", "GUIDE-B: the page gets the guide levels");
+  next = cutOnce(next, "      {tab === \"guide\" && (\n        <EditorTabBody list={guideTocItems.length", "      {tab === \"broadcasts\" && (", "GUIDE-B: no form of «Справочник»");
+  next = replaceOnce(next, "  const virusLevel = (virus: Virus) =>", "  // Owner 2026-11-26 («Справочник» is the site itself): the form's own level controls of a section (it raises its cards, with the notice) and of a card.\n  const guideLevel = (id: string) => {\n    const found = findGuide(draft.guideSections, id);\n    if (!found) return null;\n    const { section, card } = found;\n    if (card) return <LevelPicker name={`level-card-${card.id}`} min={effectiveLevel(section.level, 1)} value={card.level} action={rewrite.action(`guide:${card.id}`)} onChange={(level) => { rewrite.raised(`guide:${card.id}`, \"guide-card\", card.id, card, effectiveLevel(card.level, effectiveLevel(section.level, 1)), level); changeDraft((next) => { const target = findGuide(next.guideSections, card.id)?.card; if (target) target.level = level; }); setRaisedNotice(null); }} />;\n    return <LevelPicker name={`level-guide-${section.id}`} value={section.level} notice={raisedNotice?.parentId === section.id ? raisedNotice.text : undefined} action={rewrite.action(`guide:${section.id}`)} onChange={(level) => {\n      rewrite.raised(`guide:${section.id}`, \"guide-section\", section.id, section, effectiveLevel(section.level, 1), level);\n      const raised = section.cards.filter((child) => effectiveLevel(child.level, 1) < level).length;\n      changeDraft((next) => updateById(next.guideSections, section.id, (item) => { item.level = level; raiseChildren(item.cards, level); }));\n      setSelectedGuideSection(section.id);\n      setRaisedNotice(raised > 0 ? { parentId: section.id, text: levelCopy.raisedCards(level, raised) } : null);\n    }} />;\n  };\n  const virusLevel = (virus: Virus) =>", "GUIDE-B: the section and card levels for the page");
+  return next;
+}
+
 const approvedEditorEdits: readonly { id: string; apply: (text: string) => string; normalizeActual?: (text: string) => string }[] = [
   { id: "D-57", apply: applyLaunchButtonHunk },
   { id: "D-62", apply: applyInfoAddSectionHunk },
@@ -1663,6 +1682,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-FIX7-VIRUS", apply: applyFix7VirusHunk },
   { id: "PORTIA-26.2-UX-FIX7-REMOVE", apply: applyFix7RemoveHunk }, // anchors on the text of UX-05, so it is named with the UX hunks
   { id: "PORTIA-26.2-UX-VIRUS-B", apply: applyVirusSiteHunk }, // owner 2026-11-26: cuts the form that FIX7 and UX hunks wrote into, so it is named with the UX hunks
+  { id: "PORTIA-26.2-UX-GUIDE-B", apply: applyGuideSiteHunk }, // owner 2026-11-26: «Справочник» is the site itself; cuts the form that FIX7 and UX hunks wrote into
 ];
 
 function expectedEditor(sample: string): string {
@@ -1731,7 +1751,8 @@ test("D-62: the «Информация» tab starts with the add-section bar and
   const tabs = nav.indexOf(INFO_TABS_LINE_START);
   assert.ok(bar >= 0 && tabs > bar, "SectionAddBar stands above the section tabs");
   const start = code.indexOf('{tab === "info" && (');
-  const end = code.indexOf('{tab === "guide" && (');
+  // Owner 2026-11-26: «Справочник» has no form block any more, so the «Информация» block ends where «Сводка» begins.
+  const end = code.indexOf('{tab === "broadcasts" && (');
   assert.ok(start > 0 && end > start, "the «Информация» tab block is found");
   const info = code.slice(start, end);
   assert.ok(!info.includes("<SectionAddBar") && !info.includes(INFO_TABS_LINE_START), "the tab body holds neither the add bar nor the section tabs");
@@ -1821,11 +1842,15 @@ test("D-64: the guard notices any other edit, a missing hunk, a changed text and
   assert.notEqual(firstDifference(expected, withoutSectionWidth), null, "a file without the PORTIA-26-G04 hunk is a difference");
   assert.throws(() => applySectionWidthHunk(expected), /exactly one approved anchor/, "the section width hunk cannot be applied twice");
   // Owner 2026-11-26: PORTIA-26.2-UX-VIRUS-B cuts the form whose head G10 changed, so G10 is told apart on the file before that cut.
-  const beforeVirusSite = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.2-UX-VIRUS-B").reduce((text, edit) => edit.apply(text), sample);
-  const withoutRecycleButton = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26-G10" && edit.id !== "PORTIA-26.2-UX-VIRUS-B").reduce((text, edit) => edit.apply(text), sample);
+  // Owner 2026-11-26: PORTIA-26.2-UX-GUIDE-B anchors on the bridge line VIRUS-B wrote, so both are left out together before VIRUS-B is told apart.
+  const beforeGuideSite = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.2-UX-GUIDE-B").reduce((text, edit) => edit.apply(text), sample);
+  const beforeVirusSite = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.2-UX-VIRUS-B" && edit.id !== "PORTIA-26.2-UX-GUIDE-B").reduce((text, edit) => edit.apply(text), sample);
+  const withoutRecycleButton = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26-G10" && edit.id !== "PORTIA-26.2-UX-VIRUS-B" && edit.id !== "PORTIA-26.2-UX-GUIDE-B").reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(beforeVirusSite, withoutRecycleButton), null, "a file without the PORTIA-26-G10 hunk is a difference");
-  assert.notEqual(firstDifference(expected, beforeVirusSite), null, "a file without the PORTIA-26.2-UX-VIRUS-B hunk is a difference");
-  assert.throws(() => applyVirusSiteHunk(expected), /exactly one approved/, "the «База вирусов» hunk cannot be applied twice");
+  assert.notEqual(firstDifference(beforeGuideSite, beforeVirusSite), null, "a file without the PORTIA-26.2-UX-VIRUS-B hunk is a difference");
+  assert.notEqual(firstDifference(expected, beforeGuideSite), null, "a file without the PORTIA-26.2-UX-GUIDE-B hunk is a difference");
+  assert.throws(() => applyVirusSiteHunk(beforeGuideSite), /exactly one approved/, "the «База вирусов» hunk cannot be applied twice");
+  assert.throws(() => applyGuideSiteHunk(expected), /exactly one approved/, "the «Справочник» hunk cannot be applied twice");
   assert.throws(() => applyRecycleButtonHunk(expected), /exactly one approved anchor/, "the recycle button hunk cannot be applied twice");
   const withoutEmployeesSeam = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-EMP").reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutEmployeesSeam), null, "a file without the PORTIA-26.1-EMP hunk is a difference");
@@ -1838,17 +1863,18 @@ test("D-64: the guard notices any other edit, a missing hunk, a changed text and
   assert.throws(() => applyColumnSwapSeamHunk(expected), /exactly one approved anchor/, "the column swap seam hunk cannot be applied twice");
   assert.ok(!expected.includes("function ColumnSwapHandle"), "the approved editor no longer holds ColumnSwapHandle");
   // PORTIA-26.1-ADDCARD stands on the strip that PORTIA-26.1-TABS draws, so it leaves with it.
-  const withoutGuideCardTabs = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-TABS" && edit.id !== "PORTIA-26.1-ADDCARD").reduce((text, edit) => edit.apply(text), sample);
-  assert.notEqual(firstDifference(expected, withoutGuideCardTabs), null, "a file without the PORTIA-26.1-TABS hunk is a difference");
-  assert.throws(() => applyGuideCardTabsHunk(expected), /exactly one approved anchor/, "the guide card tabs hunk cannot be applied twice");
-  assert.ok(expected.includes("<CardTabs label={cardTabsCopy.cards}"), "the approved editor shows the card tabs of a «Справочник» section");
+  // Owner 2026-11-26: the card tabs stood in the form of «Справочник», which PORTIA-26.2-UX-GUIDE-B cuts; they are told apart before that cut.
+  const withoutGuideCardTabs = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-TABS" && edit.id !== "PORTIA-26.1-ADDCARD" && edit.id !== "PORTIA-26.2-UX-GUIDE-B").reduce((text, edit) => edit.apply(text), sample);
+  assert.notEqual(firstDifference(beforeGuideSite, withoutGuideCardTabs), null, "a file without the PORTIA-26.1-TABS hunk is a difference");
+  assert.throws(() => applyGuideCardTabsHunk(beforeGuideSite), /exactly one approved anchor/, "the guide card tabs hunk cannot be applied twice");
+  assert.ok(beforeGuideSite.includes("<CardTabs label={cardTabsCopy.cards}") && !expected.includes("<CardTabs label={cardTabsCopy.cards}"), "the form before PORTIA-26.2-UX-GUIDE-B showed the card tabs of a «Справочник» section; the approved editor has no such form");
   const withoutInfoSubsectionTabs = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-TABS2" && edit.id !== "PORTIA-26.1-ADDTABS2").reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutInfoSubsectionTabs), null, "a file without the PORTIA-26.1-TABS2 hunk is a difference");
   assert.throws(() => applyInfoSubsectionTabsHunk(expected), /exactly one approved anchor/, "the info subsection tabs hunk cannot be applied twice");
   assert.ok(expected.includes("<CardTabs label={cardTabsCopy.subsections}"), "the approved editor shows the subsection tabs of an «Информация» section");
   // PORTIA-26.1-ADDTABS stands on the strips that PORTIA-26.1-TABS2 and TABS3 draw, so it leaves with them.
   // Owner 2026-11-26: the tabs of the mutations and records stood in the form of «База вирусов», which PORTIA-26.2-UX-VIRUS-B cuts; they are told apart before that cut.
-  const withoutVirusItemTabs = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-TABS3" && edit.id !== "PORTIA-26.1-ADDTABS" && edit.id !== "PORTIA-26.1-ADDTABS2" && edit.id !== "PORTIA-26.2-UX-VIRUS-B").reduce((text, edit) => edit.apply(text), sample);
+  const withoutVirusItemTabs = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-TABS3" && edit.id !== "PORTIA-26.1-ADDTABS" && edit.id !== "PORTIA-26.1-ADDTABS2" && edit.id !== "PORTIA-26.2-UX-VIRUS-B" && edit.id !== "PORTIA-26.2-UX-GUIDE-B").reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(beforeVirusSite, withoutVirusItemTabs), null, "a file without the PORTIA-26.1-TABS3 hunk is a difference");
   assert.throws(() => applyVirusItemTabsHunk(beforeVirusSite), /exactly one approved anchor/, "the virus item tabs hunk cannot be applied twice");
   assert.ok(beforeVirusSite.includes("<CardTabs label={cardTabsCopy.mutations}") && beforeVirusSite.includes("<CardTabs label={cardTabsCopy.logs}"), "the form before PORTIA-26.2-UX-VIRUS-B showed the tabs of the mutations and the scientist records");
@@ -1864,18 +1890,19 @@ test("D-64: the guard notices any other edit, a missing hunk, a changed text and
   const withoutLevelPreview = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.2-LEVEL-PREVIEW").reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutLevelPreview), null, "a file without the PORTIA-26.2-LEVEL-PREVIEW hunk is a difference");
   assert.throws(() => applyLevelPreviewHunk(expected), /exactly one approved anchor/, "the level preview hunk cannot be applied twice");
-  const withoutAddCard = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-ADDCARD").reduce((text, edit) => edit.apply(text), sample);
-  assert.notEqual(firstDifference(expected, withoutAddCard), null, "a file without the PORTIA-26.1-ADDCARD hunk is a difference");
-  assert.throws(() => applyGuideAddCardHunk(expected), /exactly one approved anchor/, "the add card hunk cannot be applied twice");
-  assert.ok(expected.includes("add={{ onAdd:") && !expected.includes('limit-add" type="button" disabled={section.cards.length'), "the approved editor puts the add card action into the strip and has no button under the list");
+  // Owner 2026-11-26: told apart before PORTIA-26.2-UX-GUIDE-B, which cuts the form the strip stood in.
+  const withoutAddCard = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-ADDCARD" && edit.id !== "PORTIA-26.2-UX-GUIDE-B").reduce((text, edit) => edit.apply(text), sample);
+  assert.notEqual(firstDifference(beforeGuideSite, withoutAddCard), null, "a file without the PORTIA-26.1-ADDCARD hunk is a difference");
+  assert.throws(() => applyGuideAddCardHunk(beforeGuideSite), /exactly one approved anchor/, "the add card hunk cannot be applied twice");
+  assert.ok(beforeGuideSite.includes("add={{ onAdd:") && !beforeGuideSite.includes('limit-add" type="button" disabled={section.cards.length'), "the form before PORTIA-26.2-UX-GUIDE-B put the add card action into the strip and had no button under the list");
   assert.ok(withoutAddCard.includes('limit-add" type="button" disabled={section.cards.length'), "without the hunk the button stands under the list");
   // Owner 2026-11-26: the add record and add mutation actions stood in the form of «База вирусов» (cut by PORTIA-26.2-UX-VIRUS-B); they are told apart before that cut.
-  const withoutAddTabs = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-ADDTABS" && edit.id !== "PORTIA-26.2-UX-VIRUS-B").reduce((text, edit) => edit.apply(text), sample);
+  const withoutAddTabs = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-ADDTABS" && edit.id !== "PORTIA-26.2-UX-VIRUS-B" && edit.id !== "PORTIA-26.2-UX-GUIDE-B").reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(beforeVirusSite, withoutAddTabs), null, "a file without the PORTIA-26.1-ADDTABS hunk is a difference");
   assert.throws(() => applyAddTabsHunk(beforeVirusSite), /exactly one approved anchor/, "the add tabs hunk cannot be applied twice");
   assert.ok(beforeVirusSite.includes("label: cardTabsCopy.addLog") && !beforeVirusSite.includes(">+ ДОБАВИТЬ ЗАПИСЬ</button>"), "the approved editor puts the add record action into the strip and has no button under the list");
   assert.ok(withoutAddTabs.includes(">+ ДОБАВИТЬ ЗАПИСЬ</button>"), "without the hunk the record button stands under the list");
-  const withoutAddTabs2 = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-ADDTABS2" && edit.id !== "PORTIA-26.2-UX-VIRUS-B").reduce((text, edit) => edit.apply(text), sample);
+  const withoutAddTabs2 = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.1-ADDTABS2" && edit.id !== "PORTIA-26.2-UX-VIRUS-B" && edit.id !== "PORTIA-26.2-UX-GUIDE-B").reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(beforeVirusSite, withoutAddTabs2), null, "a file without the PORTIA-26.1-ADDTABS2 hunk is a difference");
   assert.throws(() => applyAddTabs2Hunk(beforeVirusSite), /exactly one approved anchor/, "the add tabs 2 hunk cannot be applied twice");
   assert.ok(beforeVirusSite.includes("label: cardTabsCopy.addMutation") && expected.includes("label: cardTabsCopy.addSubsection"), "the approved editor puts the add mutation and add subsection actions into their strips");
@@ -1924,10 +1951,11 @@ test("D-63: the guard notices a frame attribute outside an ImageEditorField line
   assert.notEqual(textSetDifference(russianTexts(plain), russianTexts(russian)), null, "… and the D-58 set of Russian texts catches it");
 });
 
-test("D-63: the «Справочник» section photo field of the editor carries the frame attributes", () => {
-  const lines = currentEditor().split("\n").filter((line) => line.includes("<ImageEditorField") && line.includes('label="Фото раздела"'));
-  assert.equal(lines.length, 1, "one section photo field");
-  assert.match(lines[0], /\sframing=\{section\.photoFraming\}/);
-  assert.match(lines[0], /\sframingBox="band"/);
-  assert.match(lines[0], /\sonFramingChange=\{/);
+test("D-63: the «Справочник» section photo field carries the frame attributes", () => {
+  // Owner 2026-11-26 («Справочник» is the site itself): the form's field left with the form; the section photo is changed on the page, where the live
+  // picture field frames it as a band (frameBoxOf) and writes the frame through applyLiveFraming.
+  assert.equal(currentEditor().split("\n").filter((line) => line.includes("<ImageEditorField") && line.includes('label="Фото раздела"')).length, 0, "no section photo field in the editor file");
+  const live = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
+  assert.match(live, /const frameBoxOf = \{ "guide-section-photo": "band",/);
+  assert.match(live, /onFramingChange=\{\(frame\) => bridge\.changeDraft\(\(next\) => \{ applyLiveFraming\(next, target, frame\); \}\)\}/);
 });

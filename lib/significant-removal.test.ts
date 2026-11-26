@@ -100,7 +100,8 @@ test("owner 2026-11-26: the form and the live mode both ask the one rule", () =>
   assert.match(live, /if \(isSignificantRemoval\(item, bridge\.draft\)\) setAsked\(true\); else remove\(\);/, "the × of the live mode");
   const editor = read("components/portia-editor.tsx");
   // Owner 2026-11-26: the mutations and records of «База вирусов» are removed on the page (the × of the live mode above); the form of that tab is gone.
-  for (const kind of ["info-section", "info-subsection", "guide-section", "guide-card", "broadcast"]) {
+  // Owner 2026-11-26: the sections and cards of «Справочник» are removed on the page too (the × of the live mode above); the form of that tab is gone.
+  for (const kind of ["info-section", "info-subsection", "broadcast"]) {
     assert.match(editor, new RegExp(`<ConfirmRemoveButton kind="${kind}"[^\\n]*?filled=\\{isSignificantRemoval\\(\\{ kind: "${kind}"`), `the form's «Удалить» of ${kind}`);
   }
   assert.match(editor, /if \(isSignificantRemoval\(\{ kind: "recycle-file", fileId: selectedRecycleFile\.id \}, draft\)\) setDialog\("delete-file"\); else deleteSelectedRecycleFile\(\);/);

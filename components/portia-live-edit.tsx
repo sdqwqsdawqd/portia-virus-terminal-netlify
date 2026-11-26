@@ -42,6 +42,12 @@ export type LiveEditApi = {
   remove: (item: LiveRemovable, title: string) => ReactNode;
   /** The right side of a dossier header: `status` (the visitor's status plate, editable) with the editor's tools of the virus around it (owner 2026-11-26: who sees it, «В КОРЗИНУ»); only the archive adds tools. */
   recordTools: (virus: Virus, status: ReactNode) => ReactNode;
+  /** «Справочник» (owner 2026-11-26): the tools of a section or a card the form had — who sees it (the form's LevelPicker); a card also gets its cover. */
+  guideTools: (id: string) => ReactNode;
+  /** «Справочник»: the section a card lies in (its page's eyebrow `title`), a choice that moves the card to another section. */
+  cardSection: (cardId: string, title: string) => ReactNode;
+  /** «Справочник»: the last tile of a section's grid, which adds a card there. */
+  addTile: (container: LiveContainer) => ReactNode;
 };
 
 export const LiveEditContext = createContext<LiveEditApi | null>(null);

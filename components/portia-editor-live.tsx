@@ -21,6 +21,7 @@ import {
   accessPreviewStates, applyLiveAdd, applyLiveCards, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveText, findLiveVirus, isSignificantRemoval, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlices, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS, LIVE_SEAM_TABS,
   type AccessPreviewId, type LiveAddKind, type LiveApp, type LivePhraseGroup, type LiveCardsTarget, type LiveChoiceTarget, type LiveContainer, type LiveDateTarget, type LiveFlagTarget, type LiveImageTarget, type LiveList, type LiveRemovable, type LiveSettingsPatch, type LiveTarget,
 } from "@/lib/live-edit";
+import { moveGuideCard } from "@/lib/editor-items";
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
 import { findGuide, findInfo, type PortiaContent, type RichTextDocument, type Virus } from "@/lib/portia-content";
 import { TRANSMISSION_SEPARATOR, shownTransmissionRoutes } from "@/lib/transmission-routes";
@@ -212,6 +213,11 @@ export const liveCopy = {
   cardsPick: "Выбрать карточки",
   cardsGroup: "Карточки блока",
   cardsFull: "Выбрано 24",
+  cardsOrder: "Порядок",
+  cardsUp: "Выше",
+  cardsDrop: "Убрать",
+  cardSection: "Раздел карточки",
+  addCardTile: "Добавить карточку",
   /** «Доступ» (26.1-19): the preview of the visitor's gate screens. */
   access: {
     surface: "Экран посетителя",
@@ -251,6 +257,8 @@ export type LiveEditorBridge = {
   virusLevel?: (virus: Virus) => ReactNode;
   /** «База вирусов»: asks the editor's «ПЕРЕМЕСТИТЬ В КОРЗИНУ» question for this virus. */
   recycleVirus?: (id: string) => void;
+  /** «Справочник» (owner 2026-11-26): the editor's own LevelPicker of a section (it raises the section's cards) or of a card, by its id. */
+  guideLevel?: (id: string) => ReactNode;
 };
 
 /** LIVE-01: the live mode of the open tab. `toggle` is the button for the action bar, null on a tab without a live mode. */
@@ -269,8 +277,8 @@ export function useLiveMode(tab: string, onSwitch?: () => void): { on: boolean; 
   return { on, toggle };
 }
 
-/** Owner 2026-11-26 (direction «B», «База вирусов»): the tabs whose editing surface is always the visitor's page — no form, no «ЖИВОЙ РЕЖИМ». */
-export const LIVE_ALWAYS_TABS = ["viruses"] as const;
+/** Owner 2026-11-26 (direction «B», «База вирусов», then «Справочник»): the tabs whose editing surface is always the visitor's page — no form, no «ЖИВОЙ РЕЖИМ». */
+export const LIVE_ALWAYS_TABS = ["viruses", "guide"] as const;
 
 export function LiveModeToggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return <button type="button" className="secondary-control live-toggle" aria-pressed={on} title={on ? liveCopy.toggleOnHint : liveCopy.toggleOffHint} onClick={onToggle}>{liveCopy.toggle}</button>;
@@ -307,12 +315,70 @@ function useWideSurface(): [boolean, (node: HTMLDivElement | null) => void] {
   return [wide, setNode];
 }
 
+/**
+ * Owner 2026-11-26 («Справочник», direction «B»): the guide takes the visitor's «Панель» exactly when the visitor would — the window maximized on a
+ * screen of 1000px or wider (`windows.guide.maximized && wideViewport`), so a normal editor window shows the normal card page of the same width.
+ */
+function useWideWindow(): [boolean, (node: HTMLDivElement | null) => void] {
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    if (!node || typeof ResizeObserver === "undefined") return;
+    // maximizing the window changes the surface's size, so the observer hears it
+    const observer = new ResizeObserver(() => {
+      const frame = node.closest(".app-window");
+      setWide(frame ? frame.classList.contains("is-maximized") && window.innerWidth >= LIVE_WIDE_MIN : node.getBoundingClientRect().width >= LIVE_WIDE_MIN);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node]);
+  return [wide, setNode];
+}
+
+/**
+ * «Справочник» as the visitor sees it (owner 2026-11-26, direction «B»: always, no form): the sections and their tiles, a tile opens its card page.
+ * A section tab or «+ ДОБАВИТЬ РАЗДЕЛ» of the editor's bar brings that section into view; a section or a card added on the page is shown at once
+ * (a new card opens with its title ready to type); the tile of the card just left stays marked in the grid.
+ */
 function GuideSurface({ bridge }: { bridge: LiveEditorBridge }) {
   const [openCardId, setOpenCardId] = useState("");
-  const [wide, surfaceRef] = useWideSurface();
+  const [lastCardId, setLastCardId] = useState("");
+  const [wide, surfaceRef] = useWideWindow();
+  // what to bring into view once it is drawn: a section (by the bar or the page), or the title of a card just added
+  const [reveal, setReveal] = useState<{ kind: "section" | "card"; id: string; type: boolean } | null>(null);
+  const [shownSection, setShownSection] = useState(bridge.guideSection);
+  if (shownSection !== bridge.guideSection) {
+    setShownSection(bridge.guideSection);
+    setOpenCardId("");
+    setReveal({ kind: "section", id: bridge.guideSection, type: false });
+  }
+  const openCard = (id: string) => {
+    if (!id && openCardId) setLastCardId(openCardId);
+    setOpenCardId(id);
+  };
+  useEffect(() => {
+    if (!reveal) return;
+    const frame = requestAnimationFrame(() => {
+      if (reveal.kind === "section") {
+        const section = window.document.getElementById(`guide-grid-${reveal.id}`)?.closest("section");
+        section?.scrollIntoView({ block: "start" });
+        if (reveal.type) section?.querySelector<HTMLElement>(".guide-section-title .live-editable")?.focus();
+      } else {
+        const title = window.document.querySelector<HTMLElement>(".live-surface[data-live-app=guide] .guide-page h1 .live-editable");
+        title?.focus();
+        if (title) window.getSelection()?.selectAllChildren(title);
+      }
+      setReveal(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [reveal]);
+  const live = createLiveApi("guide", bridge, { onAdded: (kind, id) => {
+    if (kind === "section") { bridge.setGuideSection(id); setShownSection(id); setOpenCardId(""); setReveal({ kind: "section", id, type: true }); }
+    if (kind === "card") { setOpenCardId(id); setReveal({ kind: "card", id, type: true }); }
+  } });
   return <div className={`live-surface${wide ? " is-wide" : ""}`} data-live-app="guide" ref={surfaceRef}>
-    <LiveEditContext.Provider value={createLiveApi("guide", bridge)}>
-      <GuideApp sections={bridge.draft.guideSections} formattedText={bridge.draft.formattedText} openCardId={openCardId} onOpenCard={setOpenCardId} wide={wide} />
+    <LiveEditContext.Provider value={live}>
+      <GuideApp sections={bridge.draft.guideSections} formattedText={bridge.draft.formattedText} openCardId={openCardId} onOpenCard={openCard} hitId={openCardId ? "" : lastCardId} wide={wide} />
     </LiveEditContext.Provider>
   </div>;
 }
@@ -690,6 +756,9 @@ export function createLiveApi(app: LiveApp, bridge: LiveEditorBridge, hooks: Liv
     choice: (target, value, options) => <LiveChoice bridge={bridge} target={target} value={value} label={options.label} options={options.options} />,
     remove: (item, title) => <LiveRemove bridge={bridge} item={item} title={title} />,
     recordTools: (virus, status) => (app === "viruses" ? <LiveRecordTools bridge={bridge} virus={virus} status={status} /> : status),
+    guideTools: (id) => <LiveGuideTools bridge={bridge} id={id} />,
+    cardSection: (cardId, title) => <LiveCardSection bridge={bridge} cardId={cardId} title={title} />,
+    addTile: (container) => <LiveAddTile bridge={bridge} container={container} onAdded={hooks.onAdded} />,
   };
 }
 
@@ -1016,9 +1085,22 @@ function LivePopover({ onClose, children }: { onClose: () => void; children: Rea
 const frameBoxOf = { "guide-section-photo": "band", "guide-card-cover": "tile", "guide-photo-url": "free", "info-photo-url": "natural", "virus-infected": "natural", "mutation-image": "natural", "recycle-file-image": "natural" } as const;
 const placementOf = { "guide-section-photo": "guide", "guide-card-cover": "guide", "guide-photo-url": "guide", "info-photo-url": "guide", "virus-infected": "dossier", "mutation-image": "mutation", "recycle-file-image": "recycle" } as const;
 
+// Owner 2026-11-26 («Справочник»): a picture place drawn anew in another layout keeps its popover open — a cover uploaded on a card page of the one
+// column turns the page into the «Панель» led by that cover, which draws the page's tools again. The open places are kept by their target (and by
+// which of its tools they are); a place that is gone lets go of its mark after a moment unless it was drawn again.
+const openPictures = new Map<string, number>();
+let openPictureStamp = 0;
+
 /** The picture place of the visitor's page (`children`, drawn by the visitor's own PortiaImage, GIFs play) and the way to change its address and visible part. */
 export function LiveImage({ bridge, target, value, framing, children, label, fieldLabel, compact = false }: { bridge: LiveEditorBridge; target: LiveImageTarget; value: string; framing?: ImageFraming; children?: ReactNode; label?: string; fieldLabel?: string; compact?: boolean }) {
-  const [open, setOpen] = useState(false);
+  const placeKey = `${JSON.stringify(target)}|${fieldLabel ?? ""}|${compact}`;
+  const [open, setOpen] = useState(() => openPictures.has(placeKey));
+  useEffect(() => {
+    if (!open) { openPictures.delete(placeKey); return; }
+    const stamp = ++openPictureStamp;
+    openPictures.set(placeKey, stamp);
+    return () => { window.setTimeout(() => { if (openPictures.get(placeKey) === stamp) openPictures.delete(placeKey); }, 1000); };
+  }, [open, placeKey]);
   // Owner 2026-11-26: a file dropped on the picture itself replaces it, as on the dropzone of the form; this place shows the upload and its refusal.
   const [dropped, setDropped] = useState(false);
   const [over, setOver] = useState(false);
@@ -1140,13 +1222,26 @@ export function LiveCardsPicker({ bridge, target, cardIds }: { bridge: LiveEdito
         </div>)}
         {full && <small>{liveCopy.cardsFull}</small>}
       </fieldset>
+      {/* Owner 2026-11-26 (the form is gone): the chosen cards in the order the visitor sees them, each moved up or taken out as the form's list did. */}
+      {cardIds.length > 1 && <div className="guide-cards-editor">
+        <strong className="image-framing-title">{liveCopy.cardsOrder}</strong>
+        <ol className="guide-cards-editor-list">
+          {cardIds.map((id, index) => {
+            const title = findGuide(bridge.draft.guideSections, id)?.card?.title || liveCopy.untitled;
+            return <li key={id}>
+              <span>{title}</span>
+              <button type="button" className="secondary-control" aria-label={`${liveCopy.cardsUp}: ${title}`} disabled={index === 0} onClick={() => { const next = [...cardIds]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; set(next); }}>↑</button>
+              <button type="button" className="secondary-control" aria-label={`${liveCopy.cardsDrop}: ${title}`} onClick={() => set(cardIds.filter((item) => item !== id))}>×</button>
+            </li>;
+          })}
+        </ol>
+      </div>}
     </LivePopover>}
   </div>;
 }
 
-/** The compact bar «Добавить: …» of a place; a card page also holds the way to its cover. */
+/** The compact bar «Добавить: …» of a place (owner 2026-11-26: the cover of a card stands with its tools under the title, LiveGuideTools). */
 export function LiveAddBar({ bridge, container, onAdded }: { bridge: LiveEditorBridge; container: LiveContainer; onAdded?: LiveHooks["onAdded"] }) {
-  const card = container.kind === "guide-card" ? findGuide(bridge.draft.guideSections, container.cardId)?.card : null;
   const virus = container.kind === "virus" ? findLiveVirus(bridge.draft, container.virusId) : null;
   return <div className="live-add-bar live-tools" role="toolbar" aria-label={liveCopy.addGroup}>
     <span className="live-add-label">{liveCopy.addLabel}</span>
@@ -1160,8 +1255,56 @@ export function LiveAddBar({ bridge, container, onAdded }: { bridge: LiveEditorB
       }}>{container.kind === "assistant-group" ? liveCopy.assistantAdd[container.group] : liveCopy.kinds[kind]}</button>;
     })}
     {container.kind === "virus" && virus && <LiveImage bridge={bridge} target={{ kind: "virus-infected", virusId: virus.id }} value={virus.infectedImage} framing={virus.infectedImageFraming} label={liveCopy.infectedAdd} fieldLabel={liveCopy.infectedLabel} compact />}
-    {container.kind === "guide-card" && card && <LiveImage bridge={bridge} target={{ kind: "guide-card-cover", cardId: card.id }} value={card.cover} framing={card.coverFraming} label={liveCopy.cover} fieldLabel={liveCopy.coverLabel} compact />}
   </div>;
+}
+
+/**
+ * «Справочник» (owner 2026-11-26): the last tile of a section's grid adds a card there — the visitor's own empty tile (its cover area with the mark,
+ * its title line), so the place to add stands where the new card will stand. A full section shows the tile disabled with the reason.
+ */
+export function LiveAddTile({ bridge, container, onAdded }: { bridge: LiveEditorBridge; container: LiveContainer; onAdded?: LiveHooks["onAdded"] }) {
+  const blocked = liveAddBlocked(bridge.draft, container, "card");
+  return <button type="button" className="guide-tile live-add-tile" disabled={blocked} title={blocked ? liveCopy.full : undefined} onClick={() => {
+    if (blocked) return;
+    const id = liveNewId(container, "card");
+    bridge.changeDraft((next) => { applyLiveAdd(next, container, "card", id); });
+    onAdded?.("card", id, container);
+  }}>
+    <span className="guide-tile-cover is-empty" aria-hidden="true"><span className="live-add-tile-mark">+</span></span>
+    <span className="guide-tile-title">{liveCopy.addCardTile}</span>
+  </button>;
+}
+
+/**
+ * «Справочник» (owner 2026-11-26): what the form set for a section or a card, in place — who sees it (the editor's own LevelPicker, «ВИДЯТ ВСЕ ▾»,
+ * its plates drop down on the popover panel) and, for a card, «Обложку» — always here (a normal window does not show the cover on the page, and a
+ * cover uploaded here turns the page into the «Панель» led by it, which must not take this popover away mid-edit).
+ */
+function LiveGuideTools({ bridge, id }: { bridge: LiveEditorBridge; id: string }) {
+  const card = findGuide(bridge.draft.guideSections, id)?.card;
+  return <div className="live-tools live-level-tools">
+    {card && <LiveImage bridge={bridge} target={{ kind: "guide-card-cover", cardId: card.id }} value={card.cover} framing={card.coverFraming} label={card.cover ? liveCopy.coverLabel : liveCopy.cover} fieldLabel={liveCopy.coverLabel} compact />}
+    {bridge.guideLevel?.(id)}
+  </div>;
+}
+
+/** «Справочник» (owner 2026-11-26): the section over a card's title is a choice — another section takes the card at its end, as the form's drag did. */
+function LiveCardSection({ bridge, cardId, title }: { bridge: LiveEditorBridge; cardId: string; title: string }) {
+  const [open, setOpen] = useState(false);
+  const sections = bridge.draft.guideSections;
+  const current = findGuide(sections, cardId)?.section.id ?? "";
+  const shown = title || liveCopy.untitled;
+  return <span className="live-tools live-choice">
+    <button type="button" className="live-choice-button" aria-haspopup="true" aria-expanded={open} aria-label={`${liveCopy.cardSection}: ${shown}`} onClick={() => setOpen((value) => !value)}>{shown}</button>
+    {open && <LivePopover onClose={() => setOpen(false)}>
+      <label className="editor-field"><span>{liveCopy.cardSection}</span><select value={current} onChange={(event) => {
+        const to = event.target.value;
+        if (!to || to === current) return;
+        bridge.changeDraft((next) => { moveGuideCard(next, cardId, to, Number.MAX_SAFE_INTEGER); });
+        setOpen(false);
+      }}>{sections.map((section) => <option key={section.id} value={section.id} disabled={section.id !== current && liveAddBlocked(bridge.draft, { kind: "guide-section", sectionId: section.id }, "card")}>{section.title || liveCopy.untitled}</option>)}</select></label>
+    </LivePopover>}
+  </span>;
 }
 
 /**

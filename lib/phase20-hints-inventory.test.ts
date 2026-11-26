@@ -213,7 +213,8 @@ const realEnv: SourceEnv = {
 };
 
 /** Owner 2026-11-26 («База вирусов» is the site itself): the hint of the old scientist-records form left with that form; the records are edited on the page. */
-const retiredWithVirusForm = new Set(["h-37"]);
+// Owner 2026-11-26 («Справочник» is the site itself): the hint, the band hint and the empty-section line of the guide form left with that form.
+const retiredWithVirusForm = new Set(["h-37", "h-41", "h-42", "h-43"]);
 
 const registry = () => parseRegistry(readFileSync(`${root}${registryPath}`, "utf8"));
 

@@ -84,7 +84,8 @@ test("LIVE-04: GuideApp asks for the live API and every live class stands in a b
   assert.match(guide, /useLiveEdit\("guide"\)/);
   const lines = guide.split("\n");
   const classed = lines.flatMap((line, index) => (/["`]live-[a-z]/.test(line) ? [{ line, before: lines.slice(Math.max(0, index - 4), index).join(" ") }] : []));
-  assert.equal(classed.length, 4, "the live classes of GuideApp: block row, fold button, section tools, tile row");
+  // Owner 2026-11-26 («Справочник» is the site itself): the tools row under a card's title (level, cover) in the «Панель» and in the one column.
+  assert.equal(classed.length, 6, "the live classes of GuideApp: block row, two card tools rows, fold button, section tools, tile row");
   for (const { line, before } of classed) {
     // The compiler already keeps `live.x(` out of a visitor's render (live may be null); a bare class needs its guard on the line or within the four above.
     assert.ok(/\blive\.\w+|\blive &&|\blive \?/.test(line) || /\{live \?/.test(before), `a live class outside a live branch: ${line.trim().slice(0, 100)}`);
@@ -101,7 +102,9 @@ test("LIVE-04: GuideApp asks for the live API and every live class stands in a b
 
 test("LIVE-02: GuideApp offers the bar in its four places and the order, remove and text places of its rows", () => {
   const guide = read("components/portia-desktop-documents.tsx");
-  for (const container of ["guide-root", "guide-section", "guide-card", "guide-table"]) assert.ok(guide.includes(`live.addBar({ kind: "${container}"`), container);
+  // Owner 2026-11-26: a section adds its cards by the last tile of its grid (live.addTile), not by a bar under it.
+  for (const container of ["guide-root", "guide-card", "guide-table"]) assert.ok(guide.includes(`live.addBar({ kind: "${container}"`), container);
+  assert.ok(guide.includes('live.addTile({ kind: "guide-section", sectionId: section.id })') && !guide.includes('live.addBar({ kind: "guide-section"'), "guide-section: the add tile");
   for (const list of ["guide-sections", "guide-cards", "guide-blocks"]) assert.ok(guide.includes(`live.order({ kind: "${list}"`), list);
   for (const item of ["guide-section", "guide-card", "guide-block", "guide-table-row"]) assert.ok(guide.includes(`live.remove({ kind: "${item}"`), item);
   for (const target of ["guide-section-title", "guide-card-title", "guide-heading", "guide-callout-label", "guide-photo-caption", "guide-table-key", "guide-table-value"]) assert.ok(guide.includes(`kind: "${target}"`), target);
