@@ -125,3 +125,20 @@ test("RLS25-33: the commands that change an attempt read the sheet as it is now;
     assert.ok(command.indexOf(rpc) > fresh, `${rpc} runs after the fresh read`);
   }
 });
+
+test("RLS25-36: PUT /api/content reads its body with the byte limit as it streams, 413 over it and 400 for a broken body", async () => {
+  const { readLimitedJsonObject } = await import("./request-json.ts");
+  const request = (body?: string) => new Request("http://local/api/content", { method: "PUT", body });
+  assert.deepEqual(await readLimitedJsonObject(request(JSON.stringify({ revision: 1 })), 64), { status: "ok", value: { revision: 1 } });
+  assert.deepEqual(await readLimitedJsonObject(request(JSON.stringify({ text: "я".repeat(40) })), 64), { status: "too-large" }, "bytes, not characters");
+  assert.deepEqual(await readLimitedJsonObject(request("not json"), 64), { status: "invalid" });
+  assert.deepEqual(await readLimitedJsonObject(request("[]"), 64), { status: "invalid" });
+  assert.deepEqual(await readLimitedJsonObject(request(), 64), { status: "invalid" });
+  const route = withoutComments(source("app/api/content/route.ts"));
+  const put = route.slice(route.indexOf("export async function PUT"));
+  assert.ok(!put.includes("request.text()") && !put.includes("request.json()"));
+  assert.ok(put.includes("const read = await readLimitedJsonObject(request, MAX_CONTENT_BODY_BYTES);"));
+  assert.ok(put.includes('if (read.status === "too-large") return Response.json({ error: "Данные слишком большие." }, { status: 413, headers: noStoreHeaders });'));
+  assert.ok(put.includes('if (read.status !== "ok") return Response.json({ error: "Некорректные данные." }, { status: 400, headers: noStoreHeaders });'));
+  assert.ok(put.indexOf("getEditorAccess(") < put.indexOf("readLimitedJsonObject("), "the body is read only for an editor");
+});

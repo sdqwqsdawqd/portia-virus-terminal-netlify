@@ -8,9 +8,12 @@ export function parseJsonObject(raw: string): Record<string, unknown> | null {
   }
 }
 
-/** Read a small JSON request without buffering an unbounded body. */
-export async function parseLimitedJsonObject(request: Request, maxBytes: number): Promise<Record<string, unknown> | null> {
-  if (!request.body || !Number.isSafeInteger(maxBytes) || maxBytes < 1) return null;
+export type LimitedJsonResult = { status: "ok"; value: Record<string, unknown> } | { status: "too-large" } | { status: "invalid" };
+
+/** Read a JSON request without buffering an unbounded body: the stream is cancelled as soon as it passes maxBytes (bytes, not
+ * characters), so a caller can answer «too large» apart from «not a JSON object». A missing body is invalid. */
+export async function readLimitedJsonObject(request: Request, maxBytes: number): Promise<LimitedJsonResult> {
+  if (!request.body || !Number.isSafeInteger(maxBytes) || maxBytes < 1) return { status: "invalid" };
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -19,16 +22,23 @@ export async function parseLimitedJsonObject(request: Request, maxBytes: number)
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > maxBytes) { await reader.cancel(); return null; }
+      if (size > maxBytes) { await reader.cancel(); return { status: "too-large" }; }
       chunks.push(value);
     }
     const bytes = new Uint8Array(size);
     let offset = 0;
     for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-    return parseJsonObject(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    const value = parseJsonObject(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    return value ? { status: "ok", value } : { status: "invalid" };
   } catch {
-    return null;
+    return { status: "invalid" };
   } finally {
     reader.releaseLock();
   }
+}
+
+/** Read a small JSON request without buffering an unbounded body. */
+export async function parseLimitedJsonObject(request: Request, maxBytes: number): Promise<Record<string, unknown> | null> {
+  const result = await readLimitedJsonObject(request, maxBytes);
+  return result.status === "ok" ? result.value : null;
 }

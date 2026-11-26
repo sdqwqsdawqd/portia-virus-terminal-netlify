@@ -3,7 +3,7 @@ import { accessSessionSecret } from "@/lib/access-session";
 import { resolveGateFor } from "@/lib/gate-for-request";
 import { viewerOf } from "@/lib/access-viewer";
 import { contentAccessRequired, contentBodyFor, contentReadable, contentTagFor, contentUnavailable, presentedContentTag, slotKeyFactory, type ContentRow } from "@/lib/content-response";
-import { MAX_CONTENT_BODY_BYTES, utf8Bytes } from "@/lib/content-limits";
+import { MAX_CONTENT_BODY_BYTES } from "@/lib/content-limits";
 import { normalizePortiaContent } from "@/lib/portia-content-normalize";
 import { createPublicSupabaseClient, createServerSupabaseClient } from "@/lib/supabase/server";
 import { readContentRow, ServerReadError } from "@/lib/server-read";
@@ -11,7 +11,7 @@ import { getEditorAccess } from "@/lib/editor-access";
 import { prepareContentSave } from "@/lib/content-save";
 import { closedSectionsOf, contentRefusal } from "@/lib/editor-tabs";
 import { contentCacheTag, noStoreHeaders, purgeCacheTag } from "@/lib/portia-cdn";
-import { parseJsonObject } from "@/lib/request-json";
+import { readLimitedJsonObject } from "@/lib/request-json";
 import { droppedMediaKeys, nextMediaTrash, normalizeMediaTrash } from "@/lib/media-cleanup";
 import { removeUnusedMedia } from "@/lib/media-cleanup-run";
 
@@ -66,11 +66,12 @@ export async function PUT(request: Request) {
       return Response.json({ error: "У вас нет доступа к редактору." }, { status: 403, headers: noStoreHeaders });
     }
 
-    const raw = await request.text();
-    // Bytes, not characters: the platform limit is in bytes and Cyrillic text is two bytes per character.
-    if (utf8Bytes(raw) > MAX_CONTENT_BODY_BYTES) return Response.json({ error: "Данные слишком большие." }, { status: 413, headers: noStoreHeaders });
-    const body = parseJsonObject(raw);
-    if (!body) return Response.json({ error: "Некорректные данные." }, { status: 400, headers: noStoreHeaders });
+    // Bytes, not characters: the platform limit is in bytes and Cyrillic text is two bytes per character. RLS25-36: the body is read
+    // with the limit as it streams in, so a body over it is refused before it is buffered whole or parsed.
+    const read = await readLimitedJsonObject(request, MAX_CONTENT_BODY_BYTES);
+    if (read.status === "too-large") return Response.json({ error: "Данные слишком большие." }, { status: 413, headers: noStoreHeaders });
+    if (read.status !== "ok") return Response.json({ error: "Некорректные данные." }, { status: 400, headers: noStoreHeaders });
+    const body = read.value;
     const normalized = normalizePortiaContent(body.content);
     const baseRevision = typeof body.revision === "number" && Number.isInteger(body.revision) && body.revision >= 0 ? body.revision : null;
     if (!normalized || baseRevision === null) {
