@@ -108,3 +108,20 @@ test("RLS25-32: next.config.ts inlines the Netlify deploy and commit as PORTIA_B
     for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete proc[key]; else proc[key] = value; }
   }
 });
+
+test("RLS25-33: the commands that change an attempt read the sheet as it is now; reads keep the server copy", () => {
+  const route = withoutComments(source("app/api/promotion/test/route.ts"));
+  const current = route.slice(route.indexOf("async function current("), route.indexOf("async function guarded("));
+  assert.ok(current.includes("loadPromotionRoster(undefined, { fresh: options.fresh === true })"));
+  assert.match(route, /const stateChangingActions = new Set\(\["heartbeat", "failure", "answer"\]\);/);
+  const read = route.slice(route.indexOf("async function readTest("), route.indexOf("async function commandTest("));
+  assert.ok(read.includes("conservativeQualificationClientMode(request.headers));"), "a poll reads the cached copy");
+  assert.ok(!read.includes("fresh"), "a poll never forces a sheet read");
+  const command = route.slice(route.indexOf("async function commandTest("));
+  const gate = command.indexOf("if (!stateChangingActions.has(String(body.action)))");
+  const fresh = command.indexOf("const state = await current(participant, attemptId, tokenHash, mode, { fresh: true });");
+  assert.ok(gate > 0 && fresh > gate, "an unknown command is refused before the sheet is read");
+  for (const rpc of ["portia_promo_secure_heartbeat_test", "portia_promo_secure_fail_attempt", "portia_promo_secure_answer_question"]) {
+    assert.ok(command.indexOf(rpc) > fresh, `${rpc} runs after the fresh read`);
+  }
+});

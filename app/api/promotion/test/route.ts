@@ -11,6 +11,7 @@ import { accessSubmitSecret } from "@/lib/access-session";
 export const dynamic = "force-dynamic";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const failures = new Set(["hidden", "blur", "page-exit", "offline"]);
+const stateChangingActions = new Set(["heartbeat", "failure", "answer"]);
 type Approved = Extract<PromotionParticipant, { status: "approved" }>;
 
 function proof(participant: Approved, attemptId: string, tokenHash: string, action: PromotionTestAction) {
@@ -35,8 +36,11 @@ function safeProjection(value: Record<string, unknown>) {
   };
 }
 
-async function current(participant: Approved, attemptId: string, tokenHash: string, mode: "desktop" | "phone") {
-  const roster = await loadPromotionRoster();
+// Audit 2026-11-27 (RLS25-33): a read (a poll, the state after a command) may use the server copy of the sheet, which is at most
+// PROMOTION_SHEET_TTL_MS old; a command that changes the attempt (answer, heartbeat, failure) reads the sheet as it is now, so a
+// participant removed from the sheet cannot keep answering on the old copy.
+async function current(participant: Approved, attemptId: string, tokenHash: string, mode: "desktop" | "phone", options: { fresh?: boolean } = {}) {
+  const roster = await loadPromotionRoster(undefined, { fresh: options.fresh === true });
   if (roster.status !== "ok") return { unavailable: true } as const;
   const entry = findPromotionRosterEntry(roster.roster, participant.nickname);
   if (!entry) return { removed: true } as const;
@@ -103,7 +107,8 @@ async function commandTest(request: Request): Promise<Response> {
       ? Response.json(safeProjection(started.row), { headers: noStoreHeaders })
       : Response.json({ error: "Проверка недоступна.", code: "test-inactive" }, { status: 409, headers: noStoreHeaders });
   }
-  const state = await current(participant, attemptId, tokenHash, mode);
+  if (!stateChangingActions.has(String(body.action))) return Response.json({ error: "Неизвестная команда." }, { status: 400, headers: noStoreHeaders });
+  const state = await current(participant, attemptId, tokenHash, mode, { fresh: true });
   if (!state || "unavailable" in state || "removed" in state) return Response.json({ error: "Проверка недоступна." }, { status: state && "unavailable" in state ? 503 : 403, headers: noStoreHeaders });
   if (body.action === "heartbeat") {
     const { data, error } = await state.supabase.rpc("portia_promo_secure_heartbeat_test", proof(participant, attemptId, tokenHash, "heartbeat"));
