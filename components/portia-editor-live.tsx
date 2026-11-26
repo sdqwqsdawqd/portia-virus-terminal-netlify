@@ -1205,8 +1205,12 @@ export function LiveCardsPicker({ bridge, target, cardIds }: { bridge: LiveEdito
   const [open, setOpen] = useState(false);
   const set = (next: string[]) => bridge.changeDraft((draft) => { applyLiveCards(draft, target, next); });
   const full = cardIds.length >= 24;
+  // Owner 2026-11-26 (polish): the picker opens from the last tile of the block's grid — the visitor's empty tile with a «+», as in a section.
   return <div className="live-tools live-cards-tools">
-    <button type="button" className="secondary-control live-button" aria-expanded={open} onClick={() => setOpen((current) => !current)}>{liveCopy.cardsPick}</button>
+    <button type="button" className="guide-tile live-add-tile" aria-expanded={open} aria-label={liveCopy.cardsPick} onClick={() => setOpen((current) => !current)}>
+      <span className="guide-tile-cover is-empty" aria-hidden="true"><span className="live-add-tile-mark">+</span></span>
+      <span className="guide-tile-title">{liveCopy.addCardTile}</span>
+    </button>
     {open && <LivePopover onClose={() => setOpen(false)}>
       <fieldset className="live-cards-list">
         <legend>{liveCopy.cardsGroup}</legend>

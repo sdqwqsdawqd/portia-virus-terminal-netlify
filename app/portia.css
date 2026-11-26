@@ -3411,6 +3411,9 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .live-surface .guide-tile.live-add-tile:hover:not(:disabled), .live-surface .guide-tile.live-add-tile:focus-visible { border-color: var(--teal); color: var(--teal); }
 .live-surface .guide-tile.live-add-tile:disabled { opacity: .45; cursor: not-allowed; }
 .live-add-tile-mark { font: 300 34px/1 var(--sans); }
+/* The tile that adds a card to a block «Карточки» stands in the block's grid and stretches to its row like the other tiles. */
+.live-cards-tools { display: flex; min-width: 0; }
+.live-cards-tools > .guide-tile.live-add-tile { flex: 1 1 auto; width: 100%; }
 /* The tools of a picture no longer cover it: «Заменить» and the × of a photo stand on a line of their own under its caption (a thumbnail of the
    «Панель» is too narrow to share it), the × of a tile on its title, the «Заменить» of the «Панель» cover under the cover. */
 .live-surface .guide-photo-strip .guide-photo:has(> .live-image > .guide-photo-open) { padding-bottom: 28px; }

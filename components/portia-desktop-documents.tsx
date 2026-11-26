@@ -365,11 +365,12 @@ function GuideBlockView({ block, cardId, formattedText, cardTitle, sections, onO
   if (block.type === "cards") {
     // Only cards this visitor has: a closed or deleted card is left out, and an empty block draws nothing.
     const cards = block.cardIds.map((id) => findGuide(sections, id)?.card).filter((item): item is NonNullable<typeof item> => !!item);
-    const grid = cards.length ? <div className="guide-grid guide-nested-cards" ref={guideColumns}>{cards.map((item) => <GuideTile key={item.id} item={item} hit={false} onOpen={onOpenCard} />)}</div> : null;
+    // Owner 2026-11-26 (polish): in the live mode the place to add a card to the block is the last tile of its grid, beside the other tiles.
     const picker = live ? live.cards({ kind: "guide-cards-block", cardId, blockId: block.id }, block.cardIds) : null;
+    const grid = cards.length || picker ? <div className="guide-grid guide-nested-cards" ref={guideColumns}>{cards.map((item) => <GuideTile key={item.id} item={item} hit={false} onOpen={onOpenCard} />)}{picker}</div> : null;
     // Owner 2026-11-26: the live «Панель» draws the visitor's labelled frame of the block too, so its tiles have the visitor's size.
-    if (labelled && (grid || live)) return <div className="guide-panel-cards"><span className="guide-panel-cards-label">Карточки</span>{grid}{picker}</div>;
-    return live ? <>{grid}{picker}</> : grid;
+    if (labelled && grid) return <div className="guide-panel-cards"><span className="guide-panel-cards-label">Карточки</span>{grid}</div>;
+    return grid;
   }
   if (block.type === "heading") return live ? <h2 className="guide-heading">{live.text({ kind: "guide-heading", cardId, blockId: block.id }, block.text)}</h2> : block.text.trim() ? <h2 className="guide-heading">{block.text}</h2> : null;
   if (block.type === "text") return live ? live.rich(richKey, { text: block.text, document: formattedText[portiaTextKey.guideBlock(block.id)], className: "info-document-copy" }) : <FormattedText className="info-document-copy" text={block.text} document={formattedText[portiaTextKey.guideBlock(block.id)]} />;
