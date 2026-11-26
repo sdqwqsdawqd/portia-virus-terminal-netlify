@@ -129,6 +129,8 @@ export type Virus = {
 
 // Guides (03.3 D-06..D-08): a category holds ordered subcategories, each a list of blocks in any order.
 export type InfoBlock =
+  // Owner 2026-11-26 (batch 9): a heading inside an article — one plain line, drawn as the article's sub-heading.
+  | { id: string; type: "heading"; text: string }
   | { id: string; type: "text"; text: string }
   | { id: string; type: "table"; rows: { id: string; key: string; value: string }[] }
   | { id: string; type: "photo"; url: string; framing?: ImageFraming }
@@ -145,9 +147,21 @@ export type InfoSection = {
   id: string;
   title: string;
   body: string;
+  /**
+   * Owner 2026-11-26 (batch 9): the blocks of the section's own article, after its body (text, heading, photo, table, video). Absent on sections saved
+   * before; the section's level covers them (they are part of the section, like its body).
+   */
+  blocks?: InfoBlock[];
   subsections: InfoSubsection[];
   level?: AccessLevel;
 };
+
+/** The blocks of the article an id names: a subsection's blocks, or the blocks of a section's own page (none yet: an empty list). */
+export function infoArticleBlocks(sections: InfoSection[], id: string): InfoBlock[] {
+  const found = findInfo(sections, id);
+  if (!found) return [];
+  return found.subsection ? found.subsection.blocks : found.section.blocks ?? [];
+}
 
 // Resolves a section id or a subsection id to the section (and subsection) it names.
 export function findInfo(sections: InfoSection[], id: string): { section: InfoSection; subsection: InfoSubsection | null } | null {

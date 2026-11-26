@@ -49,7 +49,7 @@ export function oversizeFields(content: PortiaContent): string[] {
   const add = (label: string) => { if (!found.includes(label)) found.push(label); };
   for (const virus of [...content.viruses, ...(content.recycledViruses ?? [])]) if (hasBig(`virus:${virus.id}:`)) add(labelOf("ВИРУС", virus.name));
   for (const section of content.infoSections) {
-    if (big.includes(portiaTextKey.info(section.id))) add(labelOf("РАЗДЕЛ", section.title));
+    if (big.includes(portiaTextKey.info(section.id)) || (section.blocks ?? []).some((block) => block.type === "text" && (block.text.length > MAX_BLOCK_TEXT || big.includes(portiaTextKey.infoBlock(block.id))))) add(labelOf("РАЗДЕЛ", section.title));
     for (const subsection of section.subsections) {
       if (subsection.blocks.some((block) => block.type === "text" && (block.text.length > MAX_BLOCK_TEXT || big.includes(portiaTextKey.infoBlock(block.id))))) add(labelOf("ПОДРАЗДЕЛ", subsection.title));
     }

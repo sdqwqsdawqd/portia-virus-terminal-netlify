@@ -34,41 +34,50 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
   // Owner 2026-11-25 (third pass): the video playing in the dialog (its id; null: none). Drawn beside the photo viewer, outside the blocks.
   const [video, setVideo] = useState<string | null>(null);
   const nextButton = next && <div className="info-next"><button type="button" onClick={() => onNext(next)}>Далее: {next.title}</button></div>;
+  // Owner 2026-11-26 (batch 9): a section's own page holds blocks after its body, as a subsection's article does; both are drawn by one list.
+  const owner = subsection ?? section;
+  const blocks = subsection ? subsection.blocks : section.blocks ?? [];
+  const title = (subsection ? subsection.title : section.title) || "БЕЗ НАЗВАНИЯ";
+  const blockById = new Map(blocks.map((block) => [block.id, block]));
+  const blockIndex = new Map(blocks.map((block, index) => [block.id, index]));
+  // The viewer walks through the photos the visitor sees in this article, in order. Owner 2026-11-26: the editor opens the same viewer.
+  const viewItems: GuideViewItem[] = blocks.flatMap((block) => (block.type === "photo" && block.url.trim() ? [{ key: block.id, src: block.url, caption: "" }] : []));
+  const openView = (blockId: string) => { const index = viewItems.findIndex((item) => item.key === blockId); if (index >= 0) setViewing(index); };
+  const shownBlock = (id: string, cell?: InfoFigureCell) => {
+    const block = blockById.get(id);
+    if (!block) return null;
+    const view = <InfoBlockView key={block.id} block={block} ownerId={owner.id} title={title} formattedText={formattedText} cell={cell} onViewPhoto={openView} onPlayVideo={setVideo} />;
+    if (!live) return view;
+    // LIVE-02: a block is a row of the order list; its keyboard button and its remove stand inside it. In a run of figures the row itself is the cell.
+    const order = live.order({ kind: "info-blocks", subsectionId: owner.id }, blockIndex.get(id) ?? 0, "");
+    return <div className="live-block" key={block.id} data-cell={cell} {...order.rowProps}>{order.handle}{view}{live.remove({ kind: "info-block", subsectionId: owner.id, blockId: block.id }, "")}</div>;
+  };
+  // Owner 2026-11-25: photos that follow each other form one run; the live mode counts an empty photo too.
+  const runs = guideBlockRuns(blocks, Boolean(live));
+  // Owner 2026-11-26 (the editor's «Информация» is the window itself): a block can be added between two others — a compact «+» before each run.
+  const slot = (firstId: string) => live && <Fragment key={`slot-${firstId}`}>{live.addSlot({ kind: "info-subsection", subsectionId: owner.id, at: blockIndex.get(firstId) ?? 0 })}</Fragment>;
+  const blockList = runs.length > 0 && <div className="info-blocks">{runs.map((run) => {
+    if (run.kind === "block") return live ? [slot(run.id), shownBlock(run.id)] : shownBlock(run.id);
+    // Owner 2026-11-25 (third pass): a run is a set of article figures, its cells by its count (lib/info-figures.ts).
+    const cells = infoFigureCells(run.ids.length, runs.length === 1);
+    const figures = <div className="info-figures" data-count={run.ids.length} key={`figures-${run.ids[0]}`}>{run.ids.map((id, index) => shownBlock(id, cells[index]))}</div>;
+    return live ? [slot(run.ids[0]), figures] : figures;
+  })}</div>;
+  // Owner 2026-11-26 (batch 9): the bar «Добавить: …» always ends the article, on a section's page as on a subsection's.
+  const addBar = live && live.addBar({ kind: "info-subsection", subsectionId: owner.id });
+  const viewers = <>
+    {viewing !== null && viewItems.length > 0 && <GuidePhotoViewer items={viewItems} index={Math.min(viewing, viewItems.length - 1)} title={title} onIndex={setViewing} onClose={() => setViewing(null)} />}
+    {video && <InfoVideoViewer videoId={video} title={title} onClose={() => setVideo(null)} />}
+  </>;
   if (subsection) {
-    const blockById = new Map(subsection.blocks.map((block) => [block.id, block]));
-    const blockIndex = new Map(subsection.blocks.map((block, index) => [block.id, index]));
-    // The viewer walks through the photos the visitor sees in this article, in order. Owner 2026-11-26: the editor opens the same viewer.
-    const viewItems: GuideViewItem[] = subsection.blocks.flatMap((block) => (block.type === "photo" && block.url.trim() ? [{ key: block.id, src: block.url, caption: "" }] : []));
-    const openView = (blockId: string) => { const index = viewItems.findIndex((item) => item.key === blockId); if (index >= 0) setViewing(index); };
-    const shownBlock = (id: string, cell?: InfoFigureCell) => {
-      const block = blockById.get(id);
-      if (!block) return null;
-      const view = <InfoBlockView key={block.id} block={block} subsection={subsection} formattedText={formattedText} cell={cell} onViewPhoto={openView} onPlayVideo={setVideo} />;
-      if (!live) return view;
-      // LIVE-02: a block is a row of the order list; its keyboard button and its remove stand inside it. In a run of figures the row itself is the cell.
-      const order = live.order({ kind: "info-blocks", subsectionId: subsection.id }, blockIndex.get(id) ?? 0, "");
-      return <div className="live-block" key={block.id} data-cell={cell} {...order.rowProps}>{order.handle}{view}{live.remove({ kind: "info-block", subsectionId: subsection.id, blockId: block.id }, "")}</div>;
-    };
-    // Owner 2026-11-25: photos that follow each other form one run; the live mode counts an empty photo too.
-    const runs = guideBlockRuns(subsection.blocks, Boolean(live));
-    const title = subsection.title || "БЕЗ НАЗВАНИЯ";
-    // Owner 2026-11-26 (the editor's «Информация» is the window itself): a block can be added between two others — a compact «+» before each run.
-    const slot = (firstId: string) => live && <Fragment key={`slot-${firstId}`}>{live.addSlot({ kind: "info-subsection", subsectionId: subsection.id, at: blockIndex.get(firstId) ?? 0 })}</Fragment>;
     return <div className="content-fade">
       <span className="eyebrow">{section.title}</span>
       <h1 tabIndex={phone ? -1 : undefined}>{live ? live.text({ kind: "info-subsection-title", subsectionId: subsection.id }, subsection.title) : title}</h1>
       {live && live.infoTools(subsection.id)}
-      <div className="info-blocks">{runs.map((run) => {
-        if (run.kind === "block") return live ? [slot(run.id), shownBlock(run.id)] : shownBlock(run.id);
-        // Owner 2026-11-25 (third pass): a run is a set of article figures, its cells by its count (lib/info-figures.ts).
-        const cells = infoFigureCells(run.ids.length, runs.length === 1);
-        const figures = <div className="info-figures" data-count={run.ids.length} key={`figures-${run.ids[0]}`}>{run.ids.map((id, index) => shownBlock(id, cells[index]))}</div>;
-        return live ? [slot(run.ids[0]), figures] : figures;
-      })}</div>
-      {live && live.addBar({ kind: "info-subsection", subsectionId: subsection.id })}
+      {blockList}
+      {addBar}
       {nextButton}
-      {viewing !== null && viewItems.length > 0 && <GuidePhotoViewer items={viewItems} index={Math.min(viewing, viewItems.length - 1)} title={title} onIndex={setViewing} onClose={() => setViewing(null)} />}
-      {video && <InfoVideoViewer videoId={video} title={title} onClose={() => setVideo(null)} />}
+      {viewers}
     </div>;
   }
   return <div className="content-fade">
@@ -77,14 +86,20 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
     {live
       ? live.rich({ kind: "info-section-body", sectionId: section.id }, { text: section.body, document: formattedText[portiaTextKey.info(section.id)], className: "info-document-copy" })
       : <FormattedText className="info-document-copy" text={section.body} document={formattedText[portiaTextKey.info(section.id)]} />}
+    {blockList}
+    {addBar}
     {nextButton}
+    {viewers}
   </div>;
 }
 
-// One block of a subsection. A visitor sees the empty ones left out (a table row with nothing in it, a video without a link, a photo without an address); the live mode shows every place so it can be filled.
-function InfoBlockView({ block, subsection, formattedText, cell, onViewPhoto, onPlayVideo }: {
+// One block of an article (a subsection's, or a section's own page: `ownerId`). A visitor sees the empty ones left out (a table row with nothing in it, a video without a link, a photo without an address); the live mode shows every place so it can be filled.
+function InfoBlockView({ block, ownerId, title, formattedText, cell, onViewPhoto, onPlayVideo }: {
   block: InfoBlock;
-  subsection: InfoSubsection;
+  /** The id of the subsection, or of the section whose own page holds the block. */
+  ownerId: string;
+  /** The article's title (the alt text of a photo, the name of a video). */
+  title: string;
   formattedText: PortiaContent["formattedText"];
   /** Owner 2026-11-25 (third pass): the figure cell of a photo in its run. */
   cell?: InfoFigureCell;
@@ -94,38 +109,43 @@ function InfoBlockView({ block, subsection, formattedText, cell, onViewPhoto, on
   onPlayVideo?: (videoId: string) => void;
 }) {
   const live = useLiveEdit("info");
+  if (block.type === "heading") {
+    // Owner 2026-11-26 (batch 9): a heading of the article — one plain line; an empty one is left out for a visitor.
+    if (live) return <h2 className="guide-heading info-block-heading">{live.text({ kind: "info-heading", subsectionId: ownerId, blockId: block.id }, block.text)}</h2>;
+    return block.text.trim() ? <h2 className="guide-heading info-block-heading">{block.text}</h2> : null;
+  }
   if (block.type === "text") {
     return live
-      ? live.rich({ kind: "info-block-text", subsectionId: subsection.id, blockId: block.id }, { text: block.text, document: formattedText[portiaTextKey.infoBlock(block.id)], className: "info-document-copy" })
+      ? live.rich({ kind: "info-block-text", subsectionId: ownerId, blockId: block.id }, { text: block.text, document: formattedText[portiaTextKey.infoBlock(block.id)], className: "info-document-copy" })
       : <FormattedText className="info-document-copy" text={block.text} document={formattedText[portiaTextKey.infoBlock(block.id)]} />;
   }
   if (block.type === "table") {
     if (live) {
       // Owner 2026-11-26 (the form is gone): a row is held to move it, as in the form; the bar of the table adds a row and swaps the columns.
       return <div className="live-table"><dl className="info-ledger info-classification">{block.rows.map((row, rowIndex) => {
-        const order = live.order({ kind: "info-table-rows", subsectionId: subsection.id, blockId: block.id }, rowIndex, row.key);
+        const order = live.order({ kind: "info-table-rows", subsectionId: ownerId, blockId: block.id }, rowIndex, row.key);
         return <div key={row.id} {...order.rowProps}>{order.handle}
-        <dt>{live.text({ kind: "info-table-key", subsectionId: subsection.id, blockId: block.id, rowId: row.id }, row.key)}</dt>
-        <dd>{live.text({ kind: "info-table-value", subsectionId: subsection.id, blockId: block.id, rowId: row.id }, row.value)}{live.remove({ kind: "info-table-row", subsectionId: subsection.id, blockId: block.id, rowId: row.id }, row.key)}</dd>
+        <dt>{live.text({ kind: "info-table-key", subsectionId: ownerId, blockId: block.id, rowId: row.id }, row.key)}</dt>
+        <dd>{live.text({ kind: "info-table-value", subsectionId: ownerId, blockId: block.id, rowId: row.id }, row.value)}{live.remove({ kind: "info-table-row", subsectionId: ownerId, blockId: block.id, rowId: row.id }, row.key)}</dd>
       </div>;
-      })}</dl>{live.addBar({ kind: "info-table", subsectionId: subsection.id, blockId: block.id })}</div>;
+      })}</dl>{live.addBar({ kind: "info-table", subsectionId: ownerId, blockId: block.id })}</div>;
     }
     return <dl className="info-ledger info-classification">{block.rows.filter((row) => row.key || row.value).map((row, rowIndex) => <div key={rowIndex}><dt>{row.key}</dt><dd>{row.value}</dd></div>)}</dl>;
   }
   if (block.type === "video") {
     // The id is validated by normalizePortiaContent (D-09); the player itself is the shared YoutubeFigure, in the dialog.
     // Owner 2026-11-26: in the editor the link is typed into the card itself (a compact card even before the link is there).
-    if (live) return <InfoVideo videoId={block.videoId} title={subsection.title} onPlay={onPlayVideo} field={live.video({ kind: "info-video-url", subsectionId: subsection.id, blockId: block.id }, block.videoId)} />;
-    return block.videoId ? <InfoVideo videoId={block.videoId} title={subsection.title} onPlay={onPlayVideo} /> : null;
+    if (live) return <InfoVideo videoId={block.videoId} title={title} onPlay={onPlayVideo} field={live.video({ kind: "info-video-url", subsectionId: ownerId, blockId: block.id }, block.videoId)} />;
+    return block.videoId ? <InfoVideo videoId={block.videoId} title={title} onPlay={onPlayVideo} /> : null;
   }
-  return <InfoPhoto block={block} subsection={subsection} cell={cell} onView={onViewPhoto} />;
+  return <InfoPhoto block={block} ownerId={ownerId} title={title} cell={cell} onView={onViewPhoto} />;
 }
 
 // Owner 2026-11-25 (third pass): an «Информация» photo is a figure of the article: its box is its cell (.info-figures [data-cell], known before loading),
 // the whole picture sits in it at most at its own pixels, or the editor's part covers it; the free part shows the picture blurred; the frame is the figure's.
 // A click opens it whole (GuidePhotoViewer). The picture is the visitor's PortiaImage in both views, so a GIF plays in the live mode as it does for a
 // visitor (LIVE-05); the live mode only adds the way to change it, and an empty photo keeps its full place there.
-function InfoPhoto({ block, subsection, cell = "wide", onView }: { block: Extract<InfoBlock, { type: "photo" }>; subsection: InfoSubsection; cell?: InfoFigureCell; onView?: (blockId: string) => void }) {
+function InfoPhoto({ block, ownerId, title, cell = "wide", onView }: { block: Extract<InfoBlock, { type: "photo" }>; ownerId: string; title: string; cell?: InfoFigureCell; onView?: (blockId: string) => void }) {
   const live = useLiveEdit("info");
   const framed = !!normalizeImageFraming(block.framing);
   const className = `info-block-photo info-figure${framed ? " is-framed" : ""}`;
@@ -133,15 +153,15 @@ function InfoPhoto({ block, subsection, cell = "wide", onView }: { block: Extrac
   // site draws exactly that part: a frame of the picture's proportions, as large as the cell allows, inside the cell (its blurred copy around it).
   // Before, the part covered the cell (16:9, 3:2, 4:3 or the height cap), which cut a different part and enlarged it differently from the editor.
   const [natural, setNatural] = useState<string | null>(null);
-  const image = block.url ? <PortiaImage src={block.url} alt={`Иллюстрация: ${subsection.title}`} recordId={block.id} priority="lazy" icon="info" framing={block.framing} box={mediaBox("info-photo", { framing: block.framing })} onNaturalSize={framed ? (size) => setNatural(infoFrameRatio(size)) : undefined} /> : null;
+  const image = block.url ? <PortiaImage src={block.url} alt={`Иллюстрация: ${title}`} recordId={block.id} priority="lazy" icon="info" framing={block.framing} box={mediaBox("info-photo", { framing: block.framing })} onNaturalSize={framed ? (size) => setNatural(infoFrameRatio(size)) : undefined} /> : null;
   const picture = image && framed ? <span className="info-figure-frame" data-ratio={natural ? "natural" : undefined} style={natural ? { "--info-natural-ratio": natural } as CSSProperties : undefined}>{image}</span> : image;
-  const shown = picture && onView ? <button type="button" className="guide-photo-open info-figure-open" aria-label={subsection.title ? `Открыть фото: ${subsection.title}` : "Открыть фото"} onClick={() => onView(block.id)}>
+  const shown = picture && onView ? <button type="button" className="guide-photo-open info-figure-open" aria-label={title ? `Открыть фото: ${title}` : "Открыть фото"} onClick={() => onView(block.id)}>
     {/* Behind the picture its own copy, blurred: a figure never shows flat dark bands. */}
     <PortiaImage src={block.url} alt="" recordId={`${block.id}:blur`} priority="lazy" icon="info" className="guide-photo-blur" />
     {picture}
   </button> : picture;
   // Owner 2026-11-26: the editor draws the visitor's own figure (the blurred fill, the press that opens the viewer); its tools stand over it.
-  if (live) return <figure className={className} data-cell={cell}>{live.image({ kind: "info-photo-url", subsectionId: subsection.id, blockId: block.id }, { value: block.url, framing: block.framing, children: shown ?? <span className="info-figure-empty">Фото не выбрано</span> })}</figure>;
+  if (live) return <figure className={className} data-cell={cell}>{live.image({ kind: "info-photo-url", subsectionId: ownerId, blockId: block.id }, { value: block.url, framing: block.framing, children: shown ?? <span className="info-figure-empty">Фото не выбрано</span> })}</figure>;
   if (!shown) return null;
   return <figure className={className} data-cell={cell}>{shown}</figure>;
 }

@@ -32,6 +32,8 @@ export type SearchInfoSection = {
   id: string;
   title: string;
   body: string;
+  /** Owner 2026-11-26 (batch 9): the blocks of the section's own page. */
+  blocks?: InfoBlock[];
   subsections: { id: string; title: string; blocks: InfoBlock[] }[];
 };
 export type SearchGuideSection = { id: string; title: string; cards: { id: string; title: string; blocks: GuideBlock[] }[] };
@@ -82,6 +84,7 @@ export function normalizeSearch(value: string): string {
 }
 
 const tableText = (rows: readonly { key: string; value: string }[]) => rows.map((row) => `${row.key} ${row.value}`).join(" ");
+const infoBlocksText = (blocks: readonly InfoBlock[]) => blocks.map((block) => block.type === "text" || block.type === "heading" ? block.text : block.type === "table" ? tableText(block.rows) : "").filter(Boolean).join(" ");
 
 const item = (type: SearchItemType, id: string, title: string, meta: string, body: string, parts?: string[]): SearchItem => ({ key: `${type}:${id}`, id, type, title, meta, body, ...(parts ? { parts } : {}) });
 
@@ -94,8 +97,8 @@ export function buildSearchIndex(input: SearchIndexInput): SearchItem[] {
     ...input.viruses.map((virus) => item("virus", virus.id, virus.name, virus.code, virusBody(virus))),
     ...input.employees.map((employee) => item("employee", employee.id, employee.nickname, "СОТРУДНИКИ", `${employee.callsign} ${employee.title} ${employee.rank} ${employee.biography}`)),
     ...input.infoSections.flatMap((section) => [
-      item("info", section.id, section.title, "ИНФОРМАЦИЯ", section.body),
-      ...section.subsections.map((sub) => item("info", sub.id, sub.title, `ИНФОРМАЦИЯ · ${section.title}`, sub.blocks.map((block) => block.type === "text" ? block.text : block.type === "table" ? tableText(block.rows) : "").join(" "))),
+      item("info", section.id, section.title, "ИНФОРМАЦИЯ", [section.body, infoBlocksText(section.blocks ?? [])].filter(Boolean).join(" ")),
+      ...section.subsections.map((sub) => item("info", sub.id, sub.title, `ИНФОРМАЦИЯ · ${section.title}`, infoBlocksText(sub.blocks))),
     ]),
     // D-15: a card is found by its title, any block text and its section title; the section title sits in meta, so a section match lists every card of it.
     ...input.guideSections.flatMap((section) => section.cards.map((card) => {

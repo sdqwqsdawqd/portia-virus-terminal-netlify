@@ -408,6 +408,9 @@ img[src$="/portia-logo.png"] { filter: var(--mark-filter); }
 .info-index .info-subsections button span { font-size: 12px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .info-index .info-subsections button small { white-space: nowrap; }
 .info-blocks { display: grid; gap: 26px; }
+/* Owner 2026-11-26 (batch 9): a heading block of an article — the article's sub-heading, between the h1 and the text. */
+.info-document-copy + .info-blocks { margin-top: 26px; }
+.info-document .info-block-heading { margin: 4px 0 0; padding-top: 0; border-top: 0; font: 700 22px/1.25 var(--display); letter-spacing: -.01em; }
 .info-ledger dt { color: oklch(.603 calc(.029 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--sans); letter-spacing: .05em; }
 .info-ledger dd { margin: 0; color: oklch(.926 calc(.011 * var(--accent-chroma)) var(--accent-hue)); font-size: 15px; overflow-wrap: anywhere; }
 .info-classification { margin-top: 0; }
@@ -3459,11 +3462,13 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .live-surface .info-figure .live-image > .live-image-tools > button.live-button:hover { background: color-mix(in oklch, var(--panel) 88%, transparent); }
 /* A block is added between two others: a compact «+» on the line between them (the line shows on hover); pressed, it is the bar «Добавить: …». */
 .live-add-slot { position: relative; display: flex; align-items: center; justify-content: center; min-height: 24px; margin: -14px 0; }
-.live-add-slot::before { content: ""; position: absolute; top: 50%; right: 0; left: 0; border-top: 1px dashed transparent; pointer-events: none; }
+/* Owner 2026-11-26 (batch 9): the place between two blocks is always seen — a faint dashed line with the «+» on it, never only on hover. */
+.live-add-slot::before { content: ""; position: absolute; top: 50%; right: 0; left: 0; border-top: 1px dashed var(--line); pointer-events: none; }
 .live-add-slot:is(:hover, :focus-within)::before { border-top-color: var(--line-bright); }
-.live-surface .live-add-slot > button.live-add-slot-toggle { position: relative; width: 26px; min-height: 22px; padding: 0; border-color: var(--line); background: var(--panel); color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font: 700 14px/1 var(--sans); opacity: .7; }
+.live-surface .live-add-slot > button.live-add-slot-toggle { position: relative; width: 26px; min-height: 22px; padding: 0; border-color: var(--line-bright); background: var(--panel); color: var(--teal); font: 700 14px/1 var(--sans); }
 .live-surface .live-add-slot > button.live-add-slot-toggle:is(:hover, :focus-visible) { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); opacity: 1; }
 .live-add-slot.is-open { display: block; margin: -10px 0; }
+.live-add-slot.is-open::before { content: none; }
 .live-add-slot.is-open > .live-add-bar { margin-top: 0; }
 /* A file dragged over a bar that adds photos: the dashed edge of the form's dropzone shows where it lands. */
 :is(.live-add-bar, .live-add-slot)[data-drop-over] { outline: 2px dashed var(--teal); outline-offset: 4px; }

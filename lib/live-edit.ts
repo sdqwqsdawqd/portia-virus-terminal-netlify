@@ -2,7 +2,7 @@ import type { ImageFraming } from "./image-framing.ts";
 import { broadcastFeed, questDateError, type BroadcastTab } from "./broadcasts.ts";
 import { MAX_BLOCKS, MAX_CONDITIONS, MAX_SCIENTIST_LOGS, MAX_SUBSECTIONS, MAX_TABLE_ROWS } from "./content-limits.ts";
 import { addBroadcast, blankVirus, makeId, removeBroadcast, removeGuideBlock, removeGuideCard, removeGuideSection, removeInfoBlock, removeInfoSection, removeInfoSubsection, removeMutation, removeRecycleFile, removeRecycledVirus } from "./editor-items.ts";
-import { classificationOptions, findGuide, findInfo, portiaTextKey, scientistLogPlainText, type Broadcast, type GuideBlock, type GuideCard, type InfoBlock, type InfoSubsection, type PortiaContent, type RichTextDocument, type RichTextStyle, type ScientistLog, type Virus } from "./portia-content.ts";
+import { classificationOptions, findGuide, findInfo, infoArticleBlocks, portiaTextKey, scientistLogPlainText, type Broadcast, type GuideBlock, type GuideCard, type InfoBlock, type InfoSubsection, type PortiaContent, type RichTextDocument, type RichTextStyle, type ScientistLog, type Virus } from "./portia-content.ts";
 import { parseYoutubeId } from "./portia-content-normalize.ts";
 import { ACCESS_LEVELS } from "./access-levels.ts";
 import { splitEmbeddedMedia } from "./rich-text-media.ts";
@@ -97,8 +97,13 @@ export type LiveTarget =
   | { kind: "info-section-title"; sectionId: string }
   | { kind: "info-section-body"; sectionId: string }
   | { kind: "info-subsection-title"; subsectionId: string }
-  /** The text of a text block of a subsection: formatted text, stored under portiaTextKey.infoBlock(blockId). */
+  /**
+   * The text of a text block of a subsection: formatted text, stored under portiaTextKey.infoBlock(blockId). Owner 2026-11-26 (batch 9): in every
+   * «info-…» place of a block `subsectionId` may name a section too — a section's own page holds blocks after its body.
+   */
   | { kind: "info-block-text"; subsectionId: string; blockId: string }
+  /** Owner 2026-11-26 (batch 9): the line of a heading block of an article. */
+  | { kind: "info-heading"; subsectionId: string; blockId: string }
   | { kind: "info-table-key" | "info-table-value"; subsectionId: string; blockId: string; rowId: string }
   | { kind: "info-video-url"; subsectionId: string; blockId: string }
   /** «Сводка» (26.1-11): an entry of the feed; the body is formatted text under portiaTextKey.broadcast(id), the conditions are plain lines kept as typed (up to MAX_CONDITIONS). */
@@ -362,7 +367,16 @@ export type LiveCardsTarget = { kind: "guide-cards-block"; cardId: string; block
 
 const findBlock = (draft: PortiaContent, cardId: string, blockId: string): GuideBlock | undefined => findGuide(draft.guideSections, cardId)?.card?.blocks.find((item) => item.id === blockId);
 
-const findInfoBlock = (draft: PortiaContent, subsectionId: string, blockId: string): InfoBlock | undefined => findInfo(draft.infoSections, subsectionId)?.subsection?.blocks.find((item) => item.id === blockId);
+const findInfoBlock = (draft: PortiaContent, subsectionId: string, blockId: string): InfoBlock | undefined => infoArticleBlocks(draft.infoSections, subsectionId).find((item) => item.id === blockId);
+
+/** The blocks of an article for a change: a subsection's, or a section's own page (its list made when it has none yet); null when the id is gone. */
+function infoBlocksFor(draft: PortiaContent, id: string): InfoBlock[] | null {
+  const found = findInfo(draft.infoSections, id);
+  if (!found) return null;
+  if (found.subsection) return found.subsection.blocks;
+  found.section.blocks ??= [];
+  return found.section.blocks;
+}
 
 /** Writes `value` into the place; false when the place is gone. Plain lines are cut to TEXT_LIMIT; a video link is read as a YouTube address (nothing recognised leaves no video). */
 export function applyLiveText(draft: PortiaContent, target: LiveTarget, value: string): boolean {
@@ -399,6 +413,12 @@ export function applyLiveText(draft: PortiaContent, target: LiveTarget, value: s
       const block = findInfoBlock(draft, target.subsectionId, target.blockId);
       if (block?.type !== "text") return false;
       block.text = value;
+      return true;
+    }
+    case "info-heading": {
+      const block = findInfoBlock(draft, target.subsectionId, target.blockId);
+      if (block?.type !== "heading") return false;
+      block.text = line;
       return true;
     }
     case "info-video-url": {
@@ -620,7 +640,7 @@ export type LiveRemovable =
   | { kind: "assistant-phrase"; group: LivePhraseGroup; index: number };
 
 type GuideBlockKind = "heading" | "text" | "table" | "photo" | "video" | "callout" | "cards";
-type InfoBlockKind = "text" | "table" | "photo" | "video";
+type InfoBlockKind = "heading" | "text" | "table" | "photo" | "video";
 
 const newBlock: Record<GuideBlockKind, (id: string) => GuideBlock> = {
   heading: (id) => ({ id, type: "heading", text: "" }),
@@ -633,6 +653,7 @@ const newBlock: Record<GuideBlockKind, (id: string) => GuideBlock> = {
 };
 
 const newInfoBlock: Record<InfoBlockKind, (id: string) => InfoBlock> = {
+  heading: (id) => ({ id, type: "heading", text: "" }),
   text: (id) => ({ id, type: "text", text: "" }),
   table: (id) => ({ id, type: "table", rows: [{ id: makeId("row"), key: "", value: "" }] }),
   photo: (id) => ({ id, type: "photo", url: "" }),
@@ -646,7 +667,8 @@ export function liveAddKinds(container: LiveContainer): LiveAddKind[] {
   if (container.kind === "guide-table" || container.kind === "info-table") return ["row"];
   if (container.kind === "info-index") return ["section", "subsection"];
   if (container.kind === "info-section") return ["subsection"];
-  if (container.kind === "info-subsection") return ["text", "table", "photo", "video"];
+  // Owner 2026-11-26 (batch 9): «Добавить: Текст · Заголовок · Фото · Таблицу · Видео» — the same bar at the end of an article and in every «+».
+  if (container.kind === "info-subsection") return ["text", "heading", "photo", "table", "video"];
   if (container.kind === "broadcasts") return ["news", "quest"];
   if (container.kind === "viruses") return ["virus"];
   if (container.kind === "virus") return ["mutation", "log"];
@@ -742,9 +764,9 @@ export function applyLiveAdd(draft: PortiaContent, container: LiveContainer, kin
     return id;
   }
   if (container.kind === "info-subsection") {
-    const subsection = findInfo(draft.infoSections, container.subsectionId)?.subsection;
-    if (!subsection || subsection.blocks.length >= MAX_BLOCKS) return null;
-    subsection.blocks.splice(placeOf(container.at, subsection.blocks.length), 0, newInfoBlock[kind as InfoBlockKind](id));
+    const blocks = infoBlocksFor(draft, container.subsectionId);
+    if (!blocks || blocks.length >= MAX_BLOCKS) return null;
+    blocks.splice(placeOf(container.at, blocks.length), 0, newInfoBlock[kind as InfoBlockKind](id));
     return id;
   }
   const card = findGuide(draft.guideSections, container.cardId)?.card;
@@ -763,7 +785,7 @@ function listOf(draft: PortiaContent, list: LiveList): unknown[] | null {
   if (list.kind === "guide-cards") return draft.guideSections.find((item) => item.id === list.sectionId)?.cards ?? null;
   if (list.kind === "info-sections") return draft.infoSections;
   if (list.kind === "info-subsections") return infoSectionOf(draft, list.sectionId)?.subsections ?? null;
-  if (list.kind === "info-blocks") return findInfo(draft.infoSections, list.subsectionId)?.subsection?.blocks ?? null;
+  if (list.kind === "info-blocks") return findInfo(draft.infoSections, list.subsectionId) ? infoBlocksFor(draft, list.subsectionId) : null;
   if (list.kind === "info-table-rows") { const block = findInfoBlock(draft, list.subsectionId, list.blockId); return block?.type === "table" ? block.rows : null; }
   if (list.kind === "viruses") return draft.viruses;
   if (list.kind === "recycle") return null;
@@ -813,7 +835,10 @@ export function liveRemovedKeys(draft: PortiaContent, item: LiveRemovable): stri
     return keys(card ? [card] : []);
   }
   if (item.kind === "guide-block") return [portiaTextKey.guideBlock(item.blockId)];
-  if (item.kind === "info-section") return [portiaTextKey.info(item.sectionId), ...infoKeys(infoSectionOf(draft, item.sectionId)?.subsections ?? [])];
+  if (item.kind === "info-section") {
+    const section = infoSectionOf(draft, item.sectionId);
+    return [portiaTextKey.info(item.sectionId), ...(section?.blocks ?? []).map((block) => portiaTextKey.infoBlock(block.id)), ...infoKeys(section?.subsections ?? [])];
+  }
   if (item.kind === "info-subsection") return infoKeys(infoSectionOf(draft, item.sectionId)?.subsections.filter((sub) => sub.id === item.subsectionId) ?? []);
   if (item.kind === "info-block") return [portiaTextKey.infoBlock(item.blockId)];
   if (item.kind === "broadcast") return [portiaTextKey.broadcast(item.broadcastId)];
@@ -855,7 +880,7 @@ export function isSignificantRemoval(target: LiveRemovable, draft: RemovalDraft)
     }
     case "info-section": {
       const section = info.find((item) => item.id === target.sectionId);
-      return Boolean(section && (section.subsections.length > 0 || filledText(section.body)));
+      return Boolean(section && (section.subsections.length > 0 || (section.blocks?.length ?? 0) > 0 || filledText(section.body)));
     }
     case "info-subsection": {
       const subsection = info.find((item) => item.id === target.sectionId)?.subsections.find((item) => item.id === target.subsectionId);
@@ -976,7 +1001,7 @@ export function liveAddBlocked(draft: PortiaContent, container: LiveContainer, k
     const section = infoSectionOf(draft, container.sectionId);
     return !section || section.subsections.length >= MAX_SUBSECTIONS;
   }
-  if (container.kind === "info-subsection") return (findInfo(draft.infoSections, container.subsectionId)?.subsection?.blocks.length ?? 0) >= MAX_BLOCKS;
+  if (container.kind === "info-subsection") return infoArticleBlocks(draft.infoSections, container.subsectionId).length >= MAX_BLOCKS;
   const block = container.kind === "info-table" ? findInfoBlock(draft, container.subsectionId, container.blockId) : findBlock(draft, container.cardId, container.blockId);
   return block?.type === "table" && block.rows.length >= MAX_TABLE_ROWS;
 }

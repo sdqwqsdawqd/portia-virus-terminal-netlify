@@ -57,6 +57,7 @@ export const liveCopy = {
     "info-section-body": "Текст раздела",
     "info-subsection-title": "Название подраздела",
     "info-block-text": "Текст",
+    "info-heading": "Заголовок",
     "info-table-key": "Название строки",
     "info-table-value": "Значение строки",
     "info-video-url": "Ссылка на видео",
@@ -95,6 +96,7 @@ export const liveCopy = {
     "info-section-body": "Нажмите, чтобы написать",
     "info-subsection-title": "Название подраздела",
     "info-block-text": "Нажмите, чтобы написать",
+    "info-heading": "Заголовок",
     "info-table-key": "Название",
     "info-table-value": "Значение",
     "info-video-url": "Ссылка на видео",
@@ -821,6 +823,9 @@ function editableMode(): "plaintext-only" | "true" {
 /** A plain text in place: the visitor's own element (its class), made editable. Enter does not break the line. */
 export function LiveText({ bridge, target, value, className }: { bridge: LiveEditorBridge; target: LiveTarget; value: string; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
+  // Owner 2026-11-26 (batch 9): a heading just added by the bar takes the caret at once, as a new text opens its field.
+  const arrivalKey = JSON.stringify(target);
+  useEffect(() => { if (arriving.delete(arrivalKey)) ref.current?.focus(); }, [arrivalKey]);
   // The element holds its own text while it is typed in; the draft's value is written back only when it differs (an undo, a cut to the limit).
   useLayoutEffect(() => {
     const element = ref.current;
@@ -1128,6 +1133,7 @@ function markArrival(container: LiveContainer, kind: LiveAddKind, id: string) {
   if (kind === "text" && container.kind === "info-subsection") arriving.add(liveTextKey({ kind: "info-block-text", subsectionId: container.subsectionId, blockId: id }));
   if (kind === "text" && container.kind === "guide-card") arriving.add(liveTextKey({ kind: "guide-block-text", cardId: container.cardId, blockId: id }));
   if (kind === "video" && container.kind === "info-subsection") arriving.add(JSON.stringify({ kind: "info-video-url", subsectionId: container.subsectionId, blockId: id }));
+  if (kind === "heading" && container.kind === "info-subsection") arriving.add(JSON.stringify({ kind: "info-heading", subsectionId: container.subsectionId, blockId: id }));
   if (kind === "video" && container.kind === "guide-card") arriving.add(JSON.stringify({ kind: "guide-video-url", cardId: container.cardId, blockId: id }));
 }
 

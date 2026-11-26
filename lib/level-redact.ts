@@ -193,7 +193,8 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
   // `formattedText` is an allow-list (D-04): a key is kept only when it names an open record that exists. Unknown prefixes go.
   const openVirusIds = new Set([...openViruses, ...openRecycled].map((virus) => virus.id));
   const openInfoSectionIds = new Set(info.open.map((section) => section.id));
-  const openInfoBlockIds = new Set(info.openChildren.flatMap((subsection) => subsection.blocks.map((block) => block.id)));
+  // Owner 2026-11-26 (batch 9): a section's own page holds blocks too; they are open with the section.
+  const openInfoBlockIds = new Set([...info.open.flatMap((section) => (section.blocks ?? []).map((block) => block.id)), ...info.openChildren.flatMap((subsection) => subsection.blocks.map((block) => block.id))]);
   const openGuideBlockIds = new Set(guide.openChildren.flatMap((card) => card.blocks.map((block) => block.id)));
   const openFileIds = new Set(openFiles.map((file) => file.id));
   // The site shows only published broadcasts; a draft may name a closed record and is not sent (review round 1, L-4).

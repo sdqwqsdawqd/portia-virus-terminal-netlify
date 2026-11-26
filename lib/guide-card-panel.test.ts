@@ -73,7 +73,9 @@ test("owner 2026-11-25: «Информация» blocks group into the same runs
 // owner 2026-11-25 (second request): Info photo runs are article figures (lib/info-figures.ts), no longer the guide's strip.
 test("owner 2026-11-25: the Info article draws photo runs as article figures with the blurred fill and the viewer; the live mode has neither", () => {
   const info = readFileSync(new URL("../components/portia-desktop-info.tsx", import.meta.url), "utf8").replace(/\r/g, "");
-  assert.ok(info.includes("const runs = guideBlockRuns(subsection.blocks, Boolean(live));"));
+  // owner 2026-11-26 (batch 9): one list draws the blocks of a subsection and of a section's own page
+  assert.ok(info.includes("const runs = guideBlockRuns(blocks, Boolean(live));"));
+  assert.ok(info.includes("const blocks = subsection ? subsection.blocks : section.blocks ?? [];"));
   assert.ok(info.includes('className="info-figures"'));
   assert.ok(info.includes("infoFigureCells(run.ids.length, runs.length === 1)"));
   assert.ok(info.includes("<GuidePhotoViewer items={viewItems}"));

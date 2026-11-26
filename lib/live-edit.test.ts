@@ -481,11 +481,14 @@ test("LIVE-02 (26.1-11): the bar adds a section, a subsection and every info blo
   assert.deepEqual(blocks[3], { id: blocks[3].id, type: "video", videoId: "" });
   assert.ok(applyLiveAdd(draft, { kind: "info-table", subsectionId: "u1", blockId: "k2" }, "row"));
   assert.equal((draft.infoSections[0].subsections[0].blocks[1] as { rows: unknown[] }).rows.length, 3);
-  assert.equal(applyLiveAdd(draft, { kind: "info-subsection", subsectionId: "u2" }, "heading"), null, "an info block is not a guide heading");
+  // owner 2026-11-26 (batch 9): an article takes a heading block of its own
+  const heading = applyLiveAdd(draft, { kind: "info-subsection", subsectionId: "u2" }, "heading");
+  assert.ok(heading);
+  assert.deepEqual(draft.infoSections[0].subsections[1].blocks.at(-1), { id: heading, type: "heading", text: "" });
   assert.equal(applyLiveAdd(draft, { kind: "info-index", sectionId: "nope" }, "subsection"), null);
   assert.equal(applyLiveAdd(draft, { kind: "info-subsection", subsectionId: "nope" }, "text"), null);
   assert.deepEqual(liveAddKinds({ kind: "info-index", sectionId: "i1" }), ["section", "subsection"]);
-  assert.deepEqual(liveAddKinds({ kind: "info-subsection", subsectionId: "u1" }), ["text", "table", "photo", "video"]);
+  assert.deepEqual(liveAddKinds({ kind: "info-subsection", subsectionId: "u1" }), ["text", "heading", "photo", "table", "video"]); // owner 2026-11-26 (batch 9)
   assert.deepEqual(liveAddKinds({ kind: "info-table", subsectionId: "u1", blockId: "k2" }), ["row"]);
 });
 

@@ -60,6 +60,7 @@ export function removeInfoSection(content: PortiaContent, id: string): void {
   const section = content.infoSections.find((item) => item.id === id);
   content.infoSections = content.infoSections.filter((item) => item.id !== id);
   delete content.formattedText[portiaTextKey.info(id)];
+  for (const block of section?.blocks ?? []) delete content.formattedText[portiaTextKey.infoBlock(block.id)];
   for (const sub of section?.subsections ?? []) for (const block of sub.blocks) delete content.formattedText[portiaTextKey.infoBlock(block.id)];
 }
 
@@ -73,6 +74,8 @@ export function removeInfoSubsection(content: PortiaContent, sectionId: string, 
 
 export function removeInfoBlock(content: PortiaContent, subsectionId: string, blockId: string): void {
   for (const section of content.infoSections) {
+    // Owner 2026-11-26 (batch 9): `subsectionId` may name a section, whose own page holds blocks too.
+    if (section.id === subsectionId && section.blocks) section.blocks = section.blocks.filter((block) => block.id !== blockId);
     const sub = section.subsections.find((item) => item.id === subsectionId);
     if (sub) sub.blocks = sub.blocks.filter((block) => block.id !== blockId);
   }

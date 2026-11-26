@@ -217,6 +217,8 @@ function normalizeInfoBlock(value: unknown, subsectionId: string, index: number)
   if (!isRecord(value)) return [];
   const id = typeof value.id === "string" && value.id ? value.id : `${subsectionId}-block-${index}`;
   switch (value.type) {
+    case "heading":
+      return [{ id, type: "heading", text: asText(value.text) }];
     case "text":
       return [{ id, type: "text", text: asText(value.text) }];
     case "table":
@@ -246,11 +248,14 @@ export function normalizeInfoSections(value: unknown): InfoSection[] {
   return value.flatMap((item, index) => {
     if (!isRecord(item)) return [];
     const id = typeof item.id === "string" && item.id ? item.id : `info-${index}`;
+    // Owner 2026-11-26 (batch 9): the blocks of the section's own page; a section without any keeps no field (older saves read the same).
+    const blocks = (Array.isArray(item.blocks) ? item.blocks : []).flatMap((block, blockIndex) => normalizeInfoBlock(block, id, blockIndex));
     return [{
       id,
       title: typeof item.title === "string" ? item.title : "",
       ...levelEntry(item.level),
       body: typeof item.body === "string" ? item.body : "",
+      ...(blocks.length ? { blocks } : {}),
       subsections: (Array.isArray(item.subsections) ? item.subsections : [])
         .flatMap((sub, subIndex) => normalizeInfoSubsection(sub, id, subIndex)),
     }];

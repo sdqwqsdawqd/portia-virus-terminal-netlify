@@ -60,7 +60,7 @@ export function imageUrlsOfRecord(kind: RewriteKind, record: unknown): string[] 
       found = photoBlocks(item.blocks);
       break;
     case "info-section":
-      found = asList(item.subsections).flatMap((subsection) => photoBlocks(subsection.blocks));
+      found = [...photoBlocks(item.blocks), ...asList(item.subsections).flatMap((subsection) => photoBlocks(subsection.blocks))];
       break;
     case "guide-card":
       found = [textOf(item.cover), ...photoBlocks(item.blocks)];
