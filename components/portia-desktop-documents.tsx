@@ -298,7 +298,8 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
       const cardRows = mergePlaceholders(section.cards, placeholders?.cards[section.id]);
       // LIVE-02: a section is a row of the order list; its keyboard button stands inside it.
       const order = live ? live.order({ kind: "guide-sections" }, rowIndex, section.title) : null;
-      return <section className="guide-section" key={section.id} {...order?.rowProps}>
+      // Owner 2026-11-26 (batch 11): in the live mode a card is dragged into another section's grid, or onto its head (the end of that section).
+      return <section className="guide-section" key={section.id} {...order?.rowProps} {...(live ? { "data-drop-group": section.id } : {})}>
         {order?.handle}
         {live ? <div className={`guide-section-head${section.photo ? " has-photo" : ""}`}>
           {section.photo && <PortiaImage src={section.photo} alt="" recordId={`${section.id}:band`} priority="lazy" icon="guide" className="guide-section-band is-fill is-quiet" framing={section.photoFraming} />}
@@ -311,11 +312,11 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
           <span className="guide-section-chevron" aria-hidden="true" />
         </button>}
         {live && <div className="live-section-tools">{live.image({ kind: "guide-section-photo", sectionId: section.id }, { value: section.photo, framing: section.photoFraming })}{live.guideTools(section.id)}</div>}
-        <div className="guide-grid" id={gridId} hidden={shut} ref={guideColumns}>
+        <div className="guide-grid" id={gridId} hidden={shut} ref={guideColumns} {...(live ? { "data-sort-group": "guide-cards", "data-group-id": section.id } : {})}>
           {!cardRows.length && !live && <p className="guide-section-empty">В разделе пока нет карточек</p>}
           {cardRows.map((cardRow, cardIndex) => {
             if (cardRow.kind === "redacted") return <RedactedPlaceholder key={cardRow.slot} variant="tile" level={cardRow.requiredLevel} />;
-            const tileOrder = live ? live.order({ kind: "guide-cards", sectionId: section.id }, cardIndex, cardRow.item.title) : null;
+            const tileOrder = live ? live.order({ kind: "guide-cards", sectionId: section.id }, cardIndex, cardRow.item.title, cardRow.item.id) : null;
             return <GuideTile key={cardRow.item.id} item={cardRow.item} hit={hitId === cardRow.item.id} onOpen={openTile} live={live && tileOrder ? { order: tileOrder, remove: live.remove({ kind: "guide-card", cardId: cardRow.item.id }, cardRow.item.title) } : undefined} />;
           })}
           {/* Owner 2026-11-26: the place to add a card is the next tile of the grid. */}

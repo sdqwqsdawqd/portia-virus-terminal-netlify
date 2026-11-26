@@ -31,7 +31,8 @@ export type LiveEditApi = {
   /** The compact bar «Добавить: …» of a place. */
   addBar: (container: LiveContainer) => ReactNode;
   /** The order of a list: spread `rowProps` on the row and put `handle` inside it. `title` is the row's own name (may be empty). */
-  order: (list: LiveList, index: number, title: string) => LiveOrder;
+  /** `itemId`: the id of the row's item, for a list whose items also move into another list of its kind (the cards of «Справочник»). */
+  order: (list: LiveList, index: number, title: string, itemId?: string) => LiveOrder;
   /** A day of a quest (its start or end); a day that would put the end before the start is not written and says so beside the field. */
   date: (target: LiveDateTarget, value: string) => ReactNode;
   /** A switch of an entry of «Сводки»: shown to visitors, important. */

@@ -22,6 +22,7 @@ import {
   type AccessPreviewId, type LiveAddKind, type LiveApp, type LivePhraseGroup, type LiveCardsTarget, type LiveChoiceTarget, type LiveContainer, type LiveDateTarget, type LiveFlagTarget, type LiveImageTarget, type LiveList, type LiveRemovable, type LiveSettingsPatch, type LiveTarget,
 } from "@/lib/live-edit";
 import { moveGuideCard } from "@/lib/editor-items";
+import { moveGuideCardAcross } from "@/lib/guide-card-move";
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
 import { findGuide, findInfo, type PortiaContent, type RichTextDocument, type Virus } from "@/lib/portia-content";
 import { TRANSMISSION_SEPARATOR, shownTransmissionRoutes } from "@/lib/transmission-routes";
@@ -829,9 +830,12 @@ export function createLiveApi(app: LiveApp, bridge: LiveEditorBridge, hooks: Liv
     video: (target, videoId) => <LiveVideo bridge={bridge} target={target} videoId={videoId} />,
     cards: (target, cardIds) => <LiveCardsPicker bridge={bridge} target={target} cardIds={cardIds} />,
     addBar: (container) => <LiveAddBar bridge={bridge} container={container} onAdded={hooks.onAdded} />,
-    order: (list, index, title) => ({
+    order: (list, index, title, itemId) => ({
       rowProps: { "data-sort-index": index },
-      handle: <OrderDragHandle index={index} label={title || liveCopy.lists[list.kind]} onMove={(from, to) => bridge.changeDraft((next) => { applyLiveMove(next, list, from, to); })} />,
+      // Owner 2026-11-26 (batch 11): a «Справочник» card is also dragged into another section's grid (or onto its head: the end); one drag, one undo step.
+      handle: <OrderDragHandle index={index} label={title || liveCopy.lists[list.kind]} itemId={list.kind === "guide-cards" ? itemId : undefined}
+        onMoveAcross={list.kind === "guide-cards" && itemId ? (groupId, toIndex) => bridge.changeDraft((next) => { moveGuideCardAcross(next, itemId, groupId, toIndex); }) : undefined}
+        onMove={(from, to) => bridge.changeDraft((next) => { applyLiveMove(next, list, from, to); })} />,
     }),
     date: (target, value) => <LiveDate bridge={bridge} target={target} value={value} />,
     flag: (target, checked) => <LiveFlag bridge={bridge} target={target} checked={checked} />,

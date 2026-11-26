@@ -13,6 +13,7 @@ import type { ImageFraming } from "@/lib/image-framing";
 import { isLocalMediaPath } from "@/lib/media-url";
 import { MAX_SCIENTIST_LOGS } from "@/lib/content-limits";
 import { passesTarget, type Box } from "@/lib/sort-order";
+import { guideDropIndex } from "@/lib/guide-card-move";
 import { HOLD_MS, hasPlaceToGo, holdStep, holdTargetAllowed, idleHold, type HoldState, type HoldTarget } from "@/lib/hold-gesture";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import { CardTabs, cardTabsCopy, useCardTabSelection } from "@/components/portia-editor-card-tabs";
@@ -187,11 +188,14 @@ export function OrderDragHandle({ index, onMove, label, itemId, onMoveAcross }: 
       let toIndex = 0;
       const row = element.closest<HTMLElement>(`${list} > [data-sort-index]`);
       const empty = element.closest<HTMLElement>(list);
-      const head = element.closest<HTMLElement>("[data-drop-group] > .nested-editor-head");
+      // Owner 2026-11-26 (batch 11): a «Справочник» section's head takes a card too (it lands at the end of that section).
+      const head = element.closest<HTMLElement>("[data-drop-group] > :is(.nested-editor-head, .guide-section-head)");
       if (row && row.parentElement !== own) {
-        const { top, height } = row.getBoundingClientRect();
+        const { left, top, width, height } = row.getBoundingClientRect();
         groupId = row.parentElement?.dataset.groupId;
-        toIndex = Number(row.dataset.sortIndex) + (y > top + height / 2 ? 1 : 0);
+        // tiles side by side (a grid of several columns) are read by the pointer's side, rows by its height
+        const sideBySide = row.parentElement ? getComputedStyle(row.parentElement).gridTemplateColumns.trim().split(/\s+/).length > 1 : false;
+        toIndex = guideDropIndex(Number(row.dataset.sortIndex), { left, top, width, height }, { x, y }, sideBySide);
       } else if (!row && empty && empty !== own && !empty.querySelector(":scope > [data-sort-index]")) {
         groupId = empty.dataset.groupId;
       } else if (head && head.parentElement?.dataset.dropGroup !== own.dataset.groupId) {
@@ -231,11 +235,13 @@ export function OrderDragHandle({ index, onMove, label, itemId, onMoveAcross }: 
 
   // Near the edge of whatever scrolls (the editor, or the page on phones) the list keeps moving under a still finger.
   const autoscroll = () => {
-    const editor = button.current?.closest<HTMLElement>(".content-editor") ?? null;
-    const scrolls = editor !== null && editor.scrollHeight > editor.clientHeight && /auto|scroll/.test(getComputedStyle(editor).overflowY);
-    const scroller: { scrollBy: (x: number, y: number) => void } = scrolls ? editor : window;
+    // Owner 2026-11-26 (batch 11): the nearest box that scrolls (the live «Справочник» scrolls inside its own window), else the editor, else the page.
+    let editor: HTMLElement | null = button.current?.parentElement ?? null;
+    while (editor && !(editor.scrollHeight > editor.clientHeight && /auto|scroll/.test(getComputedStyle(editor).overflowY))) editor = editor.parentElement;
+    const box = editor;
+    const scroller: { scrollBy: (x: number, y: number) => void } = box ?? window;
     // 56px: sticky system bar; 44px: taskbar (window mode only).
-    const { top, bottom } = scrolls ? editor.getBoundingClientRect() : { top: 56, bottom: window.innerHeight - 44 };
+    const { top, bottom } = box ? box.getBoundingClientRect() : { top: 56, bottom: window.innerHeight - 44 };
     const { x, y } = pointer.current;
     const direction = y < top + 48 ? -1 : y > bottom - 48 ? 1 : 0;
     if (direction) {

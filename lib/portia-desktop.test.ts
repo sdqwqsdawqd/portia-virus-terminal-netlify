@@ -364,7 +364,8 @@ test("window tiles keep their own size and the search shows the picked recommend
   assert.ok(observer.includes('grid.style.setProperty("--guide-cols", columns)'), "written straight to the element");
   assert.ok(observer.includes("new ResizeObserver(apply)") && observer.includes("observer.disconnect()"), "observed, and disconnected when the grid goes");
   assert.ok(!/useState|setState/.test(observer), "no React state: a resize never re-renders the window");
-  assert.ok(documents.includes('<div className="guide-grid" id={gridId} hidden={shut} ref={guideColumns}>'), "every section grid is observed");
+  // owner 2026-11-26 (batch 11): the live grid also carries the marks of the drag between sections
+  assert.ok(documents.includes('<div className="guide-grid" id={gridId} hidden={shut} ref={guideColumns} {...(live ? { "data-sort-group": "guide-cards", "data-group-id": section.id } : {})}>'), "every section grid is observed");
   assert.ok(documents.includes('<div className="guide-grid guide-nested-cards" ref={guideColumns}>'), "the block «Карточки» follows the same standard by its own width");
   assert.equal(documents.match(/className="guide-grid[^"]*"/g)?.length, 2, "no tile grid outside the observer");
   // Phase 26 (UI-06, D-01): a maximized window turns the broadcast tiles into a card grid, but only under the maximized hook; the
