@@ -3063,6 +3063,14 @@ span.live-editable:empty::before { content: attr(data-placeholder); opacity: .55
 .live-surface .record-status { width: fit-content; max-width: 100%; height: auto; align-items: flex-start; white-space: normal; }
 .live-surface .record-status > span:first-child { flex: none; margin-top: calc((1lh - 7px) / 2); }
 .live-surface .record-status .live-editable { flex: 0 1 auto; width: auto; height: auto; border-radius: 0; background: transparent; white-space: normal; overflow-wrap: anywhere; }
+/* Owner 2026-11-26 (batch 9): the status has its quick choices «▾» beside the plate. */
+.live-status-tools { display: inline-flex; align-items: stretch; gap: 4px; }
+.live-status-presets { position: relative; display: inline-flex; }
+.live-surface .live-record-tools button.live-status-toggle { min-width: 28px; justify-content: center; padding: 0 6px; }
+.live-record-tools .live-status-options { flex-direction: column; align-items: stretch; gap: 4px; }
+.live-record-tools .live-status-options[hidden] { display: none; }
+.live-record-tools .live-status-options button.live-button { justify-content: flex-start; white-space: nowrap; }
+.live-record-tools .live-status-options button.live-button[aria-pressed="true"] { border-color: var(--teal-dim); color: var(--teal); }
 /* 26.1-12: классификация, фото, мутации и записи учёных. Выпадающее окно стоит на тёмной панели, поэтому цвет текста задан, а не унаследован от бумаги карточки. */
 .live-choice { display: inline-block; max-width: 100%; }
 .live-surface .live-choice-button { max-width: 100%; min-height: 24px; padding: 0 6px; border: 1px dashed var(--line-bright); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }

@@ -40,6 +40,9 @@ export const liveCopy = {
   toggleOnHint: "Вернуться к полям формы",
   untitled: "Без названия",
   addLabel: "Добавить:",
+  // Owner 2026-11-26 (batch 9): the quick choices of a virus's status; any other word is still typed in the plate itself.
+  statusPresets: ["Изолирован", "Наблюдение", "Ликвидирован"],
+  statusPick: "Выбрать статус",
   addGroup: "Добавить элемент",
   kinds: { section: "Раздел", card: "Карточку", heading: "Заголовок", text: "Текст", table: "Таблицу", photo: "Фото", video: "Видео", callout: "Врезку", cards: "Карточки", row: "Строку", subsection: "Подраздел", news: "Новость", quest: "Квест", mutation: "Мутацию", log: "Запись учёного", file: "Файл", phrase: "Фразу", virus: "Вирус" } satisfies Record<LiveAddKind, string>,
   full: "Больше нельзя",
@@ -572,9 +575,24 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
 function LiveRecordTools({ bridge, virus, status }: { bridge: LiveEditorBridge; virus: Virus; status: ReactNode }) {
   return <div className="live-tools live-record-tools">
     {bridge.virusLevel?.(virus)}
-    {status}
+    <span className="live-status-tools">{status}<LiveStatusPresets bridge={bridge} virus={virus} /></span>
     {bridge.recycleVirus && <button type="button" className="danger-control live-button" title={liveCopy.recycleHint} aria-label={`${liveCopy.recycleHint}: ${virus.name || liveCopy.untitled}`} onClick={() => bridge.recycleVirus?.(virus.id)}>{liveCopy.recycle}</button>}
   </div>;
+}
+
+/**
+ * Owner 2026-11-26 (batch 9): «▾» beside the status plate opens the quick choices «Изолирован», «Наблюдение», «Ликвидирован» on the panel the level
+ * plates use; a press writes the status and closes it, Esc or a press elsewhere closes it. A free word is still typed in the plate.
+ */
+function LiveStatusPresets({ bridge, virus }: { bridge: LiveEditorBridge; virus: Virus }) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  return <span className="live-status-presets" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false); }} onKeyDown={(event) => { if (event.key === "Escape" && open) { event.stopPropagation(); setOpen(false); } }}>
+    <button type="button" className="access-level-toggle live-status-toggle" aria-label={liveCopy.statusPick} title={liveCopy.statusPick} aria-expanded={open} aria-controls={listId} onClick={() => setOpen((current) => !current)}><span aria-hidden="true">{open ? "▴" : "▾"}</span></button>
+    <span className="access-level-options live-status-options" id={listId} role="group" aria-label={liveCopy.statusPick} hidden={!open}>
+      {liveCopy.statusPresets.map((word) => <button key={word} type="button" className="secondary-control live-button" aria-pressed={virus.status.trim().toLocaleLowerCase("ru") === word.toLocaleLowerCase("ru")} onClick={() => { bridge.changeDraft((next) => { applyLiveText(next, { kind: "virus-status", virusId: virus.id }, word); }); setOpen(false); }}>{word}</button>)}
+    </span>
+  </span>;
 }
 
 /**
@@ -849,7 +867,12 @@ export function LiveText({ bridge, target, value, className }: { bridge: LiveEdi
     aria-label={liveCopy.targets[target.kind]}
     data-placeholder={liveCopy.placeholders[target.kind]}
     spellCheck
-    onInput={(event) => commit(event.currentTarget.textContent ?? "")}
+    onInput={(event) => {
+      // Owner 2026-11-26 (batch 9): a place emptied by typing keeps the browser's <br>, so it was not :empty — no placeholder, no width, nothing to
+      // press again (the status of a virus vanished). An empty place is made truly empty.
+      if (!event.currentTarget.textContent && event.currentTarget.firstChild) event.currentTarget.replaceChildren();
+      commit(event.currentTarget.textContent ?? "");
+    }}
     onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
     onPaste={(event) => {
       event.preventDefault();

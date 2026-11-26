@@ -75,7 +75,8 @@ test("26.1-27 (owner 33): the live status is typed inside the visitor's plaque, 
 
 test("26.1-27 (owner 33): a typed letter is in the view at once — LiveText writes the draft on every input and draws the draft's value", () => {
   const text = sliceOf(seam, "export function LiveText(", "export function LiveCommitText(");
-  assert.match(text, /onInput=\{\(event\) => commit\(event\.currentTarget\.textContent \?\? ""\)\}/, "every input is written");
+  // owner 2026-11-26 (batch 9): an emptied place drops the browser's <br> first (so its placeholder and width stay), then the input is written
+  assert.match(text, /if \(!event\.currentTarget\.textContent && event\.currentTarget\.firstChild\) event\.currentTarget\.replaceChildren\(\);\n\s*commit\(event\.currentTarget\.textContent \?\? ""\);/, "every input is written");
   assert.match(text, /const commit = \(raw: string\) => bridge\.changeDraft\(/, "into the draft, so the visitor's view is drawn from it at once");
   assert.equal(text.includes("useState"), false, "no local copy of the value: the element shows the draft's value (the prop)");
   assert.match(text, /if \(!element \|\| element\.textContent === value\) return;\n\s*element\.textContent = value;/, "the draft's value is written back only when it differs");
