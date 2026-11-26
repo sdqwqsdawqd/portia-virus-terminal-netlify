@@ -5,6 +5,7 @@ import { MAX_BLOCKS, MAX_SCIENTIST_LOGS, MAX_SUBSECTIONS } from "./content-limit
 import { blankVirus } from "./editor-items.ts";
 import { accessPreviewStates, LIVE_EXCLUDED, LIVE_TABS, TEXT_LIMIT, applyLiveAdd, applyLiveCards, applyLiveFraming, applyLiveImage, applyLiveMove, applyLiveRemove, applyLiveText, liveAddKinds, liveAppForTab, liveMediaUrls, liveAddBlocked, liveBroadcastFeed, liveContainerFull, liveNewId, liveRemovedKeys, liveTextKey, applyLiveDate, applyLiveFlag, liveDateError, applyLiveChoice, applyLiveLogText, liveRecycleKeys, applyLivePhrase, liveFormatKey, livePhraseLines, livePhraseSlice, livePhraseSlices, applyLiveSettings, liveSettingsOk, LIVE_SEAM_TABS, PROMO_NEW_TASK_TEXT, promoMoveId, promoNewQuestion, promoNextOrder, promoOrderChanges, promoQuestionEdit, liveCommitDecision, liveCommitSucceeded, createLiveCommandQueue, runLivePayloads } from "./live-edit.ts";
 import { broadcastFeed } from "./broadcasts.ts";
+import { guideCardPanel, guideMediaPlace } from "./guide-card-panel.ts";
 import { accessGateLayout } from "./access-gate-view.ts";
 import { validateQuestionDraft } from "./portia-promotion-reviewer.ts";
 import { portiaTextKey, type PortiaContent } from "./portia-content.ts";
@@ -127,7 +128,8 @@ test("LIVE-05: the live text at rest is the visitor's FormattedText with its GIF
   // Covers, section photos and photo blocks are the visitor's PortiaImage; the seam adds only the way to change them and draws no still frame, canvas or poster.
   const guide = read("components/portia-desktop-documents.tsx");
   // owner 2026-11-26: the live photo is the visitor's own tile (blurred fill + the opener of the viewer) around the same PortiaImage.
-  assert.match(guide, /children: block\.url \? tile : null/);
+  // owner 2026-11-26: a photo with no picture yet keeps a tile's empty place (the empty cover) where it was added.
+  assert.match(guide, /children: block\.url \? tile : <span className="guide-tile-cover live-card-cover is-empty"/);
   assert.match(guide, /const tile = onView \? <button type="button" className="guide-photo-open"[\s\S]*?\{picture\}\s*<\/button> : picture;/);
   assert.match(guide, /const viewItems: GuideViewItem\[\] = !card \? \[\] :/, "the live mode opens the viewer too");
   assert.doesNotMatch(seam, /<canvas|poster=|<PortiaImage/);
@@ -281,6 +283,25 @@ test("LIVE-02: the bar respects the limits and what a container takes", () => {
   assert.deepEqual(liveAddKinds({ kind: "guide-section", sectionId: "s1" }), ["card"]);
   assert.deepEqual(liveAddKinds({ kind: "guide-card", cardId: "c1" }), ["heading", "text", "table", "photo", "video", "callout", "cards"]);
   assert.deepEqual(liveAddKinds({ kind: "guide-table", cardId: "c1", blockId: "b3" }), ["row"]);
+});
+
+// Owner 2026-11-26: the bar of a card splits — «Фото · Видео» where the pictures are, the other kinds with the text; a block can take a place.
+test("owner 2026-11-26: a card's media bar and text bar; a new block takes its place", () => {
+  assert.deepEqual(liveAddKinds({ kind: "guide-card", cardId: "c1", part: "media" }), ["photo", "video"]);
+  assert.deepEqual(liveAddKinds({ kind: "guide-card", cardId: "c1", part: "text" }), ["heading", "text", "table", "callout", "cards"]);
+  const draft = draftWithGuide();
+  const card = draft.guideSections[0].cards[0];
+  card.blocks = [{ id: "t1", type: "text", text: "" }, { id: "p1", type: "photo", url: "x", caption: "" }, { id: "t2", type: "text", text: "" }];
+  assert.equal(guideMediaPlace(card.blocks), 2, "after the last photo");
+  assert.equal(guideMediaPlace([{ type: "text" }]), 0, "no photo: first");
+  const id = applyLiveAdd(draft, { kind: "guide-card", cardId: card.id, part: "media", at: 2 }, "photo");
+  assert.deepEqual(card.blocks.map((block) => block.id), ["t1", "p1", id, "t2"]);
+  assert.equal(applyLiveAdd(draft, { kind: "guide-card", cardId: card.id, part: "media" }, "text"), null, "the media bar takes no text");
+  const end = applyLiveAdd(draft, { kind: "guide-card", cardId: card.id, at: 99 }, "text");
+  assert.equal(card.blocks.at(-1)?.id, end, "a place outside the list is the end");
+  const panel = guideCardPanel({ ...card, cover: "c.png" }, true);
+  assert.ok(panel.gallery.includes(id!), "the editor shows a photo with no picture yet in the gallery");
+  assert.ok(!guideCardPanel({ ...card, cover: "c.png" }).gallery.includes(id!), "a visitor never sees it");
 });
 
 test("LIVE-05: liveMediaUrls finds the GIFs and pictures of a text as the visitor's text does", () => {

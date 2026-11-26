@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { findGuide, portiaTextKey, type GuideBlock, type GuideSection, type PortiaContent, type RedactedSlot } from "@/lib/portia-content";
 import { mergePlaceholders } from "@/lib/level-placeholders";
 import { levelCopy } from "@/lib/level-copy";
 import { guideTileColumns, guideTileTitleFit } from "@/lib/guide-tile";
-import { guideBlockRuns, guideCardPanel, guideViewGroup } from "@/lib/guide-card-panel";
+import { guideBlockRuns, guideCardPanel, guideMediaPlace, guideViewGroup } from "@/lib/guide-card-panel";
 import { RedactedPlaceholder } from "@/components/portia-redacted";
 import { PortiaIcon, PortiaIllustration } from "@/components/portia-icons";
 import { emptyCopy, iframeLoadTimeoutMs } from "@/lib/app-state";
@@ -189,7 +189,7 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
   // Owner 2026-11-22, items 10-11 (variant 3 «Панель»): one rule for every card in a wide maximized window — the lead picture and the «Карточки»
   // blocks on the left, the rest on the right in the editor's order (lib/guide-card-panel.ts). A card without a picture, a normal window, a phone
   // keep the one column below. Item 25 (owner 2026-11-25): the live mode draws the same layout as the visitor, each block with its tools.
-  const panel = wide && card ? guideCardPanel(card) : null;
+  const panel = wide && card ? guideCardPanel(card, Boolean(live)) : null;
   const lead = panel?.lead ?? null;
   const blockById = new Map((card?.blocks ?? []).map((block) => [block.id, block]));
   const leadPhoto = lead?.kind === "photo" ? blockById.get(lead.blockId) : undefined;
@@ -230,6 +230,10 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
       ? <span className="guide-tile-cover live-card-cover"><PortiaImage src={card.cover} alt="" recordId={`${card.id}:cover`} priority="lazy" icon="guide" className="is-fill is-compact" framing={tileFraming(card.coverFraming)} /></span>
       : <span className="guide-tile-cover live-card-cover is-empty" aria-hidden="true"><PortiaIcon name="guide" className="guide-tile-icon" /></span>,
   }) : null;
+  // Owner 2026-11-26: a photo or a video is added where the card's pictures are (under the «Панель» gallery; in one column under its last photos,
+  // or beside the cover when there are none); the bar of the text keeps the other kinds. The new one stands right after the last photo.
+  const mediaBar = live && card ? live.addBar({ kind: "guide-card", cardId: card.id, part: "media", at: guideMediaPlace(card.blocks) }) : null;
+  const lastPhotoRun = runs.reduce((last, run, index) => (run.kind === "photos" ? index : last), -1);
   const backBar = <div className="guide-back-bar"><button type="button" aria-label={parentCards.length ? "Назад к предыдущей карточке" : "Назад к списку карточек"} onClick={goBack}><span aria-hidden="true">←</span><span className="guide-back-label">Назад</span></button></div>;
   return <div className={`guide-app${lead ? " is-panel" : ""}`} ref={scroller} tabIndex={-1}>
     {banner}
@@ -252,6 +256,7 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
           ? <div className="guide-panel-lead-caption live-panel-lead-tools">{live.text({ kind: "guide-photo-caption", cardId: card.id, blockId: leadPhoto.id }, leadPhoto.caption)}{live.remove({ kind: "guide-block", cardId: card.id, blockId: leadPhoto.id }, blockName(leadPhoto))}</div>
           : leadPhoto?.type === "photo" && leadPhoto.caption.trim() && <p className="guide-panel-lead-caption">{leadPhoto.caption}</p>}
         {panel.gallery.length > 0 && <div className="guide-panel-gallery guide-photo-strip">{panel.gallery.map((id) => shownBlock(id))}</div>}
+        {mediaBar}
         {panel.side.map((id) => shownBlock(id, true))}
       </aside>
       <article className="guide-page" tabIndex={-1} ref={page}>
@@ -260,7 +265,7 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
         {/* Owner 2026-11-26 («Справочник» is the site itself): the card's cover and who sees the card. */}
         {live && <div className="live-section-tools live-guide-card-tools">{coverPlace}{live.guideTools(card.id)}</div>}
         <div className="guide-blocks">{panel.main.map((id) => shownBlock(id))}</div>
-        {live && live.addBar({ kind: "guide-card", cardId: card.id })}
+        {live && live.addBar({ kind: "guide-card", cardId: card.id, part: "text" })}
       </article>
     </div> : found && card ? <>
       {backBar}
@@ -269,13 +274,13 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
         {/* The title carries the mark: a long page centred as a whole would hide its top. */}
         <h1 className={hitId === card.id ? "search-hit" : undefined} {...(hitId === card.id ? { "data-search-hit": "true", "aria-current": "true" as const } : {})}>{live ? live.text({ kind: "guide-card-title", cardId: card.id }, card.title) : card.title || "Без названия"}</h1>
         {/* Owner 2026-11-26 («Справочник» is the site itself): the card's cover and who sees the card. */}
-        {live && <div className="live-section-tools live-guide-card-tools">{coverPlace}{live.guideTools(card.id)}</div>}
+        {live && <div className="live-section-tools live-guide-card-tools">{coverPlace}{live.guideTools(card.id)}{lastPhotoRun < 0 && mediaBar}</div>}
         {!card.blocks.length && <p className="guide-section-empty">В карточке пока нет содержимого</p>}
-        <div className="guide-blocks">{runs.map((run) => run.kind === "photos"
+        <div className="guide-blocks">{runs.map((run, index) => run.kind === "photos"
           // Owner 2026-11-25: photos that follow each other form one strip of thumbnails; text stays above or below, never beside them.
-          ? <div className="guide-photo-strip" key={`strip-${run.ids[0]}`}>{run.ids.map((id) => shownBlock(id))}</div>
+          ? <Fragment key={`strip-${run.ids[0]}`}><div className="guide-photo-strip">{run.ids.map((id) => shownBlock(id))}</div>{index === lastPhotoRun && mediaBar}</Fragment>
           : shownBlock(run.id))}</div>
-        {live && live.addBar({ kind: "guide-card", cardId: card.id })}
+        {live && live.addBar({ kind: "guide-card", cardId: card.id, part: "text" })}
       </article>
     </> : lostLevel !== null ? <>
       <div className="guide-back-bar"><button type="button" aria-label="Назад к списку карточек" onClick={() => { backIntent.current = true; onOpenCard(""); }}><span aria-hidden="true">←</span><span className="guide-back-label">Назад</span></button></div>
@@ -418,7 +423,8 @@ function GuidePhoto({ block, cardId, onView }: { block: Extract<GuideBlock, { ty
     {picture}
   </button> : picture;
   return <figure className={`info-block-photo guide-photo${framed ? " is-framed" : ""}`} style={{ width }}>
-    {live ? live.image({ kind: "guide-photo-url", cardId, blockId: block.id }, { value: block.url, framing: block.framing, children: block.url ? tile : null }) : tile}
+    {/* Owner 2026-11-26: a photo with no picture yet keeps a tile's empty place (the empty cover), so it is seen where it was added. */}
+    {live ? live.image({ kind: "guide-photo-url", cardId, blockId: block.id }, { value: block.url, framing: block.framing, children: block.url ? tile : <span className="guide-tile-cover live-card-cover is-empty" aria-hidden="true"><PortiaIcon name="guide" className="guide-tile-icon" /></span> }) : tile}
     {live ? <figcaption>{live.text({ kind: "guide-photo-caption", cardId, blockId: block.id }, block.caption)}</figcaption> : caption && <figcaption>{block.caption}</figcaption>}
   </figure>;
 }

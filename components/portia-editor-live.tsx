@@ -1089,9 +1089,24 @@ const placementOf = { "guide-section-photo": "guide", "guide-card-cover": "guide
 const openPictures = new Map<string, number>();
 let openPictureStamp = 0;
 
+/** The key of a picture place: its target, which of its tools it is (`fieldLabel`), and whether it is the compact one. */
+const pictureKey = (target: LiveImageTarget, fieldLabel?: string, compact = false) => `${JSON.stringify(target)}|${fieldLabel ?? ""}|${compact}`;
+
+/** Owner 2026-11-26: a photo just added opens its «Добавить фото» popover at once (the link, «Файл…», a dropped file), so a picture is one press away. */
+function openPictureOnArrival(target: LiveImageTarget) {
+  openPictures.set(pictureKey(target), ++openPictureStamp);
+}
+
+/** The new photo block a bar adds, as the picture place its page draws (null for a place that has no photos). */
+function addedPhotoTarget(container: LiveContainer, blockId: string): LiveImageTarget | null {
+  if (container.kind === "guide-card") return { kind: "guide-photo-url", cardId: container.cardId, blockId };
+  if (container.kind === "info-subsection") return { kind: "info-photo-url", subsectionId: container.subsectionId, blockId };
+  return null;
+}
+
 /** The picture place of the visitor's page (`children`, drawn by the visitor's own PortiaImage, GIFs play) and the way to change its address and visible part. */
 export function LiveImage({ bridge, target, value, framing, children, label, fieldLabel, compact = false }: { bridge: LiveEditorBridge; target: LiveImageTarget; value: string; framing?: ImageFraming; children?: ReactNode; label?: string; fieldLabel?: string; compact?: boolean }) {
-  const placeKey = `${JSON.stringify(target)}|${fieldLabel ?? ""}|${compact}`;
+  const placeKey = pictureKey(target, fieldLabel, compact);
   const [open, setOpen] = useState(() => openPictures.has(placeKey));
   useEffect(() => {
     if (!open) { openPictures.delete(placeKey); return; }
@@ -1189,7 +1204,8 @@ export function LiveChoice({ bridge, target, value, label, options }: { bridge: 
 export function LiveVideo({ bridge, target, videoId }: { bridge: LiveEditorBridge; target: LiveTarget; videoId: string }) {
   const [typed, setTyped] = useState("");
   const shown = typed && parseYoutubeId(typed) === videoId ? typed : videoId ? `https://www.youtube.com/watch?v=${videoId}` : typed;
-  return <label className="live-video live-tools">
+  // Owner 2026-11-26: the link is the editor's own field (its label, its framed input), compact, wherever the page puts it.
+  return <label className="editor-field live-video live-tools">
     <span>{liveCopy.videoLabel}</span>
     <input value={shown} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder={liveCopy.videoPlaceholder} onChange={(event) => {
       setTyped(event.target.value);
@@ -1253,6 +1269,8 @@ export function LiveAddBar({ bridge, container, onAdded }: { bridge: LiveEditorB
       return <button key={kind} type="button" className="secondary-control live-button" disabled={blocked} title={blocked ? liveCopy.full : undefined} onClick={() => {
         if (blocked) return;
         const id = liveNewId(container, kind);
+        const photo = kind === "photo" ? addedPhotoTarget(container, id) : null;
+        if (photo) openPictureOnArrival(photo);
         bridge.changeDraft((next) => { applyLiveAdd(next, container, kind, id); });
         onAdded?.(kind, id, container);
       }}>{container.kind === "assistant-group" ? liveCopy.assistantAdd[container.group] : liveCopy.kinds[kind]}</button>;

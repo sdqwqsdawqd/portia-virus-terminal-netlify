@@ -562,13 +562,18 @@ export type LiveAddKind = "section" | "subsection" | "card" | "heading" | "text"
 export type LiveContainer =
   | { kind: "guide-root" }
   | { kind: "guide-section"; sectionId: string }
-  | { kind: "guide-card"; cardId: string }
+  /**
+   * One card (blocks). Owner 2026-11-26: `part` splits its bar — "media" (a photo, a video) stands where the card's pictures are, "text" (the other
+   * kinds) with the text; absent, every kind. `at`: the place in the card's blocks a new block takes (absent: the end).
+   */
+  | { kind: "guide-card"; cardId: string; part?: "media" | "text"; at?: number }
   | { kind: "guide-table"; cardId: string; blockId: string }
   /** The table of contents: a section anywhere, a subsection in `sectionId` (the section on show; "" when there is none). */
   | { kind: "info-index"; sectionId: string }
   /** The page of a section (owner 2026-11-26): a subsection of it, opened at once, where its text and photos go. */
   | { kind: "info-section"; sectionId: string }
-  | { kind: "info-subsection"; subsectionId: string }
+  /** One subsection (blocks). Owner 2026-11-26: `at` is the place in its blocks a new block takes (absent: the end), so a block is added between two others. */
+  | { kind: "info-subsection"; subsectionId: string; at?: number }
   | { kind: "info-table"; subsectionId: string; blockId: string }
   /** The feed of «Сводки»: a news or a quest, put at the top like the editor's own button does. */
   | { kind: "broadcasts" }
@@ -645,6 +650,8 @@ export function liveAddKinds(container: LiveContainer): LiveAddKind[] {
   if (container.kind === "virus") return ["mutation", "log"];
   if (container.kind === "recycle") return ["file"];
   if (container.kind === "assistant-group") return ["phrase"];
+  if (container.part === "media") return ["photo", "video"];
+  if (container.part === "text") return ["heading", "text", "table", "callout", "cards"];
   return ["heading", "text", "table", "photo", "video", "callout", "cards"];
 }
 
@@ -735,13 +742,18 @@ export function applyLiveAdd(draft: PortiaContent, container: LiveContainer, kin
   if (container.kind === "info-subsection") {
     const subsection = findInfo(draft.infoSections, container.subsectionId)?.subsection;
     if (!subsection || subsection.blocks.length >= MAX_BLOCKS) return null;
-    subsection.blocks.push(newInfoBlock[kind as InfoBlockKind](id));
+    subsection.blocks.splice(placeOf(container.at, subsection.blocks.length), 0, newInfoBlock[kind as InfoBlockKind](id));
     return id;
   }
   const card = findGuide(draft.guideSections, container.cardId)?.card;
   if (!card || card.blocks.length >= MAX_BLOCKS) return null;
-  card.blocks.push(newBlock[kind as GuideBlockKind](id));
+  card.blocks.splice(placeOf(container.at, card.blocks.length), 0, newBlock[kind as GuideBlockKind](id));
   return id;
+}
+
+/** The place a new block takes among `length` blocks: `at` when it is a whole number inside the list (0..length), else the end. */
+function placeOf(at: number | undefined, length: number): number {
+  return typeof at === "number" && Number.isInteger(at) && at >= 0 && at <= length ? at : length;
 }
 
 function listOf(draft: PortiaContent, list: LiveList): unknown[] | null {

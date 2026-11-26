@@ -933,7 +933,8 @@ test("owner 2026-11-22 items 10-11 (variant 3 «Панель»): a wide maximize
   assert.ok(source.includes('const wideViewportQuery = "(min-width: 1000px)";'));
   assert.ok(source.includes("wide={windows.guide.maximized && wideViewport}"), "the desktop passes the flag");
   // Item 25 (owner 2026-11-25): the live mode shows the visitor's «Панель» too, when its own surface is 1000px or wider.
-  assert.ok(source.includes("const panel = wide && card ? guideCardPanel(card) : null;"));
+  // Owner 2026-11-26: the live mode puts a photo with no picture yet in the gallery, where it was added (guideCardPanel withEmpty).
+  assert.ok(source.includes("const panel = wide && card ? guideCardPanel(card, Boolean(live)) : null;"));
   assert.ok(source.includes('className={`guide-app${lead ? " is-panel" : ""}`}'), "a card without a picture keeps one column");
   assert.ok(source.includes('<aside className="guide-panel-side">'));
   assert.ok(source.includes("panel.main.map("), "the right column follows the editor's order without the lead photo");

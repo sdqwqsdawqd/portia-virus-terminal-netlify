@@ -12,7 +12,8 @@ export type GuideCardPanel = {
   main: string[];
 };
 
-export function guideCardPanel(card: GuideCard): GuideCardPanel {
+/** `withEmpty` (owner 2026-11-26, the editor): a photo with no address yet stands in the gallery too — the place where it was added beside the pictures. */
+export function guideCardPanel(card: GuideCard, withEmpty = false): GuideCardPanel {
   const leadPhoto = card.cover.trim() ? null : card.blocks.find((block) => block.type === "photo" && block.url.trim());
   const lead: GuideCardPanel["lead"] = card.cover.trim() ? { kind: "cover" } : leadPhoto ? { kind: "photo", blockId: leadPhoto.id } : null;
   if (!lead) return { lead: null, side: [], gallery: [], main: card.blocks.map((block) => block.id) };
@@ -22,10 +23,19 @@ export function guideCardPanel(card: GuideCard): GuideCardPanel {
   for (const block of card.blocks) {
     if (block.type === "cards") side.push(block.id);
     else if (block.id === leadPhoto?.id) continue;
-    else if (block.type === "photo" && block.url.trim()) gallery.push(block.id);
+    else if (block.type === "photo" && (withEmpty || block.url.trim())) gallery.push(block.id);
     else main.push(block.id);
   }
   return { lead, side, gallery, main };
+}
+
+/**
+ * «Справочник» (owner 2026-11-26): where a photo or a video added beside the card's pictures goes — right after the last photo of the card, so a
+ * new photo joins the photos (their strip, the «Панель» gallery) and a video stands under them; a card with no photo takes it first.
+ */
+export function guideMediaPlace(blocks: readonly { type: string }[]): number {
+  for (let index = blocks.length - 1; index >= 0; index -= 1) if (blocks[index].type === "photo") return index + 1;
+  return 0;
 }
 
 /** Owner 2026-11-25: a one-column card shows photos that follow each other as one strip of thumbnails; every other block stands alone, in the editor's order.
