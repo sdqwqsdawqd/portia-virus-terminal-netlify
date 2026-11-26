@@ -80,7 +80,8 @@ test("UAT 2026-11-16 gap 6: the picker is a small «who sees it» button with th
   assert.ok(picker.includes("levelCopy.pickerSummary(shown)"));
   assert.ok(picker.includes("checked={shown === level}"));
   assert.ok(picker.includes("disabled={level < min}") && picker.includes("onChange={() => onChange(level)}"));
-  assert.ok(/useState\(false\)/.test(picker), "closed by default");
+  // owner 2026-11-25 (polish): closed by default; only a picker opened from a popover (a scientist record's level) starts open.
+  assert.ok(picker.includes("startOpen = false") && picker.includes("useState(startOpen)"), "closed by default");
   assert.ok(picker.includes('<button type="button" className="access-level-toggle"'));
   assert.ok(picker.includes("aria-expanded={open}") && picker.includes("aria-controls={optionsId}"));
   assert.ok(picker.includes("id={optionsId}") && picker.includes("hidden={!open}"));

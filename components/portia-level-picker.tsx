@@ -9,7 +9,7 @@ import { levelCopy } from "@/lib/level-copy";
 // one: max(own level, parent level); WR-02: the legend is the first child of the fieldset, so it names the group, and the caption follows it; an empty or damaged value is shown by requiredLevelOf (no field at all is level 1).
 // UAT 2026-11-16 gap 6: closed, the control is one small button that says who sees the record; the plates 1..5 open in the same row
 // on a press; a pointer choice or leaving the group closes them again, an arrow choice keeps them open.
-export function LevelPicker({ name, value, min = 1, caption, notice, action, onChange }: {
+export function LevelPicker({ name, value, min = 1, caption, notice, action, startOpen = false, onChange }: {
   name: string;
   value: unknown;
   min?: AccessLevel;
@@ -17,11 +17,13 @@ export function LevelPicker({ name, value, min = 1, caption, notice, action, onC
   notice?: string;
   // Phase 25, D-14: an optional control drawn last, inside the group (the «change the address of a picture» offer).
   action?: ReactNode;
+  // Owner 2026-11-26 (polish): a picker opened from a popover (the level of a scientist record) shows its plates at once — one press, not two.
+  startOpen?: boolean;
   onChange: (level: AccessLevel) => void;
 }) {
   const hintId = useId();
   const optionsId = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const shown = Math.max(requiredLevelOf(value), min);
   const closeOnLeave = (event: FocusEvent<HTMLFieldSetElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);

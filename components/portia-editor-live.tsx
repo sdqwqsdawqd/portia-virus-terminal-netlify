@@ -1179,7 +1179,7 @@ export function LiveChoice({ bridge, target, value, label, options }: { bridge: 
       {target.kind === "virus-class"
         ? <ClassificationField label={label} classificationKey={target.axis} value={value} onChange={write} />
         : target.kind === "log-level"
-          ? <LevelPicker name={`level-log-${target.logId}`} value={Number(value)} onChange={(level) => write(String(level))} />
+          ? <LevelPicker name={`level-log-${target.logId}`} value={Number(value)} startOpen onChange={(level) => { write(String(level)); setOpen(false); }} />
           : <label className="editor-field"><span>{label}</span><select value={value} onChange={(event) => write(event.target.value)}>{options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}
     </LivePopover>}
   </span>;

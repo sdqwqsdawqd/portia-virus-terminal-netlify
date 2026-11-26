@@ -3067,8 +3067,13 @@ span.live-editable:empty::before { content: attr(data-placeholder); opacity: .55
    of the header's «ВИДЯТ С ДОПУСКА ▾» (7.4:1 on the paper); a press or a hover marks the edge with the accent, the text stays the paper's ink. */
 .live-surface .record-document .live-add-bar button.live-button { border-color: #beb8aa; background: transparent; color: oklch(.418 calc(.014 * var(--accent-chroma)) var(--accent-hue)); }
 .live-surface .record-document .live-add-bar button.live-button:is(:hover, :focus-visible, [aria-expanded="true"]):not(:disabled) { border-color: var(--teal-dim); background: color-mix(in oklch, var(--teal-dim) 10%, transparent); color: var(--ink); }
-.live-log-row { position: relative; }
-.live-log-row .live-remove-wrap { top: 50%; right: 8px; transform: translateY(-50%); }
+/* Owner 2026-11-26 (polish): «ОТКРЫТЬ» is the row's own last cell; the × of the record stands in a cell of its own after the row, never over it. */
+.live-log-row { position: relative; display: flex; align-items: stretch; min-width: 0; }
+.live-log-row > .scientist-log-row { flex: 1 1 auto; min-width: 0; }
+.live-log-row > .live-remove-wrap { position: static; display: flex; flex: none; align-items: center; padding: 0 10px; border-right: 1px solid #bbb5a8; border-bottom: 1px solid #bbb5a8; }
+/* the × on the paper of the dossier (a record, a mutation) is a paper control too: dark red on light, the paper's edge */
+.live-surface .record-document .live-remove { border-color: #beb8aa; background: transparent; color: #9c3b33; opacity: 1; }
+.live-surface .record-document .live-remove:hover, .live-surface .record-document .live-remove:focus-visible { border-color: #9c3b33; background: color-mix(in oklch, #9c3b33 8%, transparent); }
 /* Owner 2026-11-26 («База вирусов», direction «B»): the editor's tab is the visitor's window itself — the list and the dossier fill the editor under
    its bar edge to edge and down to the bottom, so at the same width the dossier has the visitor's size; the list and the dossier scroll inside. */
 .content-editor > .live-surface[data-live-app="viruses"] { display: flex; flex-direction: column; flex: 1 1 0; width: auto; min-height: 480px; margin: 0 -28px -28px; }
