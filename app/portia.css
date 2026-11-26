@@ -3453,9 +3453,8 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .live-surface .info-index .live-info-apps { align-items: center; gap: 8px; margin: 14px 6px 0; padding-top: 12px; border-top: 1px solid var(--line); }
 .live-level-tools.live-info-apps .access-level-picker { flex-direction: row; align-items: center; gap: 8px; }
 .live-level-tools.live-info-apps .access-level-caption { margin: 0; }
-.live-surface .info-index .live-info-apps button.access-level-toggle { display: inline-flex; grid-template-columns: none; width: auto; min-height: 28px; padding: 0 8px; border: 1px solid oklch(.383 calc(.033 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-control); background: transparent; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); }
-.live-surface .info-index .live-info-apps button.access-level-toggle:is(:hover, :focus-visible, [aria-expanded="true"]) { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
-.live-surface .info-index .live-info-apps button.access-level-toggle span { font-size: inherit; }
+.live-surface .info-index .live-info-apps button.access-level-toggle { border-color: oklch(.383 calc(.033 * var(--accent-chroma)) var(--accent-hue)); background: transparent; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); }
+.live-surface .info-index .live-info-apps button.access-level-toggle:is(:hover, :focus-visible, [aria-expanded="true"]) { border-color: var(--teal-dim); background: transparent; color: var(--teal); }
 /* A figure keeps the visitor's frame and its blurred fill in the editor; «Заменить» stands on a dark glass over it, as on a guide picture. */
 .info-figure > .live-image > .info-figure-open { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); }
 .live-surface .info-figure .live-image > .live-image-tools > button.live-button { border-color: color-mix(in oklch, var(--teal) 55%, transparent); background: color-mix(in oklch, var(--panel) 72%, transparent); color: oklch(.93 calc(.02 * var(--accent-chroma)) var(--accent-hue)); backdrop-filter: blur(3px); }
@@ -3485,7 +3484,11 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .live-level-tools { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; min-width: 0; }
 .live-level-tools .access-level-picker { position: relative; display: flex; flex-direction: column; align-items: flex-start; }
 .live-level-tools .access-level-picker > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.live-level-tools .access-level-toggle { min-height: 28px; margin-top: 0; font-size: 11px; }
+/* Owner 2026-11-26 (batch 9): one «кто видит» control on every tab — the virus header's «ВИДЯТ ВСЕ ▾» (32px, 11px bold capitals, the plates on a
+   panel under it); only the colours follow the surface (the paper of a dossier, the dark of the site). */
+.live-surface :is(.live-level-tools, .live-record-tools) button.access-level-toggle { display: inline-flex; grid-template-columns: none; align-items: center; justify-content: flex-start; gap: 6px; width: auto; min-height: 32px; margin-top: 0; padding: 0 8px; border-width: 1px; border-style: solid; border-radius: var(--radius-control); font: 700 11px/1.35 var(--sans); letter-spacing: .06em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+.live-surface :is(.live-level-tools, .live-record-tools) button.access-level-toggle span { font-size: inherit; line-height: inherit; }
+.live-surface .archive-document-meta .live-log-level, .live-surface .archive-document-meta .live-log-level .access-level-picker { justify-content: flex-start; align-items: flex-start; }
 .live-level-tools .access-level-options { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; flex-wrap: nowrap; margin: 0; padding: 8px; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 12px 28px rgba(0, 0, 0, .4); }
 .live-level-tools .access-level-picker > :is(.access-level-hint, .access-level-notice) { max-width: 320px; margin: 4px 0 0; }
 .live-level-tools .access-level-picker > .secondary-control { margin-top: 6px; }

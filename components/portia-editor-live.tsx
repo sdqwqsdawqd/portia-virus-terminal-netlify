@@ -1232,6 +1232,9 @@ export function LiveChoice({ bridge, target, value, label, options }: { bridge: 
   const shown = routes
     ? routes.join(TRANSMISSION_SEPARATOR)
     : options?.find((option) => option.value === value)?.label ?? (value || liveCopy.choiceEmpty);
+  // Owner 2026-11-26 (batch 9): one «кто видит» control on every tab — the level of a scientist record is the virus header's «ВИДЯТ … ▾» in place,
+  // its plates on the panel under it, not a value that opens a popover.
+  if (target.kind === "log-level") return <span className="live-tools live-record-tools live-log-level"><LevelPicker name={`level-log-${target.logId}`} value={Number(value)} onChange={(level) => write(String(level))} /></span>;
   return <span className="live-tools live-choice">
     {/* Owner 2026-11-26: the routes of transmission keep the visitor's look in place — each its icon and name (the template's still routes). */}
     <button type="button" className={`live-choice-button${routes ? " route-list" : ""}`} aria-haspopup="true" aria-expanded={open} aria-label={`${label}: ${shown}`} onClick={() => setOpen((current) => !current)}>{routes ? routes.map((name) => {
@@ -1241,9 +1244,7 @@ export function LiveChoice({ bridge, target, value, label, options }: { bridge: 
     {open && <LivePopover onClose={() => setOpen(false)}>
       {target.kind === "virus-class"
         ? <ClassificationField label={label} classificationKey={target.axis} value={value} onChange={write} />
-        : target.kind === "log-level"
-          ? <LevelPicker name={`level-log-${target.logId}`} value={Number(value)} startOpen onChange={(level) => { write(String(level)); setOpen(false); }} />
-          : <label className="editor-field"><span>{label}</span><select value={value} onChange={(event) => write(event.target.value)}>{options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}
+        : <label className="editor-field"><span>{label}</span><select value={value} onChange={(event) => write(event.target.value)}>{options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}
     </LivePopover>}
   </span>;
 }
