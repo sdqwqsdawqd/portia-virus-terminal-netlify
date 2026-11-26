@@ -391,9 +391,12 @@ export function joinFormatTarget(prev: FormatTarget | null, target: FormatTarget
   return { ...target, fragments, peers: kept };
 }
 
-/** The one launch button of the format panel. Its accessible name holds the visible text (WCAG 2.5.3, lib/format-launch.ts). */
+/** The one launch button of the format panel. Its accessible name holds the visible text (WCAG 2.5.3, lib/format-launch.ts).
+ * Owner 2026-11-27 (audit step 3): it is drawn only while a formatted text is chosen; with no text chosen there is nothing to
+ * format, and a disabled pencil at the edge of the screen only covered the content (on phones too). */
 export function FormatLaunchButton({ target, open, onToggle }: { target: FormatTarget | null; open: boolean; onToggle: () => void }) {
   const labels = formatLaunchLabels(target ? target.title : null);
+  if (!target) return null;
   return (
     <div className="global-format-launch">
       <button

@@ -243,11 +243,9 @@ test("[STAB-TMPL-01] the form is the editor's virus card: three tabs, the same g
   await expect(viewGroup(builder).getByRole("button", { name: "Предпросмотр", exact: true })).toHaveAttribute("aria-pressed", "false");
   await expect(builder.getByLabel("Предпросмотр шаблона")).toHaveCount(0);
 
-  // Before any text field is chosen the one format button says so and is off.
+  // Owner 2026-11-27 (audit step 3): before any text field is chosen there is no format button at all.
   const launch = builder.locator(".global-format-launch > button");
-  await expect(launch).toBeDisabled();
-  await expect(launch).toHaveAccessibleName("Выберите текст: сначала выберите текстовое поле");
-  await expect(launch).toContainText("ВЫБЕРИТЕ ТЕКСТ");
+  await expect(launch).toHaveCount(0);
 
   await expect(builder.getByRole("heading", { name: "Основные данные" })).toBeVisible();
   await expect(builder.getByRole("heading", { name: "Классификация" })).toBeVisible();

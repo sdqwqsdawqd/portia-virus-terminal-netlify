@@ -2016,3 +2016,14 @@ test("D-63: the «Справочник» section photo field carries the frame a
   assert.match(live, /const frameBoxOf = \{ "guide-section-photo": "band",/);
   assert.match(live, /onFramingChange=\{\(frame\) => bridge\.changeDraft\(\(next\) => \{ applyLiveFraming\(next, target, frame\); \}\)\}/);
 });
+
+// Owner 2026-11-27 (audit step 3): the shared launch button (D-57) is drawn only while a formatted text is chosen; the disabled
+// pencil at the edge of the screen covered content. portia-editor.tsx is unchanged: it still renders the one FormatLaunchButton line.
+test("owner 2026-11-27: the launch button is not drawn while no formatted text is chosen", () => {
+  const source = readFileSync(new URL("../components/portia-editor-rich-text.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const start = source.indexOf("export function FormatLaunchButton(");
+  const body = source.slice(start, source.indexOf("\n}\n", start));
+  assert.ok(start >= 0);
+  assert.ok(body.includes("if (!target) return null;"));
+  assert.ok(body.indexOf("if (!target) return null;") < body.indexOf('<div className="global-format-launch">'));
+});
