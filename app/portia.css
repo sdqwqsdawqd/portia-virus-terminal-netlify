@@ -3063,6 +3063,10 @@ span.live-editable:empty::before { content: attr(data-placeholder); opacity: .55
 .live-surface .record-hero .live-image, .live-surface .mutation-card .live-image { min-width: 0; }
 .live-surface .mutation-card .live-image { border-right: 1px solid #c4beb0; }
 .live-surface .record-document .live-add-bar { margin: 18px 0 8px; }
+/* Owner 2026-11-26 (polish): the add buttons on the paper of the dossier («Мутацию», «Запись учёного», «Изображение») read dark on light — the ink
+   of the header's «ВИДЯТ С ДОПУСКА ▾» (7.4:1 on the paper); a press or a hover marks the edge with the accent, the text stays the paper's ink. */
+.live-surface .record-document .live-add-bar button.live-button { border-color: #beb8aa; background: transparent; color: oklch(.418 calc(.014 * var(--accent-chroma)) var(--accent-hue)); }
+.live-surface .record-document .live-add-bar button.live-button:is(:hover, :focus-visible, [aria-expanded="true"]):not(:disabled) { border-color: var(--teal-dim); background: color-mix(in oklch, var(--teal-dim) 10%, transparent); color: var(--ink); }
 .live-log-row { position: relative; }
 .live-log-row .live-remove-wrap { top: 50%; right: 8px; transform: translateY(-50%); }
 /* Owner 2026-11-26 («База вирусов», direction «B»): the editor's tab is the visitor's window itself — the list and the dossier fill the editor under
