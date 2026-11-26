@@ -3511,6 +3511,13 @@ button.info-video-thumb { cursor: pointer; }
 /* The picture chosen in the «Шаблон» form is a compact thumbnail that hugs it, not a 540px dark frame: the card beside it shows it full size. */
 .template-builder .editor-image-preview { width: fit-content; max-width: 100%; }
 .template-builder .editor-image-preview img { max-height: 220px; }
+/* Owner 2026-11-26: the editor's main tabs («База вирусов», «Информация», …) are words, not boxed buttons — smaller, an underline marks the open one. */
+.content-editor > .editor-tabs { gap: 2px 18px; margin: 8px 0 10px; border-bottom: 1px solid var(--line); }
+.content-editor > .editor-tabs button { min-height: 32px; padding: 0 2px; border: 0; background: transparent; box-shadow: none; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font-size: 12px; font-weight: 600; }
+.content-editor > .editor-tabs button:hover { background: transparent; color: oklch(.9 calc(.012 * var(--accent-chroma)) var(--accent-hue)); }
+.content-editor > .editor-tabs button.active { background: transparent; color: oklch(.967 calc(.008 * var(--accent-chroma)) var(--accent-hue)); box-shadow: inset 0 -2px 0 var(--teal); }
+.content-editor > .editor-tabs button[data-save-error] { box-shadow: inset 0 -2px 0 var(--danger); }
+@media (max-width: 900px) { .content-editor > .editor-tabs button { min-height: var(--tap-target); } }
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }

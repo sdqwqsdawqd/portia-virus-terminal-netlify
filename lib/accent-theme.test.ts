@@ -835,3 +835,10 @@ test("owner 2026-11-25: the «Шаблон» builder mounts after the window's o
   assert.ok(desktop.includes('<div className="template-pending" aria-busy="true" />'), "no loading line flashes before the builder");
   assert.ok(css.includes(".record-hero > .subject-media.media-empty { aspect-ratio: auto; min-height: 280px; justify-content: center; align-items: center; }"), "the empty visual material text stands in the middle");
 });
+
+test("owner 2026-11-26: the editor's main tabs are words with an underline, not boxed buttons; a phone keeps the tap target", () => {
+  const css = readFileSync(new URL("../app/portia.css", import.meta.url), "utf8").replace(/\r/g, "");
+  assert.ok(css.includes(".content-editor > .editor-tabs button { min-height: 32px; padding: 0 2px; border: 0; background: transparent;"));
+  assert.ok(css.includes(".content-editor > .editor-tabs button.active { background: transparent;") && css.includes("box-shadow: inset 0 -2px 0 var(--teal); }"));
+  assert.ok(css.includes("@media (max-width: 900px) { .content-editor > .editor-tabs button { min-height: var(--tap-target); } }"));
+});
