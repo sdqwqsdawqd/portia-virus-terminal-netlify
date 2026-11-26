@@ -147,11 +147,11 @@ const PortiaEditor = dynamic(
 // (AppWindow returns null), so none of them has work to do while its window is closed.
 const PortiaPromotion = dynamic(
   () => import("@/components/portia-promotion").then((module) => module.PortiaPromotion),
-  { ssr: false, loading: () => <div className="editor-empty">Загрузка…</div> },
+  { ssr: false, loading: () => <div className="editor-empty is-code-loading">Загрузка…</div> },
 );
 const PortiaTemplateBuilder = dynamic(
   () => import("@/components/portia-template-builder").then((module) => module.PortiaTemplateBuilder),
-  { ssr: false, loading: () => <div className="editor-empty">Загрузка…</div> },
+  { ssr: false, loading: () => <div className="editor-empty is-code-loading">Загрузка…</div> },
 );
 const CompanionItemsSettings = dynamic(
   () => import("@/components/portia-companion-editor").then((module) => module.CompanionItemsSettings),

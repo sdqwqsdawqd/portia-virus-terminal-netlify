@@ -554,6 +554,8 @@ html[data-motion="full"] .portia-image-skeleton { background: linear-gradient(10
 .broadcast-card.important h2 { font-size: 26px; }
 .broadcast-card-copy { display: block; color: oklch(.76 calc(.022 * var(--accent-chroma)) var(--accent-hue)); }
 .broadcast-empty, .record-empty, .editor-empty { display: flex; min-height: 180px; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 30px; border: 1px dashed oklch(.379 calc(.038 * var(--accent-chroma)) var(--accent-hue)); color: oklch(.596 calc(.03 * var(--accent-chroma)) var(--accent-hue)); text-align: center; }
+/* Owner 2026-11-26: the «Загрузка…» stand-in of a window part whose code is still loading shows only after 150ms, like every loader (a fast load opens in one step). */
+.editor-empty.is-code-loading { opacity: 0; animation: loader-appear 1ms linear 150ms forwards; }
 .broadcast-empty strong { color: oklch(.818 calc(.02 * var(--accent-chroma)) var(--accent-hue)); font: 700 13px var(--sans); }
 .broadcast-empty span { font-size: 13px; }
 
@@ -2238,6 +2240,11 @@ html[data-motion="off"] .assistant-button:active img { transform: none; }
 
 .document-app-viewport { position: absolute; inset: 0; overflow: hidden; }
 .document-app-viewport iframe { position: absolute; top: 0; left: 0; display: block; border: 0; background: #f6f7f6; transform-origin: 0 0; }
+/* Owner 2026-11-26: «Таблица» and «Устав» open dark. Until the frame has loaded, the window body is the panel and the frame stays transparent,
+   so the light page never flashes through the opening window and the delayed skeleton; the loaded page then fades in once (instant in «Выключены»). */
+.document-app[data-frame-state="loading"] { background: var(--panel); }
+.document-app[data-frame-state="loading"] .document-app-viewport iframe { opacity: 0; }
+html:not([data-motion="off"]) .document-app-viewport iframe { transition: opacity var(--motion-base) ease-out; }
 .document-app-zoom-layer { position: absolute; inset: 0; cursor: zoom-in; }
 .document-app-bar { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 8px; }
 .document-app-zoom { display: flex; border: 1px solid oklch(.383 calc(.037 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-control); background: oklch(.168 calc(.014 * var(--accent-chroma)) var(--accent-hue) / .92); overflow: hidden; }
