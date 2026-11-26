@@ -42,6 +42,9 @@ export function mediaBox(place: MediaBoxPlace, { framing, height }: { framing?: 
   // Owner 2026-11-25: never enlarged past its own pixels (scale-down), the free part of the box shows the picture blurred (CSS, --subject-blur);
   // a chosen part («Видимая часть») covers the box around the editor's point.
   if (place === "virus-photo") return { fit: normalizeImageFraming(framing) ? "cover" : "scale-down" };
+  // Owner 2026-11-26 (batch 11): a «Справочник» photo framed in the box it is shown in (a 4:3 strip thumbnail, the «Панель» lead) keeps no ratio of
+  // its own; its chosen part covers that box, as the editor framed it.
+  if (place === "guide-photo" && normalizeImageFraming(framing)) return { ratio: "4 / 3", fit: "cover" };
   const fixed = readHeight(height);
   if (fixed !== undefined) return { height: fixed, fit: "cover" };
   return { ratio: mediaBoxDefaultRatio, fit: "contain" };

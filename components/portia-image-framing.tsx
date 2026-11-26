@@ -40,10 +40,13 @@ function previewStyle(box: ImageFramingBox, aspect: number, natural: Size | unde
   return natural ? { width: natural.width * fit, height: natural.height * fit } : { width: naturalPreviewBox.height * (4 / 3), height: naturalPreviewBox.height };
 }
 
-export function ImageFramingEditor({ src, framing, box, label, small = false, onChange }: {
+export function ImageFramingEditor({ src, framing, box, label, small = false, placeAspect, onChange }: {
   src: string;
   framing: ImageFraming | undefined;
   box: ImageFramingBox;
+  /** Owner 2026-11-26 (batch 11): the proportions (width / height) of the box the picture is shown in on the page, measured there. Given, the frame
+   *  has exactly them (a fixed frame, like a cover), so what the editor frames is what the visitor's box shows. */
+  placeAspect?: number;
   /** The label of the picture field: read after the caption, so that several blocks on one page differ for a screen reader. */
   label: string;
   /** Owner 2026-11-26 (polish): a small preview, for the compact picture popover of the live mode. */
@@ -51,10 +54,13 @@ export function ImageFramingEditor({ src, framing, box, label, small = false, on
   onChange: (framing: ImageFraming | undefined) => void;
 }) {
   // A new address is a new picture: the size, the open dialog and the preview start over.
-  return <FramingBlock key={src} src={src} framing={framing} box={box} label={label} small={small} onChange={onChange} />;
+  const fixed = placeAspect && Number.isFinite(placeAspect) && placeAspect > 0 ? placeAspect : undefined;
+  // A measured place is a fixed frame: no free proportions are kept or stored (the box of the page decides them).
+  const shown = fixed && framing?.ratio !== undefined ? { x: framing.x, y: framing.y, zoom: framing.zoom } : framing;
+  return <FramingBlock key={src} src={src} framing={shown} box={fixed ? "tile" : box} fixedAspect={fixed} label={label} small={small} onChange={onChange} />;
 }
 
-function FramingBlock({ src, framing, box, label, small, onChange }: { src: string; framing: ImageFraming | undefined; box: ImageFramingBox; label: string; small: boolean; onChange: (framing: ImageFraming | undefined) => void }) {
+function FramingBlock({ src, framing, box, fixedAspect, label, small, onChange }: { src: string; framing: ImageFraming | undefined; box: ImageFramingBox; fixedAspect?: number; label: string; small: boolean; onChange: (framing: ImageFraming | undefined) => void }) {
   const titleId = useId();
   const fieldId = useId();
   const changeRef = useRef<HTMLButtonElement>(null);
@@ -62,7 +68,7 @@ function FramingBlock({ src, framing, box, label, small, onChange }: { src: stri
   const [natural, setNatural] = useState<Size | undefined>();
   const viewportWidth = useSyncExternalStore(subscribeResize, readViewportWidth, serverViewportWidth);
   const current = normalizeImageFraming(framing);
-  const aspect = frameAspectFor(box, { image: natural, viewportWidth, ratio: current?.ratio });
+  const aspect = fixedAspect ?? frameAspectFor(box, { image: natural, viewportWidth, ratio: current?.ratio });
   const reportSize = useCallback((size: Size) => setNatural((previous) => (previous && previous.width === size.width && previous.height === size.height ? previous : size)), []);
 
   // The focus goes back to «Изменить» once the dialog is gone (while it is open the page is inert).
@@ -81,7 +87,7 @@ function FramingBlock({ src, framing, box, label, small, onChange }: { src: stri
     <div className={`image-framing-preview ${box}`} style={previewStyle(box, aspect, natural, small)}>
       <FramedPreview src={src} framing={current} fill onSize={reportSize} />
     </div>
-    {open && <FramingDialog src={src} label={label} box={box} initial={current} natural={natural} onSize={reportSize} viewportWidth={viewportWidth}
+    {open && <FramingDialog src={src} label={label} box={box} fixedAspect={fixedAspect} initial={current} natural={natural} onSize={reportSize} viewportWidth={viewportWidth}
       onApply={(next) => { onChange(next); setOpen(false); }} onCancel={() => setOpen(false)} />}
   </div>;
 }
@@ -129,10 +135,11 @@ const frameHandles: FrameHandle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"]
 /** The ratio of a free frame survives the helpers of the crop module, which know only x, y and zoom. */
 const keepRatio = (framing: ImageFraming, ratio: number | undefined): ImageFraming => (ratio === undefined ? framing : { ...framing, ratio });
 
-function FramingDialog({ src, label, box, initial, natural, onSize, viewportWidth, onApply, onCancel }: {
+function FramingDialog({ src, label, box, fixedAspect, initial, natural, onSize, viewportWidth, onApply, onCancel }: {
   src: string;
   label: string;
   box: ImageFramingBox;
+  fixedAspect?: number;
   initial: ImageFraming | undefined;
   natural: Size | undefined;
   onSize: (size: Size) => void;
@@ -153,10 +160,13 @@ function FramingDialog({ src, label, box, initial, natural, onSize, viewportWidt
   // While a handle is dragged the picture stands still and the frame follows the pointer; the framing is computed when the handle is let go.
   const [resizing, setResizing] = useState<{ image: Rect; frame: Rect } | null>(null);
 
-  const aspect = frameAspectFor(box, { image: natural, viewportWidth, ratio: draft.ratio });
+  const aspect = fixedAspect ?? frameAspectFor(box, { image: natural, viewportWidth, ratio: draft.ratio });
   const cover = natural ? coverFractions(natural, aspect) : undefined;
   const layout = natural && stage ? stageLayout({ image: natural, frameAspect: aspect, framing: draft, stage }) : undefined;
   const shown = resizing ?? (layout ? { image: layout.image, frame: layout.frame } : undefined);
+  // Owner 2026-11-26 (batch 11): an axis the picture fills exactly at this zoom cannot move; the dialog says so and how to free it, and the pointer shows
+  // which ways the picture goes.
+  const stuck = layout && !resizing ? (!layout.canMoveX && !layout.canMoveY ? "both" : !layout.canMoveX ? "x" : !layout.canMoveY ? "y" : null) : null;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -292,6 +302,7 @@ function FramingDialog({ src, label, box, initial, natural, onSize, viewportWidt
         aria-valuenow={Math.round(draft.x)}
         aria-valuetext={`по горизонтали ${Math.round(draft.x)} %, по вертикали ${Math.round(draft.y)} %`}
         data-step={imageFramingStep}
+        data-moves={stuck === "both" ? "none" : stuck === "x" ? "y" : stuck === "y" ? "x" : "xy"}
         onKeyDown={onStageKeyDown}
         onPointerDown={onStagePointerDown}
       >
@@ -306,6 +317,7 @@ function FramingDialog({ src, label, box, initial, natural, onSize, viewportWidt
           {frameHandles.map((handle) => <span key={handle} className={`image-framing-handle is-${handle}`} aria-hidden="true" onPointerDown={onHandlePointerDown(handle)} />)}
         </div>}
       </div>
+      <p className="image-framing-stuck" aria-live="polite">{stuck === "both" ? "Чтобы двигать, увеличьте масштаб" : stuck === "x" ? "Вбок — только при большем масштабе" : stuck === "y" ? "Вверх-вниз — только при большем масштабе" : ""}</p>
       <div className="image-framing-zoom">
         <svg className="image-framing-zoom-icon small" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="7" width="12" height="10" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M6.5 15l3.5-3.5 2.5 2.5 2-2 3 3" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
         <input type="range" aria-label="Масштаб" min={imageFramingLimits.zoom.min} max={imageFramingLimits.zoom.max} step={imageFramingStep} value={draft.zoom} aria-valuetext={`${draft.zoom} %`} onChange={(event) => setZoom(Number(event.target.value))} />

@@ -673,7 +673,7 @@ export function Field({ label, children, wide = false, error, errorId }: { label
   return <label className={`editor-field${wide ? " wide" : ""}${error ? " is-invalid" : ""}`}><span>{label}</span>{children}{error && <small id={errorId} className="editor-field-error" aria-hidden="true">{error}</small>}</label>;
 }
 
-export function ImageEditorField({ label, value, placement, maxHint, removeLabel, compact = false, uploadState = "idle", uploadMessage = "", framing, framingBox, onFramingChange, onChange, onUpload }: {
+export function ImageEditorField({ label, value, placement, maxHint, removeLabel, compact = false, uploadState = "idle", uploadMessage = "", framing, framingBox, framingAspect, onFramingChange, onChange, onUpload }: {
   label: string;
   value: string;
   placement: ImagePlacement;
@@ -691,6 +691,8 @@ export function ImageEditorField({ label, value, placement, maxHint, removeLabel
   // A new, cleared or uploaded address drops the frame: it belonged to the old picture.
   framing?: ImageFraming;
   framingBox?: ImageFramingBox;
+  /** Owner 2026-11-26 (batch 11): the measured proportions of the picture's box on the page (live mode); the frame takes them. */
+  framingAspect?: number;
   onFramingChange?: (framing: ImageFraming | undefined) => void;
   onChange: (value: string) => void;
   onUpload?: (file: File) => void;
@@ -726,7 +728,7 @@ export function ImageEditorField({ label, value, placement, maxHint, removeLabel
   const [over, setOver] = useState(false);
   const addressInput = <input value={value} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="Прямая HTTPS-ссылка на изображение или .gif" onChange={(event) => changeAddress(event.target.value)} onBlur={(event) => changeAddress(mediaUrlFromText(event.currentTarget.value))} onPaste={(event) => { const text = event.clipboardData.getData("text"); const url = mediaUrlFromText(text); if (url && url !== text) { event.preventDefault(); changeAddress(url); } }} />;
   const fileInput = <input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => { receiveFile(event.target.files?.[0]); event.currentTarget.value = ""; }} />;
-  const framingEditor = value && !previewFailed && framingBox && onFramingChange ? <ImageFramingEditor src={value} framing={framing} box={framingBox} label={label} small={compact} onChange={onFramingChange} /> : null;
+  const framingEditor = value && !previewFailed && framingBox && onFramingChange ? <ImageFramingEditor src={value} framing={framing} box={framingBox} label={label} small={compact} placeAspect={framingAspect} onChange={onFramingChange} /> : null;
 
   if (compact) {
     const files = (event: ReactDragEvent) => Array.from(event.dataTransfer.types).includes("Files");

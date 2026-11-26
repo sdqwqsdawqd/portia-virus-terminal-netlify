@@ -1209,9 +1209,31 @@ export function LiveImage({ bridge, target, value, framing, children, label, fie
   // takes the picture away (↶ brings it back), and a press on the picture itself opens it whole in the site's own viewer.
   const dossier = (target.kind === "virus-infected" || target.kind === "mutation-image") && children !== undefined;
   const [viewing, setViewing] = useState(false);
+  // Owner 2026-11-26 (batch 11): «Видимая часть» frames the picture in the proportions of the very box the page shows it in (the visitor's box: a
+  // tile, the «Панель» lead, a strip thumbnail, an article figure, a dossier cell, a section band), measured here while the panel is open.
+  const toolsRef = useRef<HTMLDivElement>(null);
+  const [placeAspect, setPlaceAspect] = useState<number | undefined>();
+  useEffect(() => {
+    const tools = toolsRef.current;
+    // a card's cover is shown in 16:10 boxes only (the tiles, the «Панель» lead): its frame is the tile's, exactly
+    if (!open || !tools || typeof ResizeObserver === "undefined" || target.kind === "guide-card-cover") return;
+    const place = tools.closest(".live-image");
+    const box = place
+      ? place.querySelector(".portia-image:not(.guide-photo-blur)") ?? place.firstElementChild
+      : tools.closest(".guide-section")?.querySelector(".guide-section-head");
+    if (!box || box === tools) return;
+    const observer = new ResizeObserver(() => {
+      // the inside of the box (its border does not show the picture)
+      const width = box.clientWidth || box.getBoundingClientRect().width;
+      const height = box.clientHeight || box.getBoundingClientRect().height;
+      if (width > 0 && height > 0) setPlaceAspect(Math.round((width / height) * 1000) / 1000);
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [open, value, target.kind]);
   // Owner 2026-11-26 (batch 11): every picture place has the one picture control of the editor (PhotoControl): «ФОТО ▾» / «ЗАМЕНИТЬ ▾» in the
   // look of «ВИДЯТ ВСЕ ▾», opening the compact panel; «Убрать фото» is in the panel (no second quick × on a dossier picture).
-  const tools = <div className={`live-tools live-image-tools${compact ? " is-compact" : ""}`}>
+  const tools = <div ref={toolsRef} className={`live-tools live-image-tools${compact ? " is-compact" : ""}`}>
     <PhotoControl value={value} label={label ?? (target.kind === "guide-section-photo" ? liveCopy.sectionPhoto : undefined)} uploading={uploading} open={open} onOpenChange={(next) => { setDropped(false); setOpen(next); }} panel={
       <ImageEditorField
         label={fieldLabel ?? (value ? liveCopy.imageReplace : liveCopy.imageAdd)}
@@ -1225,6 +1247,7 @@ export function LiveImage({ bridge, target, value, framing, children, label, fie
         uploadMessage={bridge.uploadMessage}
         framing={framing}
         framingBox={frameBoxOf[target.kind]}
+        framingAspect={placeAspect}
         onFramingChange={(frame) => bridge.changeDraft((next) => { applyLiveFraming(next, target, frame); })}
         onChange={write}
         onUpload={(file) => { void bridge.uploadImage(file, write); }}

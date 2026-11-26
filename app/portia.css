@@ -1101,6 +1101,11 @@ html[data-motion="full"] [data-sort-index][data-lifted="true"], html[data-motion
 .image-framing-dialog-head p { font-size: 12px; overflow-wrap: anywhere; }
 .image-framing-stage { position: relative; width: 100%; height: min(340px, 60vh); overflow: hidden; border: 1px solid var(--line); background: #050a09; box-sizing: border-box; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 .image-framing-stage:active { cursor: grabbing; }
+/* Owner 2026-11-26 (batch 11): the pointer shows which ways the picture can go at this zoom; the line under the stage says how to free the other. */
+.image-framing-stage[data-moves="x"] { cursor: ew-resize; }
+.image-framing-stage[data-moves="y"] { cursor: ns-resize; }
+.image-framing-stage[data-moves="none"] { cursor: not-allowed; }
+.image-framing-stuck { min-height: 16px; margin: 6px 0 0; color: oklch(.72 calc(.03 * var(--accent-chroma)) var(--accent-hue)); font: 400 11px/1.4 var(--sans); }
 .image-framing-stage:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .image-framing-stage img { position: absolute; display: block; max-width: none; max-height: none; pointer-events: none; user-select: none; -webkit-user-select: none; }
 .image-framing-dim { filter: brightness(.38); }

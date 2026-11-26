@@ -21,8 +21,9 @@ test("a card photo without a frame: its height when it has one, otherwise 16:9 w
   assert.deepEqual(mediaBox("guide-photo", { height: 280 }), { height: 280, fit: "cover" });
   assert.deepEqual(mediaBox("guide-photo", { height: 279.6 }), { height: 280, fit: "cover" });
   assert.deepEqual(mediaBox("guide-photo", {}), { ratio: "16 / 9", fit: "contain" });
-  // A frame of a place without proportions (position and zoom only) does not set the box.
-  assert.deepEqual(mediaBox("guide-photo", { framing: { x: 20, y: 30, zoom: 150 }, height: 200 }), { height: 200, fit: "cover" });
+  // Owner 2026-11-26 (batch 11): a frame of position and zoom only is framed in the box the photo is shown in (the 4:3 strip thumbnail, the «Панель»
+  // lead, measured by the editor): it covers that box around the editor's point.
+  assert.deepEqual(mediaBox("guide-photo", { framing: { x: 20, y: 30, zoom: 150 }, height: 200 }), { ratio: "4 / 3", fit: "cover" });
 });
 
 // owner 2026-11-25 (second request): no 4:3 strip tile any more — the proportion comes from the figure's cell (.info-figures [data-cell]).
@@ -89,4 +90,12 @@ test("the picture fades in under the motion setting: ~240ms when on, short when 
   assert.match(styles, /html\[data-motion="reduced"\] \.portia-image img \{ transition: opacity var\(--motion-fast\)/);
   assert.doesNotMatch(styles, /html\[data-motion="off"\] \.portia-image img \{ transition/);
   assert.match(styles, /html\[data-motion="full"\] \.portia-image-skeleton \{[^}]*personnel-image-loading/);
+});
+
+test("owner 2026-11-26 (batch 11): the editor frames a picture in the proportions of the box the page shows it in (measured), never in the picture's own", () => {
+  const live = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
+  assert.match(live, /framingAspect=\{placeAspect\}/, "the measured box goes to the picture panel");
+  assert.match(live, /place\.querySelector\("\.portia-image:not\(\.guide-photo-blur\)"\)/, "the box is the visitor's own picture box of the place");
+  const block = readFileSync(new URL("../components/portia-image-framing.tsx", import.meta.url), "utf8");
+  assert.match(block, /box=\{fixed \? "tile" : box\} fixedAspect=\{fixed\}/, "a measured box is a fixed frame (no free proportions stored)");
 });
