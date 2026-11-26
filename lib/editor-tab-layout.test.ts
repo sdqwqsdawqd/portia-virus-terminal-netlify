@@ -471,7 +471,8 @@ test("D-13a: «Сводка» switches «Новости» / «Квесты» in 
   assert.ok(slot.includes('aria-current={broadcastEditorTab === id ? "true" : undefined}'), "the current group is aria-current");
   assert.ok(!slot.includes("aria-pressed"), "no aria-pressed");
   assert.ok(slot.includes('{label} <span className="tab-count">{draft.broadcasts.filter((item) => broadcastTabOf(item.type) === id).length}</span>'), "the count is a plaque after the label");
-  assert.match(slot, /\) : undefined\}\n$/, "no nav for the other tabs");
+  // Owner 2026-11-26 (batch 11): the virus tab has «+ СОЗДАТЬ ВИРУС» in the same slot; no nav for the other tabs.
+  assert.match(slot, /\) : tab === "viruses" \? <VirusCreateButton draft=\{draft\} changeDraft=\{changeDraft\} onCreated=\{setSelectedVirusId\} \/> : undefined\}\n$/, "no nav for the other tabs");
   const body = editorSlice('{tab === "broadcasts" && (', '{tab === "recycle" && (');
   assert.ok(!body.includes("Разделы сводки"), "the body no longer holds the group nav");
 });
@@ -1165,10 +1166,11 @@ test("owner 2026-11-21 item 34: every strip of tabs — the guide cards, the inf
   const recycle = editorSlice('{tab === "recycle" && (', '{tab === "search" && (');
   const column = recycle.slice(recycle.indexOf('<aside className="editor-record-list etab-list">'), recycle.indexOf("</aside>"));
   assert.ok(column.indexOf(">+ ДОБАВИТЬ ФАЙЛ</button>") > column.indexOf("orderedRecycleKeys.map("), "the add file button ends the list column");
-  // Owner 2026-11-26: «База вирусов» is the visitor's list; «Добавить: Вирус» ends its column.
+  // Owner 2026-11-26 (batch 11): «База вирусов» makes a virus from the editor's bar, top left (VirusCreateButton), not under the list.
   const live = stripComments(read("components/portia-editor-live.tsx"));
   const surface = live.slice(live.indexOf("function VirusesSurface("), live.indexOf("</aside>", live.indexOf("function VirusesSurface(")));
-  assert.ok(surface.indexOf('live.addBar({ kind: "viruses" })') > surface.indexOf("rows.map("), "… as «Добавить: Вирус» ends the list of viruses");
+  assert.ok(!surface.includes('live.addBar({ kind: "viruses" })'), "no «Добавить: Вирус» under the list of viruses");
+  assert.ok(live.includes('virusCreate: "+ СОЗДАТЬ ВИРУС"') && live.includes('applyLiveAdd(next, container, "virus", id)'), "«+ СОЗДАТЬ ВИРУС» adds the virus as the list's bar did");
 });
 
 test("owner 2026-11-21 item 17 → owner 2026-11-26: a card is added by the last tile of its section's grid, up to the limit of the section", () => {

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AccessLiveTab, ConfirmRemoveButton, LiveSurface, useLiveMode } from "@/components/portia-editor-live";
+import { AccessLiveTab, ConfirmRemoveButton, LiveSurface, useLiveMode, VirusCreateButton } from "@/components/portia-editor-live";
 import { isSignificantRemoval } from "@/lib/live-edit";
 import { changedDossierTabs, changedSections, deniedSections, editorSections, revertSections, sectionLabels, type EditorSection } from "@/lib/editor-changes";
 import { draftEdits, partialSave, rebaseDecision, SaveConflictError, SectionClosedError, saveStatusText, type DraftEdit, type SaveStatus } from "@/lib/editor-save-status";
@@ -1134,7 +1134,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
                 </button>
               ))}
             </nav>
-          ) : undefined}
+          ) : tab === "viruses" ? <VirusCreateButton draft={draft} changeDraft={changeDraft} onCreated={setSelectedVirusId} /> : undefined}
           actions={draftActions}
           messages={draftMessages}
         />

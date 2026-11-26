@@ -1673,6 +1673,15 @@ function applyRecommendationChipsHunk(text: string): string {
   return next;
 }
 
+// Owner 2026-11-26 (batch 11, «База вирусов»): «+ СОЗДАТЬ ВИРУС» stands in the nav slot of the editor's bar on the virus tab (top left, under the tabs),
+// not under the list; the button and its Russian text live in portia-editor-live.tsx (VirusCreateButton), the editor only places it.
+function applyVirusCreateHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, "import { AccessLiveTab, ConfirmRemoveButton, LiveSurface, useLiveMode } from \"@/components/portia-editor-live\";", "import { AccessLiveTab, ConfirmRemoveButton, LiveSurface, useLiveMode, VirusCreateButton } from \"@/components/portia-editor-live\";", "VIRUS-CREATE: the button of the bar");
+  next = replaceOnce(next, "            </nav>\n          ) : undefined}\n          actions={draftActions}", "            </nav>\n          ) : tab === \"viruses\" ? <VirusCreateButton draft={draft} changeDraft={changeDraft} onCreated={setSelectedVirusId} /> : undefined}\n          actions={draftActions}", "VIRUS-CREATE: the bar of the virus tab");
+  return next;
+}
+
 const approvedEditorEdits: readonly { id: string; apply: (text: string) => string; normalizeActual?: (text: string) => string }[] = [
   { id: "D-57", apply: applyLaunchButtonHunk },
   { id: "D-62", apply: applyInfoAddSectionHunk },
@@ -1723,6 +1732,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-UX-GUIDE-B", apply: applyGuideSiteHunk }, // owner 2026-11-26: «Справочник» is the site itself; cuts the form that FIX7 and UX hunks wrote into
   { id: "PORTIA-26.2-UX-INFO-B", apply: applyInfoSiteHunk }, // owner 2026-11-26: «Информация» is the site itself; cuts the form that FIX7, UX and GUIDE-B hunks wrote into
   { id: "PORTIA-26.2-UX-REC-CHIPS", apply: applyRecommendationChipsHunk }, // owner 2026-11-26 (batch 9): «Рекомендации» chips and suggestions
+  { id: "PORTIA-26.2-UX-VIRUS-CREATE", apply: applyVirusCreateHunk }, // owner 2026-11-26 (batch 11): «+ СОЗДАТЬ ВИРУС» in the bar of the virus tab
 ];
 
 function expectedEditor(sample: string): string {
@@ -1855,7 +1865,7 @@ test("D-64: the guard notices any other edit, a missing hunk, a changed text and
   const withoutSectionNav = approvedEditorEdits.filter((edit) => !edit.id.startsWith("PORTIA-26.2-UX") /* owner 2026-11-25: the UX hunks anchor on text this hunk adds */ && !edit.id.startsWith("PORTIA-26-07") && edit.id !== "PORTIA-26-R01" && edit.id !== "PORTIA-26.1-LIVE" && edit.id !== "PORTIA-26.1-LIVE-ACCESS" && edit.id !== "PORTIA-26.2-LEVEL-PREVIEW" && !edit.id.startsWith("PORTIA-26-G")).reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutSectionNav), null, "a file without the PORTIA-26-07 hunk is a difference");
   assert.throws(() => applySectionNavHunk(expected), /exactly one approved anchor/, "the section nav hunk cannot be applied twice");
-  const withoutInfoBroadcastNav = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26-07b" && edit.id !== "PORTIA-26-G04" && edit.id !== "PORTIA-26.2-UX-INFO-B" /* owner 2026-11-26: INFO-B anchors on the nav slot 07b writes */).reduce((text, edit) => edit.apply(text), sample);
+  const withoutInfoBroadcastNav = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26-07b" && edit.id !== "PORTIA-26-G04" && edit.id !== "PORTIA-26.2-UX-INFO-B" /* owner 2026-11-26: INFO-B anchors on the nav slot 07b writes */ && edit.id !== "PORTIA-26.2-UX-VIRUS-CREATE" /* owner 2026-11-26 (batch 11): anchors on that nav slot too */).reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutInfoBroadcastNav), null, "a file without the PORTIA-26-07b hunk is a difference");
   assert.throws(() => applyInfoBroadcastNavHunk(expected), /exactly one approved anchor/, "the info and broadcast nav hunk cannot be applied twice");
   // 26.1-02: PORTIA-26.1-EMP cuts the whole function out, so the effect of the bar hunk shows only before that cut.

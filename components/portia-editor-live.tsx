@@ -161,6 +161,8 @@ export const liveCopy = {
   infoSubsections: (count: number) => `Подразделов: ${count}`,
   infoEmpty: "Разделов пока нет",
   virusesTitle: "База вирусов",
+  /** Owner 2026-11-26 (batch 11): the new virus is made from the editor's bar, top left, as «+ ДОБАВИТЬ РАЗДЕЛ» on the other tabs. */
+  virusCreate: "+ СОЗДАТЬ ВИРУС",
   virusesList: "Список вирусов",
   virusesLabels: ["СУБЪЕКТ", "СТАТУС"],
   virusesRecords: "Записи вирусов",
@@ -525,12 +527,18 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
   const [openLog, setOpenLog] = useState<string | null>(null);
   // Owner 2026-11-26: the visitor's own search of the list (the same field, the same match by name or code), so the list stands where the visitor's does.
   const [query, setQuery] = useState("");
+  // Owner 2026-11-26 (batch 11): «+ СОЗДАТЬ ВИРУС» of the editor's bar picks the new virus in the editor; the page follows it at once (a search that
+  // would hide it is cleared). A pick on the page itself sets both, so it changes nothing here.
+  const [followed, setFollowed] = useState(bridge.virusId);
+  if (followed !== bridge.virusId) {
+    setFollowed(bridge.virusId);
+    if (bridge.virusId && bridge.virusId !== picked) { setPicked(bridge.virusId); setOpenLog(null); setQuery(""); }
+  }
   const needle = query.trim().toLocaleLowerCase("ru");
   // What is shown: the picked virus, else the one the editor has open, else the first; a vanished id (a removed virus) falls through.
   const virus = viruses.find((item) => item.id === picked) ?? viruses.find((item) => item.id === bridge.virusId) ?? viruses[0] ?? null;
   const select = (id: string) => { setPicked(id); setOpenLog(null); bridge.setVirusId(id); };
-  // Owner 2026-11-26: a virus the bar under the list adds is chosen at once, as the editor's «+ ДОБАВИТЬ ВИРУС» does; a search that would hide it is cleared.
-  const live = createLiveApi("viruses", bridge, { onAdded: (kind, id) => { if (kind === "virus") { setQuery(""); select(id); } } });
+  const live = createLiveApi("viruses", bridge);
   const rows = viruses.map((item, index) => ({ item, index })).filter(({ item }) => !needle || `${item.name} ${item.code}`.toLocaleLowerCase("ru").includes(needle));
   return <div className="live-surface" data-live-app="viruses">
     <LiveEditContext.Provider value={live}>
@@ -554,7 +562,6 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
             {!viruses.length && <div className="list-empty">{liveCopy.virusesEmpty}</div>}
             {viruses.length > 0 && !rows.length && <div className="list-empty">{liveCopy.virusesNoMatch}</div>}
           </div>
-          {live.addBar({ kind: "viruses" })}
         </aside>
         <article className="record-view">
           {!virus
@@ -566,6 +573,23 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
       </div>
     </LiveEditContext.Provider>
   </div>;
+}
+
+/**
+ * Owner 2026-11-26 (batch 11): «+ СОЗДАТЬ ВИРУС» — always at the top left of «База вирусов», in the editor's bar under the tabs (where the other tabs
+ * have «+ ДОБАВИТЬ РАЗДЕЛ»), not under the list. It adds the virus as the list's bar did (applyLiveAdd) and picks it.
+ */
+export function VirusCreateButton({ draft, changeDraft, onCreated }: { draft: PortiaContent; changeDraft: LiveEditorBridge["changeDraft"]; onCreated: (id: string) => void }) {
+  const container = { kind: "viruses" } as const;
+  const blocked = liveAddBlocked(draft, container, "virus");
+  return <div className="editor-section-addbar"><div className="editor-section-addbar-row">
+    <button type="button" className="secondary-control" disabled={blocked} title={blocked ? liveCopy.full : undefined} onClick={() => {
+      if (blocked) return;
+      const id = liveNewId(container, "virus");
+      changeDraft((next) => { applyLiveAdd(next, container, "virus", id); });
+      onCreated(id);
+    }}>{liveCopy.virusCreate}</button>
+  </div></div>;
 }
 
 /**
