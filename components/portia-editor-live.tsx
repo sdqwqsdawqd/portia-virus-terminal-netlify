@@ -7,11 +7,10 @@ import { GuideApp, GuidePhotoViewer } from "@/components/portia-desktop-document
 import { RowBadges, ScientistDocument, VirusRecord } from "@/components/portia-desktop-dossier";
 import { BroadcastCard, BroadcastsHeader, InfoArticle, broadcastTabs } from "@/components/portia-desktop-info";
 import { TrashFileRow, TrashHeader, TrashListHead, TrashViewer, type TrashEntry } from "@/components/portia-desktop-trash";
-import { ClassificationField, ConfirmDialog, ImageEditorField, OrderDragHandle, RemoveWithQuestion } from "@/components/portia-editor-dossier";
+import { ClassificationField, ConfirmDialog, ImageEditorField, OrderDragHandle, PhotoControl, PopoverPanel, RemoveWithQuestion } from "@/components/portia-editor-dossier";
 import { FormattedTextarea, findFormatField, type FormatTarget } from "@/components/portia-editor-rich-text";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import { LevelPicker } from "@/components/portia-level-picker";
-import { usePopoverFit } from "@/components/portia-popover-fit";
 import { LevelPreview } from "@/components/portia-level-preview";
 import { LiveEditContext, type LiveEditApi } from "@/components/portia-live-edit";
 import { EmbeddedMediaStrip, FormattedText } from "@/components/portia-virus-card";
@@ -19,7 +18,7 @@ import { accessGateLayout } from "@/lib/access-gate-view";
 import { broadcastLead, localDateKey, type BroadcastTab } from "@/lib/broadcasts";
 import type { ImageFraming } from "@/lib/image-framing";
 import {
-  accessPreviewStates, applyLiveAdd, applyLiveCards, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveTableSwap, applyLiveText, findLiveVirus, isSignificantRemoval, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlices, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS, LIVE_SEAM_TABS,
+  accessPreviewStates, applyLiveAdd, applyLiveCards, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveTableSwap, applyLiveText, isSignificantRemoval, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlices, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS, LIVE_SEAM_TABS,
   type AccessPreviewId, type LiveAddKind, type LiveApp, type LivePhraseGroup, type LiveCardsTarget, type LiveChoiceTarget, type LiveContainer, type LiveDateTarget, type LiveFlagTarget, type LiveImageTarget, type LiveList, type LiveRemovable, type LiveSettingsPatch, type LiveTarget,
 } from "@/lib/live-edit";
 import { moveGuideCard } from "@/lib/editor-items";
@@ -1152,27 +1151,9 @@ export function LiveRich({ bridge, target, text, document, className }: { bridge
   </div>;
 }
 
-/** A small popover over a place: closes with Escape, with «Готово» and with a press outside. */
+/** A small popover over a place: closes with Escape, with «Готово» and with a press outside (the editor's one PopoverPanel). */
 function LivePopover({ onClose, children }: { onClose: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  // Owner 2026-11-25 (item 1): near the right or the bottom edge of the window or the screen the popover moves back inside (lib/popover-fit.ts).
-  usePopoverFit(ref, true);
-  useEffect(() => {
-    // Owner 2026-11-22: a layer the field inside opens over the page (the panel of the routes of transmission, drawn into document.body) belongs to
-    // the popover; a press in it must reach its checkbox, not close the popover and the field with it.
-    const outside = (event: PointerEvent) => {
-      if (!(event.target instanceof Node)) return;
-      const element = event.target instanceof Element ? event.target : event.target.parentElement;
-      if (element?.closest("[data-floating-layer]")) return;
-      if (!ref.current?.parentElement?.contains(event.target)) onClose();
-    };
-    window.document.addEventListener("pointerdown", outside);
-    return () => window.document.removeEventListener("pointerdown", outside);
-  }, [onClose]);
-  return <div ref={ref} className="live-popover" role="group" onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}>
-    {children}
-    <button type="button" className="secondary-control live-popover-done" onClick={onClose}>{liveCopy.done}</button>
-  </div>;
+  return <PopoverPanel onClose={onClose} doneLabel={liveCopy.done}>{children}</PopoverPanel>;
 }
 
 const frameBoxOf = { "guide-section-photo": "band", "guide-card-cover": "tile", "guide-photo-url": "free", "info-photo-url": "natural", "virus-infected": "natural", "mutation-image": "natural", "recycle-file-image": "natural" } as const;
@@ -1228,12 +1209,10 @@ export function LiveImage({ bridge, target, value, framing, children, label, fie
   // takes the picture away (↶ brings it back), and a press on the picture itself opens it whole in the site's own viewer.
   const dossier = (target.kind === "virus-infected" || target.kind === "mutation-image") && children !== undefined;
   const [viewing, setViewing] = useState(false);
+  // Owner 2026-11-26 (batch 11): every picture place has the one picture control of the editor (PhotoControl): «ФОТО ▾» / «ЗАМЕНИТЬ ▾» in the
+  // look of «ВИДЯТ ВСЕ ▾», opening the compact panel; «Убрать фото» is in the panel (no second quick × on a dossier picture).
   const tools = <div className={`live-tools live-image-tools${compact ? " is-compact" : ""}`}>
-    <button type="button" className="secondary-control live-button" aria-expanded={open} onClick={() => { setDropped(false); setOpen((current) => !current); }}>{uploading ? liveCopy.imageUploading : label ?? (target.kind === "guide-section-photo" ? liveCopy.sectionPhoto : value ? liveCopy.imageReplace : liveCopy.imageAdd)}</button>
-    {dossier && value && !open && <button type="button" className="live-remove" title={liveCopy.imageRemoveNow} aria-label={liveCopy.imageRemove} onClick={() => { setDropped(false); write(""); }}><span aria-hidden="true">×</span></button>}
-    {dropped && !open && bridge.uploadState === "error" && bridge.uploadMessage && <span className="editor-media-error" role="alert">{bridge.uploadMessage}</span>}
-    {open && <LivePopover onClose={() => setOpen(false)}>
-      {/* Owner 2026-11-26: the picture changes in its own place on the page, so the field shows no second, large copy of it; the visible part keeps its small frame. */}
+    <PhotoControl value={value} label={label ?? (target.kind === "guide-section-photo" ? liveCopy.sectionPhoto : undefined)} uploading={uploading} open={open} onOpenChange={(next) => { setDropped(false); setOpen(next); }} panel={
       <ImageEditorField
         label={fieldLabel ?? (value ? liveCopy.imageReplace : liveCopy.imageAdd)}
         value={value}
@@ -1250,7 +1229,8 @@ export function LiveImage({ bridge, target, value, framing, children, label, fie
         onChange={write}
         onUpload={(file) => { void bridge.uploadImage(file, write); }}
       />
-    </LivePopover>}
+    } />
+    {dropped && !open && bridge.uploadState === "error" && bridge.uploadMessage && <span className="editor-media-error" role="alert">{bridge.uploadMessage}</span>}
   </div>;
   if (children === undefined) return tools;
   const files = (event: DragEvent<HTMLDivElement>) => Array.from(event.dataTransfer.types).includes("Files");
@@ -1369,7 +1349,6 @@ export function LiveCardsPicker({ bridge, target, cardIds }: { bridge: LiveEdito
 
 /** The compact bar «Добавить: …» of a place (owner 2026-11-26: the cover of a card stands with its tools under the title, LiveGuideTools). */
 export function LiveAddBar({ bridge, container, onAdded, onClose }: { bridge: LiveEditorBridge; container: LiveContainer; onAdded?: LiveHooks["onAdded"]; onClose?: () => void }) {
-  const virus = container.kind === "virus" ? findLiveVirus(bridge.draft, container.virusId) : null;
   const drop = usePhotoDrop(bridge, container, onAdded);
   return <div className="live-add-bar live-tools" role="toolbar" aria-label={liveCopy.addGroup} title={drop.on ? liveCopy.dropPhoto : undefined} data-drop-over={drop.over || undefined} {...drop.handlers}>
     <span className="live-add-label">{container.kind === "info-subsection" && container.at === undefined ? liveCopy.addTo(infoTitleOf(bridge.draft, container.subsectionId)) : liveCopy.addLabel}</span>
@@ -1388,7 +1367,6 @@ export function LiveAddBar({ bridge, container, onAdded, onClose }: { bridge: Li
     {container.kind === "info-table" && <button type="button" className="secondary-control live-button" onClick={() => bridge.changeDraft((next) => { applyLiveTableSwap(next, container.subsectionId, container.blockId); })}>{liveCopy.tableSwap}</button>}
     {drop.status}
     {onClose && <button type="button" className="secondary-control live-button" onClick={onClose}>{liveCopy.slotClose}</button>}
-    {container.kind === "virus" && virus && <LiveImage bridge={bridge} target={{ kind: "virus-infected", virusId: virus.id }} value={virus.infectedImage} framing={virus.infectedImageFraming} label={liveCopy.infectedAdd} fieldLabel={liveCopy.infectedLabel} compact />}
   </div>;
 }
 

@@ -23,5 +23,8 @@ test("ImageEditorField works without onUpload (D-03)", () => {
   assert.ok(source.includes("onUpload?: (file: File) => void;"));
   assert.ok(source.includes('uploadState = "idle"'));
   assert.ok(source.includes("if (file && onUpload) onUpload(file);"));
-  assert.ok(source.includes('{onUpload && <label className="editor-dropzone"'));
+  // Owner 2026-11-26 (batch 11): no dropzone — «Файл…» of the one picture panel stands only with an upload, and a form field takes a dropped file only then.
+  assert.ok(source.includes('{onUpload && <label className="secondary-control image-editor-file"'));
+  assert.ok(source.includes("onDropFile={onUpload ? receiveFile : undefined}"));
+  assert.ok(!source.includes('className="editor-dropzone"'));
 });

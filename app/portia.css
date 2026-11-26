@@ -2992,7 +2992,7 @@ span.live-editable:empty::before { content: attr(data-placeholder); opacity: .55
 .live-image { position: relative; min-height: 36px; }
 .live-image > .live-image-tools { position: absolute; top: 6px; left: 6px; z-index: 3; }
 /* Owner 2026-11-26: the tools with their popover open stand over the tools of the next pictures (a mutation below, a photo beside). */
-.live-image > .live-image-tools:has(> .live-popover) { z-index: 25; }
+.live-image > .live-image-tools:has(.live-popover) { z-index: 25; }
 /* the sticky side column of the «Панель» is a layer of its own: with a popover open in it, it stands over the page beside it */
 .live-surface.is-wide .guide-app.is-panel .guide-panel-side:has(.live-popover) { z-index: 5; }
 /* Owner 2026-11-26: a file dragged over a picture of the live mode: the dashed edge of the form's dropzone shows where it lands. */
@@ -3025,6 +3025,28 @@ span.live-editable:empty::before { content: attr(data-placeholder); opacity: .55
 .image-editor-field.is-compact .image-framing-change { min-height: var(--control-height-compact); padding: 0 12px; }
 @media (max-width: 900px) {
   .image-editor-field.is-compact .image-editor-row > input, .image-editor-row > .secondary-control, .image-editor-field.is-compact .image-framing-change, .live-popover:has(> .image-editor-field.is-compact) > .live-popover-done { min-height: var(--tap-target); }
+}
+/* Owner 2026-11-26 (batch 11): THE picture control of the editor — «ФОТО ▾» / «ЗАМЕНИТЬ ▾» in the look of «ВИДЯТ ВСЕ ▾» (32px, 11px bold
+   capitals, sharp corners, the arrow), the same on every tab: over a picture, under it, in a form. It carries the dark of the panel so it reads on a
+   photo; on the paper of a dossier it takes the paper's colours, as the level control does there. */
+.photo-control { position: relative; display: inline-flex; flex: none; min-width: 0; }
+.photo-control-panel { display: contents; }
+button.photo-toggle, .live-surface .live-tools button.photo-toggle { box-sizing: border-box; display: inline-flex; grid-template-columns: none; align-items: center; justify-content: flex-start; gap: 6px; width: auto; min-height: 32px; margin: 0; padding: 0 8px; border: 1px solid oklch(.383 calc(.033 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-control); background: color-mix(in oklch, var(--panel) 90%, transparent); color: oklch(.78 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font: 700 11px/1.35 var(--sans); letter-spacing: .06em; text-align: left; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+button.photo-toggle span, .live-surface .live-tools button.photo-toggle span { font-size: inherit; line-height: inherit; }
+button.photo-toggle:is(:hover, [aria-expanded="true"]), .live-surface .live-tools button.photo-toggle:is(:hover, [aria-expanded="true"]) { border-color: var(--teal-dim); background: var(--panel); color: var(--teal); }
+button.photo-toggle:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.live-surface .record-document .live-tools button.photo-toggle { border-color: #beb8aa; background: var(--paper); color: oklch(.418 calc(.014 * var(--accent-chroma)) var(--accent-hue)); }
+.live-surface .record-document .live-tools button.photo-toggle:is(:hover, [aria-expanded="true"]) { border-color: var(--teal-dim); color: var(--teal-dim); }
+.photo-control > .photo-control-panel > .live-popover { z-index: 30; }
+.image-form-field { position: relative; }
+.image-form-field[data-drop-over] { outline: 2px dashed var(--teal); outline-offset: 4px; }
+.image-form-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; min-width: 0; }
+.editor-image-preview.is-thumb { grid-column: auto; width: auto; max-width: 220px; padding: 4px; }
+.editor-image-preview.is-thumb img { max-height: 120px; }
+@media (max-width: 900px) {
+  button.photo-toggle, .live-surface .live-tools button.photo-toggle { min-height: var(--tap-target); }
+  /* the photo of a card strip: the control stands left of the block's × (which is a tap target wide on a phone) */
+  .live-surface .guide-app .guide-photo-strip .live-image:has(> .guide-photo-open) > .live-image-tools { right: calc(var(--tap-target) + 8px); }
 }
 .live-video { display: grid; gap: 4px; }
 .live-video input { width: 100%; max-width: var(--field-max); }

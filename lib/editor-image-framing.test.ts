@@ -40,7 +40,8 @@ test("D-63: every picture field of the editor file offers the visible part, exce
 });
 
 test("D-63: both picture fields of the archived virus editor offer the visible part", () => {
-  const lines = fieldLines(read("components/portia-editor-dossier.tsx"));
+  // Owner 2026-11-26 (batch 11): the third line is the panel of a form field (ImageFormField's own compact field), which hands the attributes through.
+  const lines = fieldLines(read("components/portia-editor-dossier.tsx")).filter((line) => !line.includes("showPreview={false} compact"));
   assert.equal(lines.length, 2, "the dossier file holds the two fields of ArchivedVirusEditor");
   for (const line of lines) assert.ok(hasFraming(line), `the archived virus field carries the frame attributes: ${line.slice(0, 80)}`);
 });
@@ -68,7 +69,7 @@ test("D-63: the frame kinds match the surfaces of the site (band, cover tile, pi
 
 test("D-63: ImageEditorField shows the block only for an opened picture with a handler, and drops the frame when the address changes", () => {
   const source = read("components/portia-editor-dossier.tsx");
-  assert.match(source, /value && !previewFailed && framingBox && onFramingChange && <ImageFramingEditor/, "the block needs an address, an opened picture, a kind and a handler");
+  assert.match(source, /value && !previewFailed && framingBox && onFramingChange \? <ImageFramingEditor/, "the block needs an address, an opened picture, a kind and a handler");
   assert.match(source, /next !== value && framing && onFramingChange\) onFramingChange\(undefined\)/, "a changed address drops the frame");
   assert.match(source, /addressAtPick\.current = value/, "an upload remembers the address it was picked on");
 });
@@ -100,5 +101,6 @@ test("owner 2026-11-26: the dialog «Видимая часть» is drawn into d
   assert.match(block, /return createPortal\(<dialog\n\s+ref=\{dialogRef\}\n\s+className="portia-dialog image-framing-dialog"\n\s+data-floating-layer=""/);
   assert.match(block, /<\/dialog>, document\.body\);\n\}\n?$/);
   // the popover it is opened from keeps itself open for a press inside a floating layer
-  assert.match(read("components/portia-editor-live.tsx"), /closest\("\[data-floating-layer\]"\)\) return;/);
+  // owner 2026-11-26 (batch 11): the live popover is the editor's one PopoverPanel (portia-editor-dossier.tsx)
+  assert.match(read("components/portia-editor-dossier.tsx"), /closest\("\[data-floating-layer\]"\)\) return;/);
 });

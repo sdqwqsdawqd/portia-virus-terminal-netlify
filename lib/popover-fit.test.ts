@@ -43,7 +43,10 @@ test("owner 2026-11-25 item 1: every result is whole numbers, whatever the input
 
 test("owner 2026-11-25 item 1: the live mode's popovers and the unsaved details of a tab use the shared hook", () => {
   const live = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
-  assert.match(live, /function LivePopover\([^]*?usePopoverFit\(ref, true\);/);
+  // Owner 2026-11-26 (batch 11): LivePopover is the editor's one PopoverPanel (also the picture control's panel), which uses the hook.
+  assert.match(live, /function LivePopover\([^]*?<PopoverPanel /);
+  const dossier = readFileSync(new URL("../components/portia-editor-dossier.tsx", import.meta.url), "utf8");
+  assert.match(dossier, /export function PopoverPanel\([^]*?usePopoverFit\(ref, true\);/);
   const shell = readFileSync(new URL("../components/portia-editor-tab-shell.tsx", import.meta.url), "utf8");
   assert.match(shell, /usePopoverFit\(detailsRef, open\);/);
   assert.match(shell, /className="etab-unsaved-details" ref=\{detailsRef\}/);

@@ -317,5 +317,7 @@ test("owner 2026-11-22: in live mode a press in the routes panel reaches its che
   const live = read("../components/portia-editor-live.tsx");
   const dossier = read("../components/portia-editor-dossier.tsx");
   assert.match(dossier, /className="route-dropdown-panel"[^>]*data-floating-layer=""/, "the portaled routes panel is marked as a floating layer");
-  assert.match(live, /closest\("\[data-floating-layer\]"\)\) return;/, "LivePopover ignores a press inside a floating layer");
+  // Owner 2026-11-26 (batch 11): LivePopover is PopoverPanel of the dossier file.
+  assert.match(live, /<PopoverPanel /);
+  assert.match(dossier, /closest\("\[data-floating-layer\]"\)\) return;/, "LivePopover ignores a press inside a floating layer");
 });

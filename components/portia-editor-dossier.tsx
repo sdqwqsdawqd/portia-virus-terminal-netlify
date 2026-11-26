@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { dossierTabs, type DossierTab } from "@/lib/editor-changes";
 import { makeId } from "@/lib/editor-items";
@@ -18,6 +18,7 @@ import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import { CardTabs, cardTabsCopy, useCardTabSelection } from "@/components/portia-editor-card-tabs";
 import { TRANSMISSION_CHOICES, formatTransmissionRoutes, parseTransmissionRoutes, shownTransmissionRoutes, toggleTransmissionRoute, transmissionDescription } from "@/lib/transmission-routes";
 import { ROUTE_PANEL_WIDTH, routeAnchorVisible, routePanelPlacement, type RoutePanelPlace } from "@/lib/route-dropdown-position";
+import { usePopoverFit } from "@/components/portia-popover-fit";
 
 type ImagePlacement = "dossier" | "mutation" | "recycle" | "guide" | "employee";
 
@@ -672,7 +673,7 @@ export function Field({ label, children, wide = false, error, errorId }: { label
   return <label className={`editor-field${wide ? " wide" : ""}${error ? " is-invalid" : ""}`}><span>{label}</span>{children}{error && <small id={errorId} className="editor-field-error" aria-hidden="true">{error}</small>}</label>;
 }
 
-export function ImageEditorField({ label, value, placement, maxHint, removeLabel, showPreview = true, compact = false, uploadState = "idle", uploadMessage = "", framing, framingBox, onFramingChange, onChange, onUpload }: {
+export function ImageEditorField({ label, value, placement, maxHint, removeLabel, compact = false, uploadState = "idle", uploadMessage = "", framing, framingBox, onFramingChange, onChange, onUpload }: {
   label: string;
   value: string;
   placement: ImagePlacement;
@@ -750,19 +751,73 @@ export function ImageEditorField({ label, value, placement, maxHint, removeLabel
     </div>;
   }
 
-  return <div className={`editor-field wide image-editor-field image-placement-${placement}`}>
+  // Owner 2026-11-26 (batch 11): one way to add or replace a picture in the whole editor — the small «ФОТО ▾» / «ЗАМЕНИТЬ ▾» (the look of «ВИДЯТ
+  // ВСЕ ▾») opening the compact panel (the link, «Файл…», a dropped file, «Видимая часть», «Убрать фото»). A form keeps a small preview of the
+  // picture beside it and takes a file dropped anywhere on the field; the big dropzone and the large preview are gone.
+  return <ImageFormField label={label} value={value} placement={placement} previewFailed={previewFailed} onPreviewError={() => setFailedPreviewUrl(value)} uploading={uploading} refusal={refusal} onDropFile={onUpload ? receiveFile : undefined}>
+    <ImageEditorField label={label} value={value} placement={placement} maxHint={maxHint} removeLabel={removeLabel ?? "Убрать фото"} showPreview={false} compact uploadState={uploadState} uploadMessage={uploadMessage} framing={framing} framingBox={framingBox} onFramingChange={onFramingChange} onChange={onChange} onUpload={onUpload} />
+  </ImageFormField>;
+}
+
+/** The words of the one picture control of the editor (owner 2026-11-26, batch 11). Short, as the hints of the editor are (D-56). */
+export const photoCopy = { add: "Фото", replace: "Заменить", uploading: "Загружаем…", done: "Готово", preview: "Предпросмотр" } as const;
+
+/**
+ * The small popover panel of the editor's in-place tools: under its button, pulled back inside the window near an edge (lib/popover-fit), closed by
+ * Escape, by «Готово» and by a press outside its control (a layer the field inside opens over the page — data-floating-layer — counts as inside).
+ */
+export function PopoverPanel({ onClose, children, doneLabel = photoCopy.done }: { onClose: () => void; children: ReactNode; doneLabel?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  usePopoverFit(ref, true);
+  useEffect(() => {
+    const outside = (event: PointerEvent) => {
+      if (!(event.target instanceof Node)) return;
+      const element = event.target instanceof Element ? event.target : event.target.parentElement;
+      if (element?.closest("[data-floating-layer]")) return;
+      if (!ref.current?.parentElement?.contains(event.target)) onClose();
+    };
+    window.document.addEventListener("pointerdown", outside);
+    return () => window.document.removeEventListener("pointerdown", outside);
+  }, [onClose]);
+  return <div ref={ref} className="live-popover" role="group" onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}>
+    {children}
+    <button type="button" className="secondary-control live-popover-done" onClick={onClose}>{doneLabel}</button>
+  </div>;
+}
+
+/**
+ * Owner 2026-11-26 (batch 11): THE picture control of the editor, the same on every tab and in every place — a small toggle in the look of the
+ * level control «ВИДЯТ ВСЕ ▾» that says «ФОТО ▾» (no picture yet) or «ЗАМЕНИТЬ ▾», and the compact panel `panel` under it.
+ */
+export function PhotoControl({ value, label, uploading = false, open, onOpenChange, panel, className }: { value: string; label?: string; uploading?: boolean; open: boolean; onOpenChange: (open: boolean) => void; panel: ReactNode; className?: string }) {
+  const panelId = useId();
+  return <span className={`photo-control${className ? ` ${className}` : ""}`}>
+    <button type="button" className="photo-toggle" aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => onOpenChange(!open)}>
+      {uploading ? photoCopy.uploading : label ?? (value ? photoCopy.replace : photoCopy.add)} <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+    </button>
+    {open && <span id={panelId} className="photo-control-panel"><PopoverPanel onClose={() => onOpenChange(false)}>{panel}</PopoverPanel></span>}
+  </span>;
+}
+
+/** A picture field of a form: its label, a small preview of the picture, and the one picture control beside it; a file dropped on the field uploads. */
+function ImageFormField({ label, value, placement, previewFailed, onPreviewError, uploading, refusal, onDropFile, children }: { label: string; value: string; placement: ImagePlacement; previewFailed: boolean; onPreviewError: () => void; uploading: boolean; refusal: string; onDropFile?: (file: File | undefined) => void; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [over, setOver] = useState(false);
+  const files = (event: ReactDragEvent) => Array.from(event.dataTransfer.types).includes("Files");
+  return <div
+    className={`editor-field wide image-editor-field image-form-field image-placement-${placement}`}
+    data-drop-over={over || undefined}
+    onDragOver={onDropFile ? (event) => { if (!files(event)) return; event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setOver(true); } : undefined}
+    onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false); }}
+    onDrop={onDropFile ? (event) => { if (!files(event)) return; event.preventDefault(); setOver(false); onDropFile(event.dataTransfer.files?.[0]); } : undefined}
+  >
     <span>{label}</span>
-    <input value={value} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="Прямая HTTPS-ссылка на изображение или .gif" onChange={(event) => changeAddress(event.target.value)} onBlur={(event) => changeAddress(mediaUrlFromText(event.currentTarget.value))} onPaste={(event) => { const text = event.clipboardData.getData("text"); const url = mediaUrlFromText(text); if (url && url !== text) { event.preventDefault(); changeAddress(url); } }} />
-    <small className="editor-media-hint">{maxHint}. Для Tenor нужна ссылка с <b>media.tenor.com</b>.</small>
-    {onUpload && <label className="editor-dropzone" aria-disabled={uploading || undefined} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; }} onDrop={(event) => { event.preventDefault(); receiveFile(event.dataTransfer.files?.[0]); }}>
-      <input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => { receiveFile(event.target.files?.[0]); event.currentTarget.value = ""; }} />
-      <strong>{uploading ? "ЗАГРУЖАЕМ…" : "ВЫБРАТЬ ФАЙЛ С КОМПЬЮТЕРА"}</strong>
-      <small>Перетащите · PNG, JPG, WEBP, GIF · до 4 МБ</small>
-    </label>}
-    {refusal && <span className="editor-media-error" role="alert">{refusal}</span>}
-      {value && showPreview && !previewFailed && <figure className={`editor-image-preview ${placement}`}><img src={value} alt={`Предпросмотр: ${label}`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailedPreviewUrl(value)} /></figure>}
-    {value && !previewFailed && framingBox && onFramingChange && <ImageFramingEditor src={value} framing={framing} box={framingBox} label={label} onChange={onFramingChange} />}
-    {value && removeLabel && <button type="button" className="secondary-control" onClick={() => changeAddress("")}>{removeLabel}</button>}
+    <div className="image-form-row">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {value && !previewFailed && <figure className={`editor-image-preview is-thumb ${placement}`}><img src={value} alt={`${photoCopy.preview}: ${label}`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={onPreviewError} /></figure>}
+      <PhotoControl value={value} uploading={uploading} open={open} onOpenChange={setOpen} panel={children} />
+    </div>
+    {!open && refusal && <span className="editor-media-error" role="alert">{refusal}</span>}
     {value && previewFailed && <span className="editor-media-error">Не удалось открыть. Нужна прямая HTTPS-ссылка на файл.</span>}
   </div>;
 }
