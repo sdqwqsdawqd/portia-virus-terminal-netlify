@@ -109,8 +109,9 @@ test("owner 2026-11-25 item 2: a framed «Информация» photo is the ed
   const info = readFileSync(new URL("../components/portia-desktop-info.tsx", import.meta.url), "utf8").replace(/\r/g, "");
   assert.ok(info.includes('<span className="info-figure-frame" data-ratio={natural ? "natural" : undefined}'));
   assert.ok(info.includes("onNaturalSize={framed ? (size) => setNatural(infoFrameRatio(size)) : undefined}"));
-  const editor = readFileSync(new URL("../components/portia-editor.tsx", import.meta.url), "utf8");
-  assert.match(editor, /<ImageEditorField label="Фото" value=\{block\.url\}[^\n]*framingBox="natural"/, "the editor's frame of an Info photo is the natural one");
+  // Owner 2026-11-26: the form of «Информация» is gone; the photo is changed on the page, whose popover takes the natural frame of its place.
+  const seam = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
+  assert.match(seam, /"info-photo-url": "natural"/, "the editor's frame of an Info photo is the natural one");
   const css = readFileSync(new URL("../app/portia.css", import.meta.url), "utf8");
   assert.match(css, /\.info-figure-frame \{[^}]*aspect-ratio: var\(--portia-image-ratio, 4 \/ 3\);[^}]*container-type: size;/);
   assert.match(css, /\.info-figure-frame\[data-ratio="natural"\] > \.portia-image\.is-loaded:not\(\.guide-photo-blur\) \{ width: min\(100cqw, 100cqh \* \(var\(--info-natural-ratio\)\)\); height: auto; aspect-ratio: var\(--info-natural-ratio\) !important; \}/);

@@ -151,13 +151,12 @@ test("D-16 the picker stands at the virus, every record and the apps in the edit
 
 test("O-1/O-2 the apps group walks LEVELED_APP_IDS and opens the info tab", () => {
   assert.ok(editor.includes("LEVELED_APP_IDS.map("));
-  assert.ok(editor.includes("title={levelCopy.appsGroup}"));
   assert.ok(editor.includes("caption={levelCopy.appLabels[id]}"));
   assert.ok(editor.includes("next.appLevels = { ...(next.appLevels ?? {}), [id]: level }"));
-  const group = editor.indexOf("title={levelCopy.appsGroup}");
-  const hint = editor.indexOf("Каждый блок становится отдельным разделом приложения «Информация»");
-  assert.ok(group > 0 && hint > group, "the group is the first element of the info form");
-  assert.ok(editor.lastIndexOf('{tab === "info"', group) > 0 && editor.lastIndexOf('{tab === "info"', group) > editor.lastIndexOf('{tab === "', group - 1) - 1);
+  // Owner 2026-11-26 («Информация» is the site itself): the group is the editor's appLevels, drawn under the contents of the «Информация» window.
+  assert.ok(editor.includes("const appLevels = () => LEVELED_APP_IDS.map(") && editor.includes("infoLevel, appLevels, recycleVirus:"), "the page of «Информация» gets the apps");
+  const seam = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
+  assert.ok(seam.includes('{bridge.appLevels && <div className="live-tools live-level-tools live-info-apps"><span className="live-add-label">{liveCopy.appsLabel}</span>{bridge.appLevels()}</div>}'), "under the contents of the window");
   assert.ok(!editor.includes("charter"), "the editor takes the app list from the content module, not from a literal");
 });
 
@@ -201,9 +200,10 @@ test("LVL-02/D-16 the picker stands at the info section, the subsection, the gui
   for (const name of ["level-info-${section.id}", "level-sub-${subsection.id}", "level-guide-${section.id}", "level-card-${card.id}"]) {
     assert.ok(editor.includes(`name={\`${name}\`}`), `${name}: one group per record, named by its id`);
   }
-  // Each picker follows the title field of its form.
-  assert.match(editor, /<Field label="Заголовок"><input value=\{section\.title\}[^\n]*\n\s*<LevelPicker name=\{`level-info-/);
-  assert.match(editor, /<Field label="Заголовок подраздела">[^\n]*\n\s*<LevelPicker name=\{`level-sub-/);
+  // Owner 2026-11-26 («Информация» is the site itself): the section and subsection pickers are the editor's infoLevel, drawn on the page under the title.
+  assert.match(editor, /const infoLevel = \(id: string\) => \{[\s\S]*?if \(subsection\) return <LevelPicker name=\{`level-sub-[\s\S]*?return <LevelPicker name=\{`level-info-/);
+  const info = readFileSync(new URL("../components/portia-desktop-info.tsx", import.meta.url), "utf8");
+  assert.ok(info.includes("{live && live.infoTools(subsection.id)}") && info.includes("{live && live.infoTools(section.id)}"), "the page draws them under the title of a section and a subsection");
   assert.match(editor, /const guideLevel = \(id: string\) => \{[\s\S]*?if \(card\) return <LevelPicker name=\{`level-card-[\s\S]*?return <LevelPicker name=\{`level-guide-/);
   const documents = readFileSync(new URL("../components/portia-desktop-documents.tsx", import.meta.url), "utf8");
   assert.ok(documents.includes("{live.guideTools(section.id)}") && documents.includes("{live.guideTools(card.id)}"), "the page draws them at the section and the card");

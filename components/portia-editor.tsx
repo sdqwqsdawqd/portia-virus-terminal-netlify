@@ -1,6 +1,5 @@
 "use client";
 
-import { CardTabs, cardTabsCopy, useCardTabSelection } from "@/components/portia-editor-card-tabs";
 import { useEffect, useId, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AccessLiveTab, ConfirmRemoveButton, LiveSurface, useLiveMode } from "@/components/portia-editor-live";
@@ -19,7 +18,7 @@ import { uploadRefusal } from "@/lib/image-upload";
 import { dropFields, mergeFragments, removeFragmentAt } from "@/lib/format-fragments";
 import { historyReducer, initHistory, type EditorHistory, type HistoryAction } from "@/lib/editor-history";
 import { broadcastTabOf, categoryChange, questDateError, type BroadcastTab } from "@/lib/broadcasts";
-import { addBroadcast, makeId, removeBroadcast, removeInfoBlock, removeInfoSection, removeInfoSubsection, removeMutation, removeRecycleFile, removeRecycledVirus, updateById } from "@/lib/editor-items";
+import { addBroadcast, makeId, removeBroadcast, removeMutation, removeRecycleFile, removeRecycledVirus, updateById } from "@/lib/editor-items";
 import {
   LEVELED_APP_IDS,
   findGuide,
@@ -32,8 +31,7 @@ import {
   type RichTextStyle,
   type Virus,
 } from "@/lib/portia-content";
-import { parseYoutubeId } from "@/lib/portia-content-normalize";
-import { MAX_BLOCKS, MAX_SCIENTIST_LOGS, MAX_SUBSECTIONS, MAX_TABLE_ROWS, bodyTooLargeMessage, contentBodyBytes, limitStatus, limitText, oversizeFields, oversizeMessage } from "@/lib/content-limits";
+import { MAX_SCIENTIST_LOGS, bodyTooLargeMessage, contentBodyBytes, oversizeFields, oversizeMessage } from "@/lib/content-limits";
 import { compactRuns, expandStyles } from "@/lib/rich-text-style";
 import { type PortiaEmployee } from "@/lib/portia-employees";
 import { EmployeeProfilesEditor, useEmployeeDraftStore } from "@/components/portia-editor-employees";
@@ -46,7 +44,7 @@ import { useImageRewrite } from "@/components/portia-image-rewrite";
 import { AppDeniedPanel } from "@/components/portia-desktop-states";
 import { UsersTab, UsersTabCount, useUsersPendingCount } from "@/components/portia-users-tab";
 import { accessCheckFailedText } from "@/lib/app-state";
-import { ArchivedVirusEditor, ColumnSwapHandle, ConfirmDialog, EditorGroup, Field, ImageEditorField, OrderDragHandle } from "@/components/portia-editor-dossier";
+import { ArchivedVirusEditor, ConfirmDialog, EditorGroup, Field, ImageEditorField, OrderDragHandle } from "@/components/portia-editor-dossier";
 import { cardToggleName } from "@/lib/card-toggle-name";
 import { EditorActionBar, EditorDraftBar, EditorDraftBarContext, EditorTabBody, type EditorDraftBarState } from "@/components/portia-editor-tab-shell";
 
@@ -80,13 +78,6 @@ type Props = {
   // D-17: the desktop's line after the server lifted levels on save; shown in the save status area.
   saveNotice?: string;
 };
-const infoBlockHeads = {
-  text: { label: "текст", title: "ТЕКСТ" },
-  table: { label: "таблица", title: "ТАБЛИЦА: ПРИЗНАК — ЗНАЧЕНИЕ" },
-  photo: { label: "фото", title: "ФОТО" },
-  video: { label: "видео", title: "ВИДЕО YOUTUBE" },
-} as const;
-
 const clone = (content: PortiaContent) => JSON.parse(JSON.stringify(content)) as PortiaContent;
 const editorReducer = (state: EditorHistory<PortiaContent>, action: HistoryAction<PortiaContent>) => historyReducer(state, action, clone);
 const initEditorHistory = (value: PortiaContent) => initHistory(value, clone);
@@ -120,12 +111,6 @@ function moveArrayItem<T>(items: T[], from: number, to: number) {
   if (from < 0 || to < 0 || from >= items.length || to >= items.length || from === to) return;
   const [item] = items.splice(from, 1);
   items.splice(to, 0, item);
-}
-
-// Table rows are located by block id, then by their current index inside the same changeDraft call.
-function editTableRows(content: PortiaContent, subsectionId: string, blockId: string, edit: (rows: { id: string; key: string; value: string }[]) => void) {
-  const block = findInfo(content.infoSections, subsectionId)?.subsection?.blocks.find((item) => item.id === blockId);
-  if (block?.type === "table") edit(block.rows);
 }
 
 function recycleKeys(content: PortiaContent) {
@@ -227,15 +212,6 @@ function SectionTabs({ label, sections, activeId, onSelect, onMove }: {
       </span>)}
     </nav>
   </div>;
-}
-
-// A section moved across a column boundary remounts its handle; keep keyboard focus on it so ArrowUp/ArrowDown can continue (D-42).
-function sectionHandle(id: string) {
-  return document.getElementById(`card-${id}`)?.querySelector<HTMLElement>(":scope > .nested-editor-head .order-drag-handle") ?? null;
-}
-function keepSectionHandleFocus(id: string) {
-  const had = sectionHandle(id) === document.activeElement;
-  return () => { if (had) requestAnimationFrame(() => sectionHandle(id)?.focus()); };
 }
 
 // D-41: the add-section button stays at the top of the tab and opens a small form for the title. The owner dropped editor notes in 20-33.
@@ -418,7 +394,6 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
   const [handledCloseRequest, setHandledCloseRequest] = useState(closeRequest);
   const closeAsked = closeRequest !== handledCloseRequest;
   const [employeeDirty, setEmployeeDirty] = useState(false);
-  const cardTabs = useCardTabSelection();
   const employeeDrafts = useEmployeeDraftStore();
   const leaving = employeeDirty && closeAsked;
   const [formatTarget, setFormatTarget] = useState<FormatTarget | null>(null);
@@ -687,6 +662,22 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
       setRaisedNotice(raised > 0 ? { parentId: section.id, text: levelCopy.raisedCards(level, raised) } : null);
     }} />;
   };
+  // Owner 2026-11-26 («Информация» is the site itself): the form's own level controls of a section (it raises its subsections, with the notice) and of a
+  // subsection, and the form's «Приложения» (who sees «Устав»), drawn on the page.
+  const infoLevel = (id: string) => {
+    const found = findInfo(draft.infoSections, id);
+    if (!found) return null;
+    const { section, subsection } = found;
+    if (subsection) return <LevelPicker name={`level-sub-${subsection.id}`} min={effectiveLevel(section.level, 1)} value={subsection.level} action={rewrite.action(`info:${subsection.id}`)} onChange={(level) => { rewrite.raised(`info:${subsection.id}`, "info-subsection", subsection.id, subsection, effectiveLevel(subsection.level, effectiveLevel(section.level, 1)), level); changeDraft((next) => { const target = findInfo(next.infoSections, subsection.id)?.subsection; if (target) target.level = level; }); setRaisedNotice(null); }} />;
+    return <LevelPicker name={`level-info-${section.id}`} value={section.level} notice={raisedNotice?.parentId === section.id ? raisedNotice.text : undefined} action={rewrite.action(`info:${section.id}`)} onChange={(level) => {
+      rewrite.raised(`info:${section.id}`, "info-section", section.id, section, effectiveLevel(section.level, 1), level);
+      const raised = section.subsections.filter((child) => effectiveLevel(child.level, 1) < level).length;
+      changeDraft((next) => updateById(next.infoSections, section.id, (item) => { item.level = level; raiseChildren(item.subsections, level); }));
+      setSelectedInfoSection(section.id);
+      setRaisedNotice(raised > 0 ? { parentId: section.id, text: levelCopy.raisedSubsections(level, raised) } : null);
+    }} />;
+  };
+  const appLevels = () => LEVELED_APP_IDS.map((id) => <LevelPicker key={id} name={`level-app-${id}`} caption={levelCopy.appLabels[id]} value={draft.appLevels?.[id]} onChange={(level) => changeDraft((next) => { next.appLevels = { ...(next.appLevels ?? {}), [id]: level }; })} />);
   const virusLevel = (virus: Virus) => <LevelPicker name={`level-virus-${virus.id}`} value={virus.level} action={rewrite.action(`virus:${virus.id}`)} onChange={(level) => { rewrite.raised(`virus:${virus.id}`, "virus", virus.id, virus, effectiveLevel(virus.level, 1), level); changeDraft((next) => updateById(next.viruses, virus.id, (item) => { item.level = level; })); }} />;
 
   const shownBroadcasts = draft.broadcasts.filter((item) => broadcastTabOf(item.type) === broadcastEditorTab);
@@ -702,17 +693,6 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
   const activeGuideSection = draft.guideSections.some((section) => section.id === selectedGuideSection) ? selectedGuideSection : draft.guideSections[0]?.id ?? "";
   // Derived reset, like the popover below: another section has no use for the line of the one left.
   if (raisedNotice && raisedNotice.parentId !== activeInfoSection && raisedNotice.parentId !== activeGuideSection) setRaisedNotice(null);
-  const infoTocItems: TocItem[] = draft.infoSections.filter((section) => section.id === activeInfoSection).flatMap((section) => [
-    { id: section.id, label: section.title || "БЕЗ НАЗВАНИЯ", depth: 0 as const },
-    ...section.subsections.map((subsection) => ({ id: subsection.id, label: subsection.title || "БЕЗ НАЗВАНИЯ", depth: 1 as const })),
-  ]);
-  const infoCardIds = draft.infoSections.flatMap((section) => [section.id, ...section.subsections.flatMap((subsection) => [subsection.id, ...subsection.blocks.map((block) => block.id)])]);
-  const jumpInfo = (id: string) => {
-    const found = findInfo(draft.infoSections, id);
-    if (found?.subsection) cardTabs.select(found.section.id, id);
-    setOpen(found ? [found.section.id, id] : [id], true);
-    jumpToCard(id);
-  };
   const broadcastTocItems: TocItem[] = shownBroadcasts.map((broadcast) => ({ id: broadcast.id, label: broadcast.title || "БЕЗ НАЗВАНИЯ", depth: 0 }));
   // The row button and its TOC entry share these two handlers, so the TOC never duplicates selection logic.
   const openRecycleEntry = (key: string) => {
@@ -1156,8 +1136,6 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
               const id = makeId("info");
               changeDraft((next) => { next.infoSections.push({ id, title: title || "НОВЫЙ РАЗДЕЛ", body: "", subsections: [] }); });
               setSelectedInfoSection(id);
-              setOpen([id], true);
-              requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`#card-${id} > .nested-editor-body input`)?.focus());
             }} />
             <SectionTabs label="Разделы информации" sections={draft.infoSections} activeId={activeInfoSection} onSelect={setSelectedInfoSection} onMove={(from, to) => changeDraft((next) => moveArrayItem(next.infoSections, from, to))} />
           </> : tab === "broadcasts" ? (
@@ -1200,68 +1178,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
 
       <FormatLaunchButton target={formatTarget} open={formatterOpen} onToggle={() => setFormatterOpen((current) => !current)} />
 
-      {live.on ? <LiveSurface tab={tab} bridge={{ draft, changeDraft, changeFormattedText, activateFormatter, closeFormatterFor, uploadImage, uploadState, uploadMessage, guideSection: activeGuideSection, setGuideSection: setSelectedGuideSection, infoSection: activeInfoSection, setInfoSection: setSelectedInfoSection, virusId: selectedVirusId, setVirusId: setSelectedVirusId, recycledVirusId: selectedRecycledVirusId, setRecycledVirusId: setSelectedRecycledVirusId, recycleFileId: selectedRecycleFileId, setRecycleFileId: setSelectedRecycleFileId, broadcastTab: broadcastEditorTab, setBroadcastTab: selectBroadcastTab, virusLevel, guideLevel, recycleVirus: (id) => { setSelectedVirusId(id); setDialog("recycle"); } }} /> : <>
-      {tab === "info" && (
-        <EditorTabBody list={infoTocItems.length >= 5 && <EditorToc items={infoTocItems} onJump={jumpInfo} onAll={(open) => setAllOpen(infoCardIds, open)} />} detail={
-        <div className="editor-form flat-editor-form editor-card-columns">
-          <EditorGroup title={levelCopy.appsGroup}>
-            {LEVELED_APP_IDS.map((id) => <LevelPicker key={id} name={`level-app-${id}`} caption={levelCopy.appLabels[id]} value={draft.appLevels?.[id]} onChange={(level) => changeDraft((next) => { next.appLevels = { ...(next.appLevels ?? {}), [id]: level }; })} />)}
-          </EditorGroup>
-          <p className="editor-guidance">Каждый блок становится отдельным разделом приложения «Информация». Раздел может содержать подразделы, собранные из блоков в любом порядке.</p>
-          {draft.infoSections.length === 0 && <div className="editor-empty">Разделов пока нет. Добавьте первый раздел кнопкой «+ ДОБАВИТЬ РАЗДЕЛ».</div>}
-          <div className="editor-section-single">{draft.infoSections.map((section, index) => section.id === activeInfoSection && (
-            <CollapsibleCard key={section.id} id={section.id} sortIndex={index} label={`РАЗДЕЛ ${String(index + 1).padStart(2, "0")}`} title={section.title} open={isOpen(section.id)} onToggle={() => toggleCard(section.id)}
-              handle={<OrderDragHandle index={index} label={section.title || "раздел"} itemId={section.id} onMove={(from, to) => { const refocus = keepSectionHandleFocus(section.id); changeDraft((next) => moveArrayItem(next.infoSections, from, to)); refocus(); }} />}
-              actions={<div className="nested-editor-actions"><ConfirmRemoveButton kind="info-section" title={section.title} filled={isSignificantRemoval({ kind: "info-section", sectionId: section.id }, draft)} onRemove={() => { closeFormatterFor(portiaTextKey.info(section.id), ...section.subsections.flatMap((sub) => sub.blocks.map((block) => portiaTextKey.infoBlock(block.id)))); changeDraft((next) => removeInfoSection(next, section.id)); }} /></div>}>
-              <Field label="Заголовок"><input value={section.title} onChange={(event) => changeDraft((next) => updateById(next.infoSections, section.id, (item) => { item.title = event.target.value; }))} /></Field>
-              <LevelPicker name={`level-info-${section.id}`} value={section.level} notice={raisedNotice?.parentId === section.id ? raisedNotice.text : undefined} action={rewrite.action(`info:${section.id}`)} onChange={(level) => {
-                rewrite.raised(`info:${section.id}`, "info-section", section.id, section, effectiveLevel(section.level, 1), level);
-                const raised = section.subsections.filter((child) => effectiveLevel(child.level, 1) < level).length;
-                changeDraft((next) => updateById(next.infoSections, section.id, (item) => { item.level = level; raiseChildren(item.subsections, level); }));
-                setRaisedNotice(raised > 0 ? { parentId: section.id, text: levelCopy.raisedSubsections(level, raised) } : null);
-              }} />
-              <FormattedTextarea area="info" label="Текст" tall value={section.body} document={draft.formattedText[portiaTextKey.info(section.id)]} formatKey={portiaTextKey.info(section.id)} onActivate={activateFormatter} onChange={(value, document) => changeFormattedText(portiaTextKey.info(section.id), value, document, (next, text) => updateById(next.infoSections, section.id, (item) => { item.body = text; }))} />
-              <CardTabs label={cardTabsCopy.subsections} items={section.subsections.map((subsection) => ({ id: subsection.id, title: subsection.title }))} activeId={cardTabs.active(section.id, section.subsections.map((subsection) => subsection.id))}
-                onSelect={(id) => { closeFormatterFor(...section.subsections.flatMap((sub) => sub.blocks.map((block) => portiaTextKey.infoBlock(block.id)))); cardTabs.select(section.id, id); setOpen([id], true); }}
-                onMove={(from, to) => changeDraft((next) => { const target = findInfo(next.infoSections, section.id)?.section; if (target) moveArrayItem(target.subsections, from, to); })}
-                add={{ onAdd: () => { closeFormatterFor(...section.subsections.flatMap((sub) => sub.blocks.map((block) => portiaTextKey.infoBlock(block.id)))); const id = makeId("info"); changeDraft((next) => { updateById(next.infoSections, section.id, (item) => { item.subsections.push({ id, title: "НОВЫЙ ПОДРАЗДЕЛ", blocks: [] }); }); }); setOpen([id], true); }, disabled: section.subsections.length >= MAX_SUBSECTIONS, label: cardTabsCopy.addSubsection, note: <LimitNote id={`limit-subsections-${section.id}`} count={section.subsections.length} max={MAX_SUBSECTIONS} /> }} />
-              <div className="info-subsection-list">
-                {section.subsections.map((subsection, subIndex) => subsection.id === cardTabs.active(section.id, section.subsections.map((item) => item.id)) && (
-                  <CollapsibleCard key={subsection.id} id={subsection.id} sortIndex={subIndex} label={`ПОДРАЗДЕЛ ${String(subIndex + 1).padStart(2, "0")}`} title={subsection.title} open={isOpen(subsection.id)} onToggle={() => toggleCard(subsection.id)}
-                    handle={<OrderDragHandle index={subIndex} label={subsection.title || "подраздел"} onMove={(from, to) => changeDraft((next) => { const target = findInfo(next.infoSections, subsection.id)?.section; if (target) moveArrayItem(target.subsections, from, to); })} />}
-                    actions={<div className="nested-editor-actions"><ConfirmRemoveButton kind="info-subsection" title={subsection.title} filled={isSignificantRemoval({ kind: "info-subsection", sectionId: section.id, subsectionId: subsection.id }, draft)} onRemove={() => { subsection.blocks.forEach((block) => closeFormatterFor(portiaTextKey.infoBlock(block.id))); changeDraft((next) => removeInfoSubsection(next, section.id, subsection.id)); }} /></div>}>
-                    <Field label="Заголовок подраздела"><input maxLength={300} value={subsection.title} onChange={(event) => changeDraft((next) => { const target = findInfo(next.infoSections, subsection.id)?.subsection; if (target) target.title = event.target.value; })} /></Field>
-                    <LevelPicker name={`level-sub-${subsection.id}`} min={effectiveLevel(section.level, 1)} value={subsection.level} action={rewrite.action(`info:${subsection.id}`)} onChange={(level) => { rewrite.raised(`info:${subsection.id}`, "info-subsection", subsection.id, subsection, effectiveLevel(subsection.level, effectiveLevel(section.level, 1)), level); changeDraft((next) => { const target = findInfo(next.infoSections, subsection.id)?.subsection; if (target) target.level = level; }); setRaisedNotice(null); }} />
-                    <div className="info-block-list">
-                      {subsection.blocks.map((block, blockIndex) => (
-                        <CollapsibleCard key={block.id} id={block.id} sortIndex={blockIndex} label={infoBlockHeads[block.type].title} title={block.type === "text" ? block.text.split("\n").map((line) => line.trim()).find(Boolean) : undefined} open={isOpen(block.id)} onToggle={() => toggleCard(block.id)}
-                          handle={<OrderDragHandle index={blockIndex} label={infoBlockHeads[block.type].label} onMove={(from, to) => changeDraft((next) => { const target = findInfo(next.infoSections, subsection.id)?.subsection; if (target) moveArrayItem(target.blocks, from, to); })} />}
-                          actions={<div className="nested-editor-actions"><button type="button" onClick={() => { closeFormatterFor(portiaTextKey.infoBlock(block.id)); changeDraft((next) => removeInfoBlock(next, subsection.id, block.id)); }} disabled={block.type === "photo" && uploadState === "uploading"}>Удалить</button></div>}>
-                          {block.type === "text" && <FormattedTextarea area="info" label="Текст" tall value={block.text} document={draft.formattedText[portiaTextKey.infoBlock(block.id)]} formatKey={portiaTextKey.infoBlock(block.id)} onActivate={activateFormatter} onChange={(value, document) => changeFormattedText(portiaTextKey.infoBlock(block.id), value, document, (next, text) => { const target = findInfo(next.infoSections, subsection.id)?.subsection; if (target) updateById(target.blocks, block.id, (item) => { if (item.type === "text") item.text = text; }); })} />}
-                          {block.type === "video" && <YoutubeField videoId={block.videoId} onChange={(videoId) => changeDraft((next) => { const target = findInfo(next.infoSections, subsection.id)?.subsection; if (target) updateById(target.blocks, block.id, (item) => { if (item.type === "video") item.videoId = videoId; }); })} />}
-                          {block.type === "photo" && <ImageEditorField label="Фото" value={block.url} placement="guide" maxHint="На странице: до 820 px в ширину" uploadState={uploadState} uploadMessage={uploadMessage} framing={block.framing} framingBox="natural" onFramingChange={(frame) => changeDraft((next) => { const target = findInfo(next.infoSections, subsection.id)?.subsection; if (target) updateById(target.blocks, block.id, (item) => { if (item.type === "photo") { if (frame) item.framing = frame; else delete item.framing; } }); })} onChange={(value) => changeDraft((next) => { const target = findInfo(next.infoSections, subsection.id)?.subsection; if (target) updateById(target.blocks, block.id, (item) => { if (item.type === "photo") item.url = value; }); })} onUpload={(file) => uploadImage(file, (url) => changeDraft((next) => { const target = findInfo(next.infoSections, subsection.id)?.subsection; if (target) updateById(target.blocks, block.id, (item) => { if (item.type === "photo") item.url = url; }); }))} />}
-                          {block.type === "table" && <TableBlockEditor blockId={block.id} rows={block.rows} onEdit={(edit) => changeDraft((next) => editTableRows(next, subsection.id, block.id, edit))} />}
-                        </CollapsibleCard>
-                      ))}
-                    </div>
-                    <div className="scientist-log-actions">
-                      <div className="limit-buttons">
-                        <button className="secondary-control limit-add" type="button" disabled={subsection.blocks.length >= MAX_BLOCKS} aria-describedby={`limit-blocks-${subsection.id}`} onClick={() => { const id = makeId("block"); changeDraft((next) => { findInfo(next.infoSections, subsection.id)?.subsection?.blocks.push({ id, type: "text", text: "" }); }); setOpen([id], true); }}>+ ТЕКСТ</button>
-                        <button className="secondary-control limit-add" type="button" disabled={subsection.blocks.length >= MAX_BLOCKS} aria-describedby={`limit-blocks-${subsection.id}`} onClick={() => { const id = makeId("block"); changeDraft((next) => { findInfo(next.infoSections, subsection.id)?.subsection?.blocks.push({ id, type: "table", rows: [{ id: makeId("row"), key: "", value: "" }] }); }); setOpen([id], true); }}>+ ТАБЛИЦА</button>
-                        <button className="secondary-control limit-add" type="button" disabled={subsection.blocks.length >= MAX_BLOCKS} aria-describedby={`limit-blocks-${subsection.id}`} onClick={() => { const id = makeId("block"); changeDraft((next) => { findInfo(next.infoSections, subsection.id)?.subsection?.blocks.push({ id, type: "video", videoId: "" }); }); setOpen([id], true); }}>+ ВИДЕО</button>
-                        <button className="secondary-control limit-add" type="button" disabled={subsection.blocks.length >= MAX_BLOCKS} aria-describedby={`limit-blocks-${subsection.id}`} onClick={() => { const id = makeId("block"); changeDraft((next) => { findInfo(next.infoSections, subsection.id)?.subsection?.blocks.push({ id, type: "photo", url: "" }); }); setOpen([id], true); }}>+ ФОТО</button>
-                      </div>
-                      <LimitNote id={`limit-blocks-${subsection.id}`} count={subsection.blocks.length} max={MAX_BLOCKS} />
-                    </div>
-                  </CollapsibleCard>
-                ))}
-              </div>
-            </CollapsibleCard>
-          ))}</div>
-        </div>
-        } />
-      )}
-
+      {live.on ? <LiveSurface tab={tab} bridge={{ draft, changeDraft, changeFormattedText, activateFormatter, closeFormatterFor, uploadImage, uploadState, uploadMessage, guideSection: activeGuideSection, setGuideSection: setSelectedGuideSection, infoSection: activeInfoSection, setInfoSection: setSelectedInfoSection, virusId: selectedVirusId, setVirusId: setSelectedVirusId, recycledVirusId: selectedRecycledVirusId, setRecycledVirusId: setSelectedRecycledVirusId, recycleFileId: selectedRecycleFileId, setRecycleFileId: setSelectedRecycleFileId, broadcastTab: broadcastEditorTab, setBroadcastTab: selectBroadcastTab, virusLevel, guideLevel, infoLevel, appLevels, recycleVirus: (id) => { setSelectedVirusId(id); setDialog("recycle"); } }} /> : <>
       {tab === "broadcasts" && (
         <EditorTabBody list={broadcastTocItems.length >= 5 && <EditorToc items={broadcastTocItems} onJump={(id) => { openBroadcast(id); jumpToCard(id); }} onAll={(open) => setAllOpen(broadcastTocItems.map((item) => item.id), open)} />} detail={
         <div className="editor-form flat-editor-form editor-card-columns">
@@ -1733,49 +1650,4 @@ function EditorAccessManager() {
       />
     )}
   </div>;
-}
-
-// Always in the DOM so the change to «МАКСИМУМ» is announced (UI-SPEC).
-function LimitNote({ id, count, max }: { id: string; count: number; max: number }) {
-  return <span id={id} aria-live="polite" className={limitStatus(count, max) === "full" ? "limit-note is-full" : "limit-note"}>{limitText(count, max)}</span>;
-}
-
-// One table editor for «Информация» and «Справочник»: onEdit applies one edit to this block's rows, so a column swap is one change and one undo step (D-19).
-function TableBlockEditor({ blockId, rows, onEdit }: { blockId: string; rows: { id: string; key: string; value: string }[]; onEdit: (edit: (rows: { id: string; key: string; value: string }[]) => void) => void }) {
-  const swapColumns = () => onEdit((items) => items.forEach((row) => { [row.key, row.value] = [row.value, row.key]; }));
-  return (
-    <>
-      {rows.length === 0 && <div className="editor-empty compact-empty">Строк пока нет. Добавьте первую кнопкой «+ СТРОКА».</div>}
-      {rows.length > 0 && (
-        <div className="info-table-head">
-          <div data-column="key"><ColumnSwapHandle label="Признак" onSwap={swapColumns} /><span>Признак</span></div>
-          <div data-column="value"><ColumnSwapHandle label="Значение" onSwap={swapColumns} /><span>Значение</span></div>
-          <span className="info-table-head-pad" aria-hidden="true">Удалить строку</span>
-        </div>
-      )}
-      {rows.map((row, rowIndex) => (
-        <div className="info-table-row" data-sort-index={rowIndex} key={row.id}>
-          <OrderDragHandle index={rowIndex} label={`строка ${rowIndex + 1}`} onMove={(from, to) => onEdit((items) => moveArrayItem(items, from, to))} />
-          <Field label="Признак"><input maxLength={500} value={row.key} onChange={(event) => onEdit((items) => { if (items[rowIndex]) items[rowIndex].key = event.target.value; })} /></Field>
-          <Field label="Значение"><input maxLength={500} value={row.value} onChange={(event) => onEdit((items) => { if (items[rowIndex]) items[rowIndex].value = event.target.value; })} /></Field>
-          <button type="button" onClick={() => onEdit((items) => { items.splice(rowIndex, 1); })}>Удалить строку</button>
-        </div>
-      ))}
-      <div className="scientist-log-actions">
-        <button className="secondary-control limit-add" type="button" disabled={rows.length >= MAX_TABLE_ROWS} aria-describedby={`limit-rows-${blockId}`} onClick={() => onEdit((items) => { items.push({ id: makeId("row"), key: "", value: "" }); })}>+ СТРОКА</button>
-        <LimitNote id={`limit-rows-${blockId}`} count={rows.length} max={MAX_TABLE_ROWS} />
-      </div>
-    </>
-  );
-}
-
-// Typed text lives here; the stored id is the source of truth, so undo/redo shows the stored video without an effect.
-function YoutubeField({ videoId, onChange }: { videoId: string; onChange: (videoId: string) => void }) {
-  const [typed, setTyped] = useState("");
-  const shown = parseYoutubeId(typed) === videoId ? typed : videoId ? `https://www.youtube.com/watch?v=${videoId}` : "";
-  return <label className="editor-field wide">
-    <span>Ссылка на YouTube</span>
-    <input value={shown} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://www.youtube.com/watch?v=… или https://youtu.be/…" onChange={(event) => { setTyped(event.target.value); onChange(parseYoutubeId(event.target.value)); }} />
-    <small className="editor-media-hint">{videoId ? "Видео распознано" : shown ? "Нужна ссылка на YouTube: youtube.com/watch?v=… или youtu.be/…" : "Принимаются только ссылки YouTube."}</small>
-  </label>;
 }

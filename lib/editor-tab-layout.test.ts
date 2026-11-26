@@ -248,8 +248,8 @@ test("D-12 → owner 2026-11-26: «База вирусов» has no form any mor
   assert.ok(!code.includes('<div className="editor-form virus-editor-form etab-detail">'), "no detail pane of a form");
   assert.ok(code.includes("{live.on ? <LiveSurface tab={tab} bridge={{"), "the tab is drawn by the live surface");
   const seam = stripComments(read("components/portia-editor-live.tsx"));
-  // Owner 2026-11-26: «Справочник» followed «База вирусов».
-  assert.ok(seam.includes('export const LIVE_ALWAYS_TABS = ["viruses", "guide"] as const;'), "«База вирусов» is always the site");
+  // Owner 2026-11-26: «Справочник» followed «База вирусов», then «Информация».
+  assert.ok(seam.includes('export const LIVE_ALWAYS_TABS = ["viruses", "guide", "info"] as const;'), "«База вирусов» is always the site");
   assert.ok(seam.includes("const toggle = app === null || seamTab || always ? null :"), "and has no «ЖИВОЙ РЕЖИМ» switch");
 });
 
@@ -308,7 +308,7 @@ function barNav() {
 }
 
 test("D-13a: section tabs mark the current section with aria-current, not aria-pressed, and keep it in view", () => {
-  const tabs = editorSlice("function SectionTabs(", "function sectionHandle(");
+  const tabs = editorSlice("function SectionTabs(", "function SectionAddBar(") /* owner 2026-11-26: sectionHandle left with the «Информация» form */;
   assert.ok(tabs.includes('aria-current={section.id === activeId ? "true" : undefined}'), "the current section is aria-current");
   assert.ok(!tabs.includes("aria-pressed"), "no aria-pressed on section buttons");
   assert.ok(tabs.includes('{section.title || "Без названия"}'), "an empty title still reads «Без названия» (T-26-14)");
@@ -319,7 +319,7 @@ test("D-13a: section tabs mark the current section with aria-current, not aria-p
 });
 
 test("UAT 2026-11-16 gap 5: every section tab carries the drag handle of the subsections", () => {
-  const tabs = editorSlice("function SectionTabs(", "function sectionHandle(");
+  const tabs = editorSlice("function SectionTabs(", "function SectionAddBar(") /* owner 2026-11-26: sectionHandle left with the «Информация» form */;
   assert.match(tabs, /sections\.map\(\(section, index\) => <span key=\{section\.id\} className="editor-section-tab" data-sort-index=\{index\}>/, "a tab is a span with its source index, a child of the nav (the shared parent the handle swaps within)");
   assert.ok(tabs.includes('<OrderDragHandle index={index} label={section.title || "раздел"} onMove={onMove} />'), "the same handle as the subsections: no itemId, no move across lists");
   assert.ok(tabs.indexOf("<OrderDragHandle") < tabs.indexOf("<button"), "the handle stands before the tab button");
@@ -361,26 +361,20 @@ test("A2 → owner 2026-11-26: «Справочник» has no form body — its
   assert.ok(!code.includes('{tab === "guide" && ('), "no form body of its own");
   assert.ok(!code.includes("guideTocItems") && !code.includes("GuidePhotoLayoutEditor") && !code.includes("GuideCardsBlockEditor"), "nothing only the form used is left");
   assert.ok(code.includes("{live.on ? <LiveSurface tab={tab} bridge={{"), "the tab is drawn by the live surface");
-  assert.ok(code.includes("virusLevel, guideLevel, recycleVirus:"), "the page gets the form's level controls of a section and a card");
+  assert.ok(code.includes("virusLevel, guideLevel, infoLevel, appLevels, recycleVirus:"), "the page gets the form's level controls of a section and a card");
   const seam = stripComments(read("components/portia-editor-live.tsx"));
-  assert.ok(seam.includes('export const LIVE_ALWAYS_TABS = ["viruses", "guide"] as const;'), "«Справочник» is always the site, no «ЖИВОЙ РЕЖИМ»");
+  assert.ok(seam.includes('export const LIVE_ALWAYS_TABS = ["viruses", "guide", "info"] as const;'), "«Справочник» is always the site, no «ЖИВОЙ РЕЖИМ»");
   assert.match(shell, /export function EditorTabBody/);
 });
 
-test("UAT 2026-11-16 gap 4: the active section spans the whole form", () => {
-  // Owner 2026-11-26: «Справочник» has no form any more; «Информация» keeps the single-section wrapper.
-  for (const [tabStart, tabEnd, list, active] of [['{tab === "info" && (', '{tab === "broadcasts" && (', "infoSections", "activeInfoSection"]]) {
-    const body = editorSlice(tabStart, tabEnd);
-    assert.ok(body.includes(`<div className="editor-section-single">{draft.${list}.map((section, index) => section.id === ${active} && (`), `${list}: the active section stands in the single-section wrapper`);
-    assert.ok(body.includes("          ))}</div>"), `${list}: the wrapper closes after the card`);
-    assert.ok(!body.includes("<SectionColumns"), `${list}: no column grid for one section`);
-  }
-  const recommendations = stripComments(editor).split("<SectionColumns items=").length - 1;
+test("UAT 2026-11-16 gap 4 → owner 2026-11-26: no section of a form is left — «Справочник» and «Информация» are the site itself", () => {
+  // Owner 2026-11-26: «Справочник», then «Информация» have no form any more; their sections are the visitor's (the live surface).
+  const code = stripComments(editor);
+  assert.ok(!code.includes('{tab === "info" && (') && !code.includes('{tab === "guide" && ('), "no form body of either");
+  assert.ok(!code.includes('<div className="editor-section-single">'), "no single-section wrapper of a form");
+  const recommendations = code.split("<SectionColumns items=").length - 1;
   assert.equal(recommendations, 1, "SectionColumns stays only for the recommendations, which show all their cards");
   assert.equal(declared(".editor-section-single", "grid-column"), "1 / -1");
-  assert.equal(declared(".editor-section-single", "min-width"), "0");
-  assert.equal(declared(".editor-section-single", "display"), "grid");
-  assert.equal(declared(".editor-section-single", "gap"), "10px");
   assert.equal(declared(":root", "--editor-card-width") ?? "340px", "340px", "the card width of the grids is not touched (D-19)");
   assert.match(styles, /--editor-card-width: 340px;/);
 });
@@ -464,8 +458,9 @@ test("D-13a/D-62: «Информация» switches sections in the nav slot —
   const tabs = slot.indexOf('<SectionTabs label="Разделы информации"');
   assert.ok(add > 0 && tabs > add, "SectionAddBar stands before SectionTabs «Разделы информации»");
   assert.ok(slot.includes('const id = makeId("info");'), "the same onCreate");
-  const body = editorSlice('{tab === "info" && (', '{tab === "broadcasts" && (');
-  assert.ok(!body.includes("<SectionAddBar") && !body.includes("<SectionTabs"), "the info body holds neither");
+  // Owner 2026-11-26: «Информация» has no form body; a new section is picked, and the page (the live surface) shows it.
+  assert.ok(!stripComments(editor).includes('{tab === "info" && ('), "no info body of a form");
+  assert.ok(slot.includes("setSelectedInfoSection(id);\n            }} />") && !slot.includes("#card-${id} > .nested-editor-body input"), "a new section is picked, no form field is focused");
 });
 
 test("D-13a: «Сводка» switches «Новости» / «Квесты» in the nav slot: tab family, aria-current, a count plaque", () => {
@@ -480,18 +475,17 @@ test("D-13a: «Сводка» switches «Новости» / «Квесты» in 
   assert.ok(!body.includes("Разделы сводки"), "the body no longer holds the group nav");
 });
 
-test("A2: «Информация» and «Сводка» bodies are the TOC on the left (only when it shows) and the old form on the right", () => {
-  const info = editorSlice('{tab === "info" && (', '{tab === "broadcasts" && (');
-  assert.ok(info.includes("<EditorTabBody list={infoTocItems.length >= 5 && <EditorToc items={infoTocItems} onJump={jumpInfo} onAll={(open) => setAllOpen(infoCardIds, open)} />} detail={"));
-  const infoDetail = info.slice(info.indexOf("detail={"));
-  const order = ['<div className="editor-form flat-editor-form editor-card-columns">', "<EditorGroup title={levelCopy.appsGroup}>", '<p className="editor-guidance">Каждый блок становится', "Разделов пока нет. Добавьте первый раздел кнопкой «+ ДОБАВИТЬ РАЗДЕЛ».", '<div className="editor-section-single">{draft.infoSections.map((section, index) => section.id === activeInfoSection && ('];
-  order.reduce((last, piece) => { const at = infoDetail.indexOf(piece, last); assert.ok(at > last, `info detail: ${piece}`); return at; }, 0);
+test("A2 → owner 2026-11-26: «Сводка» is the TOC on the left (only when it shows) and the old form on the right; «Информация» is the site itself", () => {
+  // Owner 2026-11-26 (direction «B»): «Информация» has no form body — its tab is always the visitor's contents and article (the live surface).
+  const code = stripComments(editor);
+  assert.ok(!code.includes('{tab === "info" && (') && !code.includes("infoTocItems") && !code.includes("TableBlockEditor") && !code.includes("YoutubeField"), "nothing only the form used is left");
+  assert.ok(code.includes("virusLevel, guideLevel, infoLevel, appLevels, recycleVirus:"), "the page gets the form's level controls and the «Приложения»");
   const broadcasts = editorSlice('{tab === "broadcasts" && (', '{tab === "recycle" && (');
   assert.ok(broadcasts.includes("<EditorTabBody list={broadcastTocItems.length >= 5 && <EditorToc items={broadcastTocItems} onJump={(id) => { openBroadcast(id); jumpToCard(id); }} onAll={(open) => setAllOpen(broadcastTocItems.map((item) => item.id), open)} />} detail={"));
   const detail = broadcasts.slice(broadcasts.indexOf("detail={"));
   const pieces = ['<div className="editor-form flat-editor-form editor-card-columns">', '<p className="editor-guidance">Публикуйте новости', '"+ НОВАЯ НОВОСТЬ" : "+ НОВЫЙ КВЕСТ"', '"Новостей пока нет." : "Квестов и задач пока нет."', '<div className="broadcast-entry-list">{shownBroadcasts.map(renderBroadcastCard)}</div>'];
   pieces.reduce((last, piece) => { const at = detail.indexOf(piece, last); assert.ok(at > last, `broadcast detail: ${piece}`); return at; }, 0);
-  for (const body of [info, broadcasts]) assert.match(body, /<\/div>\n\s*\} \/>\n\s*\)\}/, "the detail closes after the form");
+  assert.match(broadcasts, /<\/div>\n\s*\} \/>\n\s*\)\}/, "the detail closes after the form");
 });
 
 test("D-13a: the broadcast group nav sits flush in the bar", () => {
@@ -845,7 +839,7 @@ test("OWN-09: the grids that kept a column for the handle give it up", () => {
 test("OWN-09: arrows on the order button: ↑ and ← one step back, ↓ and → one step on, the button keeps the focus", () => {
   assert.ok(handleSource.includes('event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : 0'));
   assert.ok(handleSource.includes("onMove(index, index + step)"));
-  assert.ok(editor.includes("keepSectionHandleFocus"), "the editor still returns the focus to the button after a keyboard move");
+  // Owner 2026-11-26: keepSectionHandleFocus left with the «Информация» form (the last section card of a form); a live list keeps its rows in place.
 });
 
 test("OWN-09: where a hold may start: the head of a card, the whole row of a list or a table; never a field, a link, the action buttons or the delete button", () => {
@@ -883,8 +877,9 @@ test("OWN-09: ColumnSwapHandle lives in the dossier seam, is held by the header 
   assert.ok(start >= 0, "exported from the seam");
   const swap = dossierCode.slice(start, dossierCode.indexOf("export function ", start + 10) >= 0 ? dossierCode.indexOf("export function ", start + 10) : undefined);
   assert.ok(!editor.includes("function ColumnSwapHandle"), "no copy in the protected editor file (D-21)");
-  assert.match(editor, /import \{[^}]*\bColumnSwapHandle\b[^}]*\} from "@\/components\/portia-editor-dossier";/, "the editor imports it from the seam");
-  assert.equal(editor.split("<ColumnSwapHandle ").length - 1, 2, "the two calls in TableBlockEditor stay");
+  // Owner 2026-11-26: TableBlockEditor left with the «Информация» form; the columns of a table on the page swap with «Поменять столбцы».
+  assert.ok(!editor.includes("<ColumnSwapHandle "), "the editor file no longer draws it");
+  assert.ok(stripComments(read("components/portia-editor-live.tsx")).includes("applyLiveTableSwap(next, container.subsectionId, container.blockId)"), "the page swaps the columns of a table");
   assert.ok(swap.includes("holdStep("), "the header is held through the same model");
   assert.ok(swap.includes('closest<HTMLElement>("[data-column]")'), "the header cell is the zone and the thing that is lifted");
   assert.ok(swap.includes('cell.addEventListener("pointerdown"'));
@@ -979,8 +974,8 @@ test("owner 2026-11-20 OWN-10: the card tab strip is a seam: tabs of the same ma
 });
 
 test("owner 2026-11-20 OWN-10 → owner 2026-11-26: guide cards are the visitor's tiles: a tile opens its page, the next tile of the grid adds a card and opens it", () => {
-  // Owner 2026-11-26: the form's strip of card tabs left with the form; the cards are the visitor's grid, the editor keeps the strip of «Информация».
-  assert.match(editor, /import \{ CardTabs, cardTabsCopy, useCardTabSelection \} from "@\/components\/portia-editor-card-tabs";/);
+  // Owner 2026-11-26: the form's strip of card tabs left with the form; the cards are the visitor's grid. The strip of «Информация» left with its form too.
+  assert.ok(!editor.includes('from "@/components/portia-editor-card-tabs"'), "the editor file draws no strip of tabs");
   assert.ok(!stripComments(editor).includes("cardTabsCopy.cards"), "no strip of the guide cards");
   const documents = stripComments(read("components/portia-desktop-documents.tsx"));
   assert.ok(documents.includes('{live && live.addTile({ kind: "guide-section", sectionId: section.id })}'), "the add tile ends the grid of a section");
@@ -1008,18 +1003,13 @@ test("OWN-10: the card tab strip is one row that scrolls sideways, the current t
   assert.ok(styles.includes(".editor-card-tabs nav > .editor-card-tab[data-sort-index] > button:not(.order-drag-handle)"), "a movable tab shows the open hand on a mouse");
 });
 
-test("owner 2026-11-20 OWN-10: the subsections of an «Информация» section are tabs: the strip before the list, only the selected one under it, a jump from the contents selects it", () => {
-  const info = editorSlice('{tab === "info" && (', '{tab === "broadcasts" && (');
-  const strip = info.indexOf("<CardTabs label={cardTabsCopy.subsections}");
-  const list = info.indexOf('<div className="info-subsection-list">');
-  assert.ok(strip > 0 && list > strip, "the strip stands before the list of subsections");
-  const stripText = info.slice(strip, list);
-  assert.ok(stripText.includes("items={section.subsections.map((subsection) => ({ id: subsection.id, title: subsection.title }))}"), "the titles go as data");
-  assert.ok(stripText.includes("moveArrayItem(target.subsections, from, to)"), "a tab is moved among the subsections of the section");
-  assert.ok(stripText.includes("closeFormatterFor(...section.subsections.flatMap((sub) => sub.blocks.map((block) => portiaTextKey.infoBlock(block.id))))"), "T-26.1-20: the panel closes before another subsection shows");
-  assert.ok(info.includes("subsection.id === cardTabs.active(section.id, section.subsections.map((item) => item.id)) && ("), "only the selected subsection is drawn");
-  assert.ok(editor.includes("if (found?.subsection) cardTabs.select(found.section.id, id);"), "a jump from the contents selects the tab");
-  assert.ok(!editor.includes('"Подразделы"'), "D-58: the strip's name lives in the seam");
+test("owner 2026-11-20 OWN-10 → owner 2026-11-26: the subsections of an «Информация» section are the visitor's own contents, edited in place", () => {
+  // Owner 2026-11-26: the strip of the subsection tabs left with the form; the contents on the left of the window show them, held to reorder, with ×.
+  assert.ok(!stripComments(editor).includes("cardTabsCopy.subsections"), "no strip of the form");
+  const live = stripComments(read("components/portia-editor-live.tsx"));
+  assert.ok(live.includes('live.order({ kind: "info-subsections", sectionId: section.id }, subIndex, sub.title)'), "a subsection is held to move it among the subsections of its section");
+  assert.ok(live.includes('live.remove({ kind: "info-subsection", sectionId: section.id, subsectionId: sub.id }, sub.title)'), "a subsection is removed in place");
+  assert.ok(!editor.includes('"Подразделы"'), "D-58: no strip's name in the editor file");
 });
 
 // Mutations have no id (their texts are bound to the number), so their tabs only switch; scientist records are tabs by id. A selected tab is the only card drawn.
@@ -1055,8 +1045,9 @@ test("owner 2026-11-20 OWN-10: the mutations of «Шаблон» are tabs of the
 test("owner 2026-11-20 OWN-10: where the strip is not drawn: blocks inside a card, the feed, the lists that are already list and detail, the recommendations", () => {
   const all = stripComments(editor);
   // Blocks of a card and a subsection stay a page feed, in the card; the order of a feed is its content.
-  // Owner 2026-11-26: the strips of the mutations and records left with the form of «База вирусов», the strip of the guide cards with the form of «Справочник».
-  assert.equal(all.split("<CardTabs ").length - 1, 1, "the info subsections: one strip, no other place in the editor");
+  // Owner 2026-11-26: the strips of the mutations and records left with the form of «База вирусов», the strip of the guide cards with the form of «Справочник»,
+  // the strip of the info subsections with the form of «Информация».
+  assert.equal(all.split("<CardTabs ").length - 1, 0, "no strip in the editor file");
   const feed = editorSlice('{tab === "broadcasts" && (', '{tab === "recycle" && (');
   assert.ok(!feed.includes("<CardTabs"), "«Сводка» is a feed by date with its own filter and contents");
   const recycle = editorSlice('{tab === "recycle" && (', '{tab === "search" && (');
@@ -1154,17 +1145,18 @@ test("owner 2026-11-21 item 34: every strip of tabs — the guide cards, the inf
   const strips = (code: string) => code.split("<CardTabs ").slice(1).map((part) => part.slice(0, part.indexOf("/>\n")));
   const builder = stripComments(lf(readFileSync(new URL("../components/portia-template-builder.tsx", import.meta.url), "utf8")));
   const places = [...strips(stripComments(editor)), ...strips(stripComments(dossierSeam)), ...strips(builder)];
-  // Owner 2026-11-26: the two strips of «База вирусов» left with its form, the strip of the guide cards with the form of «Справочник».
-  assert.equal(places.length, 4, "one strip in the editor, two in the bin record, one in «Шаблон»");
+  // Owner 2026-11-26: the two strips of «База вирусов» left with its form, the strip of the guide cards with the form of «Справочник», the strip of the
+  // info subsections with the form of «Информация».
+  assert.equal(places.length, 3, "two strips in the bin record, one in «Шаблон»");
   for (const strip of places) assert.ok(strip.includes("add={{ onAdd: "), `the strip ${strip.slice(0, 60)}… has its add action`);
   const labelled = places.map((strip) => strip.match(/label: cardTabsCopy\.(\w+)/)?.[1] ?? "addCard (default)");
-  assert.deepEqual(labelled, ["addSubsection", "addMutation", "addLog", "addMutation"], "each strip names what it adds with a label of the seam");
+  assert.deepEqual(labelled, ["addMutation", "addLog", "addMutation"], "each strip names what it adds with a label of the seam");
   for (const [name, code] of [["editor", stripComments(editor)], ["bin record", stripComments(dossierSeam)], ["«Шаблон»", builder]] as const) {
     for (const old of [">+ ДОБАВИТЬ МУТАЦИЮ</button>", ">+ ДОБАВИТЬ ЗАПИСЬ</button>", ">+ ПОДРАЗДЕЛ</button>", ">+ ДОБАВИТЬ КАРТОЧКУ</button>"]) assert.ok(!code.includes(old), `${name}: no ${old} under a list`);
   }
   // A new item is selected at once: the add pushes a new id (the rule of useCardTabSelection picks the grown id); the subsection opens as before.
-  const info = editorSlice('{tab === "info" && (', '{tab === "broadcasts" && (');
-  assert.ok(info.includes('const id = makeId("info"); changeDraft((next) => { updateById(next.infoSections, section.id, (item) => { item.subsections.push({ id, title: "НОВЫЙ ПОДРАЗДЕЛ", blocks: [] }); }); }); setOpen([id], true); }, disabled: section.subsections.length >= MAX_SUBSECTIONS, label: cardTabsCopy.addSubsection, note: <LimitNote id={`limit-subsections-${section.id}`}'), "the same add-subsection action, limit and note");
+  // Owner 2026-11-26: «Информация» is the site itself — a subsection is added from the contents («Добавить: Подраздел»), with the same limit.
+  assert.ok(stripComments(read("lib/live-edit.ts")).includes("if (!section || section.subsections.length >= MAX_SUBSECTIONS) return null;"), "the same limit of subsections");
   assert.ok(builder.includes("add={{ onAdd: () => { closeFormatter(); change(addTemplateMutation); }, disabled: false, label: cardTabsCopy.addMutation }}"), "«Шаблон» adds through the same pure step, the panel closes");
   assert.ok(stripComments(dossierSeam).includes("disabled: virus.scientistLogs.length >= MAX_SCIENTIST_LOGS, label: cardTabsCopy.addLog, note: `${virus.scientistLogs.length} / ${MAX_SCIENTIST_LOGS}`"), "the bin record keeps the limit of the records and shows the count, as the editor");
   // «Корзина» is a list and a detail, not a strip: its add buttons stand at the end of the list column, where «+ ДОБАВИТЬ ВИРУС» stands in «База вирусов».

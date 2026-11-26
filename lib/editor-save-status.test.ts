@@ -380,7 +380,8 @@ const employeeRegion = () => {
 const accessRegion = () => {
   const source = lf(editor);
   const start = source.indexOf("function EditorAccessManager");
-  const end = source.indexOf("function LimitNote");
+  // Owner 2026-11-26: the helpers of the «Информация» form after it (LimitNote, the table and YouTube fields) left with that form; the manager ends the file.
+  const end = source.length;
   assert.ok(start > -1 && end > start);
   return source.slice(start, end);
 };

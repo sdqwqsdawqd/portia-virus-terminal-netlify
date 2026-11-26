@@ -48,6 +48,10 @@ export type LiveEditApi = {
   cardSection: (cardId: string, title: string) => ReactNode;
   /** «Справочник»: the last tile of a section's grid, which adds a card there. */
   addTile: (container: LiveContainer) => ReactNode;
+  /** «Информация» (owner 2026-11-26): who sees a section or a subsection (the form's LevelPicker), under its title. */
+  infoTools: (id: string) => ReactNode;
+  /** «Информация» (owner 2026-11-26): a compact «+» between two blocks that opens the bar «Добавить: …» for that place (a dropped file adds a photo there). */
+  addSlot: (container: LiveContainer) => ReactNode;
 };
 
 export const LiveEditContext = createContext<LiveEditApi | null>(null);

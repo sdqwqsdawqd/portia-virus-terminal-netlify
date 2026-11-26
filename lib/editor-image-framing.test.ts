@@ -27,7 +27,8 @@ test("D-63: every picture field of the editor file offers the visible part, exce
   const lines = editorFamilyFields();
   // Owner 2026-11-26 («База вирусов» is the site itself): the two dossier pictures left the form with it; they are changed on the page (see below).
   // Owner 2026-11-26 («Справочник» is the site itself): the section photo, the cover and the card photo left with its form, changed on the page too.
-  assert.equal(lines.length, 3, "the editor file and the employee seam have three picture fields");
+  // Owner 2026-11-26 («Информация» is the site itself): the article photo left with its form; it is changed on the page (natural frame, see below).
+  assert.equal(lines.length, 2, "the editor file and the employee seam have two picture fields");
   const employee = employeeFraming();
   for (const line of lines) {
     const label = /label="([^"]*)"/.exec(line)?.[1] ?? "";
@@ -35,7 +36,7 @@ test("D-63: every picture field of the editor file offers the visible part, exce
     else if (label === "Фото сотрудника") assert.ok(employee === "a" ? hasFraming(line) : hasNoFraming(line), `the employee photo follows 20-52 (employee_framing: ${employee})`);
     else assert.ok(hasFraming(line), `the field «${label}» carries framing, framingBox and onFramingChange on its tag line`);
   }
-  assert.ok(lines.filter(hasFraming).length >= (employee === "a" ? 2 : 1), "the «Информация» photo (and with employees the employee photo) offers the frame");
+  assert.ok(lines.filter(hasFraming).length >= (employee === "a" ? 2 : 1), "the photo of a bin file (and with employees the employee photo) offers the frame");
 });
 
 test("D-63: both picture fields of the archived virus editor offer the visible part", () => {
@@ -50,7 +51,9 @@ test("D-63: the frame kinds match the surfaces of the site (band, cover tile, pi
   // Owner 2026-11-26: the section photo and the cover of «Справочник» are changed on the page; their frames are the band and the tile of the site.
   assert.equal(kindOf("Фото раздела"), undefined);
   assert.equal(kindOf("Обложка"), undefined);
-  for (const label of ["Фото", "Фотография или GIF"]) {
+  // Owner 2026-11-26: «Фото» of «Информация» is changed on the page («info-photo-url": "natural" below).
+  assert.equal(kindOf("Фото"), undefined);
+  for (const label of ["Фотография или GIF"]) {
     const kinds = lines.filter((line) => line.includes(`label="${label}"`) && !line.includes("showPreview={false}")).map((line) => /\sframingBox="(\w+)"/.exec(line)?.[1]);
     assert.ok(kinds.length > 0 && kinds.every((kind) => kind === "natural"), `«${label}» is a natural frame`);
   }
@@ -58,6 +61,7 @@ test("D-63: the frame kinds match the surfaces of the site (band, cover tile, pi
   const seam = read("components/portia-editor-live.tsx");
   assert.match(seam, /"virus-infected": "natural"/, "the photo after infection lies as it is");
   assert.match(seam, /"mutation-image": "natural"/, "a mutation picture lies as it is");
+  assert.match(seam, /"info-photo-url": "natural"/, "an «Информация» photo lies as it is");
   assert.match(seam, /"guide-section-photo": "band", "guide-card-cover": "tile", "guide-photo-url": "free"/, "a section band, a cover tile, a card photo in a free frame");
   assert.ok(seam.includes("framingBox={frameBoxOf[target.kind]}"), "the page's field carries the frame of its place");
 });

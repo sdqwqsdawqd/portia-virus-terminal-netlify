@@ -398,15 +398,16 @@ test("editor form cards keep one fixed width set by a single variable and fill c
   for (const list of [".recommendation-order-list", ".access-editor-list"]) assert.doesNotMatch(styles, new RegExp(`\\${list}\\s*\\{[^}]*grid-template-columns`));
   // Phase 24 (O-2): the «Информация» form opens with the «Приложения» level group, then the hint; the other two forms open with their hint.
   const appsGroup = String.raw`(?:          <EditorGroup title=\{levelCopy\.appsGroup\}>\n[\s\S]*?          </EditorGroup>\n)?`;
-  // Owner 2026-11-26: «Справочник» is the site itself; its form (and its hint «Справочник на рабочем столе…») left the editor.
-  for (const lead of ["Каждый блок становится", "Публикуйте новости"]) {
+  // Owner 2026-11-26: «Справочник» is the site itself; its form (and its hint «Справочник на рабочем столе…») left the editor. «Информация» followed
+  // (its hint «Каждый блок становится…» and the «Приложения» group left with its form; the group stands under the contents of the window).
+  for (const lead of ["Публикуйте новости"]) {
     assert.match(editorSource, new RegExp(String.raw`<div className="editor-form flat-editor-form editor-card-columns">\n${appsGroup}          <p className="editor-guidance">${lead}`), `${lead}: form must be in columns`);
   }
   // Phase 26 (26-07, D-12/A2): the column form is the detail pane of the tab body, in the same order (form, then the hint).
-  for (const lead of ["Каждый блок становится", "Публикуйте новости"]) {
+  for (const lead of ["Публикуйте новости"]) {
     assert.match(editorSource, new RegExp(String.raw`<EditorTabBody list=\{[^\n]*\} detail=\{\n        <div className="editor-form flat-editor-form editor-card-columns">\n${appsGroup}          <p className="editor-guidance">${lead}`), `${lead}: the column form is the detail of the tab body`);
   }
-  assert.equal(editorSource.match(/editor-card-columns/g)?.length, 2); // never the sorted recommendation or access lists (D-15); owner 2026-11-26: «Справочник» has no form
+  assert.equal(editorSource.match(/editor-card-columns/g)?.length, 1); // never the sorted recommendation or access lists (D-15); owner 2026-11-26: «Справочник» and «Информация» have no form
 });
 
 test("drag sorting in columns decides by reading order and slides rows along both axes", () => {

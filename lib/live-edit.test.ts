@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { MAX_BLOCKS, MAX_SCIENTIST_LOGS, MAX_SUBSECTIONS } from "./content-limits.ts";
 import { blankVirus } from "./editor-items.ts";
-import { accessPreviewStates, LIVE_EXCLUDED, LIVE_TABS, TEXT_LIMIT, applyLiveAdd, applyLiveCards, applyLiveFraming, applyLiveImage, applyLiveMove, applyLiveRemove, applyLiveText, liveAddKinds, liveAppForTab, liveMediaUrls, liveAddBlocked, liveBroadcastFeed, liveContainerFull, liveNewId, liveRemovedKeys, liveTextKey, applyLiveDate, applyLiveFlag, liveDateError, applyLiveChoice, applyLiveLogText, liveRecycleKeys, applyLivePhrase, liveFormatKey, livePhraseLines, livePhraseSlice, livePhraseSlices, applyLiveSettings, liveSettingsOk, LIVE_SEAM_TABS, PROMO_NEW_TASK_TEXT, promoMoveId, promoNewQuestion, promoNextOrder, promoOrderChanges, promoQuestionEdit, liveCommitDecision, liveCommitSucceeded, createLiveCommandQueue, runLivePayloads } from "./live-edit.ts";
+import { accessPreviewStates, LIVE_EXCLUDED, LIVE_TABS, TEXT_LIMIT, applyLiveAdd, applyLiveCards, applyLiveFraming, applyLiveImage, applyLiveMove, applyLiveRemove, applyLiveTableSwap, applyLiveText, liveAddKinds, liveAppForTab, liveMediaUrls, liveAddBlocked, liveBroadcastFeed, liveContainerFull, liveNewId, liveRemovedKeys, liveTextKey, applyLiveDate, applyLiveFlag, liveDateError, applyLiveChoice, applyLiveLogText, liveRecycleKeys, applyLivePhrase, liveFormatKey, livePhraseLines, livePhraseSlice, livePhraseSlices, applyLiveSettings, liveSettingsOk, LIVE_SEAM_TABS, PROMO_NEW_TASK_TEXT, promoMoveId, promoNewQuestion, promoNextOrder, promoOrderChanges, promoQuestionEdit, liveCommitDecision, liveCommitSucceeded, createLiveCommandQueue, runLivePayloads } from "./live-edit.ts";
 import { broadcastFeed } from "./broadcasts.ts";
 import { guideCardPanel, guideMediaPlace } from "./guide-card-panel.ts";
 import { accessGateLayout } from "./access-gate-view.ts";
@@ -521,13 +521,29 @@ test("owner 2026-11-26: «Информация» live follows the editor's bar, 
   const live = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
   const info = live.slice(live.indexOf("function InfoSurface("), live.indexOf("function BroadcastsSurface("));
   assert.match(info, /fromPick\.section\.id === fromEditor\.section\.id\) \? fromPick : fromEditor/, "a section tab or a new section of the bar is shown");
-  assert.match(info, /container\.kind === "info-section"\)\) select\(id, container\.sectionId\)/, "a subsection added on the page opens");
+  // Owner 2026-11-26 («Информация» is the site itself): it opens with its title selected to type over.
+  assert.match(info, /container\.kind === "info-section"\)\) \{ select\(id, container\.sectionId\); setTypeTitle\(id\); \}/, "a subsection added on the page opens");
   const page = readFileSync(new URL("../components/portia-desktop-info.tsx", import.meta.url), "utf8");
   // owner 2026-11-26 (later): the page-level «Добавить: Подраздел» was a misunderstanding — a subsection is added from the left index under its section.
   assert.doesNotMatch(page, /live\.addBar\(\{ kind: "info-section"/);
   assert.match(live, /live\.addBar\(\{ kind: "info-index", sectionId: entry\?\.section\.id \?\? "" \}\)/, "the index keeps its «Подраздел»");
   const rich = live.slice(live.indexOf("export function LiveRich("), live.indexOf("function LivePopover("));
   assert.match(rich, /afterPress\(\(\) => setEditing\(false\)\)/, "the open field folds after the press, so the button under it is not moved away");
+});
+
+// Owner 2026-11-26 («Информация» is the site itself): what the form did with blocks and tables, on the page.
+test("owner 2026-11-26: «Информация» — a block added between two others, the rows of a table held to move, the columns swapped", () => {
+  const draft = draftWithInfoBlocks();
+  const blocks = draft.infoSections[0].subsections[0].blocks;
+  const id = applyLiveAdd(draft, { kind: "info-subsection", subsectionId: "u1", at: 1 }, "photo");
+  assert.deepEqual(blocks.map((block) => block.id), ["k1", id, "k2", "k3", "k4"], "the new photo stands where the «+» was");
+  assert.equal(applyLiveMove(draft, { kind: "info-table-rows", subsectionId: "u1", blockId: "k2" }, 1, 0), true);
+  const table = blocks.find((block) => block.id === "k2") as unknown as { rows: { id: string; key: string; value: string }[] };
+  assert.deepEqual(table.rows.map((row) => row.id), ["r2", "r1"], "a row moves among the rows of its table");
+  assert.equal(applyLiveMove(draft, { kind: "info-table-rows", subsectionId: "u1", blockId: "k1" }, 0, 1), false, "a text block has no rows");
+  assert.equal(applyLiveTableSwap(draft, "u1", "k2"), true);
+  assert.deepEqual(table.rows.map((row) => [row.key, row.value]), [["г", "в"], ["б", "а"]], "every name changes places with its value");
+  assert.equal(applyLiveTableSwap(draft, "u1", "k1"), false, "only a table swaps");
 });
 
 test("LIVE-02 (26.1-11): the bar respects the limits of subsections and blocks", () => {

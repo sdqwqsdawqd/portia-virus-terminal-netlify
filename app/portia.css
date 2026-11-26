@@ -3431,6 +3431,46 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
   .live-surface.is-wide .guide-app.is-panel .live-panel-lead .portia-image { border-radius: var(--radius-card); overflow: hidden; }
   .live-surface.is-wide .guide-app.is-panel .live-panel-lead-tools { position: relative; display: flex; align-items: center; gap: 8px; }
 }
+/* Owner 2026-11-26 («Информация», direction «B»): the editor's tab is the visitor's window itself — the contents and the article fill the editor under
+   its bar edge to edge and down to the bottom, each scrolling inside as in the visitor's window, so at the same width the article, its figures and its
+   video cards have the visitor's size (maximized: the contents column of the maximized window). */
+.content-editor > .live-surface[data-live-app="info"] { display: flex; flex-direction: column; flex: 1 1 0; width: auto; min-height: 480px; margin: 0 -28px -28px; }
+.content-editor > .live-surface[data-live-app="info"] > .info-library { flex: 1 1 auto; height: auto; min-height: 0; max-height: none; }
+.content-editor > .live-surface[data-live-app="info"] > .info-library > :is(.info-index, .info-document) { overflow-y: auto; }
+@media (width > 900px) {
+  .app-window.is-maximized .content-editor > .live-surface[data-live-app="info"] > .info-library { grid-template-columns: clamp(340px, 18%, 380px) minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  .content-editor > .live-surface[data-live-app="info"] { flex: none; min-height: 0; margin: 0 -15px -42px; }
+  .content-editor > .live-surface[data-live-app="info"] > .info-library > :is(.info-index, .info-document) { overflow: visible; }
+}
+/* Who sees a section or a subsection: the form's «ВИДЯТ ВСЕ ▾» under the title, its plates drop down on the popover panel. */
+.live-surface .info-document .live-info-level { margin: -16px 0 24px; }
+/* The form's «Приложения» (who sees «Устав») under the contents, the label and the picker in one row; the contents' own button rules do not reach it. */
+.live-surface .info-index .live-info-apps { align-items: center; gap: 8px; margin: 14px 6px 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.live-level-tools.live-info-apps .access-level-picker { flex-direction: row; align-items: center; gap: 8px; }
+.live-level-tools.live-info-apps .access-level-caption { margin: 0; }
+.live-surface .info-index .live-info-apps button.access-level-toggle { display: inline-flex; grid-template-columns: none; width: auto; min-height: 28px; padding: 0 8px; border: 1px solid oklch(.383 calc(.033 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-control); background: transparent; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); }
+.live-surface .info-index .live-info-apps button.access-level-toggle:is(:hover, :focus-visible, [aria-expanded="true"]) { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
+.live-surface .info-index .live-info-apps button.access-level-toggle span { font-size: inherit; }
+/* A figure keeps the visitor's frame and its blurred fill in the editor; «Заменить» stands on a dark glass over it, as on a guide picture. */
+.info-figure > .live-image > .info-figure-open { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); }
+.live-surface .info-figure .live-image > .live-image-tools > button.live-button { border-color: color-mix(in oklch, var(--teal) 55%, transparent); background: color-mix(in oklch, var(--panel) 72%, transparent); color: oklch(.93 calc(.02 * var(--accent-chroma)) var(--accent-hue)); backdrop-filter: blur(3px); }
+.live-surface .info-figure .live-image > .live-image-tools > button.live-button:hover { background: color-mix(in oklch, var(--panel) 88%, transparent); }
+/* A block is added between two others: a compact «+» on the line between them (the line shows on hover); pressed, it is the bar «Добавить: …». */
+.live-add-slot { position: relative; display: flex; align-items: center; justify-content: center; min-height: 24px; margin: -14px 0; }
+.live-add-slot::before { content: ""; position: absolute; top: 50%; right: 0; left: 0; border-top: 1px dashed transparent; pointer-events: none; }
+.live-add-slot:is(:hover, :focus-within)::before { border-top-color: var(--line-bright); }
+.live-surface .live-add-slot > button.live-add-slot-toggle { position: relative; width: 26px; min-height: 22px; padding: 0; border-color: var(--line); background: var(--panel); color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font: 700 14px/1 var(--sans); opacity: .7; }
+.live-surface .live-add-slot > button.live-add-slot-toggle:is(:hover, :focus-visible) { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); opacity: 1; }
+.live-add-slot.is-open { display: block; margin: -10px 0; }
+.live-add-slot.is-open > .live-add-bar { margin-top: 0; }
+/* A file dragged over a bar that adds photos: the dashed edge of the form's dropzone shows where it lands. */
+:is(.live-add-bar, .live-add-slot)[data-drop-over] { outline: 2px dashed var(--teal); outline-offset: 4px; }
+/* A video block in the editor is the compact card with the YouTube link typed in it; before a link it keeps the card's place. */
+.info-video-card.is-empty .info-video-thumb { aspect-ratio: 16 / 9; }
+.info-video-card .live-video { gap: 4px; }
+.info-video-card .live-video small { color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--sans); }
 /* Owner 2026-11-26 («Справочник», direction «B»): the editor's tab is the visitor's window itself — the guide fills the editor under its bar edge
    to edge and down to the bottom and scrolls inside, so at the same width its tiles, card page and photos have the visitor's size. */
 .content-editor > .live-surface[data-live-app="guide"] { display: flex; flex-direction: column; flex: 1 1 0; width: auto; min-height: 480px; margin: 0 -28px -28px; }

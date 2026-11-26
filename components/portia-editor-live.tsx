@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { AccessGateScreen, type AccessGateFormState } from "@/components/portia-access-gate-screen";
 import { GuideApp, GuidePhotoViewer } from "@/components/portia-desktop-documents";
 import { RowBadges, ScientistDocument, VirusRecord } from "@/components/portia-desktop-dossier";
@@ -18,7 +19,7 @@ import { accessGateLayout } from "@/lib/access-gate-view";
 import { broadcastLead, localDateKey, type BroadcastTab } from "@/lib/broadcasts";
 import type { ImageFraming } from "@/lib/image-framing";
 import {
-  accessPreviewStates, applyLiveAdd, applyLiveCards, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveText, findLiveVirus, isSignificantRemoval, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlices, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS, LIVE_SEAM_TABS,
+  accessPreviewStates, applyLiveAdd, applyLiveCards, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveTableSwap, applyLiveText, findLiveVirus, isSignificantRemoval, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlices, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS, LIVE_SEAM_TABS,
   type AccessPreviewId, type LiveAddKind, type LiveApp, type LivePhraseGroup, type LiveCardsTarget, type LiveChoiceTarget, type LiveContainer, type LiveDateTarget, type LiveFlagTarget, type LiveImageTarget, type LiveList, type LiveRemovable, type LiveSettingsPatch, type LiveTarget,
 } from "@/lib/live-edit";
 import { moveGuideCard } from "@/lib/editor-items";
@@ -189,7 +190,7 @@ export const liveCopy = {
   timingWrong: "Секунды: 1–3600, минимум не выше максимума",
   timingPatienceWrong: "Числа больше нуля, через запятую",
   richEmpty: "Нажмите, чтобы написать",
-  lists: { "guide-sections": "раздел", "guide-cards": "карточка", "guide-blocks": "блок", "info-sections": "раздел", "info-subsections": "подраздел", "info-blocks": "блок", viruses: "вирус", recycle: "файл" } satisfies Record<LiveList["kind"], string>,
+  lists: { "guide-sections": "раздел", "guide-cards": "карточка", "guide-blocks": "блок", "info-sections": "раздел", "info-subsections": "подраздел", "info-blocks": "блок", "info-table-rows": "строка", viruses: "вирус", recycle: "файл" } satisfies Record<LiveList["kind"], string>,
   removeLabel: "Удалить",
   removeTitle: "Удалить?",
   removeText: (label: string) => `Удалить вместе с содержимым: ${label}.`,
@@ -216,6 +217,12 @@ export const liveCopy = {
   cardsDrop: "Убрать",
   cardSection: "Раздел карточки",
   addCardTile: "Добавить карточку",
+  /** «Информация» (owner 2026-11-26): the window itself, no form. */
+  slotOpen: "Добавить блок сюда",
+  slotClose: "Скрыть",
+  dropPhoto: "Перетащите файл — добавится фото",
+  tableSwap: "Поменять столбцы",
+  appsLabel: "Приложения:",
   /** «Доступ» (26.1-19): the preview of the visitor's gate screens. */
   access: {
     surface: "Экран посетителя",
@@ -257,6 +264,10 @@ export type LiveEditorBridge = {
   recycleVirus?: (id: string) => void;
   /** «Справочник» (owner 2026-11-26): the editor's own LevelPicker of a section (it raises the section's cards) or of a card, by its id. */
   guideLevel?: (id: string) => ReactNode;
+  /** «Информация» (owner 2026-11-26): the editor's own LevelPicker of a section (it raises its subsections) or of a subsection, by its id. */
+  infoLevel?: (id: string) => ReactNode;
+  /** «Информация» (owner 2026-11-26): the form's «Приложения» — who sees each leveled app («Устав»), the editor's own LevelPickers. */
+  appLevels?: () => ReactNode;
 };
 
 /** LIVE-01: the live mode of the open tab. `toggle` is the button for the action bar, null on a tab without a live mode. */
@@ -275,8 +286,8 @@ export function useLiveMode(tab: string, onSwitch?: () => void): { on: boolean; 
   return { on, toggle };
 }
 
-/** Owner 2026-11-26 (direction «B», «База вирусов», then «Справочник»): the tabs whose editing surface is always the visitor's page — no form, no «ЖИВОЙ РЕЖИМ». */
-export const LIVE_ALWAYS_TABS = ["viruses", "guide"] as const;
+/** Owner 2026-11-26 (direction «B», «База вирусов», then «Справочник», then «Информация»): the tabs whose editing surface is always the visitor's page — no form, no «ЖИВОЙ РЕЖИМ». */
+export const LIVE_ALWAYS_TABS = ["viruses", "guide", "info"] as const;
 
 export function LiveModeToggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return <button type="button" className="secondary-control live-toggle" aria-pressed={on} title={on ? liveCopy.toggleOnHint : liveCopy.toggleOffHint} onClick={onToggle}>{liveCopy.toggle}</button>;
@@ -384,7 +395,11 @@ function GuideSurface({ bridge }: { bridge: LiveEditorBridge }) {
 const noNext = () => undefined;
 const indexNumber = (index: number) => String(index + 1).padStart(2, "0");
 
-/** «Информация» as the visitor sees it: the table of contents on the left, the article on the right (InfoArticle, the visitor's own component, inside the provider). */
+/**
+ * «Информация» as the visitor sees it: the table of contents on the left, the article on the right (InfoArticle, the visitor's own component, inside the
+ * provider). Owner 2026-11-26 (direction «B»): always, no form — the window fills the editor under its bar; what the form did is on the page: the
+ * level of a section or subsection under its title, the «Приложения» under the contents, blocks added between others, a file dropped on a bar.
+ */
 function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
   const [picked, setPicked] = useState(bridge.infoSection);
   const sections = bridge.draft.infoSections;
@@ -400,11 +415,26 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
     bridge.setInfoSection(sectionId);
     setToggled((current) => { if (!current.has(sectionId)) return current; const next = new Map(current); next.delete(sectionId); return next; });
   };
-  // A section or subsection the bar adds is put on show at once, and the editor's own selection follows.
+  // A section or subsection the bar adds is put on show at once with its title ready to type, and the editor's own selection follows.
+  const [typeTitle, setTypeTitle] = useState("");
   const live = createLiveApi("info", bridge, { onAdded: (kind, id, container) => {
-    if (kind === "section") select(id, id);
-    else if (kind === "subsection" && (container.kind === "info-index" || container.kind === "info-section")) select(id, container.sectionId);
+    if (kind === "section") { select(id, id); setTypeTitle(id); }
+    else if (kind === "subsection" && (container.kind === "info-index" || container.kind === "info-section")) { select(id, container.sectionId); setTypeTitle(id); }
   } });
+  const shownId = entry?.subsection?.id ?? entry?.section.id ?? "";
+  const documentRef = useRef<HTMLElement>(null);
+  // Another article starts at its top, as in the visitor's window; a new one has its title selected to type over.
+  useEffect(() => { if (documentRef.current) documentRef.current.scrollTop = 0; }, [shownId]);
+  useEffect(() => {
+    if (!typeTitle || typeTitle !== shownId) return;
+    const frame = requestAnimationFrame(() => {
+      const title = documentRef.current?.querySelector<HTMLElement>("h1 .live-editable");
+      title?.focus();
+      if (title) window.getSelection()?.selectAllChildren(title);
+      setTypeTitle("");
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [typeTitle, shownId]);
   return <div className="live-surface" data-live-app="info">
     <LiveEditContext.Provider value={live}>
       <div className="info-library">
@@ -437,8 +467,9 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
             </div>;
           })}
           {live.addBar({ kind: "info-index", sectionId: entry?.section.id ?? "" })}
+          {bridge.appLevels && <div className="live-tools live-level-tools live-info-apps"><span className="live-add-label">{liveCopy.appsLabel}</span>{bridge.appLevels()}</div>}
         </nav>
-        <article className="info-document">
+        <article className="info-document" ref={documentRef}>
           {entry ? <InfoArticle key={entry.subsection?.id ?? entry.section.id} section={entry.section} subsection={entry.subsection} formattedText={bridge.draft.formattedText} phone={false} next={null} onNext={noNext} /> : <p className="guide-section-empty">{liveCopy.infoEmpty}</p>}
         </article>
       </div>
@@ -757,6 +788,8 @@ export function createLiveApi(app: LiveApp, bridge: LiveEditorBridge, hooks: Liv
     guideTools: (id) => <LiveGuideTools bridge={bridge} id={id} />,
     cardSection: (cardId, title) => <LiveCardSection bridge={bridge} cardId={cardId} title={title} />,
     addTile: (container) => <LiveAddTile bridge={bridge} container={container} onAdded={hooks.onAdded} />,
+    infoTools: (id) => <div className="live-tools live-level-tools live-info-level">{bridge.infoLevel?.(id)}</div>,
+    addSlot: (container) => <LiveAddSlot bridge={bridge} container={container} onAdded={hooks.onAdded} />,
   };
 }
 
@@ -1004,8 +1037,8 @@ function afterPress(run: () => void) {
  * and under the field the strip of the same GIFs, so a GIF keeps playing while its link is typed. Leaving the field goes back to rest.
  */
 export function LiveRich({ bridge, target, text, document, className }: { bridge: LiveEditorBridge; target: LiveTarget; text: string; document?: RichTextDocument; className?: string }) {
-  const [editing, setEditing] = useState(false);
   const key = liveTextKey(target);
+  const [editing, setEditing] = useState(() => arriving.delete(key));
   // A phrase of the assistant is a line of the document of its group: its own format key keeps the format panel from mixing it with its neighbours.
   const formatKey = liveFormatKey(target);
   const phrase = target.kind === "assistant-phrase";
@@ -1088,6 +1121,15 @@ const placementOf = { "guide-section-photo": "guide", "guide-card-cover": "guide
 // which of its tools they are); a place that is gone lets go of its mark after a moment unless it was drawn again.
 const openPictures = new Map<string, number>();
 let openPictureStamp = 0;
+
+// Owner 2026-11-26: a text or a video block just added is ready to type — the text opens its field, the video's link takes the focus.
+const arriving = new Set<string>();
+function markArrival(container: LiveContainer, kind: LiveAddKind, id: string) {
+  if (kind === "text" && container.kind === "info-subsection") arriving.add(liveTextKey({ kind: "info-block-text", subsectionId: container.subsectionId, blockId: id }));
+  if (kind === "text" && container.kind === "guide-card") arriving.add(liveTextKey({ kind: "guide-block-text", cardId: container.cardId, blockId: id }));
+  if (kind === "video" && container.kind === "info-subsection") arriving.add(JSON.stringify({ kind: "info-video-url", subsectionId: container.subsectionId, blockId: id }));
+  if (kind === "video" && container.kind === "guide-card") arriving.add(JSON.stringify({ kind: "guide-video-url", cardId: container.cardId, blockId: id }));
+}
 
 /** The key of a picture place: its target, which of its tools it is (`fieldLabel`), and whether it is the compact one. */
 const pictureKey = (target: LiveImageTarget, fieldLabel?: string, compact = false) => `${JSON.stringify(target)}|${fieldLabel ?? ""}|${compact}`;
@@ -1203,11 +1245,13 @@ export function LiveChoice({ bridge, target, value, label, options }: { bridge: 
 /** The YouTube link of a video block: what is typed stays visible while it is not a link yet. */
 export function LiveVideo({ bridge, target, videoId }: { bridge: LiveEditorBridge; target: LiveTarget; videoId: string }) {
   const [typed, setTyped] = useState("");
+  const [arrived] = useState(() => arriving.delete(JSON.stringify(target)));
   const shown = typed && parseYoutubeId(typed) === videoId ? typed : videoId ? `https://www.youtube.com/watch?v=${videoId}` : typed;
   // Owner 2026-11-26: the link is the editor's own field (its label, its framed input), compact, wherever the page puts it.
   return <label className="editor-field live-video live-tools">
     <span>{liveCopy.videoLabel}</span>
-    <input value={shown} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder={liveCopy.videoPlaceholder} onChange={(event) => {
+    {/* a video block just added by the editor: its link is what comes next, so the field takes the focus */}
+    <input value={shown} autoFocus={arrived} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder={liveCopy.videoPlaceholder} onChange={(event) => {
       setTyped(event.target.value);
       bridge.changeDraft((next) => { applyLiveText(next, target, event.target.value); });
     }} />
@@ -1260,9 +1304,10 @@ export function LiveCardsPicker({ bridge, target, cardIds }: { bridge: LiveEdito
 }
 
 /** The compact bar «Добавить: …» of a place (owner 2026-11-26: the cover of a card stands with its tools under the title, LiveGuideTools). */
-export function LiveAddBar({ bridge, container, onAdded }: { bridge: LiveEditorBridge; container: LiveContainer; onAdded?: LiveHooks["onAdded"] }) {
+export function LiveAddBar({ bridge, container, onAdded, onClose }: { bridge: LiveEditorBridge; container: LiveContainer; onAdded?: LiveHooks["onAdded"]; onClose?: () => void }) {
   const virus = container.kind === "virus" ? findLiveVirus(bridge.draft, container.virusId) : null;
-  return <div className="live-add-bar live-tools" role="toolbar" aria-label={liveCopy.addGroup}>
+  const drop = usePhotoDrop(bridge, container, onAdded);
+  return <div className="live-add-bar live-tools" role="toolbar" aria-label={liveCopy.addGroup} title={drop.on ? liveCopy.dropPhoto : undefined} data-drop-over={drop.over || undefined} {...drop.handlers}>
     <span className="live-add-label">{liveCopy.addLabel}</span>
     {liveAddKinds(container).map((kind) => {
       const blocked = liveAddBlocked(bridge.draft, container, kind);
@@ -1271,11 +1316,58 @@ export function LiveAddBar({ bridge, container, onAdded }: { bridge: LiveEditorB
         const id = liveNewId(container, kind);
         const photo = kind === "photo" ? addedPhotoTarget(container, id) : null;
         if (photo) openPictureOnArrival(photo);
+        markArrival(container, kind, id);
         bridge.changeDraft((next) => { applyLiveAdd(next, container, kind, id); });
         onAdded?.(kind, id, container);
       }}>{container.kind === "assistant-group" ? liveCopy.assistantAdd[container.group] : liveCopy.kinds[kind]}</button>;
     })}
+    {container.kind === "info-table" && <button type="button" className="secondary-control live-button" onClick={() => bridge.changeDraft((next) => { applyLiveTableSwap(next, container.subsectionId, container.blockId); })}>{liveCopy.tableSwap}</button>}
+    {drop.status}
+    {onClose && <button type="button" className="secondary-control live-button" onClick={onClose}>{liveCopy.slotClose}</button>}
     {container.kind === "virus" && virus && <LiveImage bridge={bridge} target={{ kind: "virus-infected", virusId: virus.id }} value={virus.infectedImage} framing={virus.infectedImageFraming} label={liveCopy.infectedAdd} fieldLabel={liveCopy.infectedLabel} compact />}
+  </div>;
+}
+
+/**
+ * Owner 2026-11-26 («Информация»): a file dragged from the computer onto a bar that adds photos adds a photo there with that picture (the place the
+ * bar adds at), as the form's dropzone did; the bar shows the dashed edge while the file is over it, then the upload and its refusal.
+ */
+function usePhotoDrop(bridge: LiveEditorBridge, container: LiveContainer, onAdded?: LiveHooks["onAdded"]) {
+  const [over, setOver] = useState(false);
+  const [dropped, setDropped] = useState(false);
+  const on = liveAddKinds(container).includes("photo") && addedPhotoTarget(container, "") !== null;
+  const files = (event: DragEvent<HTMLDivElement>) => Array.from(event.dataTransfer.types).includes("Files");
+  const handlers = on ? {
+    onDragOver: (event: DragEvent<HTMLDivElement>) => { if (!files(event)) return; event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setOver(true); },
+    onDragLeave: (event: DragEvent<HTMLDivElement>) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false); },
+    onDrop: (event: DragEvent<HTMLDivElement>) => {
+      if (!files(event)) return;
+      event.preventDefault();
+      setOver(false);
+      const file = event.dataTransfer.files?.[0];
+      if (!file || bridge.uploadState === "uploading" || liveAddBlocked(bridge.draft, container, "photo")) return;
+      const id = liveNewId(container, "photo");
+      const target = addedPhotoTarget(container, id);
+      if (!target) return;
+      bridge.changeDraft((next) => { applyLiveAdd(next, container, "photo", id); });
+      onAdded?.("photo", id, container);
+      setDropped(true);
+      void bridge.uploadImage(file, (url) => bridge.changeDraft((next) => { applyLiveImage(next, target, url); }));
+    },
+  } : {};
+  const status = dropped && bridge.uploadState === "uploading" ? <span className="live-add-label">{liveCopy.imageUploading}</span>
+    : dropped && bridge.uploadState === "error" && bridge.uploadMessage ? <span className="editor-media-error" role="alert">{bridge.uploadMessage}</span> : null;
+  return { on, over, handlers, status };
+}
+
+/** «Информация» (owner 2026-11-26): the compact «+» between two blocks; pressed, it is the bar «Добавить: …» for that place, and «Скрыть» folds it. */
+function LiveAddSlot({ bridge, container, onAdded }: { bridge: LiveEditorBridge; container: LiveContainer; onAdded?: LiveHooks["onAdded"] }) {
+  const [open, setOpen] = useState(false);
+  const drop = usePhotoDrop(bridge, container, onAdded);
+  if (open) return <div className="live-add-slot is-open"><LiveAddBar bridge={bridge} container={container} onAdded={(kind, id, place) => { setOpen(false); onAdded?.(kind, id, place); }} onClose={() => setOpen(false)} /></div>;
+  return <div className="live-add-slot live-tools" title={drop.on ? liveCopy.dropPhoto : undefined} data-drop-over={drop.over || undefined} {...drop.handlers}>
+    <button type="button" className="secondary-control live-button live-add-slot-toggle" aria-label={liveCopy.slotOpen} title={liveCopy.slotOpen} onClick={() => setOpen(true)}><span aria-hidden="true">+</span></button>
+    {drop.status}
   </div>;
 }
 
@@ -1339,7 +1431,9 @@ export function LiveRemove({ bridge, item, title }: { bridge: LiveEditorBridge; 
   };
   return <span className="live-tools live-remove-wrap">
     <button type="button" className="live-remove" aria-label={`${liveCopy.removeLabel}: ${name}`} onClick={() => { if (isSignificantRemoval(item, bridge.draft)) setAsked(true); else remove(); }}><span aria-hidden="true">×</span></button>
-    {asked && <ConfirmDialog
+    {/* Owner 2026-11-26: the question is drawn into document.body — inside a page of the site (the contents of «Информация») the page's own button
+        rules reached its «УДАЛИТЬ» / «ОТМЕНА» and drew them as bare text. */}
+    {asked && createPortal(<ConfirmDialog
       title={liveCopy.removeTitle}
       text={liveCopy.removeText(name)}
       onCancel={() => setAsked(false)}
@@ -1350,7 +1444,7 @@ export function LiveRemove({ bridge, item, title }: { bridge: LiveEditorBridge; 
         } },
         { label: liveCopy.removeCancel, tone: "secondary", autoFocus: true, onClick: () => setAsked(false) },
       ]}
-    />}
+    />, window.document.body)}
   </span>;
 }
 

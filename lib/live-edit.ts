@@ -594,6 +594,8 @@ export type LiveList =
   | { kind: "info-sections" }
   | { kind: "info-subsections"; sectionId: string }
   | { kind: "info-blocks"; subsectionId: string }
+  /** Owner 2026-11-26 (the form is gone): the rows of a table block of «Информации», held to reorder as the form's rows were. */
+  | { kind: "info-table-rows"; subsectionId: string; blockId: string }
   /** The viruses of the archive, in the order of the list. */
   | { kind: "viruses" }
   /** The rows of the bin, files and viruses together, in the order the editor keeps (recycleOrder). */
@@ -762,6 +764,7 @@ function listOf(draft: PortiaContent, list: LiveList): unknown[] | null {
   if (list.kind === "info-sections") return draft.infoSections;
   if (list.kind === "info-subsections") return infoSectionOf(draft, list.sectionId)?.subsections ?? null;
   if (list.kind === "info-blocks") return findInfo(draft.infoSections, list.subsectionId)?.subsection?.blocks ?? null;
+  if (list.kind === "info-table-rows") { const block = findInfoBlock(draft, list.subsectionId, list.blockId); return block?.type === "table" ? block.rows : null; }
   if (list.kind === "viruses") return draft.viruses;
   if (list.kind === "recycle") return null;
   return findGuide(draft.guideSections, list.cardId)?.card?.blocks ?? null;
@@ -789,6 +792,14 @@ export function applyLiveMove(draft: PortiaContent, list: LiveList, from: number
   if (!items || !Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= items.length || to >= items.length || from === to) return false;
   const [item] = items.splice(from, 1);
   items.splice(to, 0, item);
+  return true;
+}
+
+/** Owner 2026-11-26 (the form is gone): swaps the two columns of a table block of «Информации» (every name with its value), as the form's swap did; false when it is not a table. */
+export function applyLiveTableSwap(draft: PortiaContent, subsectionId: string, blockId: string): boolean {
+  const block = findInfoBlock(draft, subsectionId, blockId);
+  if (block?.type !== "table") return false;
+  for (const row of block.rows) [row.key, row.value] = [row.value, row.key];
   return true;
 }
 
