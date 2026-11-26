@@ -834,6 +834,14 @@ html[data-motion="full"] [data-sort-index][data-lifted="true"], html[data-motion
 .classification-select-wrap.level-2 > strong { background: #3d361d; color: #e5c95f; }
 .classification-select-wrap.level-3 > strong { background: #412522; color: #ef8b82; }
 .classification-select-wrap > strong.neutral { background: #1a2c31; color: #85bcc8; }
+/* Owner 2026-11-26 (batch 9): the danger level and the other classification choices are as wide as their words, not the whole column — short
+   names make a narrow field (and so a narrow drop-down list), a long one grows it up to 420px; the plate «УРОВЕНЬ n» stays beside it. */
+.classification-editor-field { justify-self: start; max-width: 100%; }
+.classification-select-wrap { width: fit-content; max-width: min(420px, 100%); }
+.classification-editor-field .classification-select-wrap select { width: auto; min-width: 0; max-width: 100%; }
+.live-popover:has(> .classification-editor-field) { width: max-content; max-width: min(460px, 90vw); }
+.live-popover:has(> .route-dropdown) { width: max-content; max-width: min(460px, 90vw); }
+.live-popover:has(> :is(.classification-editor-field, .route-dropdown)) > .live-popover-done { justify-self: end; min-height: var(--control-height-compact); padding: 0 12px; }
 /* OWN-03 (owner 2026-11-20; clarification 12, 26.1-15): the routes of transmission are a compact drop-down: one line with the chosen routes, a panel of checkboxes on a press. */
 .route-dropdown { position: relative; min-width: min(100%, 340px); display: flex; flex-direction: column; gap: 6px; }
 .route-dropdown-label { color: oklch(.614 calc(.027 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--sans); letter-spacing: .06em; text-transform: uppercase; }
