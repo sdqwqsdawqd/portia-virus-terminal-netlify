@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { defaultImageFraming, imageFramingLimits, imageFramingStep, imageFramingStyles, normalizeImageFraming, type ImageFraming } from "@/lib/image-framing";
 import { coverFractions, frameAspectFor, frameFromHandle, framingFromDrag, framingFromKey, framingFromWindow, framingWithZoom, settleFraming, stageLayout, type FrameHandle, type FrameKind, type Rect, type Size, type StageLayout } from "@/lib/image-framing-crop";
 
@@ -253,9 +254,14 @@ function FramingDialog({ src, label, box, initial, natural, onSize, viewportWidt
     stopDragRef.current = stop;
   };
 
-  return <dialog
+  // Owner 2026-11-26 (the «Заменить» → «Видимая часть» glitch): the dialog is drawn into document.body. Opened from a picture of the site in the live
+  // editor it stood inside that picture's own element (a «Справочник» photo, a dossier picture), whose picture rules (`.guide-photo img { max-width: 100%;
+  // max-height: … }`) reached its two images: the picture was squeezed into the stage, stretched on zoom and no longer followed the frame. It is a modal
+  // in the top layer either way; marked as a floating layer, so a press in it does not close the popover it was opened from.
+  return createPortal(<dialog
     ref={dialogRef}
     className="portia-dialog image-framing-dialog"
+    data-floating-layer=""
     aria-modal="true"
     aria-labelledby={`${titleId} ${labelId}`}
     // Esc (and the back gesture of a phone) is «Отмена»: handled here, so that the shortcuts of the desktop behind the dialog do not hear it.
@@ -307,5 +313,5 @@ function FramingDialog({ src, label, box, initial, natural, onSize, viewportWidt
         <button type="button" className="primary-control" onClick={apply}>Применить</button>
       </div>
     </div>
-  </dialog>;
+  </dialog>, document.body);
 }

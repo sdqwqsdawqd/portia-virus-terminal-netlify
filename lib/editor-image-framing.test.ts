@@ -84,3 +84,14 @@ test("D-66: the block uses the geometry module and the frame format only (no Por
   assert.equal(/portia-desktop-media/.test(block), false, "the block does not import PortiaImage");
   assert.equal(/type="range"[^>]*min=\{imageFramingLimits\.position/.test(block), false, "no slider for a position");
 });
+
+test("owner 2026-11-26: the dialog «Видимая часть» is drawn into document.body as a floating layer, so the picture rules of the place it is opened from never reach it", () => {
+  const block = read("components/portia-image-framing.tsx");
+  // Opened from a «Справочник» photo of the live editor it stood inside `.guide-photo`, whose `img { max-width: 100%; max-height: … }` squeezed its two
+  // pictures: the picture was stretched on zoom and no longer followed the frame («Заменить» → «Видимая часть» glitched).
+  assert.match(block, /import \{ createPortal \} from "react-dom";/);
+  assert.match(block, /return createPortal\(<dialog\n\s+ref=\{dialogRef\}\n\s+className="portia-dialog image-framing-dialog"\n\s+data-floating-layer=""/);
+  assert.match(block, /<\/dialog>, document\.body\);\n\}\n?$/);
+  // the popover it is opened from keeps itself open for a press inside a floating layer
+  assert.match(read("components/portia-editor-live.tsx"), /closest\("\[data-floating-layer\]"\)\) return;/);
+});
