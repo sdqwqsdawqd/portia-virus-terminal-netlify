@@ -2,7 +2,7 @@ import { emptyPortiaContent } from "@/lib/portia-content";
 import { accessSessionSecret } from "@/lib/access-session";
 import { resolveGateFor } from "@/lib/gate-for-request";
 import { viewerOf } from "@/lib/access-viewer";
-import { contentAccessRequired, contentBodyFor, contentReadable, contentUnavailable, slotKeyFactory, type ContentRow } from "@/lib/content-response";
+import { contentAccessRequired, contentBodyFor, contentReadable, contentTagFor, contentUnavailable, presentedContentTag, slotKeyFactory, type ContentRow } from "@/lib/content-response";
 import { MAX_CONTENT_BODY_BYTES, utf8Bytes } from "@/lib/content-limits";
 import { normalizePortiaContent } from "@/lib/portia-content-normalize";
 import { createPublicSupabaseClient, createServerSupabaseClient } from "@/lib/supabase/server";
@@ -43,7 +43,13 @@ export async function GET(request: Request) {
     // Phase 25 (D-22): a visitor with no readable row is refused. Only an editor gets the empty structure, to start filling it.
     if (!viewer.editor && !contentReadable(row)) return Response.json(contentUnavailable, { status: 503, headers: noStoreHeaders });
 
-    return Response.json(contentBodyFor(viewer, row, { slotOf: slotKeyFactory(accessSessionSecret()) }), { headers: noStoreHeaders });
+    const secret = accessSessionSecret();
+    const body = contentBodyFor(viewer, row, { slotOf: slotKeyFactory(secret) });
+    // Audit 2026-11-27: a poll that presents the tag of this very copy (same revision, save time and viewer) gets a short answer.
+    // It is still no-store and still comes after the gate and the read, so a viewer whose level changed gets the whole new copy.
+    const tag = contentTagFor(body, secret);
+    if (presentedContentTag(request.headers) === tag) return Response.json({ unchanged: true, tag }, { headers: noStoreHeaders });
+    return Response.json({ ...body, tag }, { headers: noStoreHeaders });
   } catch (error) {
     console.error("PORTIA content gate check failed", error);
     return Response.json({ error: "Проверка доступа временно недоступна." }, { status: 503, headers: noStoreHeaders });

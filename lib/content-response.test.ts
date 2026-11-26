@@ -298,3 +298,36 @@ test("исходник PUT и шлюза: базовая копия — emptyPor
   const appState = readFileSync(new URL("./app-state.ts", import.meta.url), "utf8");
   assert.ok(appState.includes('heading: "Данные временно недоступны"'));
 });
+
+// Audit 2026-11-27 (step 2): the tag of a viewer's copy and the short answer to a poll that already holds it.
+test("тег копии: свой для уровня, ревизии и времени сохранения, не раскрывает данные, требует секрет", async () => {
+  const { contentTagFor, presentedContentTag, CONTENT_TAG_HEADER } = await import("./content-response.ts");
+  const stored = { payload: emptyPortiaContent, revision: 7, updated_at: "2026-11-27T10:00:00.000Z" };
+  const tagOf = (viewer: { editor: boolean; level: 1 | 2 | 3 | 4 | 5 }, row = stored, secret = SECRET) => contentTagFor(contentBodyFor(viewer, row, { slotOf }), secret);
+  const level2 = tagOf({ editor: false, level: 2 });
+  assert.match(level2, /^[A-Za-z0-9_-]{22}$/);
+  assert.equal(tagOf({ editor: false, level: 2 }), level2, "stable between polls");
+  assert.notEqual(tagOf({ editor: false, level: 3 }), level2, "another level, another tag");
+  assert.notEqual(tagOf({ editor: true, level: 5 }), tagOf({ editor: false, level: 5 }), "the editor's copy differs from level 5");
+  assert.notEqual(tagOf({ editor: false, level: 2 }, { ...stored, revision: 8 }), level2, "another revision");
+  assert.notEqual(tagOf({ editor: false, level: 2 }, { ...stored, updated_at: "2026-11-27T10:00:01.000Z" }), level2, "another save time");
+  assert.notEqual(tagOf({ editor: false, level: 2 }, stored, "y".repeat(40)), level2, "another secret");
+  assert.throws(() => tagOf({ editor: false, level: 2 }, stored, "short"));
+  assert.equal(CONTENT_TAG_HEADER, "x-portia-content-tag");
+  assert.equal(presentedContentTag(new Headers({ [CONTENT_TAG_HEADER]: level2 })), level2);
+  for (const bad of ["", "7", "x".repeat(21), "x".repeat(23), `${"x".repeat(21)}!`]) {
+    assert.equal(presentedContentTag(new Headers({ [CONTENT_TAG_HEADER]: bad })), null, bad);
+  }
+  assert.equal(presentedContentTag(new Headers()), null);
+});
+
+test("исходник GET: короткий ответ только после шлюза и чтения, на тег этой же копии, no-store", () => {
+  const source = withoutComments(readFileSync(new URL("../app/api/content/route.ts", import.meta.url), "utf8"));
+  const get = source.slice(source.indexOf("export async function GET"), source.indexOf("export async function PUT"));
+  const short = get.indexOf("{ unchanged: true, tag }");
+  assert.ok(short > 0);
+  assert.ok(get.indexOf("readContentRow(") < short && get.indexOf("contentReadable(") < short, "the gate, the read and the refusal come first");
+  assert.ok(get.includes("presentedContentTag(request.headers) === tag"));
+  assert.ok(get.includes("const tag = contentTagFor(body, secret);"), "the tag is of the copy built for this viewer");
+  assert.ok(get.includes("Response.json({ ...body, tag }, { headers: noStoreHeaders })"));
+});

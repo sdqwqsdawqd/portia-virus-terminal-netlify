@@ -10,6 +10,7 @@ import { cacheIdentityOf, shouldClearDeviceCaches, viewerKey, viewerOf, viewerPe
 import { clearDeviceContentCaches, identityChanged, purgeLegacyDeviceCaches } from "@/lib/device-cache";
 import { emptyPortiaContent } from "@/lib/portia-content";
 import { isValidNickname } from "@/lib/nickname";
+import { ACCESS_POLL_TICK_MS, accessPollDue } from "@/lib/poll-cadence";
 
 const PortiaDesktop = dynamic(() => import("@/components/portia-desktop").then((mod) => mod.PortiaDesktop), { ssr: false });
 
@@ -40,9 +41,13 @@ export function PortiaAccessGate() {
   const statusRef = useRef<HTMLDivElement>(null);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const noticeClaimed = useRef(false);
+  // Audit 2026-11-27: the last answer and when it was asked decide the wait of the next poll (5 s while waiting, 60 s once let in).
+  const lastDecision = useRef<GateDecision | null>(null);
+  const lastAskedAt = useRef(0);
 
   const refresh = useCallback(async () => {
     const current = ++epoch.current;
+    lastAskedAt.current = Date.now();
     try {
       const response = await fetch("/api/access/status", { cache: "no-store" });
       if (!response.ok) throw new Error("Status unavailable");
@@ -58,6 +63,7 @@ export function PortiaAccessGate() {
       const identity = cacheIdentityOf(decision);
       if (identityChanged(previousIdentity.current, identity)) clearDeviceContentCaches(() => window.localStorage);
       previousIdentity.current = identity;
+      lastDecision.current = decision;
       setView({ kind: "decision", decision });
       // G-PORTIA-23-3-r2: the approval notice is claimed once per page (ref) and once per device (storage).
       if (!noticeClaimed.current && accessGateLayout({ kind: "decision", decision }, true).approvedNotice) {
@@ -65,6 +71,8 @@ export function PortiaAccessGate() {
         if (claimApprovedNotice(() => window.localStorage)) setNoticeOpen(true);
       }
     } catch {
+      // A failed check is asked again at the short wait.
+      if (current === epoch.current) lastDecision.current = null;
       if (current === epoch.current && !approved.current) setView({ kind: "error" });
     }
   }, []);
@@ -74,7 +82,9 @@ export function PortiaAccessGate() {
     purgeLegacyDeviceCaches(() => window.localStorage);
     queueMicrotask(() => { void refresh(); });
     const requestEpoch = epoch;
-    const interval = window.setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 5000);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible" && accessPollDue(lastDecision.current, lastAskedAt.current, Date.now())) void refresh();
+    }, ACCESS_POLL_TICK_MS);
     const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
     const onOnline = () => { void refresh(); };
     document.addEventListener("visibilitychange", onVisible);
@@ -116,7 +126,7 @@ export function PortiaAccessGate() {
   };
 
   const dismissNotice = useCallback(() => setNoticeOpen(false), []);
-  // The desktop got 401 access-required from /api/content: ask the gate now instead of at the next 5 s poll.
+  // The desktop got 401 access-required from /api/content: ask the gate now instead of at the next poll.
   const onAccessLost = useCallback(() => { void refresh(); }, [refresh]);
   const viewer = view.kind === "decision" ? viewerOf(view.decision) : null;
 

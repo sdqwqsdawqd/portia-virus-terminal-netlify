@@ -11,7 +11,7 @@ import { accentTokenNames, deriveAccentTokens } from "@/lib/accent-custom";
 import { fitGeometry, refitGeometry, titlebarReachable, type WindowGeometry } from "@/lib/window-geometry";
 import { exitedWindow, openedWindow, originOf, visibleWindowCount, windowAppears, type OpenOrigin, type WindowState } from "@/lib/window-open";
 import { desktopCovered } from "@/lib/desktop-covered";
-import { acceptFetchedContent, isNewerAnswer, normalizeDocumentLinks, viewerKeyOf } from "@/lib/content-sync";
+import { acceptFetchedContent, contentTagToSend, heldTagOf, isNewerAnswer, normalizeDocumentLinks, viewerKeyOf, type HeldContentTag } from "@/lib/content-sync";
 import { CONTENT_CACHE_KEY, EMPLOYEES_CACHE_KEY, cacheMatchesSource, cacheMatchesViewer, clearDeviceContentCaches, deviceCacheSource, stampCacheSource } from "@/lib/device-cache";
 import { networkSaveError, parseRefusedSections, SaveConflictError, SectionClosedError } from "@/lib/editor-save-status";
 import { normalizePortiaContent } from "@/lib/portia-content-normalize";
@@ -295,6 +295,9 @@ type ContentResponse = {
   // Phase 24: who the server built this copy for, and the document links; read by later plans.
   viewer?: unknown;
   documents?: unknown;
+  // Audit 2026-11-27: the tag of this copy, and the short answer to a poll that presented it.
+  tag?: unknown;
+  unchanged?: unknown;
 };
 
 async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit = {}, milliseconds = 6_000) {
@@ -471,6 +474,8 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
   const [revision, setRevision] = useState(0);
   // Read by the async GET: the newest revision this tab knows (cache, GET or its own save) and how many saves it started.
   const knownRevision = useRef(0);
+  // Audit 2026-11-27: the tag of the copy on screen; a poll presents it and an unchanged copy is answered in a few bytes.
+  const heldContentTag = useRef<HeldContentTag | null>(null);
   const savesStarted = useRef(0);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [booting, setBooting] = useState(true);
@@ -676,7 +681,8 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
     let responded = false;
     let accessLost = false;
     try {
-      const response = await fetchWithTimeout("/api/content");
+      const sentTag = contentTagToSend(heldContentTag.current, knownRevision.current, knownViewerKey.current, viewerKeyRef.current);
+      const response = await fetchWithTimeout("/api/content", sentTag ? { headers: { "x-portia-content-tag": sentTag } } : {});
       responded = true;
       if (response.status === 401) {
         // D-21: the server no longer lets this device in. Nothing of the content stays, and the gate is asked at once.
@@ -691,6 +697,12 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
       }
       if (!response.ok) { failure = failureFromResponse(response.status, false); return; }
       const payload = (await response.json()) as ContentResponse;
+      if (payload.unchanged === true) {
+        // The server still holds the copy on screen: a good answer with nothing to apply. Any other tag is not trusted.
+        if (!sentTag || payload.tag !== sentTag) { heldContentTag.current = null; failure = "unexpected"; return; }
+        if (isNewerAnswer(requestSeq, contentAnsweredSeq.current)) contentAnsweredSeq.current = requestSeq;
+        return;
+      }
       if (!payload.content) { failure = "unexpected"; return; }
       // T-24-11: an answer to a request sent before one already handled is dropped, whatever its viewer key.
       if (!isNewerAnswer(requestSeq, contentAnsweredSeq.current)) return;
@@ -698,11 +710,16 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
       const fetchedRevision = payload.revision ?? 0;
       const fetchedViewer = viewerKeyOf(payload.viewer);
       // The revision and the viewer are checked first so an unchanged poll does no work and never hands the editor a new object (SYNC-01).
-      if (!acceptFetchedContent(fetchedRevision, knownRevision.current, savesAtSend, savesStarted.current, fetchedViewer, knownViewerKey.current)) return;
+      if (!acceptFetchedContent(fetchedRevision, knownRevision.current, savesAtSend, savesStarted.current, fetchedViewer, knownViewerKey.current)) {
+        // The same copy as on screen (after this tab's own save, say): its tag is kept for the next poll.
+        if (savesAtSend === savesStarted.current) heldContentTag.current = heldTagOf(payload.tag, fetchedRevision, fetchedViewer, knownRevision.current, knownViewerKey.current) ?? heldContentTag.current;
+        return;
+      }
       const fetched = normalizePortiaContent(payload.content);
       if (!fetched) { failure = "unexpected"; return; }
       knownRevision.current = fetchedRevision;
       knownViewerKey.current = fetchedViewer;
+      heldContentTag.current = heldTagOf(payload.tag, fetchedRevision, fetchedViewer, fetchedRevision, fetchedViewer);
       const fetchedDocuments = normalizeDocumentLinks(payload.documents);
       setDocuments(fetchedDocuments);
       // Phase 24 (D-20, D-22, UI-SPEC section 4): the focus is read before the new copy is set, the windows are reconciled with the old copy's slots.
@@ -952,7 +969,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
     };
   }, [applySelections, fetchAccess, fetchContent, fetchEmployees]);
 
-  // D-23: the gate polls every 5 s; when it reports another viewer (level changed, editor session began or ended) the content is
+  // D-23: the gate polls (every 5 s while waiting, every 60 s once let in); when it reports another viewer (level changed, editor session began or ended) the content is
   // asked for at once instead of at the next 30 s poll.
   useEffect(() => {
     if (viewerKey && viewerKey !== knownViewerKey.current) void fetchContent();

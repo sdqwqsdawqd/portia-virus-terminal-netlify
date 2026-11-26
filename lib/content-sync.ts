@@ -53,3 +53,22 @@ export function normalizeDocumentLinks(raw: unknown): DocumentLinks {
   }
   return links;
 }
+
+// Audit 2026-11-27 (step 2): the tag of the copy this tab holds (GET /api/content answers { unchanged: true } when it presents the
+// tag of the copy the server would send). The tag is sent only while it still describes what the tab shows: the same revision
+// and the same viewer as the tab's copy, and the gate still reports that viewer. After a save, a failed save (revision -1), a
+// level change or an editor session that began or ended it is not sent, and the whole copy comes back.
+export type HeldContentTag = { tag: string; revision: number; viewer: string };
+
+export function contentTagToSend(held: HeldContentTag | null, knownRevision: number, knownViewerKey: string, gateViewerKey: string): string | null {
+  if (!held || !held.viewer || knownRevision < 0) return null;
+  if (held.revision !== knownRevision || held.viewer !== knownViewerKey) return null;
+  if (gateViewerKey && gateViewerKey !== knownViewerKey) return null;
+  return held.tag;
+}
+
+/** The tag of a whole answer, when it is a tag and that answer is now the tab's copy (accepted, or equal to what the tab holds). */
+export function heldTagOf(raw: unknown, revision: number, viewer: string, knownRevision: number, knownViewerKey: string): HeldContentTag | null {
+  if (typeof raw !== "string" || !/^[A-Za-z0-9_-]{22}$/.test(raw) || !viewer) return null;
+  return revision === knownRevision && viewer === knownViewerKey ? { tag: raw, revision, viewer } : null;
+}

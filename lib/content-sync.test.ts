@@ -93,3 +93,23 @@ test("normalizeDocumentLinks keeps only known apps with https links", () => {
   assert.deepEqual(normalizeDocumentLinks("junk"), {});
   assert.deepEqual(normalizeDocumentLinks([ok]), {});
 });
+
+// Audit 2026-11-27 (step 2): the tag is presented only while it still describes the copy on screen.
+test("the content tag is sent only for the copy on screen and the viewer the gate still reports", async () => {
+  const { contentTagToSend, heldTagOf } = await import("./content-sync.ts");
+  const tag = "A".repeat(22);
+  const held = { tag, revision: 4, viewer: "level-2" };
+  assert.equal(contentTagToSend(held, 4, "level-2", "level-2"), tag);
+  assert.equal(contentTagToSend(held, 4, "level-2", ""), tag, "the gate has not answered yet: the copy's own viewer");
+  assert.equal(contentTagToSend(null, 4, "level-2", "level-2"), null);
+  assert.equal(contentTagToSend(held, 5, "level-2", "level-2"), null, "own save moved the revision");
+  assert.equal(contentTagToSend(held, -1, "level-2", "level-2"), null, "a failed save asks for the whole copy");
+  assert.equal(contentTagToSend(held, 4, "level-3", "level-3"), null, "the copy is of another viewer");
+  assert.equal(contentTagToSend(held, 4, "level-2", "level-3"), null, "the gate reports another level");
+  assert.equal(contentTagToSend(held, 4, "level-2", "editor"), null, "an editor session began");
+  assert.deepEqual(heldTagOf(tag, 4, "level-2", 4, "level-2"), held);
+  assert.equal(heldTagOf(tag, 3, "level-2", 4, "level-2"), null, "an older answer is not the copy on screen");
+  assert.equal(heldTagOf("short", 4, "level-2", 4, "level-2"), null);
+  assert.equal(heldTagOf(undefined, 4, "level-2", 4, "level-2"), null);
+  assert.equal(heldTagOf(tag, 4, "", 4, ""), null, "a copy without a viewer key is never trusted");
+});

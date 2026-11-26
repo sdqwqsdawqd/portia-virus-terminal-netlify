@@ -52,3 +52,26 @@ export function contentBodyFor(viewer: Viewer, row: ContentRow, options: { slotO
     documents,
   };
 }
+
+// Audit 2026-11-27 (step 2): the tag of one viewer's copy, so a poll that already holds it is answered with { unchanged: true }
+// instead of the whole content. HMAC-SHA256 with the session secret of the revision, the time of the save, the viewer key (editor
+// or level-N) and the document links that viewer gets: a copy of another level or another revision has another tag, and the tag
+// says nothing about the content (it cannot be turned back, and without the secret it cannot be made for a guessed revision).
+// The bump of CONTENT_TAG_VERSION invalidates every tag when the shape of the answer changes.
+export const CONTENT_TAG_HEADER = "x-portia-content-tag";
+const CONTENT_TAG_VERSION = "v1";
+
+export function contentTagFor(body: Pick<ContentBody, "revision" | "updatedAt" | "viewer" | "documents">, secret: string): string {
+  if (secret.length < 32) throw new Error("Content tag secret must contain at least 32 characters.");
+  const viewer = body.viewer.editor ? "editor" : `level-${body.viewer.level}`;
+  const documents = LEVELED_APP_IDS.filter((id) => body.documents[id]).join(",");
+  return createHmac("sha256", secret)
+    .update(`content-tag:${CONTENT_TAG_VERSION}|${body.revision}|${body.updatedAt ?? ""}|${viewer}|${documents}`)
+    .digest("base64url").slice(0, 22);
+}
+
+/** The tag a poll presented, if it has the shape of a tag; anything else is no tag (the whole copy is sent). */
+export function presentedContentTag(headers: Headers): string | null {
+  const value = headers.get(CONTENT_TAG_HEADER)?.trim() ?? "";
+  return /^[A-Za-z0-9_-]{22}$/.test(value) ? value : null;
+}
