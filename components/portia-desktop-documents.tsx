@@ -220,6 +220,16 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
   };
   // The runs of the one column: photos that follow each other form one strip; the live mode counts a photo without an address too (its place to upload).
   const runs = card ? guideBlockRuns(card.blocks, Boolean(live)) : [];
+  // Owner 2026-11-26 (polish): a card's cover is set in one place only — «Заменить» on the cover itself. Where the page does not draw the cover as
+  // its lead (a normal window, a phone, a card led by a photo, a card with no cover yet), the live mode shows it as a tile's cover beside the
+  // level, with the same tools and the same drop; once the cover leads the «Панель», this place is gone and the lead carries them.
+  const coverPlace = live && card && lead?.kind !== "cover" ? live.image({ kind: "guide-card-cover", cardId: card.id }, {
+    value: card.cover,
+    framing: card.coverFraming,
+    children: card.cover
+      ? <span className="guide-tile-cover live-card-cover"><PortiaImage src={card.cover} alt="" recordId={`${card.id}:cover`} priority="lazy" icon="guide" className="is-fill is-compact" framing={tileFraming(card.coverFraming)} /></span>
+      : <span className="guide-tile-cover live-card-cover is-empty" aria-hidden="true"><PortiaIcon name="guide" className="guide-tile-icon" /></span>,
+  }) : null;
   const backBar = <div className="guide-back-bar"><button type="button" aria-label={parentCards.length ? "Назад к предыдущей карточке" : "Назад к списку карточек"} onClick={goBack}><span aria-hidden="true">←</span><span className="guide-back-label">Назад</span></button></div>;
   return <div className={`guide-app${lead ? " is-panel" : ""}`} ref={scroller} tabIndex={-1}>
     {banner}
@@ -248,7 +258,7 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
         <span className="eyebrow">{live ? live.cardSection(card.id, found.section.title) : found.section.title || "Без названия"}</span>
         <h1 className={hitId === card.id ? "search-hit" : undefined} {...(hitId === card.id ? { "data-search-hit": "true", "aria-current": "true" as const } : {})}>{live ? live.text({ kind: "guide-card-title", cardId: card.id }, card.title) : card.title || "Без названия"}</h1>
         {/* Owner 2026-11-26 («Справочник» is the site itself): the card's cover and who sees the card. */}
-        {live && <div className="live-section-tools live-guide-card-tools">{live.guideTools(card.id)}</div>}
+        {live && <div className="live-section-tools live-guide-card-tools">{coverPlace}{live.guideTools(card.id)}</div>}
         <div className="guide-blocks">{panel.main.map((id) => shownBlock(id))}</div>
         {live && live.addBar({ kind: "guide-card", cardId: card.id })}
       </article>
@@ -259,7 +269,7 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
         {/* The title carries the mark: a long page centred as a whole would hide its top. */}
         <h1 className={hitId === card.id ? "search-hit" : undefined} {...(hitId === card.id ? { "data-search-hit": "true", "aria-current": "true" as const } : {})}>{live ? live.text({ kind: "guide-card-title", cardId: card.id }, card.title) : card.title || "Без названия"}</h1>
         {/* Owner 2026-11-26 («Справочник» is the site itself): the card's cover and who sees the card. */}
-        {live && <div className="live-section-tools live-guide-card-tools">{live.guideTools(card.id)}</div>}
+        {live && <div className="live-section-tools live-guide-card-tools">{coverPlace}{live.guideTools(card.id)}</div>}
         {!card.blocks.length && <p className="guide-section-empty">В карточке пока нет содержимого</p>}
         <div className="guide-blocks">{runs.map((run) => run.kind === "photos"
           // Owner 2026-11-25: photos that follow each other form one strip of thumbnails; text stays above or below, never beside them.

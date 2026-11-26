@@ -41,8 +41,6 @@ export const liveCopy = {
   addLabel: "Добавить:",
   addGroup: "Добавить элемент",
   kinds: { section: "Раздел", card: "Карточку", heading: "Заголовок", text: "Текст", table: "Таблицу", photo: "Фото", video: "Видео", callout: "Врезку", cards: "Карточки", row: "Строку", subsection: "Подраздел", news: "Новость", quest: "Квест", mutation: "Мутацию", log: "Запись учёного", file: "Файл", phrase: "Фразу", virus: "Вирус" } satisfies Record<LiveAddKind, string>,
-  cover: "Обложку",
-  coverLabel: "Обложка",
   full: "Больше нельзя",
   targets: {
     "guide-section-title": "Название раздела",
@@ -1281,13 +1279,11 @@ export function LiveAddTile({ bridge, container, onAdded }: { bridge: LiveEditor
 
 /**
  * «Справочник» (owner 2026-11-26): what the form set for a section or a card, in place — who sees it (the editor's own LevelPicker, «ВИДЯТ ВСЕ ▾»,
- * its plates drop down on the popover panel) and, for a card, «Обложку» — always here (a normal window does not show the cover on the page, and a
- * cover uploaded here turns the page into the «Панель» led by it, which must not take this popover away mid-edit).
+ * its plates drop down on the popover panel). Owner 2026-11-26 (polish): a card's cover is no longer a button here — it is changed on the cover
+ * itself (portia-desktop-documents.tsx, coverPlace and the «Панель» lead).
  */
 function LiveGuideTools({ bridge, id }: { bridge: LiveEditorBridge; id: string }) {
-  const card = findGuide(bridge.draft.guideSections, id)?.card;
   return <div className="live-tools live-level-tools">
-    {card && <LiveImage bridge={bridge} target={{ kind: "guide-card-cover", cardId: card.id }} value={card.cover} framing={card.coverFraming} label={card.cover ? liveCopy.coverLabel : liveCopy.cover} fieldLabel={liveCopy.coverLabel} compact />}
     {bridge.guideLevel?.(id)}
   </div>;
 }

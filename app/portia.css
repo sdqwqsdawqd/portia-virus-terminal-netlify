@@ -3407,6 +3407,10 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .live-level-tools .access-level-picker > .secondary-control { margin-top: 6px; }
 .live-section-tools > .live-level-tools { display: contents; }
 .live-guide-card-tools { margin: -6px 0 16px; }
+/* Owner 2026-11-26 (polish): the card's cover where the page does not lead with it — a tile's cover (16:10) with «Заменить» / «Добавить фото» on it. */
+.live-guide-card-tools { align-items: flex-start; }
+.live-guide-card-tools > .live-image { flex: none; width: 176px; }
+.live-card-cover { width: 100%; border: 1px solid var(--line); box-sizing: border-box; }
 /* The section over a card's title is a choice (another section takes the card): the eyebrow keeps its look, with a dashed underline and ▾. */
 .live-surface .guide-page .eyebrow .live-choice { display: inline-block; }
 .live-surface .guide-page .eyebrow .live-choice-button { min-height: 0; padding: 0; border: 0; letter-spacing: inherit; text-decoration: underline dashed color-mix(in oklch, currentColor 50%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
