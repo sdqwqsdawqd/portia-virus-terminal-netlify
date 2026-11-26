@@ -1071,9 +1071,8 @@ test("shortcut cycle: write-on lines are drawn in full before the class is remov
   const widths = [...styles.matchAll(/\.desktop-icon-symbol\s*\{[^}]*?\bwidth:\s*(\d+)px/g)].map((match) => Number(match[1]));
   const screenPerUnit = (Math.max(...widths) * 0.58) / 24;
   assert.ok(Math.max(...widths) >= 62);
-  // Longest sub-path of the animated element in viewBox units (components/portia-icons.tsx): sheet `M4 9h16M4 14h16M10 9v11`, editor `v16`.
-  // Owner 2026-11-26: the «Информация» rows no longer use a dash (they scale from the left edge).
-  const longest: Record<string, number> = { sheet: 16, editor: 16 };
+  // Longest sub-path of the animated element in viewBox units (components/portia-icons.tsx): sheet `M4 9h16M4 14h16M10 9v11`, editor `v16`, info `h7`.
+  const longest: Record<string, number> = { sheet: 16, editor: 16, info: 7 };
   for (const [icon, units] of Object.entries(longest)) {
     // D-17: the dasharray lives in the rest rule (outside the animating selector), so it is the same before, during and after the cycle.
     const dashed = cycleParts(icon).filter(({ part }) => /^\d+$/.test(restRule(icon, part).get("stroke-dasharray") ?? ""));
@@ -1081,9 +1080,8 @@ test("shortcut cycle: write-on lines are drawn in full before the class is remov
     for (const { cycle, part } of dashed) {
       const length = Number(restRule(icon, part).get("stroke-dasharray"));
       assert.ok(length >= units && length >= units * screenPerUnit, `${icon}: dasharray ${length} does not cover ${units} units / ${(units * screenPerUnit).toFixed(1)}px`);
-      // Owner 2026-11-26: a cycle may start from the drawn rest and rewind the line first («Таблица»), so the icon never blinks empty on hover;
-      // either way the line is fully undrawn at some frame and drawn again at 100%.
-      assert.ok(keyframeFrames(cycle.name).some((frame) => new RegExp(`stroke-dashoffset:\\s*${length}\\b`).test(frame.declarations)), `${cycle.name}: never fully undrawn`);
+      const start = keyframeFrames(cycle.name).find((frame) => frame.at === 0);
+      assert.match(start?.declarations ?? "", new RegExp(`stroke-dashoffset:\\s*${length}\\b`), `${cycle.name}: starts fully undrawn`);
       assert.match(keyframeFrames(cycle.name).find((frame) => frame.at === 100)?.declarations ?? "", /stroke-dashoffset:\s*0/, `${cycle.name}: ends fully drawn`);
     }
   }
@@ -1319,8 +1317,7 @@ function assertIconRest(icon: string) {
 test("shortcut rest (D-17, tracer): «Информация» rests on its last keyframe, outside the animating selector", () => {
   assertIconRest("info");
   assert.equal(restRule("info", " .icon-info-fold").get("transform-origin"), "right top");
-  // Owner 2026-11-26: the rows retract to their left end and type out again (scale from the left edge), the same at every icon size.
-  for (const index of [1, 2, 3]) assert.equal(restRule("info", ` .icon-info-lines > :nth-child(${index})`).get("transform-origin"), "left center");
+  for (const index of [1, 2, 3]) assert.equal(restRule("info", ` .icon-info-lines > :nth-child(${index})`).get("stroke-dasharray"), "16");
 });
 
 test("shortcut rest (D-17): all 12 icons rest on their last keyframe, outside the animating selector", () => {
