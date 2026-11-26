@@ -7,7 +7,12 @@ import { contentAccessRequired } from "@/lib/content-response";
 import { readEmployeeRows, ServerReadError, type EmployeeRows } from "@/lib/server-read";
 import { employeesCacheTag, noStoreHeaders, purgeCacheTag } from "@/lib/portia-cdn";
 import { resetEmployeesSnapshot } from "@/lib/employees-snapshot-cache";
-import { parseJsonObject } from "@/lib/request-json";
+import { parseLimitedJsonObject } from "@/lib/request-json";
+
+// Audit 2026-11-27: bodies are read with a limit before they are buffered or parsed. A profile carries a biography of up to 20 000
+// characters (sanitizeEmployeeUpdate), so its patch may be large; adding or removing a person sends a few short fields.
+const MAX_PROFILE_PATCH_BYTES = 256 * 1024;
+const MAX_SMALL_BODY_BYTES = 8 * 1024;
 import { addManualEmployee, loadEmployees, loadEmployeesFromRows, removeManualEmployee, sanitizeEmployeeUpdate, sanitizeManualDetails, sanitizeManualEmployee, saveEmployeePatch, withProfile } from "@/lib/portia-employees";
 
 export const dynamic = "force-dynamic";
@@ -57,7 +62,7 @@ export async function PATCH(request: Request) {
     if (!data.user || !access.canEdit) return Response.json({ error: "Нет доступа к редактору." }, { status: 403 });
     if (!access.openTabs.includes("employees")) return Response.json({ error: closedMessage(["employees"]) }, { status: 403 });
 
-    const body = parseJsonObject(await request.text());
+    const body = await parseLimitedJsonObject(request, MAX_PROFILE_PATCH_BYTES);
     if (!body) return Response.json({ error: "Некорректные данные." }, { status: 400 });
     const id = typeof body.id === "string" && body.id.length <= 128 ? body.id : "";
     const changes = sanitizeEmployeeUpdate(body.changes);
@@ -97,7 +102,7 @@ export async function POST(request: Request) {
     if (!data.user || !access.canEdit) return Response.json({ error: "Нет доступа к редактору." }, { status: 403 });
     if (!access.openTabs.includes("employees")) return Response.json({ error: closedMessage(["employees"]) }, { status: 403 });
 
-    const input = sanitizeManualEmployee(parseJsonObject(await request.text()));
+    const input = sanitizeManualEmployee(await parseLimitedJsonObject(request, MAX_SMALL_BODY_BYTES));
     if (!input) return Response.json({ error: "Некорректные данные." }, { status: 400 });
     const { employees, profilesRead, profiles } = await loadEmployees(supabase);
     if (!profilesRead) return Response.json({ error: "Профили сотрудников не загрузились. Обновите страницу через минуту." }, { status: 503 });
@@ -132,7 +137,7 @@ export async function DELETE(request: Request) {
     if (!data.user || !access.canEdit) return Response.json({ error: "Нет доступа к редактору." }, { status: 403 });
     if (!access.openTabs.includes("employees")) return Response.json({ error: closedMessage(["employees"]) }, { status: 403 });
 
-    const body = parseJsonObject(await request.text());
+    const body = await parseLimitedJsonObject(request, MAX_SMALL_BODY_BYTES);
     const id = typeof body?.id === "string" ? body.id : "";
     if (!id) return Response.json({ error: "Некорректные данные." }, { status: 400 });
     const { employees, manualRead } = await loadEmployees(supabase);

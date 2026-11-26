@@ -1682,6 +1682,16 @@ function applyVirusCreateHunk(text: string): string {
   return next;
 }
 
+// Owner 2026-11-27 (audit step 6): an upload is stopped after UPLOAD_TIMEOUT_MS (60 s) with a visible refusal instead of hanging on
+// «Загружаем…», and a second file while one uploads is answered «Загрузка уже идёт» instead of being dropped silently.
+function applyUploadTimeoutHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, "import { uploadRefusal } from \"@/lib/image-upload\";", "import { UPLOAD_TIMEOUT_MS, uploadRefusal } from \"@/lib/image-upload\";", "UPLOAD-TIMEOUT: the timeout constant");
+  next = replaceOnce(next, "  const uploadImage = async (file: File, onUploaded: (url: string) => void) => {\n    if (uploadState === \"uploading\") return;\n    setUploadState(\"uploading\");", "  const uploadImage = async (file: File, onUploaded: (url: string) => void) => {\n    // Audit 2026-11-27: a second file while one uploads is not dropped silently: the field says «Загрузка уже идёт».\n    if (uploadState === \"uploading\") { setUploadMessage(uploadRefusal.busy); return; }\n    setUploadState(\"uploading\");", "UPLOAD-TIMEOUT: a second file is told the upload is running");
+  next = replaceOnce(next, "    const prepared = await compressImageForUpload(file);\n    let response: Response;\n    try {\n      const body = new FormData();\n      body.set(\"file\", prepared);\n      body.set(\"folder\", mediaFolderOfTab(tab));\n      response = await fetch(\"/api/uploads\", { method: \"POST\", body });\n    } catch {\n      refuse(uploadRefusal.network);\n      return;\n    }\n    const payload = (await response.json().catch(() => ({}))) as { url?: string; error?: string };\n    if (!response.ok || !payload.url) {", "    const prepared = await compressImageForUpload(file);\n    // Audit 2026-11-27: an upload that has not answered in a minute is stopped, so the field never hangs on «Загружаем…».\n    const controller = new AbortController();\n    const timer = window.setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);\n    let response: Response;\n    let payload: { url?: string; error?: string };\n    try {\n      const body = new FormData();\n      body.set(\"file\", prepared);\n      body.set(\"folder\", mediaFolderOfTab(tab));\n      response = await fetch(\"/api/uploads\", { method: \"POST\", body, signal: controller.signal });\n      payload = (await response.json().catch(() => ({}))) as { url?: string; error?: string };\n    } catch {\n      refuse(controller.signal.aborted ? uploadRefusal.timeout : uploadRefusal.network);\n      return;\n    } finally {\n      window.clearTimeout(timer);\n    }\n    if (controller.signal.aborted) {\n      refuse(uploadRefusal.timeout);\n      return;\n    }\n    if (!response.ok || !payload.url) {", "UPLOAD-TIMEOUT: the request is aborted after a minute");
+  return next;
+}
+
 const approvedEditorEdits: readonly { id: string; apply: (text: string) => string; normalizeActual?: (text: string) => string }[] = [
   { id: "D-57", apply: applyLaunchButtonHunk },
   { id: "D-62", apply: applyInfoAddSectionHunk },
@@ -1733,6 +1743,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-UX-INFO-B", apply: applyInfoSiteHunk }, // owner 2026-11-26: «Информация» is the site itself; cuts the form that FIX7, UX and GUIDE-B hunks wrote into
   { id: "PORTIA-26.2-UX-REC-CHIPS", apply: applyRecommendationChipsHunk }, // owner 2026-11-26 (batch 9): «Рекомендации» chips and suggestions
   { id: "PORTIA-26.2-UX-VIRUS-CREATE", apply: applyVirusCreateHunk }, // owner 2026-11-26 (batch 11): «+ СОЗДАТЬ ВИРУС» in the bar of the virus tab
+  { id: "PORTIA-26.2-AUDIT-UPLOAD-TIMEOUT", apply: applyUploadTimeoutHunk }, // owner 2026-11-27 (audit step 6): upload timeout and «Загрузка уже идёт»
 ];
 
 function expectedEditor(sample: string): string {

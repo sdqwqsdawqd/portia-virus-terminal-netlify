@@ -63,18 +63,18 @@ export async function PUT(request: Request) {
     const user = authData.user;
     const access = await getEditorAccess(supabase, user);
     if (!user || !access.canEdit) {
-      return Response.json({ error: "У вас нет доступа к редактору." }, { status: 403 });
+      return Response.json({ error: "У вас нет доступа к редактору." }, { status: 403, headers: noStoreHeaders });
     }
 
     const raw = await request.text();
     // Bytes, not characters: the platform limit is in bytes and Cyrillic text is two bytes per character.
-    if (utf8Bytes(raw) > MAX_CONTENT_BODY_BYTES) return Response.json({ error: "Данные слишком большие." }, { status: 413 });
+    if (utf8Bytes(raw) > MAX_CONTENT_BODY_BYTES) return Response.json({ error: "Данные слишком большие." }, { status: 413, headers: noStoreHeaders });
     const body = parseJsonObject(raw);
-    if (!body) return Response.json({ error: "Некорректные данные." }, { status: 400 });
+    if (!body) return Response.json({ error: "Некорректные данные." }, { status: 400, headers: noStoreHeaders });
     const normalized = normalizePortiaContent(body.content);
     const baseRevision = typeof body.revision === "number" && Number.isInteger(body.revision) && body.revision >= 0 ? body.revision : null;
     if (!normalized || baseRevision === null) {
-      return Response.json({ error: "Некорректная структура данных." }, { status: 400 });
+      return Response.json({ error: "Некорректная структура данных." }, { status: 400, headers: noStoreHeaders });
     }
 
     // Phase 24, LVL-08 / D-17: a copy built for a viewer is refused before the row is read or written, and the levels of
@@ -91,12 +91,12 @@ export async function PUT(request: Request) {
     if (readError) throw readError;
     // The database does not check sections (D-11, accepted risk in PROJECT.md), so a restricted editor is checked here.
     if (restricted) {
-      if ((stored?.revision ?? 0) !== baseRevision) return Response.json({ error: conflictMessage }, { status: 409 });
+      if ((stored?.revision ?? 0) !== baseRevision) return Response.json({ error: conflictMessage }, { status: 409, headers: noStoreHeaders });
       // What the editor's own baseline normalizes to, so equal closed sections compare equal.
       const baseline = normalizePortiaContent(stored?.payload ?? emptyPortiaContent) ?? normalizePortiaContent(emptyPortiaContent);
       if (!baseline) throw new Error("PORTIA empty content failed to normalize");
       const refusal = contentRefusal(baseline, normalized, access.openTabs);
-      if (refusal) return Response.json({ error: refusal.error, code: refusal.code, sections: refusal.sections }, { status: refusal.status });
+      if (refusal) return Response.json({ error: refusal.error, code: refusal.code, sections: refusal.sections }, { status: refusal.status, headers: noStoreHeaders });
     }
 
     // Save only if nobody else saved since this editor loaded the content; otherwise
@@ -115,7 +115,7 @@ export async function PUT(request: Request) {
       : await supabase.from("portia_content").update(row).eq("id", "main").eq("revision", baseRevision)
           .select("revision, updated_at").maybeSingle<{ revision: number; updated_at: string }>();
     if (!saved && (!saveError || saveError.code === "23505")) {
-      return Response.json({ error: conflictMessage }, { status: 409 });
+      return Response.json({ error: conflictMessage }, { status: 409, headers: noStoreHeaders });
     }
     if (saveError || !saved) throw saveError;
 
@@ -132,6 +132,6 @@ export async function PUT(request: Request) {
     );
   } catch (error) {
     console.error("PORTIA content save failed", error);
-    return Response.json({ error: "Не удалось сохранить изменения." }, { status: 500 });
+    return Response.json({ error: "Не удалось сохранить изменения." }, { status: 500, headers: noStoreHeaders });
   }
 }

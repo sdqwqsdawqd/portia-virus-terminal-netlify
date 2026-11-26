@@ -33,6 +33,9 @@ test("refusal texts are the fixed Russian catalogue and the limit is unchanged (
     signature: "Содержимое файла не соответствует формату изображения.",
     server: "Не удалось загрузить изображение.",
     network: "Нет связи с сервером. Файл не загружен, текущая ссылка сохранена.",
+    // Owner 2026-11-27 (audit step 6): the editor's own answers to a stopped upload and to a second file while one uploads.
+    timeout: "Сервер не ответил за минуту. Файл не загружен, текущая ссылка сохранена.",
+    busy: "Загрузка уже идёт",
   });
 });
 

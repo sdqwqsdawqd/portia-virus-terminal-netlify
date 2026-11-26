@@ -49,7 +49,25 @@ async function current(participant: Approved, attemptId: string, tokenHash: stri
   return { row, supabase: participant.client };
 }
 
+// Audit 2026-11-27: a thrown error (gate, network, database client) answers JSON with no-store, never an HTML 500 page.
+async function guarded(action: string, run: () => Promise<Response>): Promise<Response> {
+  try {
+    return await run();
+  } catch (error) {
+    console.error(`PORTIA qualification test ${action} failed`, error instanceof Error ? error.name : "unknown");
+    return Response.json({ error: "Проверка временно недоступна.", code: "test-unavailable" }, { status: 503, headers: noStoreHeaders });
+  }
+}
+
 export async function GET(request: Request) {
+  return guarded("read", () => readTest(request));
+}
+
+export async function POST(request: Request) {
+  return guarded("command", () => commandTest(request));
+}
+
+async function readTest(request: Request): Promise<Response> {
   const participant = await resolvePromotionParticipant(request.headers);
   if (participant.status !== "approved") return promotionParticipantResponse(participant);
   const attemptId = new URL(request.url).searchParams.get("attemptId") ?? "";
@@ -62,7 +80,7 @@ export async function GET(request: Request) {
   return Response.json(safeProjection(state.row), { headers: noStoreHeaders });
 }
 
-export async function POST(request: Request) {
+async function commandTest(request: Request): Promise<Response> {
   const participant = await resolvePromotionParticipant(request.headers);
   if (participant.status !== "approved") return promotionParticipantResponse(participant);
   const body = await parseLimitedJsonObject(request, 8192);

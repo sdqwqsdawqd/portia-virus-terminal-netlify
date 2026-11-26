@@ -1,7 +1,7 @@
 import { noStoreHeaders } from "@/lib/portia-cdn";
 import { findPromotionRosterEntry, loadPromotionRoster } from "@/lib/portia-promotion-sheet";
 import { parsePromotionReviewerCommand, promotionCleanupPreview, promotionReviewerSourcePolicy, requirePromotionReviewer } from "@/lib/portia-promotion-reviewer";
-import { parseJsonObject } from "@/lib/request-json";
+import { parseLimitedJsonObject } from "@/lib/request-json";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +43,8 @@ export async function POST(request: Request) {
   const supabase = await createServerSupabaseClient();
   const auth = await requirePromotionReviewer(supabase);
   if (auth.status !== "allowed") return denied(auth.status);
-  const command = parsePromotionReviewerCommand(parseJsonObject(await request.text()));
+  // Audit 2026-11-27: a command is a few ids and a short note; the body is read with a limit before it is buffered or parsed.
+  const command = parsePromotionReviewerCommand(await parseLimitedJsonObject(request, 16 * 1024));
   if (!command) return Response.json({ error: "Некорректная команда." }, { status: 400, headers: noStoreHeaders });
   if ((command.action === "reset-device" || command.action === "delete-request") && !auth.access.canManageEditors) {
     return Response.json({ error: command.action === "delete-request" ? "Удаление запроса доступно только владельцу." : "Сброс привязки доступен только владельцу.", code: command.action === "delete-request" ? "delete-forbidden" : "reset-forbidden" }, { status: 403, headers: noStoreHeaders });

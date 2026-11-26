@@ -725,12 +725,13 @@ export function ImageEditorField({ label, value, placement, maxHint, removeLabel
   useEffect(() => { if (uploadState === "error") addressAtPick.current = null; }, [uploadState]);
 
   const receiveFile = (file: File | undefined) => {
-    if (uploading) return;
+    // Audit 2026-11-27: a file while another uploads goes to the editor, which keeps the first and answers «Загрузка уже идёт».
+    if (uploading) { if (file && onUpload) { setPicked(true); onUpload(file); } return; }
     if (file) setPicked(true);
     if (file && onUpload) addressAtPick.current = value;
     if (file && onUpload) onUpload(file);
   };
-  const refusal = picked && uploadState === "error" ? uploadMessage : "";
+  const refusal = picked && uploadState !== "idle" ? uploadMessage : "";
   const [over, setOver] = useState(false);
   const addressInput = <input value={value} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="Прямая HTTPS-ссылка на изображение или .gif" onChange={(event) => changeAddress(event.target.value)} onBlur={(event) => changeAddress(mediaUrlFromText(event.currentTarget.value))} onPaste={(event) => { const text = event.clipboardData.getData("text"); const url = mediaUrlFromText(text); if (url && url !== text) { event.preventDefault(); changeAddress(url); } }} />;
   const fileInput = <input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => { receiveFile(event.target.files?.[0]); event.currentTarget.value = ""; }} />;

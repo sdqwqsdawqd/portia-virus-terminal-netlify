@@ -14,7 +14,13 @@ export const uploadRefusal = {
   signature: "Содержимое файла не соответствует формату изображения.",
   server: "Не удалось загрузить изображение.",
   network: "Нет связи с сервером. Файл не загружен, текущая ссылка сохранена.",
+  // Audit 2026-11-27: an upload that does not answer in a minute is stopped; a second file while one uploads is told so.
+  timeout: "Сервер не ответил за минуту. Файл не загружен, текущая ссылка сохранена.",
+  busy: "Загрузка уже идёт",
 } as const;
+
+/** Audit 2026-11-27: the longest wait for POST /api/uploads before the editor stops it (the field never hangs on «Загружаем…»). */
+export const UPLOAD_TIMEOUT_MS = 60_000;
 
 export type UploadGateDecision = { status: 503 | 403 | 413; error: string } | null;
 

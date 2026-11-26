@@ -14,7 +14,7 @@ import {
 } from "@/lib/editor-outline";
 import { compressImageForUpload } from "@/lib/image-compress";
 import { mediaFolderOfTab } from "@/lib/media-path";
-import { uploadRefusal } from "@/lib/image-upload";
+import { UPLOAD_TIMEOUT_MS, uploadRefusal } from "@/lib/image-upload";
 import { dropFields, mergeFragments, removeFragmentAt } from "@/lib/format-fragments";
 import { historyReducer, initHistory, type EditorHistory, type HistoryAction } from "@/lib/editor-history";
 import { broadcastTabOf, categoryChange, questDateError, type BroadcastTab } from "@/lib/broadcasts";
@@ -788,24 +788,35 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
   });
 
   const uploadImage = async (file: File, onUploaded: (url: string) => void) => {
-    if (uploadState === "uploading") return;
+    // Audit 2026-11-27: a second file while one uploads is not dropped silently: the field says «Загрузка уже идёт».
+    if (uploadState === "uploading") { setUploadMessage(uploadRefusal.busy); return; }
     setUploadState("uploading");
     setUploadMessage("");
     // A refusal never calls onUploaded, so the field and the draft keep their value (D-16).
     const refuse = (message: string) => { setUploadMessage(message); setUploadState("error"); };
     // Shrinks the picture in the browser before sending; any failure inside sends the original file.
     const prepared = await compressImageForUpload(file);
+    // Audit 2026-11-27: an upload that has not answered in a minute is stopped, so the field never hangs on «Загружаем…».
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
     let response: Response;
+    let payload: { url?: string; error?: string };
     try {
       const body = new FormData();
       body.set("file", prepared);
       body.set("folder", mediaFolderOfTab(tab));
-      response = await fetch("/api/uploads", { method: "POST", body });
+      response = await fetch("/api/uploads", { method: "POST", body, signal: controller.signal });
+      payload = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
     } catch {
-      refuse(uploadRefusal.network);
+      refuse(controller.signal.aborted ? uploadRefusal.timeout : uploadRefusal.network);
+      return;
+    } finally {
+      window.clearTimeout(timer);
+    }
+    if (controller.signal.aborted) {
+      refuse(uploadRefusal.timeout);
       return;
     }
-    const payload = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
     if (!response.ok || !payload.url) {
       refuse(typeof payload.error === "string" ? payload.error : uploadRefusal.server);
       return;

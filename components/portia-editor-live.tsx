@@ -1257,7 +1257,7 @@ export function LiveImage({ bridge, target, value, framing, children, label, fie
         onUpload={(file) => { void bridge.uploadImage(file, write); }}
       />
     } />
-    {dropped && !open && bridge.uploadState === "error" && bridge.uploadMessage && <span className="editor-media-error" role="alert">{bridge.uploadMessage}</span>}
+    {dropped && !open && bridge.uploadState !== "idle" && bridge.uploadMessage && <span className="editor-media-error" role="alert">{bridge.uploadMessage}</span>}
   </div>;
   if (children === undefined) return tools;
   const files = (event: DragEvent<HTMLDivElement>) => Array.from(event.dataTransfer.types).includes("Files");
@@ -1277,7 +1277,8 @@ export function LiveImage({ bridge, target, value, framing, children, label, fie
       event.preventDefault();
       setOver(false);
       const file = event.dataTransfer.files?.[0];
-      if (!file || bridge.uploadState === "uploading") return;
+      if (!file) return;
+      // Audit 2026-11-27: a drop while another file uploads reaches the editor, which keeps the first and answers «Загрузка уже идёт».
       setDropped(true);
       void bridge.uploadImage(file, write);
     }}
@@ -1414,7 +1415,9 @@ function usePhotoDrop(bridge: LiveEditorBridge, container: LiveContainer, onAdde
       event.preventDefault();
       setOver(false);
       const file = event.dataTransfer.files?.[0];
-      if (!file || bridge.uploadState === "uploading" || liveAddBlocked(bridge.draft, container, "photo")) return;
+      // Audit 2026-11-27: a drop while another file uploads adds no block; the editor answers «Загрузка уже идёт».
+      if (file && bridge.uploadState === "uploading") { setDropped(true); void bridge.uploadImage(file, () => {}); return; }
+      if (!file || liveAddBlocked(bridge.draft, container, "photo")) return;
       const id = liveNewId(container, "photo");
       const target = addedPhotoTarget(container, id);
       if (!target) return;
@@ -1424,8 +1427,8 @@ function usePhotoDrop(bridge: LiveEditorBridge, container: LiveContainer, onAdde
       void bridge.uploadImage(file, (url) => bridge.changeDraft((next) => { applyLiveImage(next, target, url); }));
     },
   } : {};
-  const status = dropped && bridge.uploadState === "uploading" ? <span className="live-add-label">{liveCopy.imageUploading}</span>
-    : dropped && bridge.uploadState === "error" && bridge.uploadMessage ? <span className="editor-media-error" role="alert">{bridge.uploadMessage}</span> : null;
+  const status = dropped && bridge.uploadState === "uploading" && !bridge.uploadMessage ? <span className="live-add-label">{liveCopy.imageUploading}</span>
+    : dropped && bridge.uploadState !== "idle" && bridge.uploadMessage ? <span className="editor-media-error" role="alert">{bridge.uploadMessage}</span> : null;
   return { on, over, handlers, status };
 }
 
