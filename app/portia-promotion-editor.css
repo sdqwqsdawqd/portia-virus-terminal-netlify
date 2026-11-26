@@ -57,7 +57,7 @@
 .promotion-requests-toolbar .promotion-device-reset label { flex-basis: 150px; }
 .promotion-requests-toolbar .promotion-device-reset button { max-width: 160px; }
 
-.promotion-device-reset label { flex: 0 1 230px; font-size: 10px; }
+.promotion-device-reset label { flex: 0 1 230px; font-size: 11px; }
 .promotion-device-reset button { max-width: 210px; white-space: normal; }
 
 .promotion-editor button:not(:disabled),
@@ -204,7 +204,7 @@
   .promotion-editor-branches:has(> .promotion-device-reset) { flex: 1 1 auto; flex-wrap: wrap; row-gap: 4px; min-width: 0; }
   /* Подпись — только для экранного диктора, подсказка в самом поле: форма — один ряд по центру кнопок веток (снимок владельца 2026-11-17). */
   .promotion-editor-branches > .promotion-device-reset { flex: none; align-self: center; margin: 0 0 0 auto; padding: 0; border: 0; background: transparent; width: auto; align-items: center; }
-  .promotion-editor-branches > .promotion-device-reset label { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; font-size: 10px; white-space: nowrap; }
+  .promotion-editor-branches > .promotion-device-reset label { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; font-size: 11px; white-space: nowrap; }
   .promotion-editor-branches > .promotion-device-reset input { flex: 0 1 180px; width: 180px; min-width: 0; min-height: 40px; }
   .promotion-editor-branches > .promotion-device-reset button { flex: none; max-width: none; min-height: 40px; white-space: nowrap; box-shadow: none; }
 }

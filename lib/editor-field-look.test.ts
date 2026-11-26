@@ -80,6 +80,8 @@ test("assistant field ignores run colour, size and weight like the bubble, and m
   const bubble = ".assistant-bubble > .assistant-formatted-text, .assistant-bubble > .assistant-formatted-text *";
   const own = '.formatted-rich-input[data-area="assistant"]';
   assert.equal(rule(own, "letter-spacing"), rule(bubble, "letter-spacing"));
-  assert.match(rule(own, "font") ?? "", /^700 10px\/1\.4 /);
+  // Owner 2026-11-27 (audit step 5): no text below 11px; the field and the bubble both moved from 10px to 11px.
+  assert.match(rule(own, "font") ?? "", /^700 11px\/1\.4 /);
+  assert.match(rule(bubble, "font-size") ?? "", /^11px/);
   assert.match(rule(bubble, "line-height") ?? "", /^1\.4$/);
 });
