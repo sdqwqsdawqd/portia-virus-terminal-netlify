@@ -40,6 +40,8 @@ export const liveCopy = {
   toggleOnHint: "Вернуться к полям формы",
   untitled: "Без названия",
   addLabel: "Добавить:",
+  /** «Информация» (owner 2026-11-26, batch 11): the bar at the top of an article names the page it adds to. */
+  addTo: (title: string) => `Добавить в «${title}»:`,
   // Owner 2026-11-26 (batch 9): the quick choices of a virus's status; any other word is still typed in the plate itself.
   statusPresets: ["Изолирован", "Наблюдение", "Ликвидирован"],
   statusPick: "Выбрать статус",
@@ -424,14 +426,22 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
   };
   // A section or subsection the bar adds is put on show at once with its title ready to type, and the editor's own selection follows.
   const [typeTitle, setTypeTitle] = useState("");
+  const [addedBlock, setAddedBlock] = useState("");
   const live = createLiveApi("info", bridge, { onAdded: (kind, id, container) => {
     if (kind === "section") { select(id, id); setTypeTitle(id); }
     else if (kind === "subsection" && (container.kind === "info-index" || container.kind === "info-section")) { select(id, container.sectionId); setTypeTitle(id); }
+    // Owner 2026-11-26 (batch 11): a block added from the bar at the top of the article (it ends the article) or from a «+» is scrolled into view.
+    else if (container.kind === "info-subsection") setAddedBlock(id);
   } });
   const shownId = entry?.subsection?.id ?? entry?.section.id ?? "";
   const documentRef = useRef<HTMLElement>(null);
   // Another article starts at its top, as in the visitor's window; a new one has its title selected to type over.
   useEffect(() => { if (documentRef.current) documentRef.current.scrollTop = 0; }, [shownId]);
+  useEffect(() => {
+    if (!addedBlock) return;
+    const frame = requestAnimationFrame(() => { showAdded(documentRef.current, addedBlock); setAddedBlock(""); });
+    return () => cancelAnimationFrame(frame);
+  }, [addedBlock]);
   useEffect(() => {
     if (!typeTitle || typeTitle !== shownId) return;
     const frame = requestAnimationFrame(() => {
@@ -1362,7 +1372,7 @@ export function LiveAddBar({ bridge, container, onAdded, onClose }: { bridge: Li
   const virus = container.kind === "virus" ? findLiveVirus(bridge.draft, container.virusId) : null;
   const drop = usePhotoDrop(bridge, container, onAdded);
   return <div className="live-add-bar live-tools" role="toolbar" aria-label={liveCopy.addGroup} title={drop.on ? liveCopy.dropPhoto : undefined} data-drop-over={drop.over || undefined} {...drop.handlers}>
-    <span className="live-add-label">{liveCopy.addLabel}</span>
+    <span className="live-add-label">{container.kind === "info-subsection" && container.at === undefined ? liveCopy.addTo(infoTitleOf(bridge.draft, container.subsectionId)) : liveCopy.addLabel}</span>
     {liveAddKinds(container).map((kind) => {
       const blocked = liveAddBlocked(bridge.draft, container, kind);
       return <button key={kind} type="button" className="secondary-control live-button" disabled={blocked} title={blocked ? liveCopy.full : undefined} onClick={() => {
@@ -1412,6 +1422,29 @@ function usePhotoDrop(bridge: LiveEditorBridge, container: LiveContainer, onAdde
   const status = dropped && bridge.uploadState === "uploading" ? <span className="live-add-label">{liveCopy.imageUploading}</span>
     : dropped && bridge.uploadState === "error" && bridge.uploadMessage ? <span className="editor-media-error" role="alert">{bridge.uploadMessage}</span> : null;
   return { on, over, handlers, status };
+}
+
+/**
+ * Owner 2026-11-26 (batch 11): the block just added is brought into view. Where the article scrolls in its own column, only the column moves (the
+ * editor around it stays put, under the sticky bar of «Добавить»); on a phone the page scrolls to it.
+ */
+function showAdded(article: HTMLElement | null, id: string) {
+  const block = article?.querySelector<HTMLElement>(`[data-live-id="${CSS.escape(id)}"]`);
+  if (!article || !block) return;
+  if (getComputedStyle(article).overflowY === "visible" || article.scrollHeight <= article.clientHeight) { block.scrollIntoView({ block: "nearest" }); return; }
+  const bar = article.querySelector<HTMLElement>(".live-article-add");
+  const top = block.getBoundingClientRect().top - article.getBoundingClientRect().top;
+  const bottom = top + block.offsetHeight;
+  const covered = bar ? bar.offsetHeight : 0;
+  if (bottom > article.clientHeight) article.scrollTop += Math.min(bottom - article.clientHeight + 16, top - covered - 16);
+  else if (top < covered) article.scrollTop -= covered - top + 16;
+}
+
+/** The title of the «Информация» page (a section or a subsection) by its id, shortened for a label. */
+function infoTitleOf(draft: PortiaContent, id: string): string {
+  const found = findInfo(draft.infoSections, id);
+  const title = ((found?.subsection ? found.subsection.title : found?.section.title) ?? "").trim() || liveCopy.untitled;
+  return title.length > 40 ? `${title.slice(0, 39)}…` : title;
 }
 
 /** «Информация» (owner 2026-11-26): the compact «+» between two blocks; pressed, it is the bar «Добавить: …» for that place, and «Скрыть» folds it. */

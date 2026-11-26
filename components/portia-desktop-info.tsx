@@ -50,7 +50,7 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
     if (!live) return view;
     // LIVE-02: a block is a row of the order list; its keyboard button and its remove stand inside it. In a run of figures the row itself is the cell.
     const order = live.order({ kind: "info-blocks", subsectionId: owner.id }, blockIndex.get(id) ?? 0, "");
-    return <div className="live-block" key={block.id} data-cell={cell} {...order.rowProps}>{order.handle}{view}{live.remove({ kind: "info-block", subsectionId: owner.id, blockId: block.id }, "")}</div>;
+    return <div className="live-block" key={block.id} data-cell={cell} data-live-id={block.id} {...order.rowProps}>{order.handle}{view}{live.remove({ kind: "info-block", subsectionId: owner.id, blockId: block.id }, "")}</div>;
   };
   // Owner 2026-11-25: photos that follow each other form one run; the live mode counts an empty photo too.
   const runs = guideBlockRuns(blocks, Boolean(live));
@@ -63,8 +63,10 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
     const figures = <div className="info-figures" data-count={run.ids.length} key={`figures-${run.ids[0]}`}>{run.ids.map((id, index) => shownBlock(id, cells[index]))}</div>;
     return live ? [slot(run.ids[0]), figures] : figures;
   })}</div>;
-  // Owner 2026-11-26 (batch 9): the bar «Добавить: …» always ends the article, on a section's page as on a subsection's.
-  const addBar = live && live.addBar({ kind: "info-subsection", subsectionId: owner.id });
+  // Owner 2026-11-26 (batch 11): the bar «Добавить в «…»: …» heads the article, under the title and its level, and stays in view at the top of the
+  // article while it scrolls (a long page hid it at its end). It belongs to the page on show: another section or subsection brings its own.
+  // A block it adds ends the article and is scrolled into view (InfoSurface); the «+» between blocks still inserts in the middle.
+  const addBar = live && <div className="live-article-add">{live.addBar({ kind: "info-subsection", subsectionId: owner.id })}</div>;
   const viewers = <>
     {viewing !== null && viewItems.length > 0 && <GuidePhotoViewer items={viewItems} index={Math.min(viewing, viewItems.length - 1)} title={title} onIndex={setViewing} onClose={() => setViewing(null)} />}
     {video && <InfoVideoViewer videoId={video} title={title} onClose={() => setVideo(null)} />}
@@ -74,8 +76,8 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
       <span className="eyebrow">{section.title}</span>
       <h1 tabIndex={phone ? -1 : undefined}>{live ? live.text({ kind: "info-subsection-title", subsectionId: subsection.id }, subsection.title) : title}</h1>
       {live && live.infoTools(subsection.id)}
-      {blockList}
       {addBar}
+      {blockList}
       {nextButton}
       {viewers}
     </div>;
@@ -83,11 +85,11 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
   return <div className="content-fade">
     <h1 tabIndex={phone ? -1 : undefined}>{live ? live.text({ kind: "info-section-title", sectionId: section.id }, section.title) : section.title}</h1>
     {live && live.infoTools(section.id)}
+    {addBar}
     {live
       ? live.rich({ kind: "info-section-body", sectionId: section.id }, { text: section.body, document: formattedText[portiaTextKey.info(section.id)], className: "info-document-copy" })
       : <FormattedText className="info-document-copy" text={section.body} document={formattedText[portiaTextKey.info(section.id)]} />}
     {blockList}
-    {addBar}
     {nextButton}
     {viewers}
   </div>;

@@ -3498,6 +3498,20 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .live-add-slot.is-open { display: block; margin: -10px 0; }
 .live-add-slot.is-open::before { content: none; }
 .live-add-slot.is-open > .live-add-bar { margin-top: 0; }
+/* Owner 2026-11-26 (batch 11): «Информация» — the bar «Добавить в «…»: …» heads the article under the title and its level and stays at the top of
+   the article while it scrolls; an opaque strip of the article's own dark with a hairline under it, so the text passes beneath it. */
+.live-surface .info-document .live-article-add { position: relative; z-index: 6; margin: 0 0 18px; padding: 8px 0; border-bottom: 1px solid var(--line); background: oklch(.205 calc(.019 * var(--accent-chroma)) var(--accent-hue)); }
+.live-surface .info-document .live-article-add > .live-add-bar { margin-top: 0; }
+.live-surface .info-document .live-article-add .live-add-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-surface .info-document .live-article-add:has(.live-popover) { z-index: 26; }
+/* The article scrolls inside its own column on a wide screen; a sticky box stops at the padding edge, so the article's top space moves from the
+   column to the article itself and the bar stops flush with the column's top (no strip of text passing above it). */
+/* On a phone the page scrolls under the editor's own sticky bar (its height changes as it wraps), so the bar stays at the article's top, not sticky. */
+@media (width > 900px) {
+  .live-surface .info-document .live-article-add { position: sticky; top: 0; }
+  .content-editor > .live-surface[data-live-app="info"] .info-document { padding-top: 0; }
+  .content-editor > .live-surface[data-live-app="info"] .info-document > .content-fade { padding-top: clamp(28px, 5vw, 58px); }
+}
 /* A file dragged over a bar that adds photos: the dashed edge of the form's dropzone shows where it lands. */
 :is(.live-add-bar, .live-add-slot)[data-drop-over] { outline: 2px dashed var(--teal); outline-offset: 4px; }
 /* A video block in the editor is the compact card with the YouTube link typed in it; before a link it keeps the card's place. */
