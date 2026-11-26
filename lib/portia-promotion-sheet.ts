@@ -6,6 +6,7 @@ import {
   type PromotionTitleId,
 } from "./portia-promotion.ts";
 import { loadStagingRoster, stagingRosterPath } from "./portia-promotion-staging-roster.ts";
+import { createSnapshotCache } from "./employees-snapshot-cache.ts";
 
 const sheetCsvUrl = "https://docs.google.com/spreadsheets/d/1IHAdgvHB27iW4s9aJe4L0GIpYrhS_R2EonUwugZIJww/gviz/tq?tqx=out:csv&sheet=Portia";
 const accessCsvUrl = `${sheetCsvUrl}&range=B2:B35`;
@@ -122,7 +123,7 @@ export function findPromotionRosterEntry(roster: PromotionRosterEntry[], nicknam
   return key ? roster.find((entry) => entry.nicknameKey === key) : undefined;
 }
 
-async function loadSheetRows(url: string, fetchImpl: typeof fetch) {
+async function fetchSheetRows(url: string, fetchImpl: typeof fetch) {
   let response: Response;
   try {
     response = await fetchImpl(url, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
@@ -139,10 +140,61 @@ async function loadSheetRows(url: string, fetchImpl: typeof fetch) {
   }
 }
 
-export async function loadPromotionAccessRoster(fetchImpl: typeof fetch = fetch): Promise<PromotionAccessResult> {
+type SheetRows = Awaited<ReturnType<typeof fetchSheetRows>>;
+type SheetSnapshot = { complete: boolean; result: SheetRows };
+
+// Audit 2026-11-27 (step 1): the sheet is public and the same for every viewer (one fixed URL per range, nothing of the viewer in
+// the request), so one server copy per range may serve everyone. It lives in the memory of one function instance for
+// PROMOTION_SHEET_TTL_MS; a failure is never kept (the next request reads again) and loads that overlap share one request. A command
+// that must see the sheet as it is now (a reviewer's action, a submit, the start of a check) asks for { fresh: true }: the copy is
+// dropped and read again, and the new copy serves the polls after it. A caller that passes its own fetch (tests) is never cached.
+export const PROMOTION_SHEET_TTL_MS = 30_000;
+
+export function createPromotionSheetCache({ ttlMs = PROMOTION_SHEET_TTL_MS, now = Date.now }: { ttlMs?: number; now?: () => number } = {}) {
+  const ranges = new Map<string, ReturnType<typeof createSnapshotCache<SheetSnapshot>>>();
+  const rangeCache = (url: string) => {
+    let cache = ranges.get(url);
+    if (!cache) {
+      cache = createSnapshotCache<SheetSnapshot>({ ttlMs, degradedTtlMs: 0, now });
+      ranges.set(url, cache);
+    }
+    return cache;
+  };
+  return {
+    async rows(url: string, load: () => Promise<SheetRows>, fresh = false): Promise<SheetRows> {
+      const cache = rangeCache(url);
+      if (fresh) cache.reset();
+      const snapshot = await cache.get(async () => {
+        const result = await load();
+        return { complete: result.status === "ok", result };
+      });
+      return snapshot.result;
+    },
+    reset() {
+      for (const cache of ranges.values()) cache.reset();
+    },
+  };
+}
+
+export type PromotionSheetCache = ReturnType<typeof createPromotionSheetCache>;
+export type PromotionSheetOptions = { fresh?: boolean; cache?: PromotionSheetCache | null };
+
+const sharedSheetCache = createPromotionSheetCache();
+
+export function resetPromotionSheetCache() {
+  sharedSheetCache.reset();
+}
+
+function loadSheetRows(url: string, fetchImpl: typeof fetch | undefined, options: PromotionSheetOptions) {
+  const cache = options.cache !== undefined ? options.cache : fetchImpl ? null : sharedSheetCache;
+  const load = () => fetchSheetRows(url, fetchImpl ?? fetch);
+  return cache ? cache.rows(url, load, options.fresh === true) : load();
+}
+
+export async function loadPromotionAccessRoster(fetchImpl?: typeof fetch, options: PromotionSheetOptions = {}): Promise<PromotionAccessResult> {
   const staging = stagingRosterPath(process.env);
   if (staging) return (await loadStagingRoster(staging)).access;
-  const result = await loadSheetRows(accessCsvUrl, fetchImpl);
+  const result = await loadSheetRows(accessCsvUrl, fetchImpl, options);
   if (result.status !== "ok") return result;
   try {
     return { status: "ok", roster: accessRosterFromRows(result.rows) };
@@ -152,10 +204,10 @@ export async function loadPromotionAccessRoster(fetchImpl: typeof fetch = fetch)
 }
 
 /** Reads only the promotion range. A failure is never represented as an empty healthy roster. */
-export async function loadPromotionRoster(fetchImpl: typeof fetch = fetch): Promise<PromotionRosterResult> {
+export async function loadPromotionRoster(fetchImpl?: typeof fetch, options: PromotionSheetOptions = {}): Promise<PromotionRosterResult> {
   const staging = stagingRosterPath(process.env);
   if (staging) return (await loadStagingRoster(staging)).promotion;
-  const result = await loadSheetRows(promotionCsvUrl, fetchImpl);
+  const result = await loadSheetRows(promotionCsvUrl, fetchImpl, options);
   if (result.status !== "ok") return result;
   try {
     return { status: "ok", roster: promotionRosterFromRows(result.rows) };

@@ -49,7 +49,8 @@ export async function POST(request: Request) {
     return Response.json({ error: command.action === "delete-request" ? "Удаление запроса доступно только владельцу." : "Сброс привязки доступен только владельцу.", code: command.action === "delete-request" ? "delete-forbidden" : "reset-forbidden" }, { status: 403, headers: noStoreHeaders });
   }
 
-  const source = await loadPromotionRoster();
+  // Audit 2026-11-27: a reviewer's command reads the sheet as it is now (and refreshes the server copy the polls read).
+  const source = await loadPromotionRoster(undefined, { fresh: true });
   if (promotionReviewerSourcePolicy(command.action, source.status) === "block") {
     return Response.json({ error: "Список участников временно недоступен. Состояние запроса сохранено.", code: "source-unavailable" }, { status: 503, headers: noStoreHeaders });
   }

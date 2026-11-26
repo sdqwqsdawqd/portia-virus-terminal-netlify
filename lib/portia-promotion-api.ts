@@ -53,8 +53,9 @@ export type PromotionApiDependencies = {
   now: () => Date;
   secret: string;
   createToken?: () => string;
-  loadAccessRoster: () => Promise<PromotionAccessResult>;
-  loadRoster: () => Promise<PromotionRosterResult>;
+  // Audit 2026-11-27: the status poll reads the server copy of the sheet; a submit asks for { fresh: true }.
+  loadAccessRoster: (options?: { fresh?: boolean }) => Promise<PromotionAccessResult>;
+  loadRoster: (options?: { fresh?: boolean }) => Promise<PromotionRosterResult>;
   resolveDevice: (tokenHash: string) => Promise<ResolveResult>;
   workflowStatus: (input: { nicknameKey: string; titleId: PromotionTitleId; tokenHash: string | null }) => Promise<DependencyResult<PromotionWorkflowProjection>>;
   submitRequest: (input: {
@@ -231,11 +232,11 @@ export async function submitPromotionRequest(
   if (!nickname || (input.kind !== "ordinary" && input.kind !== "qualification")) {
     return { status: 400, body: { error: "Некорректные данные.", code: "invalid-request" } };
   }
-  const access = await deps.loadAccessRoster();
+  const access = await deps.loadAccessRoster({ fresh: true });
   if (access.status !== "ok") return { status: 503, body: access.status === "invalid-source" ? promotionSourceInvalid : sheetUnavailable };
   const admitted = findPromotionAccessEntry(access.roster, nickname);
   if (!admitted) return { status: 404, body: notListed };
-  const roster = await deps.loadRoster();
+  const roster = await deps.loadRoster({ fresh: true });
   if (roster.status !== "ok") return { status: 503, body: roster.status === "invalid-source" ? promotionSourceInvalid : promotionSheetUnavailable };
   const entry = findPromotionRosterEntry(roster.roster, admitted.nickname);
   if (!entry) return { status: 409, body: { error: "Для участника ещё нет записи повышения.", code: "promotion-record-unavailable" } };
@@ -305,8 +306,8 @@ export function createPromotionApiDependencies(supabase: SupabaseClient, secret:
   return {
     now: () => new Date(),
     secret,
-    loadAccessRoster: () => loadPromotionAccessRoster(),
-    loadRoster: () => loadPromotionRoster(),
+    loadAccessRoster: (options) => loadPromotionAccessRoster(undefined, options),
+    loadRoster: (options) => loadPromotionRoster(undefined, options),
     resolveDevice: async () => ({ status: "ok", nicknameKey: null }),
     workflowStatus: async ({ titleId: currentTitleId, tokenHash }) => {
       const { data, error } = await supabase.rpc("portia_promo_secure_status", {

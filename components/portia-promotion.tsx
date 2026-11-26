@@ -33,7 +33,9 @@ type PromotionStatus = { nickname: string; promotionRecord: null; workflowAvaila
   results: PublicResult[];
 };
 
-const statusPollMs = 5_000;
+// Audit 2026-11-27 (step 1): the status is polled every 30 s while the window is visible (and at once when the tab comes back);
+// the server answers from its 30 s copy of the sheet, so a faster poll would only repeat the same answer.
+const statusPollMs = 30_000;
 const terminalRecheckMs = 5_000;
 const retakeLedgerStorageKey = "portia.promotion.retake-ledger.v1";
 const dateTime = new Intl.DateTimeFormat("ru-RU", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Moscow" });

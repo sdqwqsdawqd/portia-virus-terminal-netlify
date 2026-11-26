@@ -130,3 +130,63 @@ test("promotion sheet rejects unknown titles, wrong successors, duplicate nickna
   ];
   for (const rows of invalidRows) assert.throws(() => promotionRosterFromRows([header, ...rows]));
 });
+
+// Audit 2026-11-27 (step 1): one server copy per range for 30 s, shared by every viewer; failures are never kept; a fresh read refreshes it.
+test("the sheet copy is shared for its TTL, never keeps a failure and is refreshed by a fresh read", async () => {
+  const { createPromotionSheetCache, PROMOTION_SHEET_TTL_MS } = await import("./portia-promotion-sheet.ts");
+  assert.ok(PROMOTION_SHEET_TTL_MS >= 30_000 && PROMOTION_SHEET_TTL_MS <= 60_000);
+  let at = 1_000_000;
+  const cache = createPromotionSheetCache({ ttlMs: PROMOTION_SHEET_TTL_MS, now: () => at });
+  const requested: string[] = [];
+  let fail = false;
+  const fetcher = (async (input: URL | RequestInfo) => {
+    requested.push(String(input));
+    if (fail) throw new Error("offline");
+    return String(input).includes("B2:B35") ? new Response("Alice") : new Response(`${header.join(",")}\nAlice,Академик,Стажёр,Ожидание,01.10.2026`);
+  }) as typeof fetch;
+  const options = { cache };
+  // Five polls of two ranges within the TTL: one request per range.
+  for (let i = 0; i < 5; i += 1) {
+    assert.equal((await loadPromotionAccessRoster(fetcher, options)).status, "ok");
+    assert.equal((await loadPromotionRoster(fetcher, options)).status, "ok");
+    at += 5_000;
+  }
+  assert.equal(requested.length, 2);
+  // Overlapping loads share one request.
+  at += PROMOTION_SHEET_TTL_MS;
+  await Promise.all([loadPromotionRoster(fetcher, options), loadPromotionRoster(fetcher, options)]);
+  assert.equal(requested.length, 3);
+  // A fresh read (a reviewer's command, a submit) always asks the sheet, and its copy serves the next poll.
+  await loadPromotionRoster(fetcher, { cache, fresh: true });
+  assert.equal(requested.length, 4);
+  await loadPromotionRoster(fetcher, options);
+  assert.equal(requested.length, 4);
+  // A failure is answered as it was before the cache and is not kept.
+  at += PROMOTION_SHEET_TTL_MS;
+  fail = true;
+  assert.deepEqual(await loadPromotionRoster(fetcher, options), { status: "unavailable", reason: "network" });
+  fail = false;
+  assert.equal((await loadPromotionRoster(fetcher, options)).status, "ok");
+  assert.equal(requested.length, 6);
+  // reset() drops every range.
+  cache.reset();
+  await loadPromotionAccessRoster(fetcher, options);
+  assert.equal(requested.length, 7);
+});
+
+test("a caller with its own fetch and no cache option is never cached; the routes use fresh reads for commands", async () => {
+  let calls = 0;
+  const fetcher = (async () => { calls += 1; return new Response("Alice"); }) as typeof fetch;
+  await loadPromotionAccessRoster(fetcher);
+  await loadPromotionAccessRoster(fetcher);
+  assert.equal(calls, 2);
+  const { readFileSync } = await import("node:fs");
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  assert.match(read("app/api/promotion/reviewer/route.ts"), /export async function POST[\s\S]*loadPromotionRoster\(undefined, \{ fresh: true \}\)/);
+  assert.match(read("app/api/promotion/test/route.ts"), /body\.action === "start"\) \{[\s\S]{0,200}loadPromotionRoster\(undefined, \{ fresh: true \}\)/);
+  const api = read("lib/portia-promotion-api.ts");
+  const submit = api.slice(api.indexOf("export async function submitPromotionRequest"));
+  assert.match(submit, /deps\.loadAccessRoster\(\{ fresh: true \}\)/);
+  assert.match(submit, /deps\.loadRoster\(\{ fresh: true \}\)/);
+  assert.match(read("components/portia-promotion.tsx"), /const statusPollMs = 30_000;/);
+});

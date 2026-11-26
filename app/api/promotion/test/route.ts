@@ -72,7 +72,8 @@ export async function POST(request: Request) {
   const tokenHash = deviceTokenDigest(token, promotionDeviceSecret());
   const mode = conservativeQualificationClientMode(request.headers);
   if (body.action === "start") {
-    const roster = await loadPromotionRoster();
+    // Audit 2026-11-27: the start of a check reads the sheet as it is now; the polls of a running check read the server copy.
+    const roster = await loadPromotionRoster(undefined, { fresh: true });
     if (roster.status !== "ok") return Response.json({ code: "sheet-unavailable" }, { status: 503, headers: noStoreHeaders });
     const entry = findPromotionRosterEntry(roster.roster, participant.nickname);
     if (!entry) return Response.json({ code: "not-listed" }, { status: 403, headers: noStoreHeaders });
