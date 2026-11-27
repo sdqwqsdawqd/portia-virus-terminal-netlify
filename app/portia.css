@@ -3619,6 +3619,17 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .etab-nav > .etab-level .access-level-picker > :is(.access-level-hint, .access-level-notice) { max-width: none; margin: 0; white-space: normal; }
 .etab-nav > .etab-level .access-level-picker > .secondary-control { margin-top: 0; }
 .etab-nav > .etab-level button.access-level-toggle { margin-top: 0; }
+/* Owner 2026-11-27 (batch 14): the offer after a raise is one compact line — a short note and a small underlined action, not a block. */
+.access-level-hint.image-rewrite-offer { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 11px; line-height: 1.35; }
+button.image-rewrite-action { min-height: 22px; margin: 0; padding: 0 2px; border: 0; background: none; color: var(--teal); font: 700 11px/1.35 var(--sans); text-decoration: underline; text-decoration-color: var(--teal-dim); text-underline-offset: 3px; cursor: pointer; }
+button.image-rewrite-action:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+@media (hover: hover) { button.image-rewrite-action:hover:not(:disabled) { text-decoration-color: var(--teal); } }
+button.image-rewrite-action:disabled { opacity: .5; cursor: progress; }
+@media (max-width: 900px) {
+  button.image-rewrite-action { min-height: 32px; }
+  .etab-nav > .etab-level .access-level-picker:has(> .image-rewrite-offer) { flex-wrap: wrap; }
+  .etab-nav > .etab-level .access-level-picker > .image-rewrite-offer { flex: 1 1 100%; }
+}
 /* Owner 2026-11-27 (batch 13): every level of the tab stands in this row, each named by what it sets («Раздел «…»:», «Карточка «…»:», «Устав:»,
    «Вирус «…»:»); a long title is cut short, a second level follows after a thin rule, and on a narrow bar the second one wraps below. */
 .etab-nav > .etab-level { flex-wrap: wrap; align-items: center; gap: 6px 14px; }

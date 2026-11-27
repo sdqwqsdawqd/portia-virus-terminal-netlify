@@ -81,8 +81,11 @@ export function useImageRewrite(changeDraft: (updater: (next: PortiaContent) => 
     if (!showOffer && !line) return null;
     return (
       <>
-        {showOffer && <p className="access-level-hint">{levelCopy.imageRewriteOffer}</p>}
-        {showOffer && <button className="secondary-control" type="button" disabled={busy} onClick={() => void run()}>{levelCopy.imageRewriteButton}</button>}
+        {/* Owner 2026-11-27 (batch 14): one compact line — a short note and a small action; the whole sentence is read by a screen reader. */}
+        {showOffer && <p className="access-level-hint image-rewrite-offer">
+          <span aria-hidden="true">{levelCopy.imageRewriteShort}</span><span className="sr-only">{levelCopy.imageRewriteOffer}</span>
+          <button className="image-rewrite-action" type="button" disabled={busy} onClick={() => void run()}>{levelCopy.imageRewriteButton}</button>
+        </p>}
         {line && <p className="access-level-notice" role="status">{line}</p>}
       </>
     );

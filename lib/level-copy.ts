@@ -29,7 +29,9 @@ export const levelCopy = {
   raisedCards: (level: number, count: number) => `Уровень карточек поднят до ${level}: изменено ${count}.`,
   savedRaised: (count: number) => `Уровни приведены к иерархии: изменено ${count}.`,
   // Phase 25, D-13 / D-14: «change the address of a picture» after a level was raised. Pressed by the editor, never automatic.
-  imageRewriteButton: "Сменить адрес картинки",
+  // Owner 2026-11-27 (batch 14, «уведомление слишком большое»): a short one-line note and a small action; the whole sentence stays for a screen reader.
+  imageRewriteButton: "Сменить адрес фото",
+  imageRewriteShort: "Старая ссылка на фото ещё открывается",
   imageRewriteOffer: "Уровень поднят. Сохранённая раньше ссылка на картинку продолжит открываться, пока адрес не сменён.",
   imageRewriteDone: (count: number) => `Адрес картинки сменён: ${count}. Старый файл удалится после сохранения.`,
   imageRewriteExternal: (count: number) => `Внешние ссылки не меняются: ${count}.`,

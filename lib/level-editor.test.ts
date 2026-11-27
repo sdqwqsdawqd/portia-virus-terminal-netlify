@@ -325,7 +325,10 @@ test("D-14 the offer stands beside the pickers of the virus, info and guide reco
   assert.ok(!/[А-Яа-яЁё]/.test(hook), "every text of the offer comes from lib/level-copy.ts");
   assert.ok(hook.includes("levelCopy.imageRewriteButton") && hook.includes('type="button"'));
   assert.ok(!hook.includes("fetch("), "the requests are in lib/media-rewrite-client.ts");
-  assert.equal(levelCopy.imageRewriteButton, "Сменить адрес картинки");
+  // owner 2026-11-27 (batch 14): a short note and a small action in one line; the whole sentence stays for a screen reader.
+  assert.equal(levelCopy.imageRewriteButton, "Сменить адрес фото");
+  assert.ok(levelCopy.imageRewriteShort.split(/\s+/).length <= 8, "D-56: a short note");
+  assert.ok(hook.includes('className="sr-only">{levelCopy.imageRewriteOffer}'), "the whole sentence for a screen reader");
   assert.equal(levelCopy.imageRewriteDone(2), "Адрес картинки сменён: 2. Старый файл удалится после сохранения.");
   assert.equal(levelCopy.imageRewriteExternal(1), "Внешние ссылки не меняются: 1.");
 });
