@@ -132,10 +132,10 @@ test("UI-11b: every shortcut symbol animation ends on its resting frame (scale, 
     const last = lastFrame(name);
     if (!last) continue; // no 100% frame: the animation ends on the element's own (resting) value by definition
     const rest = restOf(part);
-    // The virus scan sweep is invisible at rest and on its last frame (opacity 0); its geometry is never painted.
+    // The virus scan sweep is invisible at rest and on its last frame (stroke-opacity 0, owner 2026-11-27: no `opacity` cycle on icon parts); its geometry is never painted.
     if (name === "icon-virus-scan") {
-      assert.equal(last.get("opacity"), "0");
-      assert.equal(rest.get("opacity"), "0");
+      assert.equal(last.get("stroke-opacity"), "0");
+      assert.equal(rest.get("stroke-opacity"), "0");
       continue;
     }
     for (const property of geometry) {
@@ -145,14 +145,15 @@ test("UI-11b: every shortcut symbol animation ends on its resting frame (scale, 
   }
 });
 
-test("UI-11b: symbol will-change is constant — declared in the resting rule, never in a rule with the animation class (Phase 19, D-17)", () => {
+// Owner 2026-11-27 (settle jump): the constant will-change of Phase 19 was itself the cause. It kept every part on its own compositor layer, which a scale
+// cycle left rasterised at another scale (rest after a hover ≠ rest before it, until a later re-raster moved it back). Symbol parts carry no will-change at all,
+// and no `opacity` cycle (an opacity cycle groups the part while it plays: a jump when the class goes). Measured pixel-identical in tmp/anim13.
+test("UI-11b: symbol parts carry no will-change and no opacity cycle, at rest or with the animation class (owner 2026-11-27)", () => {
   for (const line of css.split("\n")) {
     if (/is-icon-animating|is-dragging|is-dropping/.test(line) && line.includes("{")) assert.doesNotMatch(line, /will-change/, line.slice(0, 160));
   }
   for (const { part, name } of cycles()) {
-    const animated = [...keyframesBody(name).matchAll(/(?<![\w-])(translate|rotate|scale)\s*:/g)].map((match) => match[1]);
-    if (!animated.length) continue;
-    const willChange = (restOf(part).get("will-change") ?? "").split(",").map((item) => item.trim());
-    for (const property of new Set(animated)) assert.ok(willChange.includes(property), `${part} (${name}): resting will-change must name ${property}`);
+    assert.equal(restOf(part).get("will-change"), undefined, `${part}: no will-change`);
+    assert.doesNotMatch(keyframesBody(name), /(?<![\w-])opacity\s*:/, `${name}: fades use stroke-opacity / fill-opacity`);
   }
 });

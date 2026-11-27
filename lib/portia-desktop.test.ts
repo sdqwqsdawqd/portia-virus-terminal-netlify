@@ -1026,11 +1026,11 @@ function assertIconCycle(icon: string) {
     assert.ok(body, `${icon}: missing @keyframes ${cycle.name}`);
     const final = /(?:100%|to)\s*\{([^}]*)\}/.exec(body)?.[1];
     if (final !== undefined) {
-      // The last frame is the resting frame (the virus scan layer rests invisible).
-      const rest: Record<string, string[]> = { translate: ["0 0"], opacity: cycle.name === "icon-virus-scan" ? ["0"] : ["1"], scale: ["1", "1 1"], rotate: ["0deg"], "stroke-dashoffset": ["0"] };
+      // The last frame is the resting frame (the virus scan layer rests invisible). Owner 2026-11-27: fades are stroke-/fill-opacity, never opacity.
+      const rest: Record<string, string[]> = { translate: ["0 0"], "stroke-opacity": cycle.name === "icon-virus-scan" ? ["0"] : ["1"], "fill-opacity": ["1"], scale: ["1", "1 1"], rotate: ["0deg"], "stroke-dashoffset": ["0"] };
       for (const declaration of final.split(";").map((part) => part.trim()).filter(Boolean)) {
         const [property, value] = declaration.split(/:\s*/);
-        if (cycle.name === "icon-virus-scan" && property !== "opacity") continue;
+        if (cycle.name === "icon-virus-scan" && property !== "stroke-opacity") continue;
         assert.ok(rest[property]?.includes(value), `${cycle.name}: 100% frame ${property}: ${value} is not the resting frame`);
       }
     }
@@ -1081,8 +1081,10 @@ test("shortcut cycle: write-on lines are drawn in full before the class is remov
     for (const { cycle, part } of dashed) {
       const length = Number(restRule(icon, part).get("stroke-dasharray"));
       assert.ok(length >= units && length >= units * screenPerUnit, `${icon}: dasharray ${length} does not cover ${units} units / ${(units * screenPerUnit).toFixed(1)}px`);
+      // Owner 2026-11-27: the first frame is the idle icon (dash offset 0); the line is wiped fully undrawn early in the cycle, then written in.
       const start = keyframeFrames(cycle.name).find((frame) => frame.at === 0);
-      assert.match(start?.declarations ?? "", new RegExp(`stroke-dashoffset:\\s*${length}\\b`), `${cycle.name}: starts fully undrawn`);
+      assert.match(start?.declarations ?? "", /stroke-dashoffset:\s*0\b/, `${cycle.name}: starts on the rest`);
+      assert.ok(keyframeFrames(cycle.name).some((frame) => frame.at > 0 && frame.at <= 25 && new RegExp(`stroke-dashoffset:\\s*${length}\\b`).test(frame.declarations)), `${cycle.name}: wiped fully undrawn early`);
       assert.match(keyframeFrames(cycle.name).find((frame) => frame.at === 100)?.declarations ?? "", /stroke-dashoffset:\s*0/, `${cycle.name}: ends fully drawn`);
     }
   }
@@ -1363,12 +1365,11 @@ test("shortcut rest (D-17): shape-rendering and will-change are constant on both
   for (const line of styles.split("\n")) {
     if (line.includes("is-icon-animating") && line.includes("{")) assert.doesNotMatch(line, /will-change/, "will-change must not follow the animating class");
   }
-  // will-change names exactly the composited properties each part animates (translate/rotate/scale/opacity), so rest and last frame share one raster path.
-  const composited = ["translate", "rotate", "scale", "opacity"];
+  // Owner 2026-11-27 (settle jump): no will-change on any part and no `opacity` cycle. A constant will-change kept the part on its own layer, re-rasterised at
+  // another scale after a scale cycle; an opacity cycle groups the part while it plays. Without both, rest, first frame, last frame and after are pixel-identical.
   for (const icon of shortcutIcons) for (const { cycle, part } of cycleParts(icon)) {
-    const animated = new Set([...keyframesBody(cycle.name).matchAll(/(?<![\w-])(translate|rotate|scale|opacity)\s*:/g)].map((match) => match[1]));
-    const declared = new Set((restRule(icon, part).get("will-change") ?? "").split(",").map((item) => item.trim()).filter(Boolean));
-    assert.deepEqual([...declared].sort(), composited.filter((property) => animated.has(property)).sort(), `${icon}${part}: will-change`);
+    assert.equal(restRule(icon, part).get("will-change"), undefined, `${icon}${part}: no will-change`);
+    assert.doesNotMatch(keyframesBody(cycle.name), /(?<![\w-])opacity\s*:/, `${cycle.name}: no opacity cycle`);
   }
 });
 
