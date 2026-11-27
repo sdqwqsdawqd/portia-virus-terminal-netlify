@@ -58,9 +58,10 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
   const slot = (firstId: string) => live && <Fragment key={`slot-${firstId}`}>{live.addSlot({ kind: "info-subsection", subsectionId: owner.id, at: blockIndex.get(firstId) ?? 0 })}</Fragment>;
   const blockList = runs.length > 0 && <div className="info-blocks">{runs.map((run) => {
     if (run.kind === "block") return live ? [slot(run.id), shownBlock(run.id)] : shownBlock(run.id);
-    // Owner 2026-11-25 (third pass): a run is a set of article figures, its cells by its count (lib/info-figures.ts).
+    // Owner 2026-11-25 (third pass): a run is a set of article figures, its cells by its count (lib/info-figures.ts). Owner 2026-11-27 (batch 14):
+    // the editor marks it data-sort-run — a dragged text lands before or after the run, never between its photos.
     const cells = infoFigureCells(run.ids.length, runs.length === 1);
-    const figures = <div className="info-figures" data-count={run.ids.length} key={`figures-${run.ids[0]}`}>{run.ids.map((id, index) => shownBlock(id, cells[index]))}</div>;
+    const figures = <div className="info-figures" data-count={run.ids.length} data-sort-run={live ? "" : undefined} key={`figures-${run.ids[0]}`}>{run.ids.map((id, index) => shownBlock(id, cells[index]))}</div>;
     return live ? [slot(run.ids[0]), figures] : figures;
   })}</div>;
   // Owner 2026-11-26 (batch 11): the bar «Добавить в «…»: …» heads the article, under the title (owner 2026-11-27: the level is in the editor's bar), and stays in view at the top of the

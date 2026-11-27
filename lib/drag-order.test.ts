@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { HOLD_SLOP_PX } from "./hold-gesture.ts";
-import { DRAG_LIFT_PX, distanceToBox, dropSlot, edgeScroll, moveTarget, sameLine } from "./drag-order.ts";
+import { DRAG_LIFT_PX, distanceToBox, dropPlaces, dropSlot, edgeScroll, moveTarget, sameLine } from "./drag-order.ts";
 
 // A column of three rows 40px tall with 8px between them, and a grid of 3 tiles per line (100 x 80, 12px gaps), two lines.
 const column = [0, 1, 2].map((index) => ({ left: 0, top: index * 48, width: 300, height: 40 }));
@@ -92,3 +92,25 @@ test("owner 2026-11-27 (batch 13): the mutations of a virus are a list to drag; 
   assert.equal(applyLiveMove(draft, { kind: "mutations", virusId: "nope" }, 0, 1), false);
 });
 
+// owner 2026-11-27 (batch 14): a dragged text is never shown a place among photos; a run of photos is one place for it.
+test("drop places: a text sees a run of photos as one place, a photo sees each photo; lanes never mix", () => {
+  const col = "column", run = "run", gallery = "gallery";
+  const box = (top: number, left = 0, width = 300) => ({ left, top, width, height: 40 });
+  // 0 text, 1-2 two photos side by side in a run, 3 text; a «Панель» gallery photo 4 in its own lane
+  const rows = [
+    { box: box(0), index: 0, lane: col, run: null },
+    { box: box(50, 0, 140), index: 1, lane: run, run },
+    { box: box(50, 160, 140), index: 2, lane: run, run },
+    { box: box(100), index: 3, lane: col, run: null },
+    { box: box(150), index: 4, lane: gallery, run: null },
+  ];
+  const runLane = () => col;
+  const forText = dropPlaces(rows, { lane: col, run: null }, runLane);
+  assert.deepEqual(forText.map((place) => [place.before, place.after]), [[0, 1], [1, 3], [3, 4]], "the run is one place: before 1 or after 2");
+  assert.deepEqual(forText[1].box, { left: 0, top: 50, width: 300, height: 40 }, "its box covers the run");
+  const forPhoto = dropPlaces(rows, { lane: run, run }, runLane);
+  assert.deepEqual(forPhoto.map((place) => place.before), [0, 1, 2, 3], "a photo may go between photos and between texts, not into the gallery");
+  assert.equal(forPhoto[1].lane, run, "photos of a run read as tiles of one line");
+  const forGallery = dropPlaces(rows, { lane: gallery, run: null }, runLane);
+  assert.deepEqual(forGallery.map((place) => place.before), [4], "a gallery photo stays among the gallery");
+});

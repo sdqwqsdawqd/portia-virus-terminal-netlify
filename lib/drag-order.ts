@@ -63,6 +63,35 @@ export function edgeMarker(box: DragBox, before: boolean, sideways: boolean, gap
 }
 
 
+/**
+ * Owner 2026-11-27 (batch 14, «при перетаскивании текста показываются места среди фото, куда текст не встанет»): the places a dragged row may be
+ * shown among. A list of the live page can be drawn in several boxes («lanes»): the one column of an article, its runs of photos (a strip, a set of
+ * figures), the gallery and the text column of the «Панель». A row only ever lands in its own lane: the drop is never shown where the page would
+ * draw the row elsewhere (a text dropped between gallery photos stays in the text column). A row that is not a photo never lands inside a run of
+ * photos (it would cut the run in two): a run is one place for it, before its first photo or after its last. A photo may join any run of its lane.
+ * `rows` are in the list's order; `index` is a row's place in the list, `lane` the box it is drawn in, `run` the run of photos it stands in (or null).
+ */
+export type DropCandidate<L, R> = { box: DragBox; index: number; lane: L; run: R | null };
+export type DropPlace<L> = { box: DragBox; before: number; after: number; lane: L };
+export function dropPlaces<L, R>(rows: readonly DropCandidate<L, R>[], dragged: { lane: L; run: R | null }, runLane: (run: R) => L): DropPlace<L>[] {
+  const places: DropPlace<L>[] = [];
+  const runs = new Map<R, DropPlace<L>>();
+  // a photo of a run counts in the lane its run stands in (the column of the article), so it may leave the run for another place of that column
+  const own = dragged.run !== null ? runLane(dragged.run) : dragged.lane;
+  for (const row of rows) {
+    const lane = row.run !== null ? runLane(row.run) : row.lane;
+    if (lane !== own) continue;
+    if (row.run === null || dragged.run !== null) { places.push({ box: row.box, before: row.index, after: row.index + 1, lane: row.run !== null ? row.lane : lane }); continue; }
+    const run = runs.get(row.run);
+    if (!run) { const place = { box: { ...row.box }, before: row.index, after: row.index + 1, lane }; runs.set(row.run, place); places.push(place); continue; }
+    const left = Math.min(run.box.left, row.box.left), top = Math.min(run.box.top, row.box.top);
+    run.box = { left, top, width: Math.max(right(run.box), right(row.box)) - left, height: Math.max(bottom(run.box), bottom(row.box)) - top };
+    run.before = Math.min(run.before, row.index);
+    run.after = Math.max(run.after, row.index + 1);
+  }
+  return places;
+}
+
 /** The `to` of a move from `from` to the place `slot` (counted with the moved row still in the list); null when the row would stay where it is. */
 export function moveTarget(from: number, slot: number): number | null {
   const to = slot > from ? slot - 1 : slot;

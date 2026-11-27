@@ -12,7 +12,7 @@ import { ImageFramingEditor, type ImageFramingBox } from "@/components/portia-im
 import type { ImageFraming } from "@/lib/image-framing";
 import { isLocalMediaPath } from "@/lib/media-url";
 import { MAX_SCIENTIST_LOGS } from "@/lib/content-limits";
-import { dropSlot, edgeScroll, moveTarget, type DragPoint } from "@/lib/drag-order";
+import { dropPlaces, dropSlot, edgeMarker, edgeScroll, moveTarget, sameLine, type DragPoint } from "@/lib/drag-order";
 import { HOLD_MS, hasPlaceToGo, holdStep, holdTargetAllowed, idleHold, type HoldState, type HoldTarget } from "@/lib/hold-gesture";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import { CardTabs, cardTabsCopy, useCardTabSelection } from "@/components/portia-editor-card-tabs";
@@ -174,11 +174,27 @@ function beginRowDrag(options: { row: HTMLElement; zone: HTMLElement; button: HT
       return;
     }
     const gap = parseFloat(getComputedStyle(target.list).rowGap) || 8;
-    const found = dropSlot(target.rows.map((item) => item.getBoundingClientRect()), pointer, gap, target.rows.map((item) => item.parentElement));
+    // Owner 2026-11-27 (batch 14): only the places where the row would really land (lib/drag-order.ts dropPlaces): its own lane (the text column or
+    // the gallery of the «Панель»), a run of photos (data-sort-run) as one place for a row that is not one of its photos.
+    const runOf = (item: HTMLElement) => (item.parentElement?.hasAttribute("data-sort-run") ? item.parentElement : null);
+    const candidates = target.rows.map((item) => ({ box: item.getBoundingClientRect(), index: Number(item.dataset.sortIndex), lane: item.parentElement, run: runOf(item), item }));
+    if (candidates.some((candidate) => !Number.isInteger(candidate.index))) return;
+    const places = target.list === parent
+      ? dropPlaces(candidates, { lane: parent, run: runOf(row) }, (run) => run.parentElement)
+      : candidates.map((candidate) => ({ box: candidate.box, before: candidate.index, after: candidate.index + 1, lane: candidate.lane }));
+    const found = dropSlot(places.map((item) => item.box), pointer, gap, places.map((item) => item.lane));
     if (!found) return;
     // The place is read from the nearest row's own index: a «Панель» card shows some of its blocks in another column, an article its figures in runs.
-    const place = Number(target.rows[found.nearest].dataset.sortIndex) + (found.before ? 0 : 1);
-    if (!Number.isInteger(place)) return;
+    const place = found.before ? places[found.nearest].before : places[found.nearest].after;
+    // A photo put right before or after a run of photos joins that run: the line stands at the run's edge, where it will be drawn.
+    let shown = found.marker;
+    if (runOf(row) && !candidates.find((candidate) => candidate.index === places[found.nearest].before)?.run) {
+      const near = candidates.find((candidate) => candidate.run && candidate.item !== row && (candidate.index === place - 1 || candidate.index === place));
+      if (near) {
+        const sideways = candidates.some((other) => other !== near && other.item !== row && other.run === near.run && sameLine(near.box, other.box));
+        shown = edgeMarker(near.box, near.index === place, sideways, gap);
+      }
+    }
     if (target.list === parent) {
       const to = moveTarget(index, place);
       if (to === null) return;
@@ -188,9 +204,9 @@ function beginRowDrag(options: { row: HTMLElement; zone: HTMLElement; button: HT
       if (!groupId) return;
       drop = { kind: "across", groupId, toIndex: place };
     }
-    const { left, top, width, height } = found.marker;
+    const { left, top, width, height } = shown;
     Object.assign(marker.style, { left: `${left - markerOrigin.x}px`, top: `${top - markerOrigin.y}px`, width: `${width}px`, height: `${height}px` });
-    marker.dataset.shape = found.marker.horizontal ? "row" : "column";
+    marker.dataset.shape = shown.horizontal ? "row" : "column";
     marker.hidden = false;
   };
   const scroll = () => {

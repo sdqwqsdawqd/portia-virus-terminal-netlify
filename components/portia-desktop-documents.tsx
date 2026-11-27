@@ -277,8 +277,9 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
         {live && <div className="live-section-tools live-guide-card-tools">{coverPlace}{lastPhotoRun < 0 && mediaBar}</div>}
         {!card.blocks.length && <p className="guide-section-empty">В карточке пока нет содержимого</p>}
         <div className="guide-blocks">{runs.map((run, index) => run.kind === "photos"
-          // Owner 2026-11-25: photos that follow each other form one strip of thumbnails; text stays above or below, never beside them.
-          ? <Fragment key={`strip-${run.ids[0]}`}><div className="guide-photo-strip">{run.ids.map((id) => shownBlock(id))}</div>{index === lastPhotoRun && mediaBar}</Fragment>
+          // Owner 2026-11-25: photos that follow each other form one strip of thumbnails; text stays above or below, never beside them
+          // (owner 2026-11-27, batch 14: a dragged text too — data-sort-run makes the strip one place for it).
+          ? <Fragment key={`strip-${run.ids[0]}`}><div className="guide-photo-strip" data-sort-run={live ? "" : undefined}>{run.ids.map((id) => shownBlock(id))}</div>{index === lastPhotoRun && mediaBar}</Fragment>
           : shownBlock(run.id))}</div>
         {live && live.addBar({ kind: "guide-card", cardId: card.id, part: "text" })}
       </article>
