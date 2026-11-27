@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { usePopoverFit } from "@/components/portia-popover-fit";
 
 // Phase 26 (UI-04, D-12, D-13): one layout for the editor tabs. The editor file only calls these parts (D-21), so the Russian
@@ -44,9 +44,66 @@ function DraftRow({ draft }: { draft: EditorDraftBarState }) {
     <div className="etab-draft" role="group" aria-label={draftCopy.group}>
       <span className="etab-draft-label">{draftCopy.label}</span>
       <p className={`etab-status etab-draft-status editor-save-status ${draft.notice ? "saved" : draft.tone ?? ""}`} title={status || undefined}>{status}</p>
-      {draft.actions && <div className="etab-actions">{draft.actions}</div>}
+      {draft.actions && <div className="etab-actions">{draft.actions}<ActionsMore /></div>}
     </div>
   );
+}
+
+/** Owner 2026-11-28 (editor on phones): the words of the phone action dock. */
+export const phoneDockCopy = { more: "Ещё действия", sheet: "Действия" } as const;
+
+/**
+ * Owner 2026-11-28 (editor on phones): on a phone the action buttons are one dock at the bottom of the screen — ↶, ↷, «⋯» and a wide «СОХРАНИТЬ».
+ * The rarer buttons of the row («СБРОСИТЬ», «ЖИВОЙ РЕЖИМ») leave the dock and are reached through «⋯»: its sheet lists them by their own words and
+ * a press there presses the button itself, so every rule of the button (disabled, the question before a reset) stays the one of the PC row.
+ * On a PC the «⋯» button is not drawn (CSS), the row is as before.
+ */
+function ActionsMore() {
+  const [items, setItems] = useState<{ index: number; label: string; disabled: boolean; pressed?: boolean }[] | null>(null);
+  const ref = useRef<HTMLSpanElement>(null);
+  const sheetId = useId();
+  const rare = () => [...(ref.current?.parentElement?.querySelectorAll<HTMLButtonElement>(":scope > button:not(.editor-undo-step, .primary-control)") ?? [])];
+  const toggle = () => setItems((open) => open ? null : rare().map((button, index) => ({ index, label: (button.textContent ?? "").trim(), disabled: button.disabled, pressed: button.getAttribute("aria-pressed") === "true" || undefined })));
+  useEffect(() => {
+    if (!items) return;
+    const outside = (event: PointerEvent) => { if (event.target instanceof Node && !ref.current?.contains(event.target)) setItems(null); };
+    window.document.addEventListener("pointerdown", outside);
+    return () => window.document.removeEventListener("pointerdown", outside);
+  }, [items]);
+  return <span className="etab-more" ref={ref} onKeyDown={(event) => { if (event.key === "Escape" && items) { event.stopPropagation(); setItems(null); } }}>
+    <button type="button" className="secondary-control etab-more-toggle" aria-label={phoneDockCopy.more} title={phoneDockCopy.more} aria-expanded={Boolean(items)} aria-controls={items ? sheetId : undefined} onClick={toggle}><span aria-hidden="true">⋯</span></button>
+    {items && <span className="etab-more-sheet" id={sheetId} role="group" aria-label={phoneDockCopy.sheet}>
+      {items.map((item) => <button key={item.index} type="button" className="secondary-control" disabled={item.disabled} aria-pressed={item.pressed} onClick={() => { const button = rare()[item.index]; setItems(null); button?.click(); }}>{item.label}</button>)}
+    </span>}
+  </span>;
+}
+
+/**
+ * Owner 2026-11-28 (editor on phones): while the on-screen keyboard is up (the visual viewport is much lower than the layout one and a field has the
+ * focus) the page is marked `data-keyboard`, and the phone dock steps aside (CSS), so it never covers the field being typed in.
+ */
+function keyboardUp() {
+  const view = window.visualViewport;
+  const active = window.document.activeElement;
+  const typing = active instanceof HTMLElement && (active.isContentEditable || active.matches("input:not([type=checkbox], [type=radio], [type=button], [type=file]), textarea, select"));
+  return Boolean(view && typing && view.height < window.innerHeight * 0.8);
+}
+function useKeyboardMark() {
+  useEffect(() => {
+    const root = window.document.documentElement;
+    const mark = () => root.toggleAttribute("data-keyboard", keyboardUp());
+    const later = () => window.requestAnimationFrame(mark);
+    window.visualViewport?.addEventListener("resize", mark);
+    window.document.addEventListener("focusin", later);
+    window.document.addEventListener("focusout", later);
+    mark();
+    return () => {
+      window.visualViewport?.removeEventListener("resize", mark);
+      window.document.removeEventListener("focusin", later);
+      window.document.removeEventListener("focusout", later);
+      root.removeAttribute("data-keyboard");
+    };
+  }, []);
 }
 
 /** The reasons of a refused save as alert lines under a bar; an empty slot renders nothing, so the keys of the others stay put. */
@@ -94,7 +151,9 @@ function UnsavedMark({ unsavedCount, notice, tone, status, messages }: { unsaved
     >
       <button type="button" className="etab-unsaved-mark" data-tone={notice ? "saved" : tone || "dirty"} aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen((value) => !value)}>
         <span className="etab-unsaved-dot" aria-hidden="true" />
-        {notice ? (unsavedCount > 0 ? `Не сохранено: ${unsavedCount}` : unsavedCopy.notice) : unsavedMarkText(unsavedCount, tone)}
+        {/* Owner 2026-11-28: on a phone the mark in the dock shows the dot and the count; the full words stay for a screen reader. */}
+        <span className="etab-unsaved-text">{notice ? (unsavedCount > 0 ? `Не сохранено: ${unsavedCount}` : unsavedCopy.notice) : unsavedMarkText(unsavedCount, tone)}</span>
+        <span className="etab-unsaved-short" aria-hidden="true">{unsavedCount > 0 ? unsavedCount : "!"}</span>
       </button>
       <div className="etab-unsaved-details" ref={detailsRef} id={detailsId} role="group" aria-label={unsavedCopy.details} data-open={open || undefined}>
         <p className="etab-unsaved-status">{status}</p>
@@ -125,6 +184,7 @@ export function EditorActionBar({ label, nav, statusText, tone = "", unsavedCoun
   const status = statusLine(statusText, unsavedCount, notice);
   // 26.1-20: with something unsaved (or a notice) the long line and the reasons give way to the mark at the right end of the bar; the line stays the one live region, only its look changes.
   const compact = unsavedCount > 0 || Boolean(notice);
+  useKeyboardMark();
   return (
     <>
       <section className="etab-bar" aria-label={label}>
@@ -132,7 +192,7 @@ export function EditorActionBar({ label, nav, statusText, tone = "", unsavedCoun
         <p className={`etab-status editor-save-status ${notice ? "saved" : tone}`} role="status" aria-live="polite" data-compact={compact || undefined} title={status || undefined}>{status}</p>
         {/* Owner 2026-11-25 (UX-03): the mark stands before the buttons, so the buttons stay at the right end whether something is unsaved or not. */}
         {compact && <UnsavedMark unsavedCount={unsavedCount} notice={notice} tone={tone} status={status} messages={messages} />}
-        {actions && <div className="etab-actions">{actions}</div>}
+        {actions && <div className="etab-actions">{actions}<ActionsMore /></div>}
         {draft && <DraftRow draft={draft} />}
         {banner && <div className="etab-banner">{banner}</div>}
       </section>
@@ -145,6 +205,7 @@ export function EditorActionBar({ label, nav, statusText, tone = "", unsavedCoun
 /** Review WR-01: the bar of a tab that has none (the access tab, the phone list of «Пользователи») while the shared draft is unsaved; nothing without a draft state. */
 export function EditorDraftBar({ banner }: { banner?: ReactNode } = {}) {
   const draft = useContext(EditorDraftBarContext);
+  useKeyboardMark();
   // Without a draft there is no bar: the banner then stands alone, as it did before the bar existed.
   if (!draft) return banner ? <>{banner}</> : null;
   return (

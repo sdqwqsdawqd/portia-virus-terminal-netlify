@@ -3930,6 +3930,49 @@ button.info-video-thumb { cursor: pointer; }
 .content-editor > .editor-tabs button.active { background: transparent; color: oklch(.967 calc(.008 * var(--accent-chroma)) var(--accent-hue)); box-shadow: inset 0 -2px 0 var(--teal); }
 .content-editor > .editor-tabs button[data-save-error] { box-shadow: inset 0 -2px 0 var(--danger); }
 @media (max-width: 900px) { .content-editor > .editor-tabs button { min-height: var(--tap-target); } }
+/* Owner 2026-11-28 (editor on phones): a phone layout of the editor, only below 600px; the PC and the tablet keep everything above.
+   The chrome is the window title, one scrolling row of tabs and the dock at the bottom; the site bar scrolls away with the page,
+   the bar under the tabs is no longer sticky, and the save buttons are one dock above the bottom nav (44px). */
+.etab-more, .etab-unsaved-short { display: none; }
+@media (max-width: 600px) {
+  body:has(.workspace.mobile-app-open .editor-window.is-active) .system-bar { position: relative; }
+  .content-editor { padding: 4px 10px 72px; }
+  .content-editor > .live-surface[data-live-app] { margin: 0 -10px; }
+  /* One row of tabs, scrolled sideways; the right edge fades out so more tabs are seen to follow, and the last one can scroll clear of the fade. */
+  .content-editor > .editor-tabs { flex-wrap: nowrap; margin: 0 -10px 4px; padding: 0 32px 0 10px; scroll-padding-inline: 10px 32px; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, 1) calc(100% - 36px), transparent); mask-image: linear-gradient(to right, rgba(0, 0, 0, 1) calc(100% - 36px), transparent); }
+  .content-editor > .editor-tabs::-webkit-scrollbar { display: none; }
+  /* The bar under the tabs scrolls with the page: only its first row («+ …», who sees the page) stays, compact. */
+  .content-editor > .etab-bar { position: relative; top: auto; min-height: 0; margin: 0 0 6px; padding: 0; gap: 6px; }
+  .content-editor > .etab-bar:not(:has(> .etab-nav, > .etab-draft, > .etab-banner)) { margin: 0; border-bottom: 0; }
+  .promotion-editor > .etab-bar { position: relative; top: auto; }
+  .content-editor > .etab-bar > .etab-nav { min-height: 0; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; }
+  .content-editor > .etab-bar > .etab-nav > .etab-level { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; gap: 6px; }
+  .content-editor > .etab-bar > .etab-nav > .etab-level > .access-level-picker { flex: 0 1 auto; min-width: 0; gap: 6px; }
+  .content-editor > .etab-bar > .etab-nav > .etab-level > .access-level-picker + .access-level-picker { margin-left: 0; }
+  .content-editor > .etab-bar > .etab-nav > .etab-level > .access-level-picker + .access-level-picker .access-level-caption { flex-shrink: 0; }
+  .content-editor > .etab-bar > .etab-nav > .etab-level .access-level-caption { flex: 0 1 auto; min-width: 0; max-width: none; font-size: 11px; }
+  .content-editor > .etab-bar > .etab-nav > .etab-level .access-level-toggle { flex: none; padding-inline: 10px; }
+  .content-editor > .etab-bar > .etab-nav > .editor-section-addbar + .etab-level { margin-left: 0; }
+  /* The dock: ↶ ↷ ⋯ and a wide «СОХРАНИТЬ» over the whole width, right above the bottom nav. */
+  :is(.etab-bar > .etab-actions, .etab-bar:not(:has(> .etab-actions)) > .etab-draft > .etab-actions) { position: fixed; left: 0; right: 0; bottom: 44px; z-index: 940; box-sizing: border-box; display: flex; flex: none; align-items: center; gap: 6px; min-height: 56px; margin: 0; padding: 6px 8px; border-top: 1px solid var(--line); background: var(--panel); box-shadow: 0 -8px 20px rgba(0, 0, 0, .35); }
+  .etab-bar:has(> .etab-unsaved) > .etab-actions { padding-left: 72px; }
+  :is(.etab-bar > .etab-actions, .etab-bar:not(:has(> .etab-actions)) > .etab-draft > .etab-actions) > button { flex: 0 0 44px; width: 44px; min-width: 44px; min-height: 44px; padding: 0; }
+  :is(.etab-bar > .etab-actions, .etab-bar:not(:has(> .etab-actions)) > .etab-draft > .etab-actions) > .editor-undo-step + .editor-undo-step { display: inline-flex; align-items: center; justify-content: center; }
+  :is(.etab-bar > .etab-actions, .etab-bar:not(:has(> .etab-actions)) > .etab-draft > .etab-actions) > button:not(.editor-undo-step, .primary-control) { display: none; }
+  :is(.etab-bar > .etab-actions, .etab-bar:not(:has(> .etab-actions)) > .etab-draft > .etab-actions) > .primary-control { order: 2; flex: 1 1 auto; width: auto; padding-inline: 12px; font-size: 13px; letter-spacing: .08em; }
+  .etab-more { position: relative; order: 1; display: block; flex: none; }
+  .etab-more > .etab-more-toggle { width: 44px; min-width: 44px; min-height: 44px; padding: 0; font-size: 20px; line-height: 1; }
+  .etab-more-sheet { position: absolute; right: 0; bottom: calc(100% + 13px); z-index: 2; box-sizing: border-box; display: grid; gap: 6px; width: max-content; min-width: 210px; max-width: calc(100vw - 16px); padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-dialog); background: var(--panel-2); box-shadow: 0 -10px 28px rgba(0, 0, 0, .45); }
+  .etab-more-sheet > button { width: 100%; min-height: 44px; justify-content: flex-start; text-align: left; }
+  /* The unsaved mark sits at the left end of the dock: the dot and the count; its details open upward. */
+  .etab-bar > .etab-unsaved { position: fixed; left: 8px; bottom: 50px; z-index: 941; margin: 0; }
+  .etab-unsaved > .etab-unsaved-mark { box-sizing: border-box; width: 56px; min-height: 44px; justify-content: center; padding: 0 6px; font-size: 13px; }
+  .etab-unsaved-text { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .etab-unsaved-short { display: inline; }
+  .etab-bar > .etab-unsaved > .etab-unsaved-details { top: auto; bottom: 100%; left: 0; right: auto; margin: 0 0 13px; }
+  /* While the on-screen keyboard is up the dock steps aside, so it never covers the field being typed in. */
+  html[data-keyboard] .etab-bar :is(.etab-actions, .etab-unsaved) { display: none; }
+}
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }

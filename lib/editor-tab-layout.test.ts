@@ -181,7 +181,8 @@ test("WR-01: the draft row is one more line of the same sticky bar, after the na
   assert.equal(declared(".etab-draft", "order"), "2", "after the nav (order 1 on a phone)");
   assert.equal(declared(".etab-draft", "min-height"), "44px", "a 44px touch row");
   assert.equal(declared(".etab-draft > .etab-status", "flex"), "1 1 0");
-  const draftRules = rules.filter((rule) => rule.selectors.some((selector) => selector.includes("etab-draft") && !selector.includes("etab-draft-label")) && rule.body.includes("position"));
+  // owner 2026-11-28 (editor on phones): the draft row's buttons may join the phone dock (`> .etab-draft > .etab-actions`); the row itself stays unpinned.
+  const draftRules = rules.filter((rule) => rule.selectors.some((selector) => selector.includes("etab-draft") && !selector.includes("etab-draft-label") && !selector.includes("> .etab-draft > .etab-actions")) && rule.body.includes("position"));
   assert.equal(draftRules.length, 0, "the draft row is not sticky on its own");
 });
 
@@ -1232,4 +1233,39 @@ test("owner 2026-11-21 item 20: the mark is 28px on a PC and a tap target on a p
   }
   assert.ok(styles.indexOf(".etab-unsaved") < styles.indexOf("/* users-tab:start"), "the new rules stand before users-tab");
   assert.ok(styles.trimEnd().endsWith("/* ui-unify:end */"), "the block of ui-unify stays the last");
+});
+
+// Owner 2026-11-28 (editor on phones): below 600px the bar under the tabs scrolls with the page, the action buttons are one dock fixed
+// above the bottom nav (↶ ↷ ⋯ and a wide «СОХРАНИТЬ»), the rarer buttons are reached through «⋯», the dock steps aside while the
+// on-screen keyboard is up, and «База вирусов» / «Информация» show the list first and the record full width with «Назад».
+// The phone block names several places in one :is(…), which the comma split of parseRules cuts; its rules are read by their exact selector text.
+const phoneBlock = (() => {
+  const media = styles.indexOf("@media (max-width: 600px) {", styles.indexOf("/* Owner 2026-11-28 (editor on phones)"));
+  return styles.slice(media, styles.indexOf("/* users-tab:start", media)).replace(/\/\*[\s\S]*?\*\//g, "");
+})();
+function phoneDeclared(selector: string, property: string): string | undefined {
+  let value: string | undefined;
+  for (const line of phoneBlock.split("\n")) {
+    const open = line.indexOf(" {");
+    if (open < 0 || line.slice(0, open).trim() !== selector) continue;
+    for (const part of line.slice(open + 2, line.lastIndexOf("}")).split(";")) {
+      const colon = part.indexOf(":");
+      if (colon > 0 && part.slice(0, colon).trim() === property) value = part.slice(colon + 1).trim();
+    }
+  }
+  return value;
+}
+const DOCK = ":is(.etab-bar > .etab-actions, .etab-bar:not(:has(> .etab-actions)) > .etab-draft > .etab-actions)";
+test("owner 2026-11-28: on a phone the actions are one dock above the bottom nav; the bar scrolls; a PC keeps its row", () => {
+  assert.equal(phoneDeclared(".content-editor > .etab-bar", "position"), "relative", "the bar under the tabs is not sticky on a phone");
+  assert.equal(phoneDeclared(DOCK, "position"), "fixed");
+  assert.equal(phoneDeclared(DOCK, "bottom"), "44px", "right above the 44px bottom nav");
+  assert.equal(phoneDeclared(`${DOCK} > .primary-control`, "flex"), "1 1 auto", "«СОХРАНИТЬ» takes the rest of the dock");
+  assert.equal(phoneDeclared(`${DOCK} > button:not(.editor-undo-step, .primary-control)`, "display"), "none", "«СБРОСИТЬ» and «ЖИВОЙ РЕЖИМ» go into «⋯»");
+  assert.equal(declared(".etab-more", "display"), "none", "no «⋯» and no short mark on a PC");
+  assert.equal(phoneDeclared("html[data-keyboard] .etab-bar :is(.etab-actions, .etab-unsaved)", "display"), "none", "the dock never covers the field being typed in");
+  const code = stripComments(shell);
+  assert.ok(code.includes('<div className="etab-actions">{actions}<ActionsMore /></div>'), "«⋯» stands in the actions slot");
+  assert.ok(code.includes("button?.click()"), "a press in the sheet presses the button itself, so its rules stay one");
+  assert.ok(code.includes("window.visualViewport") && code.includes('toggleAttribute("data-keyboard"'), "the keyboard is read from the visual viewport");
 });
