@@ -195,16 +195,26 @@ const shortcutAnimationMs = 700;
 
 function useShortcutAnimation() {
   const [playing, setPlaying] = useState(false);
+  const busy = useRef(false);
+  const frame = useRef<number | null>(null);
   const timer = useRef<number | null>(null);
   const play = useCallback(() => {
-    if (timer.current !== null) return;
+    if (busy.current) return;
+    busy.current = true;
     setPlaying(true);
-    timer.current = window.setTimeout(() => {
-      setPlaying(false);
-      timer.current = null;
-    }, shortcutAnimationMs);
+    // Owner 2026-11-27 (late correction): the 700 ms are counted from the frame that starts the cycle, not from the pointer event. A slow first frame
+    // (dev build, busy page) used to eat the 50 ms margin, so the class went while the 90 ms-delayed parts were still settling and the icon snapped to rest.
+    frame.current = window.requestAnimationFrame(() => {
+      frame.current = null;
+      timer.current = window.setTimeout(() => {
+        timer.current = null;
+        busy.current = false;
+        setPlaying(false);
+      }, shortcutAnimationMs);
+    });
   }, []);
   useEffect(() => () => {
+    if (frame.current !== null) window.cancelAnimationFrame(frame.current);
     if (timer.current !== null) window.clearTimeout(timer.current);
   }, []);
   return { playing, play };
