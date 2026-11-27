@@ -87,8 +87,11 @@ const iconPaths: Record<PortiaIconName, React.ReactNode> = {
     <circle cx="14.5" cy="17.2" r="1.8" /><path d="M8.5 16.5h3" />
   </>,
   sheet: <>
-    <rect x="4" y="4" width="16" height="16" rx="1.5" />
-    <path d="M4 9h16M4 14h16M10 9v11" />
+    {/* Owner 2026-11-27: the grid is three parts (header, row, column), so the row and the column can move along their own axis. Same drawing. */}
+    <rect className="icon-sheet-frame" x="4" y="4" width="16" height="16" rx="1.5" />
+    <path className="icon-sheet-header" d="M4 9h16" />
+    <path className="icon-sheet-row" d="M4 14h16" />
+    <path className="icon-sheet-column" d="M10 9v11" />
   </>,
   trash: <>
     <path d="M4.5 6.5h15M9.5 6.5V4h5v2.5" />

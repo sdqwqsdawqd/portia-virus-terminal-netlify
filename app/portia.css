@@ -2093,8 +2093,8 @@ html[data-motion="full"] .taskbar-app.is-bouncing .mini-app-icon { animation: ta
 :is(.desktop-icon-symbol, .start-panel-icon)[data-icon="info"] .icon-info-lines > :nth-child(1) { stroke-dasharray: 16; stroke-dashoffset: 0; stroke-opacity: 1; }
 :is(.desktop-icon-symbol, .start-panel-icon)[data-icon="info"] .icon-info-lines > :nth-child(2) { stroke-dasharray: 16; stroke-dashoffset: 0; stroke-opacity: 1; }
 :is(.desktop-icon-symbol, .start-panel-icon)[data-icon="info"] .icon-info-lines > :nth-child(3) { stroke-dasharray: 16; stroke-dashoffset: 0; stroke-opacity: 1; }
-:is(.desktop-icon-symbol, .start-panel-icon)[data-icon="guide"] .icon-guide-back { translate: 0 0; }
-:is(.desktop-icon-symbol, .start-panel-icon)[data-icon="guide"] .icon-guide-front { transform-origin: center bottom; translate: 0 0; scale: 1; }
+:is(.desktop-icon-symbol, .start-panel-icon)[data-icon="guide"] .icon-guide-back { transform-box: view-box; transform-origin: 12px 19px; translate: 0 0; scale: 1; }
+:is(.desktop-icon-symbol, .start-panel-icon)[data-icon="guide"] .icon-guide-front { transform-box: view-box; transform-origin: 12px 19px; translate: 0 0; scale: 1; }
 :is(.desktop-icon-symbol, .start-panel-icon)[data-icon="settings"] .icon-settings-rails { stroke-opacity: 1; }
 :is(.desktop-icon-symbol, .start-panel-icon)[data-icon="settings"] .icon-settings-knob-a { translate: 0 0; }
 :is(.desktop-icon-symbol, .start-panel-icon)[data-icon="settings"] .icon-settings-knob-b { translate: 0 0; }
@@ -2110,8 +2110,10 @@ html[data-motion="full"] .taskbar-app.is-bouncing .mini-app-icon { animation: ta
 :is(.desktop-icon-symbol, .start-panel-icon)[data-icon="charter"] svg { translate: 0 0; rotate: 0deg; }
 :is(.desktop-icon-symbol, .start-panel-icon)[data-icon="charter"] svg > :nth-child(2) { translate: 0 0; scale: 1; }
 :is(.desktop-icon-symbol, .start-panel-icon)[data-icon="charter"] svg > :nth-child(4) { scale: 1; stroke-opacity: 1; }
-:is(.desktop-icon-symbol, .start-panel-icon)[data-icon="sheet"] svg > :nth-child(1) { scale: 1; }
-:is(.desktop-icon-symbol, .start-panel-icon)[data-icon="sheet"] svg > :nth-child(2) { stroke-dasharray: 32; stroke-dashoffset: 0; translate: 0 0; }
+:is(.desktop-icon-symbol, .start-panel-icon)[data-icon="sheet"] .icon-sheet-frame { transform-box: view-box; transform-origin: 12px 12px; scale: 1; }
+:is(.desktop-icon-symbol, .start-panel-icon)[data-icon="sheet"] .icon-sheet-header { transform-box: view-box; transform-origin: 12px 12px; scale: 1; }
+:is(.desktop-icon-symbol, .start-panel-icon)[data-icon="sheet"] .icon-sheet-row { transform-box: view-box; transform-origin: 12px 12px; translate: 0 0; scale: 1; }
+:is(.desktop-icon-symbol, .start-panel-icon)[data-icon="sheet"] .icon-sheet-column { transform-box: view-box; transform-origin: 12px 12px; translate: 0 0; scale: 1; }
 :is(.desktop-icon-symbol, .start-panel-icon)[data-icon="trash"] svg > :nth-child(1) { transform-origin: left bottom; translate: 0 0; rotate: 0deg; }
 :is(.desktop-icon-symbol, .start-panel-icon)[data-icon="editor"] svg > :nth-child(2) { translate: 0 0; }
 :is(.desktop-icon-symbol, .start-panel-icon)[data-icon="editor"] svg > :nth-child(1) { stroke-dasharray: 32; stroke-dashoffset: 0; }
@@ -2137,9 +2139,10 @@ html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-
 html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-symbol, .start-panel > button.is-icon-animating .start-panel-icon)[data-icon="info"] .icon-info-lines > :nth-child(1) { animation: icon-info-line 560ms 30ms var(--ease-out) both; }
 html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-symbol, .start-panel > button.is-icon-animating .start-panel-icon)[data-icon="info"] .icon-info-lines > :nth-child(2) { animation: icon-info-line 560ms 60ms var(--ease-out) both; }
 html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-symbol, .start-panel > button.is-icon-animating .start-panel-icon)[data-icon="info"] .icon-info-lines > :nth-child(3) { animation: icon-info-line 560ms 90ms var(--ease-out) both; }
-/* Guide: the folder opens — its back rises while the front flap tips down and returns. */
+/* Guide (owner 2026-11-27, redrawn): the folder crouches, hops and its front flap swings open, lands with a squash and shuts; back and front share one origin (12px 19px), so their edges never part. */
 html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-symbol, .start-panel > button.is-icon-animating .start-panel-icon)[data-icon="guide"] .icon-guide-back { animation: icon-guide-back 560ms var(--ease-out) both; }
 html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-symbol, .start-panel > button.is-icon-animating .start-panel-icon)[data-icon="guide"] .icon-guide-front { animation: icon-guide-front 560ms var(--ease-out) both; }
+
 /* Promotion (owner 2026-11-27, livelier): the foundation springs wide, each level pops up from below with a bounce, then the arrow jumps clear and lands with a squash. */
 html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-symbol, .start-panel > button.is-icon-animating .start-panel-icon)[data-icon="promotion"] .icon-promotion-base { animation: icon-promotion-base 560ms var(--ease-out) both; }
 html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-symbol, .start-panel > button.is-icon-animating .start-panel-icon)[data-icon="promotion"] .icon-promotion-level-low { animation: icon-promotion-level 560ms 30ms var(--ease-out) both; }
@@ -2154,9 +2157,12 @@ html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-
 html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-symbol, .start-panel > button.is-icon-animating .start-panel-icon)[data-icon="charter"] svg { animation: icon-charter-shake 560ms 90ms var(--ease-out) both; }
 html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-symbol, .start-panel > button.is-icon-animating .start-panel-icon)[data-icon="charter"] svg > :nth-child(2) { animation: icon-lift 560ms var(--ease-out) both; }
 html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-symbol, .start-panel > button.is-icon-animating .start-panel-icon)[data-icon="charter"] svg > :nth-child(4) { animation: icon-stamp 560ms 90ms var(--ease-out) both; }
-/* Sheet (owner 2026-11-27, livelier): the frame pulses once, then the grid flicks in from the left, overshoots and snaps into its cells (the drawing is one pinned path). */
-html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-symbol, .start-panel > button.is-icon-animating .start-panel-icon)[data-icon="sheet"] svg > :nth-child(1) { animation: icon-sheet-frame 560ms var(--ease-out) both; }
-html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-symbol, .start-panel > button.is-icon-animating .start-panel-icon)[data-icon="sheet"] svg > :nth-child(2) { animation: icon-sheet-grid 560ms 45ms var(--ease-out) both; }
+/* Sheet (owner 2026-11-27, redrawn): the table crouches and pops; the row line and the column line overshoot along their own axis and snap back into the cells. All four parts scale about one point (12px 12px), so line ends stay on the frame. */
+html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-symbol, .start-panel > button.is-icon-animating .start-panel-icon)[data-icon="sheet"] .icon-sheet-frame { animation: icon-sheet-frame 560ms var(--ease-out) both; }
+html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-symbol, .start-panel > button.is-icon-animating .start-panel-icon)[data-icon="sheet"] .icon-sheet-header { animation: icon-sheet-frame 560ms var(--ease-out) both; }
+html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-symbol, .start-panel > button.is-icon-animating .start-panel-icon)[data-icon="sheet"] .icon-sheet-row { animation: icon-sheet-row 560ms var(--ease-out) both; }
+html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-symbol, .start-panel > button.is-icon-animating .start-panel-icon)[data-icon="sheet"] .icon-sheet-column { animation: icon-sheet-column 560ms var(--ease-out) both; }
+
 /* Trash: the lid tips open and drops back. */
 html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-symbol, .start-panel > button.is-icon-animating .start-panel-icon)[data-icon="trash"] svg > :nth-child(1) { animation: icon-lid 560ms var(--ease-out); }
 /* Editor: the pen scribbles while the lines write in. */
@@ -2175,8 +2181,8 @@ html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-
 @keyframes icon-info-page { 38% { animation-timing-function: var(--ease-in); translate: 0 -.7px; } 72% { translate: 0 .15px; } 100% { translate: 0 0; } }
 @keyframes icon-info-fold { 42% { animation-timing-function: var(--ease-in); scale: .72; translate: -.35px .35px; } 72% { scale: 1.04; } 100% { scale: 1; translate: 0 0; } }
 @keyframes icon-info-line { 0% { animation-timing-function: var(--ease-in); stroke-dashoffset: 0; stroke-opacity: 1; } 18% { stroke-dashoffset: 16; stroke-opacity: .25; } 100% { stroke-dashoffset: 0; stroke-opacity: 1; } }
-@keyframes icon-guide-back { 42% { animation-timing-function: var(--ease-in); translate: 0 -1.1px; } 72% { translate: 0 .15px; } 100% { translate: 0 0; } }
-@keyframes icon-guide-front { 42% { animation-timing-function: var(--ease-in); translate: 0 1.1px; scale: 1 .82; } 72% { translate: 0 -.15px; scale: 1 1.02; } 100% { translate: 0 0; scale: 1; } }
+@keyframes icon-guide-back { 0% { translate: 0 0; scale: 1; } 14% { translate: 0 0; scale: 1.06 .9; } 38% { animation-timing-function: var(--ease-in); translate: 0 -2.4px; scale: .97 1.04; } 58% { translate: 0 0; scale: 1.05 .94; } 76% { translate: 0 0; scale: .99 1.01; } 88% { translate: 0 0; scale: 1; } 100% { translate: 0 0; scale: 1; } }
+@keyframes icon-guide-front { 0% { translate: 0 0; scale: 1; } 14% { translate: 0 0; scale: 1.06 .9; } 38% { animation-timing-function: var(--ease-in); translate: 0 -2.4px; scale: .97 .64; } 58% { translate: 0 0; scale: 1.05 .99; } 76% { translate: 0 0; scale: .99 1; } 88% { translate: 0 0; scale: 1; } 100% { translate: 0 0; scale: 1; } }
 @keyframes icon-settings-rails { 45% { animation-timing-function: var(--ease-in); stroke-opacity: .72; } 85% { stroke-opacity: .94; } 100% { stroke-opacity: 1; } }
 @keyframes icon-settings-a { 42% { animation-timing-function: var(--ease-in); translate: -2.2px 0; } 72% { translate: .25px 0; } 100% { translate: 0 0; } }
 @keyframes icon-settings-b { 42% { animation-timing-function: var(--ease-in); translate: 2.6px 0; } 72% { translate: -.25px 0; } 100% { translate: 0 0; } }
@@ -2192,8 +2198,9 @@ html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-
 @keyframes icon-lift { 0% { translate: 0 0; scale: 1; } 26% { animation-timing-function: var(--ease-in); translate: 0 -3px; scale: .92 1.1; } 44% { translate: 0 .8px; scale: 1.14 .8; } 64% { translate: 0 -.4px; scale: .98 1.03; } 100% { translate: 0 0; scale: 1; } }
 @keyframes icon-stamp { 0% { scale: 1; stroke-opacity: 1; } 7% { scale: .6; stroke-opacity: 0; } 12% { scale: 2.1; stroke-opacity: 0; } 30% { animation-timing-function: var(--ease-in); scale: 1.55; stroke-opacity: .9; } 46% { scale: .74; stroke-opacity: 1; } 64% { scale: 1.12; } 82% { scale: .97; } 100% { scale: 1; stroke-opacity: 1; } }
 @keyframes icon-charter-shake { 0%, 42% { translate: 0 0; rotate: 0deg; } 48% { translate: 0 1.2px; rotate: -3deg; } 58% { translate: 0 -.4px; rotate: 2.2deg; } 68% { animation-timing-function: var(--ease-in); rotate: -1.2deg; } 82% { translate: 0 0; rotate: .4deg; } 100% { translate: 0 0; rotate: 0deg; } }
-@keyframes icon-sheet-frame { 0% { scale: 1; } 18% { animation-timing-function: var(--ease-in); scale: .92; } 48% { scale: 1.08; } 70% { scale: .985; } 100% { scale: 1; } }
-@keyframes icon-sheet-grid { 0% { stroke-dashoffset: 0; translate: 0 0; } 10% { stroke-dashoffset: 32; translate: -1.2px 0; } 40% { animation-timing-function: var(--ease-in); stroke-dashoffset: 0; translate: .6px 0; } 62% { translate: -.25px 0; } 80% { translate: .08px 0; } 100% { stroke-dashoffset: 0; translate: 0 0; } }
+@keyframes icon-sheet-frame { 0% { scale: 1; } 16% { scale: .9; } 40% { animation-timing-function: var(--ease-in); scale: 1.1; } 60% { scale: .97; } 80% { scale: 1; } 100% { scale: 1; } }
+@keyframes icon-sheet-row { 0% { translate: 0 0; scale: 1; } 16% { translate: 0 1.5px; scale: .9; } 40% { animation-timing-function: var(--ease-in); translate: 0 -2px; scale: 1.1; } 60% { translate: 0 .5px; scale: .97; } 80% { translate: 0 0; scale: 1; } 100% { translate: 0 0; scale: 1; } }
+@keyframes icon-sheet-column { 0% { translate: 0 0; scale: 1; } 16% { translate: -1.5px 0; scale: .9; } 40% { animation-timing-function: var(--ease-in); translate: 2px 0; scale: 1.1; } 60% { translate: -.5px 0; scale: .97; } 80% { translate: 0 0; scale: 1; } 100% { translate: 0 0; scale: 1; } }
 @keyframes icon-lid { 40% { animation-timing-function: var(--ease-in); translate: 0 -1.6px; rotate: -16deg; } 75% { rotate: 2deg; translate: 0 0; } 100% { rotate: 0deg; translate: 0 0; } }
 @keyframes icon-scribble { 20% { translate: -1px 1px; } 40% { translate: 1px -.5px; } 60% { translate: -.8px .8px; } 80% { animation-timing-function: var(--ease-in); translate: .6px -.4px; } 90% { translate: -.2px .1px; } 100% { translate: 0 0; } }
 

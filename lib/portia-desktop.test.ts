@@ -1072,8 +1072,8 @@ test("shortcut cycle: write-on lines are drawn in full before the class is remov
   const widths = [...styles.matchAll(/\.desktop-icon-symbol\s*\{[^}]*?\bwidth:\s*(\d+)px/g)].map((match) => Number(match[1]));
   const screenPerUnit = (Math.max(...widths) * 0.58) / 24;
   assert.ok(Math.max(...widths) >= 62);
-  // Longest sub-path of the animated element in viewBox units (components/portia-icons.tsx): sheet `M4 9h16M4 14h16M10 9v11`, editor `v16`, info `h7`.
-  const longest: Record<string, number> = { sheet: 16, editor: 16, info: 7 };
+  // Longest sub-path of the animated element in viewBox units (components/portia-icons.tsx): editor `v16`, info `h7`. Owner 2026-11-27: «Таблица» no longer writes on.
+  const longest: Record<string, number> = { editor: 16, info: 7 };
   for (const [icon, units] of Object.entries(longest)) {
     // D-17: the dasharray lives in the rest rule (outside the animating selector), so it is the same before, during and after the cycle.
     const dashed = cycleParts(icon).filter(({ part }) => /^\d+$/.test(restRule(icon, part).get("stroke-dasharray") ?? ""));
@@ -1353,7 +1353,11 @@ test("shortcut rest (D-17): parts with their own origin keep it constant, in the
   }
   // fill-box parts only override the origin: the box itself comes from the constant `svg > *` rule.
   assert.equal(restRule("info", " .icon-info-fold").get("transform-origin"), "right top");
-  assert.equal(restRule("guide", " .icon-guide-front").get("transform-origin"), "center bottom");
+  // Owner 2026-11-27: «Справочник» back and front share one view-box origin, so their edges stay together while the folder hops.
+  for (const part of [" .icon-guide-back", " .icon-guide-front"]) {
+    assert.equal(restRule("guide", part).get("transform-box"), "view-box");
+    assert.equal(restRule("guide", part).get("transform-origin"), "12px 19px");
+  }
   assert.equal(restRule("trash", " svg > :nth-child(1)").get("transform-origin"), "left bottom");
   // No animating rule keeps an origin or a box any more.
   assert.doesNotMatch(styles.split("\n").filter((line) => line.startsWith(cyclePrefix)).join("\n"), /transform-(origin|box)/);

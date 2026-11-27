@@ -270,7 +270,11 @@ test("26-12 lock-* and all non-class, non-route icons, their helpers, the type, 
   const kept = keys.filter((key) => !key.startsWith("class-") && !key.startsWith("route-"));
   // Owner 2026-11-18: one icon was added after the sample, «template» (the app «Шаблон»); every sampled icon stays byte for byte.
   assert.ok(kept.includes("lock-closed") && kept.includes("search") && kept.length === 14, `kept icons: ${kept.join(",")}`);
-  for (const key of kept) assert.equal(drawing(key), entryIn(sampleIconPaths, key), `${key} is unchanged since ${ICON_SAMPLE_COMMIT.slice(0, 7)}`);
+  // Owner 2026-11-27: «Таблица» (sheet) is the same drawing split into named parts (frame, header, row, column) so its cycle can move the row and the column.
+  const sheetParts = ['<rect className="icon-sheet-frame" x="4" y="4" width="16" height="16" rx="1.5" />', '<path className="icon-sheet-header" d="M4 9h16" />', '<path className="icon-sheet-row" d="M4 14h16" />', '<path className="icon-sheet-column" d="M10 9v11" />'];
+  assert.ok(entryIn(sampleIconPaths, "sheet").includes('<rect x="4" y="4" width="16" height="16" rx="1.5" />') && entryIn(sampleIconPaths, "sheet").includes('<path d="M4 9h16M4 14h16M10 9v11" />'));
+  for (const part of sheetParts) assert.ok(drawing("sheet").includes(part), part);
+  for (const key of kept) if (key !== "sheet") assert.equal(drawing(key), entryIn(sampleIconPaths, key), `${key} is unchanged since ${ICON_SAMPLE_COMMIT.slice(0, 7)}`);
   assert.equal(lineOf(iconsSource, "const lockBody ="), lineOf(sample, "const lockBody ="), "const lockBody =");
   const typeOf = (source: string) => /export type PortiaIconName =[\s\S]*?;\n/.exec(source)?.[0];
   assert.equal(withoutRouteLines(typeOf(iconsSource)), withoutRouteLines(typeOf(sample)?.replace('| "trash" | "editor"\n', '| "trash" | "editor" | "template"\n')), "PortiaIconName keeps every key (plus «template»), route keys aside");
