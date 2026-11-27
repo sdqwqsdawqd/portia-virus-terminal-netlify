@@ -23,12 +23,13 @@ test("drop slot: a column is split by the middle of the nearest row", () => {
   assert.equal(dropSlot([], { x: 0, y: 0 }), null);
 });
 
+// owner 2026-11-27 (batch 14): the line is 2 px thin (was 3 px with a glow).
 test("drop slot: the line stands in the gap on the chosen side", () => {
   const before = dropSlot(column, { x: 50, y: 50 }, 8);
-  assert.deepEqual(before?.marker, { left: 0, top: 48 - 4 - 1.5, width: 300, height: 3, horizontal: true });
+  assert.deepEqual(before?.marker, { left: 0, top: 48 - 4 - 1, width: 300, height: 2, horizontal: true });
   const after = dropSlot(column, { x: 50, y: 120 }, 8);
   assert.equal(after?.slot, 3);
-  assert.equal(after?.marker.top, 136 + 4 - 1.5);
+  assert.equal(after?.marker.top, 136 + 4 - 1);
 });
 
 test("drop slot: tiles of a grid are split across, by their middle; the bar stands beside the tile", () => {
@@ -37,7 +38,7 @@ test("drop slot: tiles of a grid are split across, by their middle; the bar stan
   assert.equal(dropSlot(grid, { x: 10, y: 130 })?.slot, 3, "left half of the first tile of the second line");
   assert.equal(dropSlot(grid, { x: 330, y: 130 })?.slot, 6, "right of the last tile: the end");
   const marker = dropSlot(grid, { x: 190, y: 40 }, 12)?.marker;
-  assert.deepEqual(marker, { left: 212 + 6 - 1.5, top: 0, width: 3, height: 80, horizontal: false });
+  assert.deepEqual(marker, { left: 212 + 6 - 1, top: 0, width: 2, height: 80, horizontal: false });
 });
 
 test("drop slot: a lone tile on its line is split down, like a row", () => {
@@ -90,3 +91,4 @@ test("owner 2026-11-27 (batch 13): the mutations of a virus are a list to drag; 
   assert.deepEqual(draft.formattedText[portiaTextKey.mutation("v1", 2)], { runs: [{ text: "A" }] });
   assert.equal(applyLiveMove(draft, { kind: "mutations", virusId: "nope" }, 0, 1), false);
 });
+

@@ -816,11 +816,14 @@ test("OWN-09: the handle is invisible, the lifted element is visible", () => {
   assert.equal(declared(".order-drag-handle:focus-visible", "height"), "24px");
   // owner 2026-11-27 (batch 13): the lifted row stays in its place, dimmed and outlined; its copy follows the pointer, a teal line shows the drop.
   const lifted = '[data-sort-index][data-lifted="true"]';
-  assert.equal(declared(lifted, "opacity"), ".38");
-  assert.equal(declared(lifted, "outline"), "1px dashed var(--teal)");
+  // owner 2026-11-27 (batch 14): quieter — the place left, the copy and the line are dimmed, with no glow.
+  assert.equal(declared(lifted, "opacity"), ".45");
+  assert.equal(declared(lifted, "outline"), "1px dashed color-mix(in oklch, var(--teal) 45%, transparent)");
   assert.equal(declared(lifted, "user-select"), "none");
   assert.equal(declared(".drag-ghost", "pointer-events"), "none");
   assert.equal(declared(".drag-drop-marker", "background"), "var(--teal)");
+  assert.equal(declared(".drag-drop-marker", "box-shadow"), undefined, "no glow (owner 2026-11-27, batch 14)");
+  assert.equal(declared(".drag-ghost", "opacity"), ".7");
   assert.match(declared('html[data-row-drag="true"] *', "cursor") ?? "", /^grabbing/, "the closed hand everywhere while a row is held");
 });
 

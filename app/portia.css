@@ -736,11 +736,12 @@ button.order-drag-handle, .editor-section-tabs nav .order-drag-handle { position
 html[data-motion="full"] .info-table-head > [data-column][data-lifted="true"] { translate: 0 -2px; scale: 1.015; transition: translate 120ms var(--ease-out), scale 120ms var(--ease-out); }
 /* Owner 2026-11-27 (batch 13): a lifted row stays in its place, dimmed and outlined — the place it leaves; its copy (.drag-ghost) follows the pointer and a
    teal line (.drag-drop-marker) shows where it will land: between rows, beside a tile, or a whole lit place (the head or the empty grid of another section). */
-[data-sort-index][data-lifted="true"] { opacity: .38; outline: 1px dashed var(--teal); outline-offset: 2px; user-select: none; -webkit-user-select: none; }
-.drag-ghost { position: fixed !important; inset: 0 auto auto 0 !important; z-index: 60; margin: 0 !important; overflow: hidden; pointer-events: none; opacity: .94; outline: 1px solid var(--teal); border-radius: var(--radius-card); background: var(--panel); box-shadow: 0 16px 36px rgba(0,0,0,.55); transition: none !important; animation: none !important; }
-html[data-motion="full"] .drag-ghost { scale: 1.02; }
-.drag-drop-marker { position: fixed !important; z-index: 59; margin: 0; pointer-events: none; border-radius: var(--radius-control); background: var(--teal); box-shadow: 0 0 0 1px color-mix(in oklch, var(--teal) 40%, transparent), 0 0 12px color-mix(in oklch, var(--teal) 70%, transparent); }
-.drag-drop-marker[data-shape="box"] { background: var(--teal-soft); box-shadow: inset 0 0 0 2px var(--teal); }
+[data-sort-index][data-lifted="true"] { opacity: .45; outline: 1px dashed color-mix(in oklch, var(--teal) 45%, transparent); outline-offset: 2px; user-select: none; -webkit-user-select: none; }
+/* Owner 2026-11-27 (batch 14, «индикатор слишком отвлекает»): the copy and the line are quiet — the copy half-seen with a faint edge and a soft
+   shadow, the line 2 px of a dimmed teal with no glow (still seen on the light dossier and the dark pages), a lit place only an edge. */
+.drag-ghost { position: fixed !important; inset: 0 auto auto 0 !important; z-index: 60; margin: 0 !important; overflow: hidden; pointer-events: none; opacity: .7; outline: 1px solid color-mix(in oklch, var(--teal) 35%, transparent); border-radius: var(--radius-card); background: var(--panel); box-shadow: 0 6px 16px rgba(0,0,0,.28); transition: none !important; animation: none !important; }
+.drag-drop-marker { position: fixed !important; z-index: 59; margin: 0; pointer-events: none; border-radius: var(--radius-control); background: var(--teal); opacity: .72; }
+.drag-drop-marker[data-shape="box"] { background: color-mix(in oklch, var(--teal) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--teal) 60%, transparent); opacity: 1; }
 .drag-drop-marker[hidden] { display: none; }
 /* Everything shows the closed hand while a row or a column is held, whatever cursor it has otherwise (a button says pointer, a head says grab). */
 html[data-row-drag="true"], html[data-row-drag="true"] *, .info-table-head > [data-column][data-lifted="true"] * { cursor: grabbing !important; }

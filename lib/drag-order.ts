@@ -51,12 +51,17 @@ export function dropSlot(rows: readonly DragBox[], point: DragPoint, gap = 6, la
   const sideways = rows.some((other, index) => index !== nearest && (!lanes || lanes[index] === lanes[nearest]) && sameLine(box, other));
   const before = sideways ? point.x < box.left + box.width / 2 : point.y < box.top + box.height / 2;
   const slot = nearest + (before ? 0 : 1);
-  const half = gap / 2;
-  const marker: DropMarker = sideways
-    ? { left: (before ? box.left : right(box)) - (before ? half : -half) - 1.5, top: box.top, width: 3, height: box.height, horizontal: false }
-    : { left: box.left, top: (before ? box.top : bottom(box)) - (before ? half : -half) - 1.5, width: box.width, height: 3, horizontal: true };
-  return { slot, nearest, before, marker };
+  return { slot, nearest, before, marker: edgeMarker(box, before, sideways, gap) };
 }
+
+/** Owner 2026-11-27 (batch 14, «индикатор слишком отвлекает»): the drop line is 2 px thin (it was 3 px with a glow), in the gap on the chosen side of `box`. */
+export function edgeMarker(box: DragBox, before: boolean, sideways: boolean, gap = 6): DropMarker {
+  const half = gap / 2;
+  return sideways
+    ? { left: (before ? box.left : right(box)) - (before ? half : -half) - 1, top: box.top, width: 2, height: box.height, horizontal: false }
+    : { left: box.left, top: (before ? box.top : bottom(box)) - (before ? half : -half) - 1, width: box.width, height: 2, horizontal: true };
+}
+
 
 /** The `to` of a move from `from` to the place `slot` (counted with the moved row still in the list); null when the row would stay where it is. */
 export function moveTarget(from: number, slot: number): number | null {
