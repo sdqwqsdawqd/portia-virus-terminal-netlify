@@ -120,8 +120,11 @@ test("LIVE-05: the live text at rest is the visitor's FormattedText with its GIF
   assert.match(seam, /<EmbeddedMediaStrip\b/);
   assert.match(seam, /<FormattedTextarea\b[\s\S]*area=\{richAreaOf\(target\)\}/);
   assert.match(seam, /const key = liveTextKey\(target\);/);
-  // owner 2026-11-27: the field also remembers its last selection for «Ссылка», then hands the target to the editor as before.
-  assert.match(seam, /onActivate=\{\(formatTarget\) => \{ lastTarget\.current = formatTarget; bridge\.activateFormatter\(formatTarget\); \}\}/);
+  // owner 2026-11-27 (batch 13): a text that may link hands the editor its target with the pages; «Ссылка» is in the format panel, not under the text.
+  assert.match(seam, /onActivate=\{\(formatTarget\) => bridge\.activateFormatter\(linkable \? \{ \.\.\.formatTarget, links: linkPagesOf\(bridge\.draft\) \} : formatTarget\)\}/);
+  assert.ok(!seam.includes("LiveLinkTool"), "no «Ссылка ▾» under the text");
+  const panel = read("components/portia-editor-rich-text.tsx");
+  assert.ok(panel.includes('<div className="format-text-tools format-choice-row" role="group" aria-label="Ссылка на страницу">') && panel.includes("Убрать ссылку"), "the panel sets and removes the link");
   const card = read("components/portia-virus-card.tsx");
   const strip = card.slice(card.indexOf("export function EmbeddedMediaStrip"), card.indexOf("export function DossierSection"));
   assert.match(strip, /<EmbeddedImage\b/);

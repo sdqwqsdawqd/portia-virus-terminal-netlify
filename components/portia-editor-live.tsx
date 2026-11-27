@@ -8,7 +8,7 @@ import { RowBadges, ScientistDocument, VirusRecord } from "@/components/portia-d
 import { BroadcastCard, BroadcastsHeader, InfoArticle, broadcastTabs } from "@/components/portia-desktop-info";
 import { TrashFileRow, TrashHeader, TrashListHead, TrashViewer, type TrashEntry } from "@/components/portia-desktop-trash";
 import { ClassificationField, ConfirmDialog, ImageEditorField, OrderDragHandle, PhotoControl, PopoverPanel, RemoveWithQuestion } from "@/components/portia-editor-dossier";
-import { FormattedTextarea, findFormatField, type FormatTarget } from "@/components/portia-editor-rich-text";
+import { FormattedTextarea, findFormatField, type FormatLinkPage, type FormatTarget } from "@/components/portia-editor-rich-text";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import { LevelPicker } from "@/components/portia-level-picker";
 import { LevelPreview } from "@/components/portia-level-preview";
@@ -24,8 +24,7 @@ import {
 } from "@/lib/live-edit";
 import { makeId, moveGuideCard } from "@/lib/editor-items";
 import { moveGuideCardAcross } from "@/lib/guide-card-move";
-import { parseRichLink, richLinkValue } from "@/lib/rich-link";
-import { applyRichTextStyle, removeRichTextStyleKeys, richTextStyleAt } from "@/lib/rich-text-style";
+import { richLinkValue } from "@/lib/rich-link";
 import { copyInfoSection, copyInfoSubsection } from "@/lib/info-copy";
 import { filterInfoIndex, infoPageLevels, levelChipText } from "@/lib/info-index-filter";
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
@@ -1198,8 +1197,7 @@ function afterPress(run: () => void) {
 export function LiveRich({ bridge, target, text, document, className }: { bridge: LiveEditorBridge; target: LiveTarget; text: string; document?: RichTextDocument; className?: string }) {
   const key = liveTextKey(target);
   const [editing, setEditing] = useState(() => arriving.delete(key));
-  // Owner 2026-11-27: the last selection the field reported, for «Ссылка» (a link between articles) under a text of «Информация» or «Справочник».
-  const lastTarget = useRef<FormatTarget | null>(null);
+  // Owner 2026-11-27: a text of «Информация» or «Справочник» may link to another page; the format panel offers it (batch 13: «Ссылка ▾» there).
   const linkable = target.kind === "info-block-text" || target.kind === "info-section-body" || target.kind === "guide-block-text";
   // A phrase of the assistant is a line of the document of its group: its own format key keeps the format panel from mixing it with its neighbours.
   const formatKey = liveFormatKey(target);
@@ -1246,53 +1244,25 @@ export function LiveRich({ bridge, target, text, document, className }: { bridge
       value={text}
       document={document}
       formatKey={formatKey}
-      onActivate={(formatTarget) => { lastTarget.current = formatTarget; bridge.activateFormatter(formatTarget); }}
+      onActivate={(formatTarget) => bridge.activateFormatter(linkable ? { ...formatTarget, links: linkPagesOf(bridge.draft) } : formatTarget)}
       onChange={commit}
     />
-    {linkable && <LiveLinkTool bridge={bridge} text={text} document={document} selection={() => lastTarget.current?.selection ?? null} onCommit={commit} />}
     <EmbeddedMediaStrip text={text} eager />
   </div>;
 }
 
 /**
- * Owner 2026-11-27: «Ссылка ▾» under a text being edited — the selected words become a link to another page: a «Информация» section or subsection or a
- * «Справочник» card (lib/rich-link.ts: internal targets only). «Убрать ссылку» when the selection already is one. The visitor's press opens that page.
+ * Owner 2026-11-27: the pages a text of «Информация» or «Справочник» may link to — a section or subsection of «Информация», a card of «Справочник»
+ * (lib/rich-link.ts: internal targets only). Owner 2026-11-27 (batch 13): the link is set in the format panel («Ссылка ▾»), not under the text.
  */
-function LiveLinkTool({ bridge, text, document, selection, onCommit }: { bridge: LiveEditorBridge; text: string; document?: RichTextDocument; selection: () => { start: number; end: number } | null; onCommit: (value: string, document: RichTextDocument) => void }) {
-  const [range, setRange] = useState<{ from: number; to: number } | null | undefined>(undefined);
-  const source = document?.runs?.length ? document : { runs: [{ text }] };
-  const pages = [
-    ...bridge.draft.infoSections.flatMap((section, index) => [
+function linkPagesOf(draft: PortiaContent): FormatLinkPage[] {
+  return [
+    ...draft.infoSections.flatMap((section, index) => [
       { group: liveCopy.linkInfo, value: richLinkValue({ kind: "info", id: section.id }), label: `${indexNumber(index)} ${section.title || liveCopy.untitled}` },
       ...section.subsections.map((sub, subIndex) => ({ group: liveCopy.linkInfo, value: richLinkValue({ kind: "info", id: sub.id }), label: `${indexNumber(index)}.${subIndex + 1} ${sub.title || liveCopy.untitled}` })),
     ]),
-    ...bridge.draft.guideSections.flatMap((section) => section.cards.map((card) => ({ group: liveCopy.linkGuide, value: richLinkValue({ kind: "guide", id: card.id }), label: `${section.title || liveCopy.untitled} · ${card.title || liveCopy.untitled}` }))),
+    ...draft.guideSections.flatMap((section) => section.cards.map((card) => ({ group: liveCopy.linkGuide, value: richLinkValue({ kind: "guide", id: card.id }), label: `${section.title || liveCopy.untitled} · ${card.title || liveCopy.untitled}` }))),
   ];
-  // the link the selection starts in, if any
-  const current = range ? richTextStyleAt(source, range.from).link : undefined;
-  const apply = (link: string | null) => {
-    if (!range) return;
-    onCommit(text, link ? applyRichTextStyle(source, range.from, range.to, { link }) : removeRichTextStyleKeys(source, range.from, range.to, ["link"]));
-    setRange(undefined);
-  };
-  const open = range !== undefined;
-  const groups = [liveCopy.linkInfo, liveCopy.linkGuide].map((group) => [group, pages.filter((page) => page.group === group)] as const).filter(([, list]) => list.length);
-  return <div className="live-tools live-link-tool">
-    <button type="button" className="live-button" aria-expanded={open} onMouseDown={(event) => event.preventDefault()} onClick={() => {
-      if (open) { setRange(undefined); return; }
-      const picked = selection();
-      setRange(picked && picked.start !== picked.end ? { from: Math.min(picked.start, picked.end), to: Math.max(picked.start, picked.end) } : null);
-    }}>{liveCopy.link} <span aria-hidden="true">{open ? "▴" : "▾"}</span></button>
-    {open && <LivePopover onClose={() => setRange(undefined)}>
-      {range === null ? <p className="live-link-hint">{liveCopy.linkHint}</p> : <div className="live-link-pages">
-        {current && parseRichLink(current) ? <button type="button" className="live-button live-link-remove" onClick={() => apply(null)}>{liveCopy.linkRemove}</button> : null}
-        {groups.length ? groups.map(([group, list]) => <div key={group} className="live-link-group" role="group" aria-label={group}>
-          <span className="live-add-label">{group}</span>
-          {list.map((page) => <button key={page.value} type="button" className="live-link-page" aria-pressed={current === page.value} onClick={() => apply(page.value)}>{page.label}</button>)}
-        </div>) : <p className="live-link-hint">{liveCopy.linkNone}</p>}
-      </div>}
-    </LivePopover>}
-  </div>;
 }
 
 /** A small popover over a place: closes with Escape, with «Готово» and with a press outside (the editor's one PopoverPanel). */

@@ -26,7 +26,12 @@ export type FormatTarget = {
   // The fragments other than the current selection, and the targets of the other fields that hold them. A target made by a field has neither.
   fragments: FormatFragment[];
   peers: Record<string, FormatTarget>;
+  /** Owner 2026-11-27 (batch 13): the pages a text may link to («Информация», «Справочник»); the panel shows «Ссылка» only when they are given. */
+  links?: FormatLinkPage[];
 };
+
+/** A page a link between articles may lead to: `value` is the stored link (lib/rich-link.ts), `group` and `label` are what the panel lists. */
+export type FormatLinkPage = { group: string; value: string; label: string };
 
 let gestureCounter = 0;
 
@@ -597,6 +602,18 @@ export function FloatingTextFormatPanel({ target, previewSurface, onPreviewSurfa
 
   const applyStyle = (control: string, style: RichTextStyle) => applyOp(control, (doc, from, to) => applyRichTextStyle(doc, from, to, style));
 
+  // Owner 2026-11-27 (batch 13): a link between articles is set here, like any style: select words, «Ссылка ▾», pick the page; «Убрать ссылку» takes it off.
+  const links = target.links;
+  const [linkOpen, setLinkOpen] = useState(false);
+  const linkAt = multi ? (set[0] ? richTextStyleAt(docFor(set[0].key), set[0].from).link : undefined) : range ? richTextStyleAt(target.document, range.from).link : undefined;
+  const linkedPage = linkAt ? links?.find((page) => page.value === linkAt) : undefined;
+  const applyLink = (value: string | null) => {
+    applyOp(value ? `link:${value}` : "link-off", (doc, from, to) => (value ? applyRichTextStyle(doc, from, to, { link: value }) : removeRichTextStyleKeys(doc, from, to, ["link"])));
+    setLinkOpen(false);
+  };
+  const pickLink = (event: React.MouseEvent<HTMLButtonElement>) => applyLink(event.currentTarget.value);
+  const linkGroups = links ? [...new Set(links.map((page) => page.group))].map((group) => [group, links.filter((page) => page.group === group)] as const) : [];
+
   // D-02: the preset leaves when every fragment already carries it, else it is applied to every fragment.
   const togglePresetStyle = (name: string, preset: RichTextStyle) => {
     const keys = Object.keys(preset) as (keyof RichTextStyle)[];
@@ -788,6 +805,17 @@ export function FloatingTextFormatPanel({ target, previewSurface, onPreviewSurfa
         <button type="button" className={caretList === "number" ? "selected" : ""} aria-pressed={caretList === "number"} disabled={multi || !target.key} onClick={() => applyList("number")}>1. Список</button>
       </div>}
     </div>
+    {links && <div className="format-text-tools format-choice-row" role="group" aria-label="Ссылка на страницу">
+      <span className="format-tools-label">Ссылка</span>
+      <button type="button" className={linkAt ? "selected format-link-button" : "format-link-button"} aria-expanded={linkOpen} disabled={!hasTarget} title={hasTarget ? "Ссылка на раздел или карточку" : "Выделите слова в тексте"} onClick={() => setLinkOpen((value) => !value)}>{linkedPage ? linkedPage.label : "На страницу"} <span aria-hidden="true">{linkOpen ? "▴" : "▾"}</span></button>
+      {linkAt && <button type="button" disabled={!hasTarget} onClick={() => applyLink(null)}>Убрать ссылку</button>}
+    </div>}
+    {links && linkOpen && hasTarget && <div className="format-link-pages" role="group" aria-label="Страница для ссылки">
+      {linkGroups.length ? linkGroups.map(([group, list]) => <div key={group} className="format-link-group" role="group" aria-label={group}>
+        <span className="format-tools-label">{group}</span>
+        {list.map((page) => <button key={page.value} type="button" className="format-link-page" value={page.value} aria-pressed={linkAt === page.value} onClick={pickLink}>{page.label}</button>)}
+      </div>) : <p className="format-link-none">Нет страниц</p>}
+    </div>}
     <div className="format-tabs format-choice-row" role="tablist" aria-label="Группы оформления">
       {([["color", "Цвет"], ["size", "Размер"], ["background", "Фон"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}>{label}</button>)}
     </div>
