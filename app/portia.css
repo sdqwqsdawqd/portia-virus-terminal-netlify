@@ -3670,11 +3670,15 @@ a.rich-link:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px;
 @media (hover: hover) { .format-link-page:hover { border-color: var(--teal-dim); color: var(--teal); } }
 .format-link-none { margin: 0; padding: 4px 6px; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font: 400 12px/1.4 var(--sans); }
 @media (max-width: 900px) { .format-link-page { min-height: var(--tap-target); } }
-/* Owner 2026-11-27: after a removal in the editor, «Удалено · Вернуть» for a few seconds — a small strip at the bottom centre, above the taskbar. */
-.removed-toast { position: fixed; z-index: 960; left: 50%; bottom: 64px; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border: 1px solid var(--teal-dim); border-radius: var(--radius-control); background: var(--panel); box-shadow: 0 12px 28px rgba(0, 0, 0, .45); color: oklch(.912 calc(.013 * var(--accent-chroma)) var(--accent-hue)); font: 700 12px/1.35 var(--sans); letter-spacing: .04em; transform: translateX(-50%); }
-.removed-toast > .secondary-control { min-height: 32px; padding: 0 12px; }
+/* Owner 2026-11-27: after a removal in the editor, «Удалено · Вернуть» for a few seconds — a small strip at the bottom centre, above the taskbar.
+   Owner 2026-11-27 (batch 14, «ненавязчиво»): small and half-seen — no shadow, a faint edge, a quiet «Вернуть»; full when pointed at or focused. */
+.removed-toast { position: fixed; z-index: 960; left: 50%; bottom: 60px; display: flex; align-items: center; gap: 8px; padding: 3px 3px 3px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: color-mix(in oklch, var(--panel) 90%, transparent); color: oklch(.82 calc(.016 * var(--accent-chroma)) var(--accent-hue)); font: 400 11px/1.35 var(--sans); letter-spacing: .02em; opacity: .7; transform: translateX(-50%); transition: opacity 160ms var(--ease-out); }
+.removed-toast:focus-within { opacity: 1; }
+@media (hover: hover) { .removed-toast:hover { opacity: 1; } }
+.removed-toast > .secondary-control { min-height: 24px; padding: 0 8px; border-color: transparent; background: transparent; color: var(--teal); font-size: 11px; }
 html[data-motion="full"] .removed-toast { animation: fade-in 220ms var(--ease-out); }
-@media (max-width: 900px) { .removed-toast > .secondary-control { min-height: var(--tap-target); } }
+@media (hover: none) { .removed-toast { opacity: 1; } }
+@media (max-width: 900px) { .removed-toast > .secondary-control { min-height: 36px; } }
 /* A figure keeps the visitor's frame and its blurred fill in the editor; «Заменить» stands on a dark glass over it, as on a guide picture. */
 .info-figure > .live-image > .info-figure-open { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); }
 /* A block is added between two others: a compact «+» on the line between them (the line shows on hover); pressed, it is the bar «Добавить: …». */
