@@ -262,8 +262,8 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
       <article className="guide-page" tabIndex={-1} ref={page}>
         <span className="eyebrow">{live ? live.cardSection(card.id, found.section.title) : found.section.title || "Без названия"}</span>
         <h1 className={hitId === card.id ? "search-hit" : undefined} {...(hitId === card.id ? { "data-search-hit": "true", "aria-current": "true" as const } : {})}>{live ? live.text({ kind: "guide-card-title", cardId: card.id }, card.title) : card.title || "Без названия"}</h1>
-        {/* Owner 2026-11-26 («Справочник» is the site itself): the card's cover and who sees the card. */}
-        {live && <div className="live-section-tools live-guide-card-tools">{coverPlace}{live.guideTools(card.id)}</div>}
+        {/* Owner 2026-11-26 («Справочник» is the site itself): the card's cover; who sees the card is in the editor's bar (owner 2026-11-27). */}
+        {live && coverPlace && <div className="live-section-tools live-guide-card-tools">{coverPlace}</div>}
         <div className="guide-blocks">{panel.main.map((id) => shownBlock(id))}</div>
         {live && live.addBar({ kind: "guide-card", cardId: card.id, part: "text" })}
       </article>
@@ -273,8 +273,8 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
         <span className="eyebrow">{live ? live.cardSection(card.id, found.section.title) : found.section.title || "Без названия"}</span>
         {/* The title carries the mark: a long page centred as a whole would hide its top. */}
         <h1 className={hitId === card.id ? "search-hit" : undefined} {...(hitId === card.id ? { "data-search-hit": "true", "aria-current": "true" as const } : {})}>{live ? live.text({ kind: "guide-card-title", cardId: card.id }, card.title) : card.title || "Без названия"}</h1>
-        {/* Owner 2026-11-26 («Справочник» is the site itself): the card's cover and who sees the card. */}
-        {live && <div className="live-section-tools live-guide-card-tools">{coverPlace}{live.guideTools(card.id)}{lastPhotoRun < 0 && mediaBar}</div>}
+        {/* Owner 2026-11-26 («Справочник» is the site itself): the card's cover; who sees the card is in the editor's bar (owner 2026-11-27). */}
+        {live && <div className="live-section-tools live-guide-card-tools">{coverPlace}{lastPhotoRun < 0 && mediaBar}</div>}
         {!card.blocks.length && <p className="guide-section-empty">В карточке пока нет содержимого</p>}
         <div className="guide-blocks">{runs.map((run, index) => run.kind === "photos"
           // Owner 2026-11-25: photos that follow each other form one strip of thumbnails; text stays above or below, never beside them.
@@ -311,7 +311,7 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
           <span className="guide-section-title">{section.title || "Без названия"}</span>
           <span className="guide-section-chevron" aria-hidden="true" />
         </button>}
-        {live && <div className="live-section-tools">{live.image({ kind: "guide-section-photo", sectionId: section.id }, { value: section.photo, framing: section.photoFraming })}{live.guideTools(section.id)}</div>}
+        {live && <div className="live-section-tools">{live.image({ kind: "guide-section-photo", sectionId: section.id }, { value: section.photo, framing: section.photoFraming })}</div>}
         <div className="guide-grid" id={gridId} hidden={shut} ref={guideColumns} {...(live ? { "data-sort-group": "guide-cards", "data-group-id": section.id } : {})}>
           {!cardRows.length && !live && <p className="guide-section-empty">В разделе пока нет карточек</p>}
           {cardRows.map((cardRow, cardIndex) => {

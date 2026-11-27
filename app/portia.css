@@ -3582,6 +3582,18 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .etab-nav > .etab-level .access-level-picker > :is(.access-level-hint, .access-level-notice) { max-width: none; margin: 0; white-space: normal; }
 .etab-nav > .etab-level .access-level-picker > .secondary-control { margin-top: 0; }
 .etab-nav > .etab-level button.access-level-toggle { margin-top: 0; }
+/* Owner 2026-11-27 (batch 13): every level of the tab stands in this row, each named by what it sets («Раздел «…»:», «Карточка «…»:», «Устав:»,
+   «Вирус «…»:»); a long title is cut short, a second level follows after a thin rule, and on a narrow bar the second one wraps below. */
+.etab-nav > .etab-level { flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.etab-nav > .etab-level .access-level-caption { max-width: min(380px, 30vw); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.etab-nav > .etab-level .access-level-caption::after { content: ":"; }
+.etab-nav > .etab-level > .access-level-picker + .access-level-picker { padding-left: 14px; border-left: 1px solid var(--line); }
+.etab-nav > .editor-section-addbar + .etab-level { margin-left: 6px; }
+@media (max-width: 900px) {
+  .etab-nav:has(> .etab-level) { flex-wrap: wrap; }
+  .etab-nav > .etab-level { flex: 1 1 100%; }
+  .etab-nav > .etab-level .access-level-caption { max-width: 58vw; }
+}
 /* Owner 2026-11-27: a link between articles — the words keep their look, underlined in teal; pressed on the site, it opens that page. */
 .rich-link { color: inherit; text-decoration: underline; text-decoration-color: var(--teal-dim); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 a.rich-link { cursor: pointer; }
@@ -3604,12 +3616,6 @@ a.rich-link:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px;
 .removed-toast > .secondary-control { min-height: 32px; padding: 0 12px; }
 html[data-motion="full"] .removed-toast { animation: fade-in 220ms var(--ease-out); }
 @media (max-width: 900px) { .removed-toast > .secondary-control { min-height: var(--tap-target); } }
-/* The form's «Приложения» (who sees «Устав») under the contents, the label and the picker in one row; the contents' own button rules do not reach it. */
-.live-surface .info-index .live-info-apps { align-items: center; gap: 8px; margin: 14px 6px 0; padding-top: 12px; border-top: 1px solid var(--line); }
-.live-level-tools.live-info-apps .access-level-picker { flex-direction: row; align-items: center; gap: 8px; }
-.live-level-tools.live-info-apps .access-level-caption { margin: 0; }
-.live-surface .info-index .live-info-apps button.access-level-toggle { border-color: oklch(.383 calc(.033 * var(--accent-chroma)) var(--accent-hue)); background: transparent; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); }
-@media (hover: hover) { .live-surface .info-index .live-info-apps button.access-level-toggle:is(:hover, :focus-visible, [aria-expanded="true"]) { border-color: var(--teal-dim); background: transparent; color: var(--teal); } }
 /* A figure keeps the visitor's frame and its blurred fill in the editor; «Заменить» stands on a dark glass over it, as on a guide picture. */
 .info-figure > .live-image > .info-figure-open { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); }
 .live-surface .info-figure .live-image > .live-image-tools > button.live-button { border-color: color-mix(in oklch, var(--teal) 55%, transparent); background: color-mix(in oklch, var(--panel) 72%, transparent); color: oklch(.93 calc(.02 * var(--accent-chroma)) var(--accent-hue)); backdrop-filter: blur(3px); }

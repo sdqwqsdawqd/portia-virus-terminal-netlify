@@ -232,7 +232,6 @@ function PromotionLiveSurface({ kind, banks, busy, post, requestConfirm }: { kin
     choice: () => null,
     remove: () => null,
     recordTools: (_virus, status) => status,
-    guideTools: () => null,
     cardSection: (_cardId, title) => title,
     addTile: () => null,
     addSlot: () => null,

@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type UIEvent } from "react";
 import { createPortal } from "react-dom";
 import { AccessGateScreen, type AccessGateFormState } from "@/components/portia-access-gate-screen";
 import { GuideApp, GuidePhotoViewer } from "@/components/portia-desktop-documents";
@@ -249,7 +249,14 @@ export const liveCopy = {
   slotClose: "Скрыть",
   dropPhoto: "Перетащите файл — добавится фото",
   tableSwap: "Поменять столбцы",
-  appsLabel: "Приложения:",
+  /** Owner 2026-11-27 (batch 13): every level of a tab stands in the editor's bar under the tabs, each named by what it sets. */
+  levelOf: {
+    infoSection: (title: string) => `Раздел «${title}»`,
+    infoSubsection: (title: string) => `Подраздел «${title}»`,
+    guideSection: (title: string) => `Раздел «${title}»`,
+    guideCard: (title: string) => `Карточка «${title}»`,
+    virus: (title: string) => `Вирус «${title}»`,
+  },
   /** «Доступ» (26.1-19): the preview of the visitor's gate screens. */
   access: {
     surface: "Экран посетителя",
@@ -288,16 +295,10 @@ export type LiveEditorBridge = {
   setRecycleFileId: (id: string) => void;
   broadcastTab: BroadcastTab;
   setBroadcastTab: (tab: BroadcastTab) => void;
-  /** «База вирусов» (owner 2026-11-26): the editor's own LevelPicker of a virus (with its picture-address offer), drawn in the dossier header. */
-  virusLevel?: (virus: Virus) => ReactNode;
   /** «База вирусов»: asks the editor's «ПЕРЕМЕСТИТЬ В КОРЗИНУ» question for this virus. */
   recycleVirus?: (id: string) => void;
-  /** «Справочник» (owner 2026-11-26): the editor's own LevelPicker of a section (it raises the section's cards) or of a card, by its id. */
-  guideLevel?: (id: string) => ReactNode;
-  /** «Информация» (owner 2026-11-26): the editor's own LevelPicker of a section (it raises its subsections) or of a subsection, by its id. */
-  infoLevel?: (id: string) => ReactNode;
-  /** «Информация» (owner 2026-11-26): the form's «Приложения» — who sees each leveled app («Устав»), the editor's own LevelPickers. */
-  appLevels?: () => ReactNode;
+  /** «Справочник» (owner 2026-11-27, batch 13): what the page shows — the open card, else the section in view; the editor's bar shows its level. */
+  setGuidePage: (id: string) => void;
 };
 
 /** LIVE-01: the live mode of the open tab. `toggle` is the button for the action bar, null on a tab without a live mode. */
@@ -411,11 +412,27 @@ function GuideSurface({ bridge }: { bridge: LiveEditorBridge }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [reveal]);
+  // Owner 2026-11-27 (batch 13): the editor's bar shows the level of what the page shows — the open card, else the section in view (by the scroll,
+  // or the section last pressed in).
+  const [inView, setInView] = useState("");
+  const setGuidePage = bridge.setGuidePage;
+  useEffect(() => { setGuidePage(openCardId || inView); }, [setGuidePage, openCardId, inView]);
+  const followScroll = (event: UIEvent<HTMLDivElement>) => {
+    const scroller = event.target;
+    if (!(scroller instanceof HTMLElement) || !scroller.classList.contains("guide-app") || openCardId) return;
+    const top = scroller.getBoundingClientRect().top + 48;
+    const shown = Array.from(scroller.querySelectorAll<HTMLElement>(":scope > [data-drop-group]")).find((section) => section.getBoundingClientRect().bottom > top);
+    if (shown?.dataset.dropGroup) setInView(shown.dataset.dropGroup);
+  };
+  const followPress = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const section = event.target instanceof Element ? event.target.closest<HTMLElement>(".guide-app > [data-drop-group]") : null;
+    if (section?.dataset.dropGroup) setInView(section.dataset.dropGroup);
+  };
   const live = createLiveApi("guide", bridge, { onAdded: (kind, id) => {
-    if (kind === "section") { bridge.setGuideSection(id); setShownSection(id); setOpenCardId(""); setReveal({ kind: "section", id, type: true }); }
+    if (kind === "section") { bridge.setGuideSection(id); setShownSection(id); setInView(id); setOpenCardId(""); setReveal({ kind: "section", id, type: true }); }
     if (kind === "card") { setOpenCardId(id); setReveal({ kind: "card", id, type: true }); }
   } });
-  return <div className={`live-surface${wide ? " is-wide" : ""}`} data-live-app="guide" ref={surfaceRef}>
+  return <div className={`live-surface${wide ? " is-wide" : ""}`} data-live-app="guide" ref={surfaceRef} onScrollCapture={followScroll} onPointerDownCapture={followPress}>
     <LiveEditContext.Provider value={live}>
       <GuideApp sections={bridge.draft.guideSections} formattedText={bridge.draft.formattedText} openCardId={openCardId} onOpenCard={openCard} hitId={openCardId ? "" : lastCardId} wide={wide} />
     </LiveEditContext.Provider>
@@ -439,17 +456,38 @@ function infoShownEntry(sections: PortiaContent["infoSections"], picked: string,
  * tabs and «+ ДОБАВИТЬ РАЗДЕЛ» were — the one place the level is set (it is no longer drawn under the article title). The section's picker still raises
  * its subsections and says so in its notice.
  */
-export function InfoPageLevel({ sections, page, section, level }: { sections: PortiaContent["infoSections"]; page: string; section: string; level: (id: string) => ReactNode }) {
+export function InfoPageLevel({ sections, page, section, level, apps }: { sections: PortiaContent["infoSections"]; page: string; section: string; level: (id: string, caption: string) => ReactNode; apps?: () => ReactNode }) {
   const entry = infoShownEntry(sections, page, section);
-  if (!entry) return null;
-  return <div className="live-tools live-level-tools etab-level">{level(entry.subsection?.id ?? entry.section.id)}</div>;
+  // Owner 2026-11-27 (batch 13): the level of «Устав» stands here too, the second control of the row, not under the contents.
+  return <div className="live-tools live-level-tools etab-level">
+    {entry && level(entry.subsection?.id ?? entry.section.id, entry.subsection ? liveCopy.levelOf.infoSubsection(entry.subsection.title || liveCopy.untitled) : liveCopy.levelOf.infoSection(entry.section.title || liveCopy.untitled))}
+    {apps?.()}
+  </div>;
+}
+
+/**
+ * Owner 2026-11-27 (batch 13): «Справочник» — who sees what the page shows stands in the editor's bar, where the section tabs were: the open card, else
+ * the section in view (the first one before the page reports). Each is named, so the row says which section or card it sets.
+ */
+export function GuidePageLevel({ sections, page, level }: { sections: PortiaContent["guideSections"]; page: string; level: (id: string, caption: string) => ReactNode }) {
+  const found = findGuide(sections, page) ?? (sections[0] ? { section: sections[0], card: null } : null);
+  if (!found) return null;
+  const caption = found.card ? liveCopy.levelOf.guideCard(found.card.title || liveCopy.untitled) : liveCopy.levelOf.guideSection(found.section.title || liveCopy.untitled);
+  return <div className="live-tools live-level-tools etab-level">{level(found.card?.id ?? found.section.id, caption)}</div>;
+}
+
+/** Owner 2026-11-27 (batch 13): «База вирусов» — who sees the virus on show stands in the editor's bar beside «+ СОЗДАТЬ ВИРУС», not in the dossier header. */
+export function VirusPageLevel({ viruses, id, level }: { viruses: Virus[]; id: string; level: (virus: Virus, caption: string) => ReactNode }) {
+  const virus = viruses.find((item) => item.id === id) ?? viruses[0];
+  if (!virus) return null;
+  return <div className="live-tools live-level-tools etab-level">{level(virus, liveCopy.levelOf.virus(virus.name || liveCopy.untitled))}</div>;
 }
 const indexNumber = (index: number) => String(index + 1).padStart(2, "0");
 
 /**
  * «Информация» as the visitor sees it: the table of contents on the left, the article on the right (InfoArticle, the visitor's own component, inside the
  * provider). Owner 2026-11-26 (direction «B»): always, no form — the window fills the editor under its bar; what the form did is on the page: the
- * level of the page on show in the editor's bar (owner 2026-11-27, InfoPageLevel), the «Приложения» under the contents, blocks added between others, a file dropped on a bar.
+ * level of the page on show and of «Устав» in the editor's bar (owner 2026-11-27, InfoPageLevel), blocks added between others, a file dropped on a bar.
  */
 function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
   // Owner 2026-11-27: the picked page is the editor's (bridge.infoPage), so the level in its bar is the level of the page on show.
@@ -544,7 +582,6 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
               })}</div> : null}
             </div>;
           })}
-          {bridge.appLevels && <div className="live-tools live-level-tools live-info-apps"><span className="live-add-label">{liveCopy.appsLabel}</span>{bridge.appLevels()}</div>}
         </nav>
         <article className="info-document" ref={documentRef}>
           {entry ? <InfoArticle key={entry.subsection?.id ?? entry.section.id} section={entry.section} subsection={entry.subsection} formattedText={bridge.draft.formattedText} phone={false} next={null} onNext={noNext} /> : <p className="guide-section-empty">{liveCopy.infoEmpty}</p>}
@@ -663,12 +700,11 @@ export function VirusCreateButton({ draft, changeDraft, onCreated }: { draft: Po
 }
 
 /**
- * Owner 2026-11-26 («База вирусов», direction «B»): the right side of the dossier header in the editor — who sees the virus (the editor's own
- * LevelPicker, the form's «ВИДЯТ ВСЕ ▾»), the status as the visitor's plate, and «В КОРЗИНУ» (the editor's own question). Only the archive has them.
+ * Owner 2026-11-26 («База вирусов», direction «B»): the right side of the dossier header in the editor — the status as the visitor's plate and
+ * «В КОРЗИНУ» (the editor's own question). Owner 2026-11-27 (batch 13): who sees the virus is in the editor's bar (VirusPageLevel). Only the archive has them.
  */
 function LiveRecordTools({ bridge, virus, status }: { bridge: LiveEditorBridge; virus: Virus; status: ReactNode }) {
   return <div className="live-tools live-record-tools">
-    {bridge.virusLevel?.(virus)}
     <span className="live-status-tools">{status}<LiveStatusPresets bridge={bridge} virus={virus} /></span>
     {bridge.recycleVirus && <button type="button" className="danger-control live-button" title={liveCopy.recycleHint} aria-label={`${liveCopy.recycleHint}: ${virus.name || liveCopy.untitled}`} onClick={() => bridge.recycleVirus?.(virus.id)}>{liveCopy.recycle}</button>}
   </div>;
@@ -902,7 +938,6 @@ export function createLiveApi(app: LiveApp, bridge: LiveEditorBridge, hooks: Liv
     choice: (target, value, options) => <LiveChoice bridge={bridge} target={target} value={value} label={options.label} options={options.options} />,
     remove: (item, title) => <LiveRemove bridge={bridge} item={item} title={title} />,
     recordTools: (virus, status) => (app === "viruses" ? <LiveRecordTools bridge={bridge} virus={virus} status={status} /> : status),
-    guideTools: (id) => <LiveGuideTools bridge={bridge} id={id} />,
     cardSection: (cardId, title) => <LiveCardSection bridge={bridge} cardId={cardId} title={title} />,
     addTile: (container) => <LiveAddTile bridge={bridge} container={container} onAdded={hooks.onAdded} />,
     addSlot: (container) => <LiveAddSlot bridge={bridge} container={container} onAdded={hooks.onAdded} />,
@@ -1586,17 +1621,6 @@ export function LiveAddTile({ bridge, container, onAdded }: { bridge: LiveEditor
     <span className="guide-tile-cover is-empty" aria-hidden="true"><span className="live-add-tile-mark">+</span></span>
     <span className="guide-tile-title">{liveCopy.addCardTile}</span>
   </button>;
-}
-
-/**
- * «Справочник» (owner 2026-11-26): what the form set for a section or a card, in place — who sees it (the editor's own LevelPicker, «ВИДЯТ ВСЕ ▾»,
- * its plates drop down on the popover panel). Owner 2026-11-26 (polish): a card's cover is no longer a button here — it is changed on the cover
- * itself (portia-desktop-documents.tsx, coverPlace and the «Панель» lead).
- */
-function LiveGuideTools({ bridge, id }: { bridge: LiveEditorBridge; id: string }) {
-  return <div className="live-tools live-level-tools">
-    {bridge.guideLevel?.(id)}
-  </div>;
 }
 
 /** «Справочник» (owner 2026-11-26): the section over a card's title is a choice — another section takes the card at its end, as the form's drag did. */

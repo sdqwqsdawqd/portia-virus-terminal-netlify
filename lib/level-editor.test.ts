@@ -140,9 +140,10 @@ test("D-16 the picker stands at the virus, every record and the apps in the edit
   assert.ok(count(dossier, "<LevelPicker") >= 2);
   assert.ok(editor.includes('import { LevelPicker } from "@/components/portia-level-picker"'));
   assert.ok(dossier.includes('import { LevelPicker } from "@/components/portia-level-picker"'));
-  assert.ok(editor.includes("const virusLevel = (virus: Virus) => <LevelPicker name={`level-virus-${virus.id}`}"), "one group per virus: the name comes from the virus id");
+  assert.ok(editor.includes("const virusLevel = (virus: Virus, caption?: string) => <LevelPicker name={`level-virus-${virus.id}`}"), "one group per virus: the name comes from the virus id");
   assert.ok(liveSeam.includes("name={`level-log-${target.logId}`}"), "one group per record: the name comes from the record id");
-  assert.ok(liveSeam.includes("{bridge.virusLevel?.(virus)}"), "the page draws the editor's picker in the dossier header");
+  // Owner 2026-11-27 (batch 13): the virus's picker stands in the editor's bar beside «+ СОЗДАТЬ ВИРУС», named «Вирус «…»», not in the dossier header.
+  assert.ok(editor.includes("<VirusPageLevel viruses={draft.viruses} id={selectedVirusId} level={virusLevel} />") && !liveSeam.includes("bridge.virusLevel"), "the bar draws the editor's picker of the virus");
   assert.ok(dossier.includes("name={`level-log-${log.id}`}") && dossier.includes("name={`level-virus-${virus.id}`}"));
   // The picker follows the title field in the main tab of the bin's record.
   assert.match(dossier, /<Field label="Название"><input value=\{virus\.name\}[^\n]*\n\s*<LevelPicker name=\{`level-virus-/);
@@ -153,10 +154,10 @@ test("O-1/O-2 the apps group walks LEVELED_APP_IDS and opens the info tab", () =
   assert.ok(editor.includes("LEVELED_APP_IDS.map("));
   assert.ok(editor.includes("caption={levelCopy.appLabels[id]}"));
   assert.ok(editor.includes("next.appLevels = { ...(next.appLevels ?? {}), [id]: level }"));
-  // Owner 2026-11-26 («Информация» is the site itself): the group is the editor's appLevels, drawn under the contents of the «Информация» window.
-  assert.ok(editor.includes("const appLevels = () => LEVELED_APP_IDS.map(") && editor.includes("infoLevel, appLevels, recycleVirus:"), "the page of «Информация» gets the apps");
+  // Owner 2026-11-27 (batch 13): the group is the editor's appLevels, the second control of the bar of «Информация» («Устав: ВИДЯТ ВСЕ ▾»).
+  assert.ok(editor.includes("const appLevels = () => LEVELED_APP_IDS.map(") && editor.includes("level={infoLevel} apps={appLevels} />"), "the bar of «Информация» gets the apps");
   const seam = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
-  assert.ok(seam.includes('{bridge.appLevels && <div className="live-tools live-level-tools live-info-apps"><span className="live-add-label">{liveCopy.appsLabel}</span>{bridge.appLevels()}</div>}'), "under the contents of the window");
+  assert.ok(seam.includes("{apps?.()}") && !seam.includes("live-info-apps"), "in the bar, not under the contents of the window");
   assert.ok(!editor.includes("charter"), "the editor takes the app list from the content module, not from a literal");
 });
 
@@ -201,15 +202,16 @@ test("LVL-02/D-16 the picker stands at the info section, the subsection, the gui
     assert.ok(editor.includes(`name={\`${name}\`}`), `${name}: one group per record, named by its id`);
   }
   // Owner 2026-11-26 («Информация» is the site itself): the section and subsection pickers are the editor's infoLevel, drawn on the page under the title.
-  assert.match(editor, /const infoLevel = \(id: string\) => \{[\s\S]*?if \(subsection\) return <LevelPicker name=\{`level-sub-[\s\S]*?return <LevelPicker name=\{`level-info-/);
+  assert.match(editor, /const infoLevel = \(id: string, caption\?: string\) => \{[\s\S]*?if \(subsection\) return <LevelPicker name=\{`level-sub-[\s\S]*?return <LevelPicker name=\{`level-info-/);
   const info = readFileSync(new URL("../components/portia-desktop-info.tsx", import.meta.url), "utf8");
   // Owner 2026-11-27: the level of the page on show stands in the editor's bar (InfoPageLevel), the one place it is set; not under the title.
   assert.ok(!info.includes("live.infoTools("), "the page no longer draws them under the title");
   const live = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
-  assert.ok(live.includes("level(entry.subsection?.id ?? entry.section.id)"), "the bar draws the level of the section or subsection on show");
-  assert.match(editor, /const guideLevel = \(id: string\) => \{[\s\S]*?if \(card\) return <LevelPicker name=\{`level-card-[\s\S]*?return <LevelPicker name=\{`level-guide-/);
+  assert.ok(live.includes("level(entry.subsection?.id ?? entry.section.id, "), "the bar draws the level of the section or subsection on show");
+  assert.match(editor, /const guideLevel = \(id: string, caption\?: string\) => \{[\s\S]*?if \(card\) return <LevelPicker name=\{`level-card-[\s\S]*?return <LevelPicker name=\{`level-guide-/);
   const documents = readFileSync(new URL("../components/portia-desktop-documents.tsx", import.meta.url), "utf8");
-  assert.ok(documents.includes("{live.guideTools(section.id)}") && documents.includes("{live.guideTools(card.id)}"), "the page draws them at the section and the card");
+  // Owner 2026-11-27 (batch 13): the bar draws them (GuidePageLevel: the open card, else the section in view); the page draws none.
+  assert.ok(!documents.includes("live.guideTools(") && editor.includes("<GuidePageLevel sections={draft.guideSections}"), "the bar draws them, not the page");
   assert.ok(editor.includes('import { effectiveLevel, raiseChildren } from "@/lib/level-hierarchy"'));
 });
 

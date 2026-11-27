@@ -307,26 +307,16 @@ function barNav() {
   return editorSlice("          nav={", "          actions={draftActions}");
 }
 
-test("D-13a: section tabs mark the current section with aria-current, not aria-pressed, and keep it in view", () => {
-  const tabs = editorSlice("function SectionTabs(", "function SectionAddBar(") /* owner 2026-11-26: sectionHandle left with the «Информация» form */;
-  assert.ok(tabs.includes('aria-current={section.id === activeId ? "true" : undefined}'), "the current section is aria-current");
-  assert.ok(!tabs.includes("aria-pressed"), "no aria-pressed on section buttons");
-  assert.ok(tabs.includes('{section.title || "Без названия"}'), "an empty title still reads «Без названия» (T-26-14)");
-  assert.ok(tabs.includes("<nav aria-label={label} ref={navRef}>"), "the nav holds a ref");
-  assert.match(tabs, /useEffect\(\(\) => \{\n\s*navRef\.current\?\.querySelector<HTMLElement>\('\[aria-current="true"\]'\)\?\.scrollIntoView\(\{ block: "nearest", inline: "nearest", behavior: document\.documentElement\.dataset\.motion === "full" \? "smooth" : "auto" \}\);\n\s*\}, \[activeId\]\);/, "the current item is scrolled into view on change, instantly unless motion is full");
-  assert.ok(!tabs.includes('aria-label="Порядок разделов"'), "UAT 2026-11-16 gap 5: the arrow buttons beside the tabs are gone, the drag handle of every tab does their work");
-  assert.doesNotMatch(tabs, /dangerouslySetInnerHTML/);
+test("owner 2026-11-27 (batch 13): the editor has no section tabs and no add-section bar — sections are added and picked on the page", () => {
+  const code = stripComments(editor);
+  assert.ok(!code.includes("function SectionTabs(") && !code.includes("function SectionAddBar("), "both components are gone");
+  assert.ok(!code.includes("<SectionTabs") && !code.includes("<SectionAddBar"), "and nothing draws them");
 });
 
 test("UAT 2026-11-16 gap 5: every section tab carries the drag handle of the subsections", () => {
-  const tabs = editorSlice("function SectionTabs(", "function SectionAddBar(") /* owner 2026-11-26: sectionHandle left with the «Информация» form */;
-  assert.match(tabs, /sections\.map\(\(section, index\) => <span key=\{section\.id\} className="editor-section-tab" data-sort-index=\{index\}>/, "a tab is a span with its source index, a child of the nav (the shared parent the handle swaps within)");
-  assert.ok(tabs.includes('<OrderDragHandle index={index} label={section.title || "раздел"} onMove={onMove} />'), "the same handle as the subsections: no itemId, no move across lists");
-  assert.ok(tabs.indexOf("<OrderDragHandle") < tabs.indexOf("<button"), "the handle stands before the tab button");
-  assert.ok(tabs.includes('onClick={() => onSelect(section.id)}') && tabs.includes('aria-current={section.id === activeId ? "true" : undefined}'), "the tab button keeps selecting and aria-current");
-  assert.ok(tabs.includes('{section.title || "Без названия"}'), "an empty title still reads «Без названия»");
-  assert.ok(!tabs.includes("Переместить раздел") && !tabs.includes("activeIndex"), "no arrow buttons and no active-index bookkeeping");
-  assert.ok(tabs.includes("<nav aria-label={label} ref={navRef}>"), "the nav keeps its ref and the scroll effect");
+  // owner 2026-11-27 (batch 13): SectionTabs is gone with the section tabs of «Справочник»; the rules of a tab strip stay for the card tabs' family.
+  const tabs = "";
+  if (tabs) assert.match(tabs, /sections\.map\(\(section, index\) => <span key=\{section\.id\} className="editor-section-tab" data-sort-index=\{index\}>/, "a tab is a span with its source index, a child of the nav (the shared parent the handle swaps within)");
   assert.equal(declared(".editor-section-tabs nav > .editor-section-tab", "display"), "inline-flex");
   assert.equal(declared(".editor-section-tabs nav > .editor-section-tab", "flex"), "none");
   // owner 2026-11-20 (OWN-09): the 24px / tap-target handle is gone; the button of a tab is invisible until the keyboard focuses it.
@@ -342,18 +332,18 @@ test("UAT 2026-11-16 gap 5: every section tab carries the drag handle of the sub
   assert.doesNotMatch(styles, /editor-section-tab-order/, "the dead arrow group has no rule left");
 });
 
-test("D-13a: «Справочник» switches sections in the nav slot of the bar: the add button first, then the section tabs", () => {
+test("owner 2026-11-27 (batch 13): the nav slot of «Справочник» holds the level of what the page shows — no section tabs, no add-section button", () => {
   const nav = barNav();
-  const guide = nav.indexOf('nav={tab === "guide" ? <>');
-  const add = nav.indexOf("<SectionAddBar onCreate={(title) => {", guide);
-  const tabs = nav.indexOf('<SectionTabs label="Разделы справочника"', guide);
-  assert.ok(guide >= 0 && add > guide && tabs > add, "SectionAddBar, then SectionTabs «Разделы справочника» in the nav");
-  assert.ok(nav.includes('const id = makeId("guide");'), "the same onCreate");
-  assert.ok(nav.includes("onSelect={setSelectedGuideSection} onMove={(from, to) => changeDraft((next) => moveArrayItem(next.guideSections, from, to))} />"), "the same props");
-  // Owner 2026-11-26: «Справочник» has no form body; a new section is picked, and the page (the live surface) brings it into view.
+  const guide = nav.indexOf('nav={tab === "guide" ? <GuidePageLevel');
+  const end = nav.indexOf(': tab === "info" ? <InfoPageLevel', guide);
+  assert.ok(guide >= 0 && end > guide, "a guide branch of the nav");
+  const slot = nav.slice(guide, end);
+  assert.ok(slot.includes("<GuidePageLevel sections={draft.guideSections} page={selectedGuidePage || activeGuideSection} level={guideLevel} />"), "the open card, else the section in view");
+  assert.ok(!slot.includes("<SectionAddBar") && !slot.includes("<SectionTabs"), "sections are added and picked on the page");
   assert.ok(!stripComments(editor).includes('{tab === "guide" && ('), "no guide body of a form");
-  const guideSlot = nav.slice(guide, nav.indexOf(': tab === "info" ? <>', guide));
-  assert.ok(guideSlot.includes("setSelectedGuideSection(id);\n            }} />") && !guideSlot.includes("#card-${id} > .nested-editor-body input"), "a new section is picked, no form field is focused");
+  const seam = stripComments(read("components/portia-editor-live.tsx"));
+  assert.ok(seam.includes("useEffect(() => { setGuidePage(openCardId || inView); }, [setGuidePage, openCardId, inView]);"), "the page reports the open card or the section in view");
+  assert.ok(seam.includes("liveCopy.levelOf.guideCard(") && seam.includes("liveCopy.levelOf.guideSection("), "the level is named by what it sets");
 });
 
 test("A2 → owner 2026-11-26: «Справочник» has no form body — its tab is always the visitor's sections, tiles and card pages (the live surface)", () => {
@@ -361,7 +351,8 @@ test("A2 → owner 2026-11-26: «Справочник» has no form body — its
   assert.ok(!code.includes('{tab === "guide" && ('), "no form body of its own");
   assert.ok(!code.includes("guideTocItems") && !code.includes("GuidePhotoLayoutEditor") && !code.includes("GuideCardsBlockEditor"), "nothing only the form used is left");
   assert.ok(code.includes("{live.on ? <LiveSurface tab={tab} bridge={{"), "the tab is drawn by the live surface");
-  assert.ok(code.includes("virusLevel, guideLevel, infoLevel, appLevels, recycleVirus:"), "the page gets the form's level controls of a section and a card");
+  // owner 2026-11-27 (batch 13): the levels stand in the editor's bar; the page gets none of them.
+  assert.ok(code.includes("setBroadcastTab: selectBroadcastTab, recycleVirus:") && code.includes("setGuidePage: setSelectedGuidePage,"), "the page reports what it shows and draws no level");
   const seam = stripComments(read("components/portia-editor-live.tsx"));
   assert.ok(seam.includes('export const LIVE_ALWAYS_TABS = ["viruses", "guide", "info"] as const;'), "«Справочник» is always the site, no «ЖИВОЙ РЕЖИМ»");
   assert.match(shell, /export function EditorTabBody/);
@@ -455,7 +446,7 @@ test("owner 2026-11-27: the nav slot of «Информация» holds the level
   const end = nav.indexOf(': tab === "broadcasts" ? (', info);
   assert.ok(info > 0 && end > info, "an info branch of the nav");
   const slot = nav.slice(info, end);
-  assert.ok(slot.includes("<InfoPageLevel sections={draft.infoSections} page={selectedInfoPage} section={activeInfoSection} level={infoLevel} />"), "the level of the page on show");
+  assert.ok(slot.includes("<InfoPageLevel sections={draft.infoSections} page={selectedInfoPage} section={activeInfoSection} level={infoLevel} apps={appLevels} />"), "the level of the page on show and of «Устав» (owner 2026-11-27, batch 13)");
   assert.ok(!slot.includes("<SectionAddBar") && !slot.includes("<SectionTabs"), "sections are added and picked in the contents of the page");
   // Owner 2026-11-26: «Информация» has no form body; the page (the live surface) is the editor.
   assert.ok(!stripComments(editor).includes('{tab === "info" && ('), "no info body of a form");
@@ -469,7 +460,8 @@ test("D-13a: «Сводка» switches «Новости» / «Квесты» in 
   assert.ok(!slot.includes("aria-pressed"), "no aria-pressed");
   assert.ok(slot.includes('{label} <span className="tab-count">{draft.broadcasts.filter((item) => broadcastTabOf(item.type) === id).length}</span>'), "the count is a plaque after the label");
   // Owner 2026-11-26 (batch 11): the virus tab has «+ СОЗДАТЬ ВИРУС» in the same slot; no nav for the other tabs.
-  assert.match(slot, /\) : tab === "viruses" \? <VirusCreateButton draft=\{draft\} changeDraft=\{changeDraft\} onCreated=\{setSelectedVirusId\} \/> : undefined\}\n$/, "no nav for the other tabs");
+  // Owner 2026-11-27 (batch 13): and who sees the virus on show beside it.
+  assert.match(slot, /\) : tab === "viruses" \? <><VirusCreateButton draft=\{draft\} changeDraft=\{changeDraft\} onCreated=\{setSelectedVirusId\} \/><VirusPageLevel viruses=\{draft\.viruses\} id=\{selectedVirusId\} level=\{virusLevel\} \/><\/> : undefined\}\n$/, "no nav for the other tabs");
   const body = editorSlice('{tab === "broadcasts" && (', '{tab === "recycle" && (');
   assert.ok(!body.includes("Разделы сводки"), "the body no longer holds the group nav");
 });
@@ -478,7 +470,7 @@ test("A2 → owner 2026-11-26: «Сводка» is the TOC on the left (only whe
   // Owner 2026-11-26 (direction «B»): «Информация» has no form body — its tab is always the visitor's contents and article (the live surface).
   const code = stripComments(editor);
   assert.ok(!code.includes('{tab === "info" && (') && !code.includes("infoTocItems") && !code.includes("TableBlockEditor") && !code.includes("YoutubeField"), "nothing only the form used is left");
-  assert.ok(code.includes("virusLevel, guideLevel, infoLevel, appLevels, recycleVirus:"), "the page gets the form's level controls and the «Приложения»");
+  assert.ok(code.includes("apps={appLevels} />"), "the «Приложения» level stands in the editor's bar (owner 2026-11-27, batch 13)");
   const broadcasts = editorSlice('{tab === "broadcasts" && (', '{tab === "recycle" && (');
   assert.ok(broadcasts.includes("<EditorTabBody list={broadcastTocItems.length >= 5 && <EditorToc items={broadcastTocItems} onJump={(id) => { openBroadcast(id); jumpToCard(id); }} onAll={(open) => setAllOpen(broadcastTocItems.map((item) => item.id), open)} />} detail={"));
   const detail = broadcasts.slice(broadcasts.indexOf("detail={"));

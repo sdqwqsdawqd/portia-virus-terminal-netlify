@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AccessLiveTab, ConfirmRemoveButton, InfoPageLevel, LiveSurface, useLiveMode, VirusCreateButton } from "@/components/portia-editor-live";
+import { AccessLiveTab, ConfirmRemoveButton, GuidePageLevel, InfoPageLevel, LiveSurface, useLiveMode, VirusCreateButton, VirusPageLevel } from "@/components/portia-editor-live";
 import { RemovedToast } from "@/components/portia-editor-removed-toast";
 import { isSignificantRemoval } from "@/lib/live-edit";
 import { changedDossierTabs, changedSections, deniedSections, editorSections, revertSections, sectionLabels, type EditorSection } from "@/lib/editor-changes";
@@ -181,60 +181,6 @@ function CollapsibleCard({ id, label, title, open, onToggle, sortIndex, handle, 
   );
 }
 
-function SectionTabs({ label, sections, activeId, onSelect, onMove }: {
-  label: string;
-  sections: readonly { id: string; title: string }[];
-  activeId: string;
-  onSelect: (id: string) => void;
-  onMove: (from: number, to: number) => void;
-}) {
-  const navRef = useRef<HTMLElement>(null);
-  // D-13a: the current section stays in view of the bar's nav when it changes; instant unless the house motion switch is on.
-  useEffect(() => {
-    navRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: document.documentElement.dataset.motion === "full" ? "smooth" : "auto" });
-  }, [activeId]);
-  return <div className="editor-section-tabs">
-    <nav aria-label={label} ref={navRef}>
-      {sections.map((section, index) => <span key={section.id} className="editor-section-tab" data-sort-index={index}>
-        <OrderDragHandle index={index} label={section.title || "раздел"} onMove={onMove} />
-        <button type="button" aria-current={section.id === activeId ? "true" : undefined} onClick={() => onSelect(section.id)}>{section.title || "Без названия"}</button>
-      </span>)}
-    </nav>
-  </div>;
-}
-
-// D-41: the add-section button stays at the top of the tab and opens a small form for the title. The owner dropped editor notes in 20-33.
-function SectionAddBar({ onCreate, children }: { onCreate: (title: string) => void; children?: ReactNode }) {
-  const formId = useId();
-  const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const opener = useRef<HTMLButtonElement>(null);
-  const titleField = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (open) titleField.current?.focus(); }, [open]);
-  const close = (refocus: boolean) => {
-    setOpen(false);
-    setTitle("");
-    if (refocus) requestAnimationFrame(() => opener.current?.focus());
-  };
-  return (
-    <div className="editor-section-addbar">
-      <div className="editor-section-addbar-row">
-        <button ref={opener} type="button" className="secondary-control" aria-expanded={open} aria-controls={formId} onClick={() => (open ? close(true) : setOpen(true))}>+ ДОБАВИТЬ РАЗДЕЛ</button>
-        {children}
-      </div>
-      <form id={formId} className="editor-section-create" hidden={!open}
-        onSubmit={(event) => { event.preventDefault(); onCreate(title.trim()); close(false); }}
-        onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(true); } }}>
-        <Field label="Заголовок раздела"><input ref={titleField} maxLength={300} value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
-        <div className="editor-section-create-actions">
-          <button type="submit" className="primary-control">Создать раздел</button>
-          <button type="button" className="secondary-control" onClick={() => close(true)}>Отмена</button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
 type TocItem = { id: string; label: string; depth: 0 | 1 };
 
 // D-03: a compact table of contents for a long list (5 or more entries). It owns only its list state and the entry in view; what a jump does is the caller's.
@@ -392,6 +338,8 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
   // Owner 2026-11-27: the page of «Информация» picked in its contents (a section or a subsection); the bar shows its level.
   const [selectedInfoPage, setSelectedInfoPage] = useState("");
   const [selectedGuideSection, setSelectedGuideSection] = useState("");
+  // Owner 2026-11-27 (batch 13): what the «Справочник» page shows (the open card, else the section in view); the bar shows its level.
+  const [selectedGuidePage, setSelectedGuidePage] = useState("");
   // D-17: the line under a parent's level group after its raise lifted children; it lasts until the next level change or another section.
   const [raisedNotice, setRaisedNotice] = useState<{ parentId: string; text: string } | null>(null);
   // A new or moved card is focused once it is in the DOM; focus scrolls it into view (G-03.2-2a).
@@ -640,27 +588,26 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
   const live = useLiveMode(tab, () => { setFormatTarget(null); setFormatterOpen(false); });
   // Owner 2026-11-26 («База вирусов» is the site itself): the form's own level control of a virus, drawn in the header of its dossier.
   // Owner 2026-11-26 («Справочник» is the site itself): the form's own level controls of a section (it raises its cards, with the notice) and of a card.
-  const guideLevel = (id: string) => {
+  const guideLevel = (id: string, caption?: string) => {
     const found = findGuide(draft.guideSections, id);
     if (!found) return null;
     const { section, card } = found;
-    if (card) return <LevelPicker name={`level-card-${card.id}`} min={effectiveLevel(section.level, 1)} value={card.level} action={rewrite.action(`guide:${card.id}`)} onChange={(level) => { rewrite.raised(`guide:${card.id}`, "guide-card", card.id, card, effectiveLevel(card.level, effectiveLevel(section.level, 1)), level); changeDraft((next) => { const target = findGuide(next.guideSections, card.id)?.card; if (target) target.level = level; }); setRaisedNotice(null); }} />;
-    return <LevelPicker name={`level-guide-${section.id}`} value={section.level} notice={raisedNotice?.parentId === section.id ? raisedNotice.text : undefined} action={rewrite.action(`guide:${section.id}`)} onChange={(level) => {
+    if (card) return <LevelPicker name={`level-card-${card.id}`} caption={caption} min={effectiveLevel(section.level, 1)} value={card.level} action={rewrite.action(`guide:${card.id}`)} onChange={(level) => { rewrite.raised(`guide:${card.id}`, "guide-card", card.id, card, effectiveLevel(card.level, effectiveLevel(section.level, 1)), level); changeDraft((next) => { const target = findGuide(next.guideSections, card.id)?.card; if (target) target.level = level; }); setRaisedNotice(null); }} />;
+    return <LevelPicker name={`level-guide-${section.id}`} caption={caption} value={section.level} notice={raisedNotice?.parentId === section.id ? raisedNotice.text : undefined} action={rewrite.action(`guide:${section.id}`)} onChange={(level) => {
       rewrite.raised(`guide:${section.id}`, "guide-section", section.id, section, effectiveLevel(section.level, 1), level);
       const raised = section.cards.filter((child) => effectiveLevel(child.level, 1) < level).length;
       changeDraft((next) => updateById(next.guideSections, section.id, (item) => { item.level = level; raiseChildren(item.cards, level); }));
-      setSelectedGuideSection(section.id);
       setRaisedNotice(raised > 0 ? { parentId: section.id, text: levelCopy.raisedCards(level, raised) } : null);
     }} />;
   };
   // Owner 2026-11-26 («Информация» is the site itself): the form's own level controls of a section (it raises its subsections, with the notice) and of a
   // subsection, and the form's «Приложения» (who sees «Устав»), drawn on the page.
-  const infoLevel = (id: string) => {
+  const infoLevel = (id: string, caption?: string) => {
     const found = findInfo(draft.infoSections, id);
     if (!found) return null;
     const { section, subsection } = found;
-    if (subsection) return <LevelPicker name={`level-sub-${subsection.id}`} min={effectiveLevel(section.level, 1)} value={subsection.level} action={rewrite.action(`info:${subsection.id}`)} onChange={(level) => { rewrite.raised(`info:${subsection.id}`, "info-subsection", subsection.id, subsection, effectiveLevel(subsection.level, effectiveLevel(section.level, 1)), level); changeDraft((next) => { const target = findInfo(next.infoSections, subsection.id)?.subsection; if (target) target.level = level; }); setRaisedNotice(null); }} />;
-    return <LevelPicker name={`level-info-${section.id}`} value={section.level} notice={raisedNotice?.parentId === section.id ? raisedNotice.text : undefined} action={rewrite.action(`info:${section.id}`)} onChange={(level) => {
+    if (subsection) return <LevelPicker name={`level-sub-${subsection.id}`} caption={caption} min={effectiveLevel(section.level, 1)} value={subsection.level} action={rewrite.action(`info:${subsection.id}`)} onChange={(level) => { rewrite.raised(`info:${subsection.id}`, "info-subsection", subsection.id, subsection, effectiveLevel(subsection.level, effectiveLevel(section.level, 1)), level); changeDraft((next) => { const target = findInfo(next.infoSections, subsection.id)?.subsection; if (target) target.level = level; }); setRaisedNotice(null); }} />;
+    return <LevelPicker name={`level-info-${section.id}`} caption={caption} value={section.level} notice={raisedNotice?.parentId === section.id ? raisedNotice.text : undefined} action={rewrite.action(`info:${section.id}`)} onChange={(level) => {
       rewrite.raised(`info:${section.id}`, "info-section", section.id, section, effectiveLevel(section.level, 1), level);
       const raised = section.subsections.filter((child) => effectiveLevel(child.level, 1) < level).length;
       changeDraft((next) => updateById(next.infoSections, section.id, (item) => { item.level = level; raiseChildren(item.subsections, level); }));
@@ -669,7 +616,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
     }} />;
   };
   const appLevels = () => LEVELED_APP_IDS.map((id) => <LevelPicker key={id} name={`level-app-${id}`} caption={levelCopy.appLabels[id]} value={draft.appLevels?.[id]} onChange={(level) => changeDraft((next) => { next.appLevels = { ...(next.appLevels ?? {}), [id]: level }; })} />);
-  const virusLevel = (virus: Virus) => <LevelPicker name={`level-virus-${virus.id}`} value={virus.level} action={rewrite.action(`virus:${virus.id}`)} onChange={(level) => { rewrite.raised(`virus:${virus.id}`, "virus", virus.id, virus, effectiveLevel(virus.level, 1), level); changeDraft((next) => updateById(next.viruses, virus.id, (item) => { item.level = level; })); }} />;
+  const virusLevel = (virus: Virus, caption?: string) => <LevelPicker name={`level-virus-${virus.id}`} caption={caption} value={virus.level} action={rewrite.action(`virus:${virus.id}`)} onChange={(level) => { rewrite.raised(`virus:${virus.id}`, "virus", virus.id, virus, effectiveLevel(virus.level, 1), level); changeDraft((next) => updateById(next.viruses, virus.id, (item) => { item.level = level; })); }} />;
 
   const shownBroadcasts = draft.broadcasts.filter((item) => broadcastTabOf(item.type) === broadcastEditorTab);
   const openBroadcast = (id: string) => setOpen([id], true);
@@ -1126,14 +1073,8 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
           tone={status}
           unsavedCount={dirty ? shownChanged.length : 0}
           notice={saveNotice}
-          nav={tab === "guide" ? <>
-            <SectionAddBar onCreate={(title) => {
-              const id = makeId("guide");
-              changeDraft((next) => { next.guideSections.push({ id, title: title || "НОВЫЙ РАЗДЕЛ", photo: "", cards: [] }); });
-              setSelectedGuideSection(id);
-            }} />
-            <SectionTabs label="Разделы справочника" sections={draft.guideSections} activeId={activeGuideSection} onSelect={setSelectedGuideSection} onMove={(from, to) => changeDraft((next) => moveArrayItem(next.guideSections, from, to))} />
-          </> : tab === "info" ? <InfoPageLevel sections={draft.infoSections} page={selectedInfoPage} section={activeInfoSection} level={infoLevel} />
+          nav={tab === "guide" ? <GuidePageLevel sections={draft.guideSections} page={selectedGuidePage || activeGuideSection} level={guideLevel} />
+          : tab === "info" ? <InfoPageLevel sections={draft.infoSections} page={selectedInfoPage} section={activeInfoSection} level={infoLevel} apps={appLevels} />
           : tab === "broadcasts" ? (
             <nav className="editor-tabs dossier-tabs" aria-label="Разделы сводки">
               {([["news", "Новости"], ["quests", "Квесты"]] as const).map(([id, label]) => (
@@ -1142,7 +1083,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
                 </button>
               ))}
             </nav>
-          ) : tab === "viruses" ? <VirusCreateButton draft={draft} changeDraft={changeDraft} onCreated={setSelectedVirusId} /> : undefined}
+          ) : tab === "viruses" ? <><VirusCreateButton draft={draft} changeDraft={changeDraft} onCreated={setSelectedVirusId} /><VirusPageLevel viruses={draft.viruses} id={selectedVirusId} level={virusLevel} /></> : undefined}
           actions={draftActions}
           messages={draftMessages}
         />
@@ -1176,7 +1117,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
       {/* Owner 2026-11-27: after a removal, «Удалено · Вернуть» for a few seconds; «Вернуть» is the undo step. */}
       <RemovedToast draft={draft} onUndo={() => step("undo")} />
 
-      {live.on ? <LiveSurface tab={tab} bridge={{ draft, changeDraft, changeFormattedText, activateFormatter, closeFormatterFor, uploadImage, uploadState, uploadMessage, guideSection: activeGuideSection, setGuideSection: setSelectedGuideSection, infoSection: activeInfoSection, setInfoSection: setSelectedInfoSection, infoPage: selectedInfoPage, setInfoPage: setSelectedInfoPage, virusId: selectedVirusId, setVirusId: setSelectedVirusId, recycledVirusId: selectedRecycledVirusId, setRecycledVirusId: setSelectedRecycledVirusId, recycleFileId: selectedRecycleFileId, setRecycleFileId: setSelectedRecycleFileId, broadcastTab: broadcastEditorTab, setBroadcastTab: selectBroadcastTab, virusLevel, guideLevel, infoLevel, appLevels, recycleVirus: (id) => { setSelectedVirusId(id); setDialog("recycle"); } }} /> : <>
+      {live.on ? <LiveSurface tab={tab} bridge={{ draft, changeDraft, changeFormattedText, activateFormatter, closeFormatterFor, uploadImage, uploadState, uploadMessage, guideSection: activeGuideSection, setGuideSection: setSelectedGuideSection, setGuidePage: setSelectedGuidePage, infoSection: activeInfoSection, setInfoSection: setSelectedInfoSection, infoPage: selectedInfoPage, setInfoPage: setSelectedInfoPage, virusId: selectedVirusId, setVirusId: setSelectedVirusId, recycledVirusId: selectedRecycledVirusId, setRecycledVirusId: setSelectedRecycledVirusId, recycleFileId: selectedRecycleFileId, setRecycleFileId: setSelectedRecycleFileId, broadcastTab: broadcastEditorTab, setBroadcastTab: selectBroadcastTab, recycleVirus: (id) => { setSelectedVirusId(id); setDialog("recycle"); } }} /> : <>
       {tab === "broadcasts" && (
         <EditorTabBody list={broadcastTocItems.length >= 5 && <EditorToc items={broadcastTocItems} onJump={(id) => { openBroadcast(id); jumpToCard(id); }} onAll={(open) => setAllOpen(broadcastTocItems.map((item) => item.id), open)} />} detail={
         <div className="editor-form flat-editor-form editor-card-columns">
