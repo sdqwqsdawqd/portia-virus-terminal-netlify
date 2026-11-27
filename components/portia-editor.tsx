@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useReducer, useRef, useState, type ReactNode
 import { createPortal } from "react-dom";
 import { AccessLiveTab, ConfirmRemoveButton, GuidePageLevel, InfoPageLevel, LiveSurface, useLiveMode, VirusCreateButton, VirusPageLevel } from "@/components/portia-editor-live";
 import { RemovedToast } from "@/components/portia-editor-removed-toast";
+import { BroadcastAddButtons } from "@/components/portia-editor-broadcast-add";
 import { isSignificantRemoval } from "@/lib/live-edit";
 import { changedDossierTabs, changedSections, deniedSections, editorSections, revertSections, sectionLabels, type EditorSection } from "@/lib/editor-changes";
 import { draftEdits, partialSave, rebaseDecision, SaveConflictError, SectionClosedError, saveStatusText, type DraftEdit, type SaveStatus } from "@/lib/editor-save-status";
@@ -656,7 +657,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
     const target = revealBroadcast.current;
     if (!target || tab !== "broadcasts") return;
     const card = document.querySelector(`[data-broadcast-id="${CSS.escape(target.id)}"]`);
-    const selector = target.field === "title" ? "[data-broadcast-title]" : target.field === "endsAt" ? "[data-broadcast-ends]" : "[data-broadcast-type]";
+    const selector = target.field === "endsAt" ? "[data-broadcast-ends]" : "[data-broadcast-title]";
     const field = card?.querySelector<HTMLElement>(selector);
     if (!field) return;
     field.focus({ preventScroll: true });
@@ -674,31 +675,17 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
     setRevealTick((value) => value + 1);
   };
 
-  const addBroadcastEntry = () => {
+  const addBroadcastEntry = (type: Broadcast["type"]) => {
     const id = makeId("broadcast");
     revealBroadcast.current = { id, field: "title" };
     setOpen([id], true);
     setFormatTarget(null);
     setFormatterOpen(false);
-    changeDraft((next) => addBroadcast(next, id, broadcastEditorTab === "news" ? "news" : "quest"));
+    changeDraft((next) => addBroadcast(next, id, type));
   };
   const renderBroadcastCard = (broadcast: Broadcast) => (
     <CollapsibleCard key={broadcast.id} id={broadcast.id} label={`${broadcast.type === "news" ? "НОВОСТЬ" : broadcast.type === "quest" ? "КВЕСТ" : "ЗАДАЧА"} ${String(shownBroadcasts.indexOf(broadcast) + 1).padStart(2, "0")}`} title={broadcast.title} open={isOpen(broadcast.id)} onToggle={() => toggleCard(broadcast.id)} cardProps={{ "data-broadcast-id": broadcast.id }}
       actions={<div className="nested-editor-actions"><ConfirmRemoveButton kind="broadcast" title={broadcast.title} filled={isSignificantRemoval({ kind: "broadcast", broadcastId: broadcast.id }, draft)} onRemove={() => { closeFormatterFor(portiaTextKey.broadcast(broadcast.id)); changeDraft((next) => removeBroadcast(next, broadcast.id)); }} /></div>}>
-      <Field label="Тип"><select data-broadcast-type value={broadcast.type} onChange={(event) => {
-        const type = event.target.value as Broadcast["type"];
-        changeDraft((next) => updateById(next.broadcasts, broadcast.id, (item) => {
-          item.type = type;
-          // D-19: switching back does not restore it; undo restores the whole previous card.
-          if (type !== "news") item.important = false;
-        }));
-        // A card that changes category would vanish from this list, so the view follows it.
-        if (broadcastTabOf(type) !== broadcastEditorTab) {
-          revealBroadcast.current = { id: broadcast.id, field: "type" };
-          openBroadcast(broadcast.id);
-          selectBroadcastTab(broadcastTabOf(type));
-        }
-      }}><option value="quest">Еженедельный квест</option><option value="task">Задача</option><option value="news">Новость</option></select></Field>
       <Field label="Заголовок"><input data-broadcast-title value={broadcast.title} onChange={(event) => changeDraft((next) => updateById(next.broadcasts, broadcast.id, (item) => { item.title = event.target.value; }))} /></Field>
       <Field label="Дата публикации"><input type="date" value={broadcast.publishedAt ?? ""} onChange={(event) => changeDraft((next) => updateById(next.broadcasts, broadcast.id, (item) => { item.publishedAt = event.target.value; }))} /></Field>
       <FormattedTextarea area="broadcast" label="Текст" tall value={broadcast.body} document={draft.formattedText[portiaTextKey.broadcast(broadcast.id)]} formatKey={portiaTextKey.broadcast(broadcast.id)} onActivate={activateFormatter} onChange={(value, document) => changeFormattedText(portiaTextKey.broadcast(broadcast.id), value, document, (next, text) => updateById(next.broadcasts, broadcast.id, (item) => { item.body = text; }))} />
@@ -1122,7 +1109,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
         <EditorTabBody list={broadcastTocItems.length >= 5 && <EditorToc items={broadcastTocItems} onJump={(id) => { openBroadcast(id); jumpToCard(id); }} onAll={(open) => setAllOpen(broadcastTocItems.map((item) => item.id), open)} />} detail={
         <div className="editor-form flat-editor-form editor-card-columns">
           <p className="editor-guidance">Публикуйте новости, еженедельные квесты и задачи. Выключенные записи сохраняются как черновики: снимите «Показывать посетителям», чтобы убрать запись с сайта.</p>
-          <button className="secondary-control" type="button" onClick={addBroadcastEntry}>{broadcastEditorTab === "news" ? "+ НОВАЯ НОВОСТЬ" : "+ НОВЫЙ КВЕСТ"}</button>
+          <BroadcastAddButtons tab={broadcastEditorTab} onAdd={addBroadcastEntry} />
           {shownBroadcasts.length === 0 && <div className="editor-empty">{broadcastEditorTab === "news" ? "Новостей пока нет." : "Квестов и задач пока нет."}</div>}
           <div className="broadcast-entry-list">{shownBroadcasts.map(renderBroadcastCard)}</div>
         </div>

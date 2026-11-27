@@ -94,3 +94,12 @@ export function markQuestsSeen(list: Broadcast[], seen: string[], today: string)
   let drop = all.length - SEEN_QUEST_LIMIT;
   return all.filter((id) => active.has(id) || drop-- <= 0);
 }
+
+// Owner 2026-11-27 (batch 14): the kind of a record is chosen by the button that adds it; one quiet line each says what it is (D-56: ≤ 6 words).
+// News: in the news feed, an important one is pinned on top. A weekly quest: its dates and conditions; while active it pops up for visitors
+// (questPopup). A task: an assignment without dates, always among the active ones (broadcastFeed ranks it as active, it never pops up).
+export const broadcastKindCopy = {
+  news: { add: "+ НОВАЯ НОВОСТЬ", hint: "Объявление в ленте; важную закрепляют сверху" },
+  quest: { add: "+ ЕЖЕНЕДЕЛЬНЫЙ КВЕСТ", hint: "Со сроками; активный всплывает у посетителей" },
+  task: { add: "+ ЗАДАЧА", hint: "Поручение без сроков, всегда среди активных" },
+} as const;

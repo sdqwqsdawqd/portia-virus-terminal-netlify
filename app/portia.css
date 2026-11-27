@@ -1077,6 +1077,10 @@ html[data-row-drag="true"], html[data-row-drag="true"] *, .info-table-head > [da
 .broadcast-group-title { margin: 6px 0 0; color: var(--teal); font: 700 11px var(--sans); letter-spacing: .07em; text-transform: uppercase; }
 .broadcast-entry-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; margin-top: 8px; }
 .broadcast-entry-list:empty { display: none; }
+/* Owner 2026-11-27 (batch 14): the kind of a «Сводка» record comes from its add button; beside each, one quiet line says what the kind is. */
+.broadcast-add-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; min-width: 0; }
+.broadcast-add-kind { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.broadcast-kind-hint { color: oklch(.62 calc(.022 * var(--accent-chroma)) var(--accent-hue)); font: 400 11px/1.35 var(--sans); }
 .broadcast-entry-list > .nested-editor-card + .nested-editor-card { margin-top: 0; }
 @media (width > 900px) { .broadcast-entry-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--editor-card-width)), var(--editor-card-width))); align-items: start; margin-top: 0; } }
 .editor-section-create { display: grid; gap: 8px; }

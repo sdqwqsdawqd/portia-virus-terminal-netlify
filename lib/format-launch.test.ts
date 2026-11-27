@@ -1741,6 +1741,21 @@ function applyLevelsTopHunk(text: string): string {
   return next;
 }
 
+// Owner 2026-11-27 (PORTIA-26.2-UX-BROADCAST-KIND, batch 14): the kind of a record of «Сводка» is chosen by the button that adds it (BroadcastAddButtons,
+// components/portia-editor-broadcast-add.tsx; its words live in lib/broadcasts.ts) — «Новости» adds a news item, «Квесты» a weekly quest or a task —
+// and the card has no «Тип» choice any more (choosing «Новость» inside «Квесты» moved the record to the other tab). A reveal of a card (an undo that
+// moves it) focuses its title. No Russian text is added here.
+function applyBroadcastKindHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, "import { RemovedToast } from \"@/components/portia-editor-removed-toast\";\n", "import { RemovedToast } from \"@/components/portia-editor-removed-toast\";\nimport { BroadcastAddButtons } from \"@/components/portia-editor-broadcast-add\";\n", "BROADCAST-KIND: the add buttons");
+  next = replaceOnce(next, "    const selector = target.field === \"title\" ? \"[data-broadcast-title]\" : target.field === \"endsAt\" ? \"[data-broadcast-ends]\" : \"[data-broadcast-type]\";", "    const selector = target.field === \"endsAt\" ? \"[data-broadcast-ends]\" : \"[data-broadcast-title]\";", "BROADCAST-KIND: a reveal focuses the title");
+  next = replaceOnce(next, "  const addBroadcastEntry = () => {", "  const addBroadcastEntry = (type: Broadcast[\"type\"]) => {", "BROADCAST-KIND: the kind comes from the button");
+  next = replaceOnce(next, "    changeDraft((next) => addBroadcast(next, id, broadcastEditorTab === \"news\" ? \"news\" : \"quest\"));", "    changeDraft((next) => addBroadcast(next, id, type));", "BROADCAST-KIND: the record takes that kind");
+  next = cutOnce(next, "      <Field label=\"Тип\"><select data-broadcast-type value={broadcast.type}", "      <Field label=\"Заголовок\"><input data-broadcast-title", "BROADCAST-KIND: no kind choice in the card");
+  next = replaceOnce(next, "          <button className=\"secondary-control\" type=\"button\" onClick={addBroadcastEntry}>{broadcastEditorTab === \"news\" ? \"+ НОВАЯ НОВОСТЬ\" : \"+ НОВЫЙ КВЕСТ\"}</button>", "          <BroadcastAddButtons tab={broadcastEditorTab} onAdd={addBroadcastEntry} />", "BROADCAST-KIND: the buttons and their lines");
+  return next;
+}
+
 const approvedEditorEdits: readonly { id: string; apply: (text: string) => string; normalizeActual?: (text: string) => string }[] = [
   { id: "D-57", apply: applyLaunchButtonHunk },
   { id: "D-62", apply: applyInfoAddSectionHunk },
@@ -1796,6 +1811,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-UX-INFO-TOP", apply: applyInfoTopLevelHunk }, // owner 2026-11-27: «Информация» — the level of the page on show in the bar, no section tabs
   { id: "PORTIA-26.2-UX-REMOVED-TOAST", apply: applyRemovedToastHunk }, // owner 2026-11-27: «Удалено · Вернуть» after a removal
   { id: "PORTIA-26.2-UX-LEVELS-TOP", apply: applyLevelsTopHunk }, // owner 2026-11-27 (batch 13): every level of a tab in the bar under the tabs
+  { id: "PORTIA-26.2-UX-BROADCAST-KIND", apply: applyBroadcastKindHunk }, // owner 2026-11-27 (batch 14): the kind of a «Сводка» record comes from its add button
 ];
 
 function expectedEditor(sample: string): string {
@@ -1928,7 +1944,7 @@ test("D-64: the guard notices any other edit, a missing hunk, a changed text and
   const withoutSectionNav = approvedEditorEdits.filter((edit) => !edit.id.startsWith("PORTIA-26.2-UX") /* owner 2026-11-25: the UX hunks anchor on text this hunk adds */ && !edit.id.startsWith("PORTIA-26-07") && edit.id !== "PORTIA-26-R01" && edit.id !== "PORTIA-26.1-LIVE" && edit.id !== "PORTIA-26.1-LIVE-ACCESS" && edit.id !== "PORTIA-26.2-LEVEL-PREVIEW" && !edit.id.startsWith("PORTIA-26-G")).reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutSectionNav), null, "a file without the PORTIA-26-07 hunk is a difference");
   assert.throws(() => applySectionNavHunk(expected), /exactly one approved anchor/, "the section nav hunk cannot be applied twice");
-  const withoutInfoBroadcastNav = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.2-UX-LEVELS-TOP" /* owner 2026-11-27 (batch 13): anchors on earlier hunks */ && edit.id !== "PORTIA-26-07b" && edit.id !== "PORTIA-26-G04" && edit.id !== "PORTIA-26.2-UX-INFO-B" /* owner 2026-11-26: INFO-B anchors on the nav slot 07b writes */ && edit.id !== "PORTIA-26.2-UX-VIRUS-CREATE" /* owner 2026-11-26 (batch 11): anchors on that nav slot too */ && edit.id !== "PORTIA-26.2-UX-INFO-TOP" /* owner 2026-11-27: anchors on the import VIRUS-CREATE writes and on that nav slot */ && edit.id !== "PORTIA-26.2-UX-REMOVED-TOAST" /* owner 2026-11-27: anchors on the import INFO-TOP writes */).reduce((text, edit) => edit.apply(text), sample);
+  const withoutInfoBroadcastNav = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.2-UX-LEVELS-TOP" /* owner 2026-11-27 (batch 13): anchors on earlier hunks */ && edit.id !== "PORTIA-26-07b" && edit.id !== "PORTIA-26-G04" && edit.id !== "PORTIA-26.2-UX-INFO-B" /* owner 2026-11-26: INFO-B anchors on the nav slot 07b writes */ && edit.id !== "PORTIA-26.2-UX-VIRUS-CREATE" /* owner 2026-11-26 (batch 11): anchors on that nav slot too */ && edit.id !== "PORTIA-26.2-UX-INFO-TOP" /* owner 2026-11-27: anchors on the import VIRUS-CREATE writes and on that nav slot */ && edit.id !== "PORTIA-26.2-UX-REMOVED-TOAST" /* owner 2026-11-27: anchors on the import INFO-TOP writes */ && edit.id !== "PORTIA-26.2-UX-BROADCAST-KIND" /* owner 2026-11-27 (batch 14): anchors on the import REMOVED-TOAST writes */).reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutInfoBroadcastNav), null, "a file without the PORTIA-26-07b hunk is a difference");
   assert.throws(() => applyInfoBroadcastNavHunk(expected), /exactly one approved anchor/, "the info and broadcast nav hunk cannot be applied twice");
   // 26.1-02: PORTIA-26.1-EMP cuts the whole function out, so the effect of the bar hunk shows only before that cut.
