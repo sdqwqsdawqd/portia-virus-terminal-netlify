@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AccessLiveTab, ConfirmRemoveButton, LiveSurface, useLiveMode, VirusCreateButton } from "@/components/portia-editor-live";
+import { AccessLiveTab, ConfirmRemoveButton, InfoPageLevel, LiveSurface, useLiveMode, VirusCreateButton } from "@/components/portia-editor-live";
 import { isSignificantRemoval } from "@/lib/live-edit";
 import { changedDossierTabs, changedSections, deniedSections, editorSections, revertSections, sectionLabels, type EditorSection } from "@/lib/editor-changes";
 import { draftEdits, partialSave, rebaseDecision, SaveConflictError, SectionClosedError, saveStatusText, type DraftEdit, type SaveStatus } from "@/lib/editor-save-status";
@@ -388,6 +388,8 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
   const [formatterOpen, setFormatterOpen] = useState(false);
   const [broadcastEditorTab, setBroadcastEditorTab] = useState<BroadcastTab>("news");
   const [selectedInfoSection, setSelectedInfoSection] = useState("");
+  // Owner 2026-11-27: the page of «Информация» picked in its contents (a section or a subsection); the bar shows its level.
+  const [selectedInfoPage, setSelectedInfoPage] = useState("");
   const [selectedGuideSection, setSelectedGuideSection] = useState("");
   // D-17: the line under a parent's level group after its raise lifted children; it lasts until the next level change or another section.
   const [raisedNotice, setRaisedNotice] = useState<{ parentId: string; text: string } | null>(null);
@@ -1130,14 +1132,8 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
               setSelectedGuideSection(id);
             }} />
             <SectionTabs label="Разделы справочника" sections={draft.guideSections} activeId={activeGuideSection} onSelect={setSelectedGuideSection} onMove={(from, to) => changeDraft((next) => moveArrayItem(next.guideSections, from, to))} />
-          </> : tab === "info" ? <>
-            <SectionAddBar onCreate={(title) => {
-              const id = makeId("info");
-              changeDraft((next) => { next.infoSections.push({ id, title: title || "НОВЫЙ РАЗДЕЛ", body: "", subsections: [] }); });
-              setSelectedInfoSection(id);
-            }} />
-            <SectionTabs label="Разделы информации" sections={draft.infoSections} activeId={activeInfoSection} onSelect={setSelectedInfoSection} onMove={(from, to) => changeDraft((next) => moveArrayItem(next.infoSections, from, to))} />
-          </> : tab === "broadcasts" ? (
+          </> : tab === "info" ? <InfoPageLevel sections={draft.infoSections} page={selectedInfoPage} section={activeInfoSection} level={infoLevel} />
+          : tab === "broadcasts" ? (
             <nav className="editor-tabs dossier-tabs" aria-label="Разделы сводки">
               {([["news", "Новости"], ["quests", "Квесты"]] as const).map(([id, label]) => (
                 <button key={id} type="button" className={broadcastEditorTab === id ? "active" : ""} aria-current={broadcastEditorTab === id ? "true" : undefined} onClick={() => selectBroadcastTab(id)}>
@@ -1177,7 +1173,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
 
       <FormatLaunchButton target={formatTarget} open={formatterOpen} onToggle={() => setFormatterOpen((current) => !current)} />
 
-      {live.on ? <LiveSurface tab={tab} bridge={{ draft, changeDraft, changeFormattedText, activateFormatter, closeFormatterFor, uploadImage, uploadState, uploadMessage, guideSection: activeGuideSection, setGuideSection: setSelectedGuideSection, infoSection: activeInfoSection, setInfoSection: setSelectedInfoSection, virusId: selectedVirusId, setVirusId: setSelectedVirusId, recycledVirusId: selectedRecycledVirusId, setRecycledVirusId: setSelectedRecycledVirusId, recycleFileId: selectedRecycleFileId, setRecycleFileId: setSelectedRecycleFileId, broadcastTab: broadcastEditorTab, setBroadcastTab: selectBroadcastTab, virusLevel, guideLevel, infoLevel, appLevels, recycleVirus: (id) => { setSelectedVirusId(id); setDialog("recycle"); } }} /> : <>
+      {live.on ? <LiveSurface tab={tab} bridge={{ draft, changeDraft, changeFormattedText, activateFormatter, closeFormatterFor, uploadImage, uploadState, uploadMessage, guideSection: activeGuideSection, setGuideSection: setSelectedGuideSection, infoSection: activeInfoSection, setInfoSection: setSelectedInfoSection, infoPage: selectedInfoPage, setInfoPage: setSelectedInfoPage, virusId: selectedVirusId, setVirusId: setSelectedVirusId, recycledVirusId: selectedRecycledVirusId, setRecycledVirusId: setSelectedRecycledVirusId, recycleFileId: selectedRecycleFileId, setRecycleFileId: setSelectedRecycleFileId, broadcastTab: broadcastEditorTab, setBroadcastTab: selectBroadcastTab, virusLevel, guideLevel, infoLevel, appLevels, recycleVirus: (id) => { setSelectedVirusId(id); setDialog("recycle"); } }} /> : <>
       {tab === "broadcasts" && (
         <EditorTabBody list={broadcastTocItems.length >= 5 && <EditorToc items={broadcastTocItems} onJump={(id) => { openBroadcast(id); jumpToCard(id); }} onAll={(open) => setAllOpen(broadcastTocItems.map((item) => item.id), open)} />} detail={
         <div className="editor-form flat-editor-form editor-card-columns">

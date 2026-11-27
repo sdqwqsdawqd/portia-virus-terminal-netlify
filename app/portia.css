@@ -3113,6 +3113,8 @@ button.photo-toggle:focus-visible { outline: 2px solid var(--teal); outline-offs
 .live-surface .info-index .info-subsections .live-index-row > .live-remove-wrap { top: 50%; transform: translateY(-50%); }
 .live-surface .info-index button.live-remove { display: grid; place-items: center; grid-template-columns: none; gap: 0; width: 22px; height: 22px; padding: 0; border: 1px solid var(--line); background: var(--panel-2); color: #b96a63; }
 .live-surface .info-index .live-add-bar { padding: 12px 6px 0; }
+/* Owner 2026-11-27: «Добавить: Раздел · Подраздел» heads the contents, above the first section, with a hairline under it. */
+.live-surface .info-index > .live-add-bar:first-child { margin: 0 0 12px; padding: 0 6px 12px; border-bottom: 1px solid var(--line); }
 .live-surface .info-index .live-add-bar button.live-button { display: inline-flex; align-items: center; grid-template-columns: none; width: auto; border: 1px solid var(--line); background: transparent; color: oklch(.812 calc(.02 * var(--accent-chroma)) var(--accent-hue)); }
 @media (hover: hover) { .live-surface .info-index .live-add-bar button.live-button:hover:not(:disabled) { border-color: var(--teal); background: var(--teal-soft); } }
 .live-table .live-remove-wrap, .live-table .live-editable + .live-remove-wrap { position: static; margin-left: 6px; }
@@ -3544,8 +3546,13 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
   .content-editor > .live-surface[data-live-app="info"] { flex: none; min-height: 0; margin: 0 -15px -42px; }
   .content-editor > .live-surface[data-live-app="info"] > .info-library > :is(.info-index, .info-document) { overflow: visible; }
 }
-/* Who sees a section or a subsection: the form's «ВИДЯТ ВСЕ ▾» under the title, its plates drop down on the popover panel. */
-.live-surface .info-document .live-info-level { margin: -16px 0 24px; }
+/* Owner 2026-11-27: who sees the page on show (a section or a subsection) — the form's «ВИДЯТ ВСЕ ▾» alone at the top left of the editor's bar, where the
+   section tabs were; its plates drop down over the page (the nav slot does not clip them), a hint or the raise notice follows the button in the same row. */
+.etab-nav:has(> .etab-level) { overflow: visible; }
+.etab-nav > .etab-level .access-level-picker { flex-direction: row; align-items: center; gap: 8px; }
+.etab-nav > .etab-level .access-level-picker > :is(.access-level-hint, .access-level-notice) { max-width: none; margin: 0; white-space: normal; }
+.etab-nav > .etab-level .access-level-picker > .secondary-control { margin-top: 0; }
+.etab-nav > .etab-level button.access-level-toggle { margin-top: 0; }
 /* The form's «Приложения» (who sees «Устав») under the contents, the label and the picker in one row; the contents' own button rules do not reach it. */
 .live-surface .info-index .live-info-apps { align-items: center; gap: 8px; margin: 14px 6px 0; padding-top: 12px; border-top: 1px solid var(--line); }
 .live-level-tools.live-info-apps .access-level-picker { flex-direction: row; align-items: center; gap: 8px; }

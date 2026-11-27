@@ -1684,6 +1684,21 @@ function applyVirusCreateHunk(text: string): string {
 
 // Owner 2026-11-27 (audit step 6): an upload is stopped after UPLOAD_TIMEOUT_MS (60 s) with a visible refusal instead of hanging on
 // «Загружаем…», and a second file while one uploads is answered «Загрузка уже идёт» instead of being dropped silently.
+// Owner 2026-11-27 (PORTIA-26.2-UX-INFO-TOP): «Информация» — the nav slot of the editor's bar shows the level of the page on show (a section or a
+// subsection; InfoPageLevel in portia-editor-live.tsx), where «+ ДОБАВИТЬ РАЗДЕЛ» and the section tabs were; the page picked in the contents is the
+// editor's state (selectedInfoPage), handed to the page by the bridge. Sections are added at the head of the contents. No Russian text is added.
+function applyInfoTopLevelHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, "import { AccessLiveTab, ConfirmRemoveButton, LiveSurface, useLiveMode, VirusCreateButton } from \"@/components/portia-editor-live\";", "import { AccessLiveTab, ConfirmRemoveButton, InfoPageLevel, LiveSurface, useLiveMode, VirusCreateButton } from \"@/components/portia-editor-live\";", "INFO-TOP: the level of the bar");
+  next = replaceOnce(next, "  const [selectedInfoSection, setSelectedInfoSection] = useState(\"\");\n", "  const [selectedInfoSection, setSelectedInfoSection] = useState(\"\");\n  // Owner 2026-11-27: the page of «Информация» picked in its contents (a section or a subsection); the bar shows its level.\n  const [selectedInfoPage, setSelectedInfoPage] = useState(\"\");\n", "INFO-TOP: the picked page is the editor's");
+  const start = next.indexOf("          </> : tab === \"info\" ? <>\n");
+  const end = next.indexOf("          </> : tab === \"broadcasts\" ? (", start);
+  assert.ok(start > 0 && end > start, "INFO-TOP: the info branch of the nav slot");
+  next = `${next.slice(0, start)}          </> : tab === "info" ? <InfoPageLevel sections={draft.infoSections} page={selectedInfoPage} section={activeInfoSection} level={infoLevel} />\n          : tab === "broadcasts" ? (${next.slice(end + "          </> : tab === \"broadcasts\" ? (".length)}`;
+  next = replaceOnce(next, "infoSection: activeInfoSection, setInfoSection: setSelectedInfoSection, virusId:", "infoSection: activeInfoSection, setInfoSection: setSelectedInfoSection, infoPage: selectedInfoPage, setInfoPage: setSelectedInfoPage, virusId:", "INFO-TOP: the bridge carries the page");
+  return next;
+}
+
 function applyUploadTimeoutHunk(text: string): string {
   let next = text;
   next = replaceOnce(next, "import { uploadRefusal } from \"@/lib/image-upload\";", "import { UPLOAD_TIMEOUT_MS, uploadRefusal } from \"@/lib/image-upload\";", "UPLOAD-TIMEOUT: the timeout constant");
@@ -1744,6 +1759,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-UX-REC-CHIPS", apply: applyRecommendationChipsHunk }, // owner 2026-11-26 (batch 9): «Рекомендации» chips and suggestions
   { id: "PORTIA-26.2-UX-VIRUS-CREATE", apply: applyVirusCreateHunk }, // owner 2026-11-26 (batch 11): «+ СОЗДАТЬ ВИРУС» in the bar of the virus tab
   { id: "PORTIA-26.2-AUDIT-UPLOAD-TIMEOUT", apply: applyUploadTimeoutHunk }, // owner 2026-11-27 (audit step 6): upload timeout and «Загрузка уже идёт»
+  { id: "PORTIA-26.2-UX-INFO-TOP", apply: applyInfoTopLevelHunk }, // owner 2026-11-27: «Информация» — the level of the page on show in the bar, no section tabs
 ];
 
 function expectedEditor(sample: string): string {
@@ -1804,13 +1820,13 @@ test("D-57: the editor renders the shared launch button", () => {
 // The meaning of D-62 is unchanged: the add-section control stands before the section tabs, and there is no add-section button below the columns.
 test("D-62: the «Информация» tab starts with the add-section bar and has no add-section button below the columns", () => {
   const code = stripComments(currentEditor());
-  const navStart = code.indexOf(': tab === "info" ? <>');
+  const navStart = code.indexOf(': tab === "info" ? <InfoPageLevel');
   const navEnd = code.indexOf(': tab === "broadcasts" ? (', navStart);
   assert.ok(navStart > 0 && navEnd > navStart, "the «Информация» branch of the bar's nav slot is found");
   const nav = code.slice(navStart, navEnd);
-  const bar = nav.indexOf("<SectionAddBar");
-  const tabs = nav.indexOf(INFO_TABS_LINE_START);
-  assert.ok(bar >= 0 && tabs > bar, "SectionAddBar stands above the section tabs");
+  // Owner 2026-11-27 (PORTIA-26.2-UX-INFO-TOP): the slot holds the level of the page on show; sections are added at the head of the contents
+  // (the page's «Добавить: Раздел · Подраздел») and picked there, so neither SectionAddBar nor the section tabs stand in it.
+  assert.ok(!nav.includes("<SectionAddBar") && !nav.includes(INFO_TABS_LINE_START), "no add bar and no section tabs in the slot");
   // Owner 2026-11-26 (PORTIA-26.2-UX-INFO-B): «Информация» has no form block any more — its tab is always the visitor's contents and article (the
   // live surface), where a section and a subsection are added from the contents; so no add-section or add-subsection button stands in the file.
   assert.equal(code.indexOf('{tab === "info" && ('), -1, "no form block of «Информация»");
@@ -1876,7 +1892,7 @@ test("D-64: the guard notices any other edit, a missing hunk, a changed text and
   const withoutSectionNav = approvedEditorEdits.filter((edit) => !edit.id.startsWith("PORTIA-26.2-UX") /* owner 2026-11-25: the UX hunks anchor on text this hunk adds */ && !edit.id.startsWith("PORTIA-26-07") && edit.id !== "PORTIA-26-R01" && edit.id !== "PORTIA-26.1-LIVE" && edit.id !== "PORTIA-26.1-LIVE-ACCESS" && edit.id !== "PORTIA-26.2-LEVEL-PREVIEW" && !edit.id.startsWith("PORTIA-26-G")).reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutSectionNav), null, "a file without the PORTIA-26-07 hunk is a difference");
   assert.throws(() => applySectionNavHunk(expected), /exactly one approved anchor/, "the section nav hunk cannot be applied twice");
-  const withoutInfoBroadcastNav = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26-07b" && edit.id !== "PORTIA-26-G04" && edit.id !== "PORTIA-26.2-UX-INFO-B" /* owner 2026-11-26: INFO-B anchors on the nav slot 07b writes */ && edit.id !== "PORTIA-26.2-UX-VIRUS-CREATE" /* owner 2026-11-26 (batch 11): anchors on that nav slot too */).reduce((text, edit) => edit.apply(text), sample);
+  const withoutInfoBroadcastNav = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26-07b" && edit.id !== "PORTIA-26-G04" && edit.id !== "PORTIA-26.2-UX-INFO-B" /* owner 2026-11-26: INFO-B anchors on the nav slot 07b writes */ && edit.id !== "PORTIA-26.2-UX-VIRUS-CREATE" /* owner 2026-11-26 (batch 11): anchors on that nav slot too */ && edit.id !== "PORTIA-26.2-UX-INFO-TOP" /* owner 2026-11-27: anchors on the import VIRUS-CREATE writes and on that nav slot */).reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutInfoBroadcastNav), null, "a file without the PORTIA-26-07b hunk is a difference");
   assert.throws(() => applyInfoBroadcastNavHunk(expected), /exactly one approved anchor/, "the info and broadcast nav hunk cannot be applied twice");
   // 26.1-02: PORTIA-26.1-EMP cuts the whole function out, so the effect of the bar hunk shows only before that cut.

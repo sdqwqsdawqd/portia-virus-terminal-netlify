@@ -449,19 +449,16 @@ test("D-13b: a jump from the TOC leaves the card clear of the sticky bar", () =>
 
 // ---- 26-07 Task 2: «Информация» and «Сводка» take the same nav slot and the same A2 body ----
 
-test("D-13a/D-62: «Информация» switches sections in the nav slot — the add button before the section tabs", () => {
+test("owner 2026-11-27: the nav slot of «Информация» holds the level of the page on show — no section tabs, no add-section button", () => {
   const nav = barNav();
-  const info = nav.indexOf(': tab === "info" ? <>');
+  const info = nav.indexOf(': tab === "info" ? <InfoPageLevel');
   const end = nav.indexOf(': tab === "broadcasts" ? (', info);
   assert.ok(info > 0 && end > info, "an info branch of the nav");
   const slot = nav.slice(info, end);
-  const add = slot.indexOf("<SectionAddBar onCreate={(title) => {");
-  const tabs = slot.indexOf('<SectionTabs label="Разделы информации"');
-  assert.ok(add > 0 && tabs > add, "SectionAddBar stands before SectionTabs «Разделы информации»");
-  assert.ok(slot.includes('const id = makeId("info");'), "the same onCreate");
-  // Owner 2026-11-26: «Информация» has no form body; a new section is picked, and the page (the live surface) shows it.
+  assert.ok(slot.includes("<InfoPageLevel sections={draft.infoSections} page={selectedInfoPage} section={activeInfoSection} level={infoLevel} />"), "the level of the page on show");
+  assert.ok(!slot.includes("<SectionAddBar") && !slot.includes("<SectionTabs"), "sections are added and picked in the contents of the page");
+  // Owner 2026-11-26: «Информация» has no form body; the page (the live surface) is the editor.
   assert.ok(!stripComments(editor).includes('{tab === "info" && ('), "no info body of a form");
-  assert.ok(slot.includes("setSelectedInfoSection(id);\n            }} />") && !slot.includes("#card-${id} > .nested-editor-body input"), "a new section is picked, no form field is focused");
 });
 
 test("D-13a: «Сводка» switches «Новости» / «Квесты» in the nav slot: tab family, aria-current, a count plaque", () => {

@@ -63,7 +63,7 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
     const figures = <div className="info-figures" data-count={run.ids.length} key={`figures-${run.ids[0]}`}>{run.ids.map((id, index) => shownBlock(id, cells[index]))}</div>;
     return live ? [slot(run.ids[0]), figures] : figures;
   })}</div>;
-  // Owner 2026-11-26 (batch 11): the bar «Добавить в «…»: …» heads the article, under the title and its level, and stays in view at the top of the
+  // Owner 2026-11-26 (batch 11): the bar «Добавить в «…»: …» heads the article, under the title (owner 2026-11-27: the level is in the editor's bar), and stays in view at the top of the
   // article while it scrolls (a long page hid it at its end). It belongs to the page on show: another section or subsection brings its own.
   // A block it adds ends the article and is scrolled into view (InfoSurface); the «+» between blocks still inserts in the middle.
   const addBar = live && <div className="live-article-add">{live.addBar({ kind: "info-subsection", subsectionId: owner.id })}</div>;
@@ -75,7 +75,6 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
     return <div className="content-fade">
       <span className="eyebrow">{section.title}</span>
       <h1 tabIndex={phone ? -1 : undefined}>{live ? live.text({ kind: "info-subsection-title", subsectionId: subsection.id }, subsection.title) : title}</h1>
-      {live && live.infoTools(subsection.id)}
       {addBar}
       {blockList}
       {nextButton}
@@ -84,7 +83,6 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
   }
   return <div className="content-fade">
     <h1 tabIndex={phone ? -1 : undefined}>{live ? live.text({ kind: "info-section-title", sectionId: section.id }, section.title) : section.title}</h1>
-    {live && live.infoTools(section.id)}
     {addBar}
     {live
       ? live.rich({ kind: "info-section-body", sectionId: section.id }, { text: section.body, document: formattedText[portiaTextKey.info(section.id)], className: "info-document-copy" })

@@ -203,7 +203,10 @@ test("LVL-02/D-16 the picker stands at the info section, the subsection, the gui
   // Owner 2026-11-26 («Информация» is the site itself): the section and subsection pickers are the editor's infoLevel, drawn on the page under the title.
   assert.match(editor, /const infoLevel = \(id: string\) => \{[\s\S]*?if \(subsection\) return <LevelPicker name=\{`level-sub-[\s\S]*?return <LevelPicker name=\{`level-info-/);
   const info = readFileSync(new URL("../components/portia-desktop-info.tsx", import.meta.url), "utf8");
-  assert.ok(info.includes("{live && live.infoTools(subsection.id)}") && info.includes("{live && live.infoTools(section.id)}"), "the page draws them under the title of a section and a subsection");
+  // Owner 2026-11-27: the level of the page on show stands in the editor's bar (InfoPageLevel), the one place it is set; not under the title.
+  assert.ok(!info.includes("live.infoTools("), "the page no longer draws them under the title");
+  const live = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
+  assert.ok(live.includes("level(entry.subsection?.id ?? entry.section.id)"), "the bar draws the level of the section or subsection on show");
   assert.match(editor, /const guideLevel = \(id: string\) => \{[\s\S]*?if \(card\) return <LevelPicker name=\{`level-card-[\s\S]*?return <LevelPicker name=\{`level-guide-/);
   const documents = readFileSync(new URL("../components/portia-desktop-documents.tsx", import.meta.url), "utf8");
   assert.ok(documents.includes("{live.guideTools(section.id)}") && documents.includes("{live.guideTools(card.id)}"), "the page draws them at the section and the card");

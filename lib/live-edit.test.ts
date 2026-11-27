@@ -523,13 +523,17 @@ test("owner 2026-11-26: the page of a section in the live mode adds a subsection
 test("owner 2026-11-26: «Информация» live follows the editor's bar, a subsection is added from the index only, a press that folds a formatted field still lands", () => {
   const live = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
   const info = live.slice(live.indexOf("function InfoSurface("), live.indexOf("function BroadcastsSurface("));
-  assert.match(info, /fromPick\.section\.id === fromEditor\.section\.id\) \? fromPick : fromEditor/, "a section tab or a new section of the bar is shown");
+  // Owner 2026-11-27: the page and the editor's bar (InfoPageLevel) read the same answer, infoShownEntry.
+  assert.match(live, /fromPick\.section\.id === fromEditor\.section\.id\) \? fromPick : fromEditor/, "the picked page while it lies in the editor's section");
+  assert.match(info, /const entry = infoShownEntry\(sections, picked, bridge\.infoSection\);/, "the page shows the same entry as the bar");
   // Owner 2026-11-26 («Информация» is the site itself): it opens with its title selected to type over.
   assert.match(info, /container\.kind === "info-section"\)\) \{ select\(id, container\.sectionId\); setTypeTitle\(id\); \}/, "a subsection added on the page opens");
   const page = readFileSync(new URL("../components/portia-desktop-info.tsx", import.meta.url), "utf8");
   // owner 2026-11-26 (later): the page-level «Добавить: Подраздел» was a misunderstanding — a subsection is added from the left index under its section.
   assert.doesNotMatch(page, /live\.addBar\(\{ kind: "info-section"/);
   assert.match(live, /live\.addBar\(\{ kind: "info-index", sectionId: entry\?\.section\.id \?\? "" \}\)/, "the index keeps its «Подраздел»");
+  // Owner 2026-11-27: «Добавить: Раздел · Подраздел» heads the contents, above the first section.
+  assert.ok(info.indexOf('live.addBar({ kind: "info-index"') < info.indexOf("{sections.map((section, index) => {"), "the add bar stands above the list");
   const rich = live.slice(live.indexOf("export function LiveRich("), live.indexOf("function LivePopover("));
   assert.match(rich, /afterPress\(\(\) => setEditing\(false\)\)/, "the open field folds after the press, so the button under it is not moved away");
 });

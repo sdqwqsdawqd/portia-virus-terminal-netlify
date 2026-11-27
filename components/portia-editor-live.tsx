@@ -259,6 +259,9 @@ export type LiveEditorBridge = {
   setGuideSection: (id: string) => void;
   infoSection: string;
   setInfoSection: (id: string) => void;
+  /** «Информация» (owner 2026-11-27): the page picked in the contents (a section or a subsection); the editor keeps it, so its bar shows that page's level. */
+  infoPage: string;
+  setInfoPage: (id: string) => void;
   virusId: string;
   setVirusId: (id: string) => void;
   recycledVirusId: string;
@@ -402,21 +405,40 @@ function GuideSurface({ bridge }: { bridge: LiveEditorBridge }) {
 }
 
 const noNext = () => undefined;
+
+/**
+ * «Информация»: the article on show — the picked page while it lies in the section the editor has open, else that section, else the picked one, else
+ * the first section; a vanished id (a removed section) falls through. The page and the editor's bar (InfoPageLevel) read the same answer.
+ */
+function infoShownEntry(sections: PortiaContent["infoSections"], picked: string, sectionId: string) {
+  const fromPick = findInfo(sections, picked);
+  const fromEditor = findInfo(sections, sectionId);
+  return (fromPick && (!fromEditor || fromPick.section.id === fromEditor.section.id) ? fromPick : fromEditor) ?? fromPick ?? (sections[0] ? { section: sections[0], subsection: null } : null);
+}
+
+/**
+ * Owner 2026-11-27: the level of the page «Информация» has open (a section or a subsection) stands at the top left of the editor's bar, where the section
+ * tabs and «+ ДОБАВИТЬ РАЗДЕЛ» were — the one place the level is set (it is no longer drawn under the article title). The section's picker still raises
+ * its subsections and says so in its notice.
+ */
+export function InfoPageLevel({ sections, page, section, level }: { sections: PortiaContent["infoSections"]; page: string; section: string; level: (id: string) => ReactNode }) {
+  const entry = infoShownEntry(sections, page, section);
+  if (!entry) return null;
+  return <div className="live-tools live-level-tools etab-level">{level(entry.subsection?.id ?? entry.section.id)}</div>;
+}
 const indexNumber = (index: number) => String(index + 1).padStart(2, "0");
 
 /**
  * «Информация» as the visitor sees it: the table of contents on the left, the article on the right (InfoArticle, the visitor's own component, inside the
  * provider). Owner 2026-11-26 (direction «B»): always, no form — the window fills the editor under its bar; what the form did is on the page: the
- * level of a section or subsection under its title, the «Приложения» under the contents, blocks added between others, a file dropped on a bar.
+ * level of the page on show in the editor's bar (owner 2026-11-27, InfoPageLevel), the «Приложения» under the contents, blocks added between others, a file dropped on a bar.
  */
 function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
-  const [picked, setPicked] = useState(bridge.infoSection);
+  // Owner 2026-11-27: the picked page is the editor's (bridge.infoPage), so the level in its bar is the level of the page on show.
+  const picked = bridge.infoPage;
+  const setPicked = bridge.setInfoPage;
   const sections = bridge.draft.infoSections;
-  // What is shown: the picked article while it lies in the section the editor has open, else that section, else the picked one, else the first section;
-  // a vanished id (a removed section) falls through. Owner 2026-11-26: so a section tab or «+ ДОБАВИТЬ РАЗДЕЛ» of the editor's bar shows its section here too.
-  const fromPick = findInfo(sections, picked);
-  const fromEditor = findInfo(sections, bridge.infoSection);
-  const entry = (fromPick && (!fromEditor || fromPick.section.id === fromEditor.section.id) ? fromPick : fromEditor) ?? fromPick ?? (sections[0] ? { section: sections[0], subsection: null } : null);
+  const entry = infoShownEntry(sections, picked, bridge.infoSection);
   // Item 25: as on the site (owner 2026-11-24, variant «в»), the counter of the subsections is a button of its own; a section folded or opened by it keeps that until another is picked.
   const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map());
   const select = (id: string, sectionId: string) => {
@@ -456,6 +478,8 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
     <LiveEditContext.Provider value={live}>
       <div className="info-library">
         <nav className="info-index" aria-label={liveCopy.infoIndex} id="info-sections-list">
+          {/* Owner 2026-11-27: «Добавить: Раздел · Подраздел» heads the contents (above the first section), not under the list; «Подраздел» adds to the section on show. */}
+          {live.addBar({ kind: "info-index", sectionId: entry?.section.id ?? "" })}
           {sections.map((section, index) => {
             const current = section.id === entry?.section.id;
             const open = toggled.get(section.id) ?? current;
@@ -483,7 +507,6 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
               })}</div> : null}
             </div>;
           })}
-          {live.addBar({ kind: "info-index", sectionId: entry?.section.id ?? "" })}
           {bridge.appLevels && <div className="live-tools live-level-tools live-info-apps"><span className="live-add-label">{liveCopy.appsLabel}</span>{bridge.appLevels()}</div>}
         </nav>
         <article className="info-document" ref={documentRef}>
@@ -845,7 +868,6 @@ export function createLiveApi(app: LiveApp, bridge: LiveEditorBridge, hooks: Liv
     guideTools: (id) => <LiveGuideTools bridge={bridge} id={id} />,
     cardSection: (cardId, title) => <LiveCardSection bridge={bridge} cardId={cardId} title={title} />,
     addTile: (container) => <LiveAddTile bridge={bridge} container={container} onAdded={hooks.onAdded} />,
-    infoTools: (id) => <div className="live-tools live-level-tools live-info-level">{bridge.infoLevel?.(id)}</div>,
     addSlot: (container) => <LiveAddSlot bridge={bridge} container={container} onAdded={hooks.onAdded} />,
   };
 }
