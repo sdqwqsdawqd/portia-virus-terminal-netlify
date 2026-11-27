@@ -33,7 +33,8 @@ function readHeight(value: unknown): number | undefined {
 export function mediaBox(place: MediaBoxPlace, { framing, height }: { framing?: unknown; height?: unknown }): MediaBox {
   // «Информация» (owner 2026-11-25, third pass): the box is the figure's cell (its proportion in the style sheet, .info-figures [data-cell]).
   // A chosen part covers it around the editor's point; otherwise the whole picture, never enlarged past its own pixels (scale-down), the free part
-  // shows its blurred copy (CSS).
+  // shows its blurred copy (CSS). Owner decision 2026-11-27 (batch 14): a lone photo's cell («single») is the picture's own size, capped — so it
+  // is never enlarged and never stands in a big empty box (lib/info-figures.ts infoSingleStyle).
   if (place === "info-photo") return { fit: normalizeImageFraming(framing) ? "cover" : "scale-down" };
   // A frame «Видимая часть» of free proportions owns its box (the same number imageFramingStyles writes).
   const ratio = normalizeImageFraming(framing)?.ratio;

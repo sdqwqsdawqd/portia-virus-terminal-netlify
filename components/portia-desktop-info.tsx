@@ -8,7 +8,7 @@ import { FormattedText } from "@/components/portia-desktop-dossier";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { GuidePhotoViewer, YoutubeFigure, type GuideViewItem } from "@/components/portia-desktop-documents";
 import { guideBlockRuns } from "@/lib/guide-card-panel";
-import { infoFigureCells, infoFrameRatio, infoYoutubeThumb, type InfoFigureCell } from "@/lib/info-figures";
+import { infoFigureCells, infoFrameRatio, infoSingleStyle, infoYoutubeThumb, type InfoFigureCell } from "@/lib/info-figures";
 import { normalizeImageFraming } from "@/lib/image-framing";
 import { PortiaImage } from "@/components/portia-desktop-media";
 import { mediaBox } from "@/lib/media-box";
@@ -60,7 +60,7 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
     if (run.kind === "block") return live ? [slot(run.id), shownBlock(run.id)] : shownBlock(run.id);
     // Owner 2026-11-25 (third pass): a run is a set of article figures, its cells by its count (lib/info-figures.ts). Owner 2026-11-27 (batch 14):
     // the editor marks it data-sort-run — a dragged text lands before or after the run, never between its photos.
-    const cells = infoFigureCells(run.ids.length, runs.length === 1);
+    const cells = infoFigureCells(run.ids.length);
     const figures = <div className="info-figures" data-count={run.ids.length} data-sort-run={live ? "" : undefined} key={`figures-${run.ids[0]}`}>{run.ids.map((id, index) => shownBlock(id, cells[index]))}</div>;
     return live ? [slot(run.ids[0]), figures] : figures;
   })}</div>;
@@ -146,7 +146,7 @@ function InfoBlockView({ block, ownerId, title, formattedText, cell, onViewPhoto
 // the whole picture sits in it at most at its own pixels, or the editor's part covers it; the free part shows the picture blurred; the frame is the figure's.
 // A click opens it whole (GuidePhotoViewer). The picture is the visitor's PortiaImage in both views, so a GIF plays in the live mode as it does for a
 // visitor (LIVE-05); the live mode only adds the way to change it, and an empty photo keeps its full place there.
-function InfoPhoto({ block, ownerId, title, cell = "wide", onView }: { block: Extract<InfoBlock, { type: "photo" }>; ownerId: string; title: string; cell?: InfoFigureCell; onView?: (blockId: string) => void }) {
+function InfoPhoto({ block, ownerId, title, cell = "single", onView }: { block: Extract<InfoBlock, { type: "photo" }>; ownerId: string; title: string; cell?: InfoFigureCell; onView?: (blockId: string) => void }) {
   const live = useLiveEdit("info");
   const framed = !!normalizeImageFraming(block.framing);
   const className = `info-block-photo info-figure${framed ? " is-framed" : ""}`;
@@ -154,7 +154,10 @@ function InfoPhoto({ block, ownerId, title, cell = "wide", onView }: { block: Ex
   // site draws exactly that part: a frame of the picture's proportions, as large as the cell allows, inside the cell (its blurred copy around it).
   // Before, the part covered the cell (16:9, 3:2, 4:3 or the height cap), which cut a different part and enlarged it differently from the editor.
   const [natural, setNatural] = useState<string | null>(null);
-  const image = block.url ? <PortiaImage src={block.url} alt={`Иллюстрация: ${title}`} recordId={block.id} priority="lazy" icon="info" framing={block.framing} box={mediaBox("info-photo", { framing: block.framing })} onNaturalSize={framed ? (size) => setNatural(infoFrameRatio(size)) : undefined} /> : null;
+  // Owner decision 2026-11-27 (batch 14): a lone photo («single») is drawn at most at its own size — its width and proportion come from the picture.
+  const [single, setSingle] = useState<CSSProperties | undefined>(undefined);
+  const measure = framed || cell === "single" ? (size: { width: number; height: number }) => { setNatural(infoFrameRatio(size)); setSingle((infoSingleStyle(size) ?? undefined) as CSSProperties | undefined); } : undefined;
+  const image = block.url ? <PortiaImage src={block.url} alt={`Иллюстрация: ${title}`} recordId={block.id} priority="lazy" icon="info" framing={block.framing} box={mediaBox("info-photo", { framing: block.framing })} onNaturalSize={measure} /> : null;
   const picture = image && framed ? <span className="info-figure-frame" data-ratio={natural ? "natural" : undefined} style={natural ? { "--info-natural-ratio": natural } as CSSProperties : undefined}>{image}</span> : image;
   const shown = picture && onView ? <button type="button" className="guide-photo-open info-figure-open" aria-label={title ? `Открыть фото: ${title}` : "Открыть фото"} onClick={() => onView(block.id)}>
     {/* Behind the picture its own copy, blurred: a figure never shows flat dark bands. */}
@@ -162,9 +165,10 @@ function InfoPhoto({ block, ownerId, title, cell = "wide", onView }: { block: Ex
     {picture}
   </button> : picture;
   // Owner 2026-11-26: the editor draws the visitor's own figure (the blurred fill, the press that opens the viewer); its tools stand over it.
-  if (live) return <figure className={className} data-cell={cell}>{live.image({ kind: "info-photo-url", subsectionId: ownerId, blockId: block.id }, { value: block.url, framing: block.framing, children: shown ?? <span className="info-figure-empty">Фото не выбрано</span> })}</figure>;
+  const style = cell === "single" ? single : undefined;
+  if (live) return <figure className={className} data-cell={cell} style={style}>{live.image({ kind: "info-photo-url", subsectionId: ownerId, blockId: block.id }, { value: block.url, framing: block.framing, children: shown ?? <span className="info-figure-empty">Фото не выбрано</span> })}</figure>;
   if (!shown) return null;
-  return <figure className={className} data-cell={cell}>{shown}</figure>;
+  return <figure className={className} data-cell={cell} style={style}>{shown}</figure>;
 }
 
 // Owner 2026-11-25 (third pass): a video of «Информация» is a compact card, never a 820px frame: YouTube's 320px preview (never enlarged), the

@@ -77,7 +77,7 @@ test("owner 2026-11-25: the Info article draws photo runs as article figures wit
   assert.ok(info.includes("const runs = guideBlockRuns(blocks, Boolean(live));"));
   assert.ok(info.includes("const blocks = subsection ? subsection.blocks : section.blocks ?? [];"));
   assert.ok(info.includes('className="info-figures"'));
-  assert.ok(info.includes("infoFigureCells(run.ids.length, runs.length === 1)"));
+  assert.ok(info.includes("infoFigureCells(run.ids.length)"));
   assert.ok(info.includes("<GuidePhotoViewer items={viewItems}"));
   assert.ok(info.includes('className="guide-photo-blur"'));
   const photo = info.slice(info.indexOf("function InfoPhoto("));
@@ -110,7 +110,8 @@ test("owner 2026-11-25 item 2: a framed «Информация» photo is the ed
   for (const size of [{ width: 0, height: 10 }, { width: Number.NaN, height: 10 }, { width: 10, height: -1 }, { width: Infinity, height: 1 }]) assert.equal(infoFrameRatio(size), null);
   const info = readFileSync(new URL("../components/portia-desktop-info.tsx", import.meta.url), "utf8").replace(/\r/g, "");
   assert.ok(info.includes('<span className="info-figure-frame" data-ratio={natural ? "natural" : undefined}'));
-  assert.ok(info.includes("onNaturalSize={framed ? (size) => setNatural(infoFrameRatio(size)) : undefined}"));
+  // owner 2026-11-27 (batch 14): the same measure also gives a lone («single») photo its own size.
+  assert.ok(info.includes("const measure = framed || cell === \"single\" ? (size: { width: number; height: number }) => { setNatural(infoFrameRatio(size));") && info.includes("onNaturalSize={measure}"));
   // Owner 2026-11-26: the form of «Информация» is gone; the photo is changed on the page, whose popover takes the natural frame of its place.
   const seam = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
   assert.match(seam, /"info-photo-url": "natural"/, "the editor's frame of an Info photo is the natural one");

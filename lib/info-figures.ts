@@ -1,15 +1,25 @@
-// Owner 2026-11-25 (third pass: «Информация» is not «Справочник»): the photos of an article are its figures, as large as the pane allows.
-// A run of photos that follow each other (guideBlockRuns) becomes cells by its count alone, so every box is known before any picture loads:
-// the only block of a subsection → one tall «solo» figure; one photo → a full-width «wide» figure; an even count → pairs of «half»;
-// an odd count → one «wide», then pairs. The style sheet gives each cell its proportion and height cap (app/portia.css, .info-figures).
-export type InfoFigureCell = "solo" | "wide" | "half";
+// Owner 2026-11-25 (third pass: «Информация» is not «Справочник»): the photos of an article are its figures.
+// A run of photos that follow each other (guideBlockRuns) becomes cells by its count alone: an even count → pairs of «half»; an odd count → one
+// «wide», then pairs. The style sheet gives each cell its proportion and height cap (app/portia.css, .info-figures).
+// Owner decision 2026-11-27 (batch 14, replacing «a lone picture full width and tall»): a LONE photo (a run of one) is a «single» figure — shown at
+// most at its own size (never enlarged), within the column and a sensible height, at the start of the column; its size comes from the picture
+// itself (infoSingleStyle), the same in the visitor's window and in the editor. Several photos keep their cells.
+export type InfoFigureCell = "single" | "wide" | "half";
 
-/** The cells of a run of `count` photos; `alone`: the run is the only block of its subsection. Untrusted numbers give no cells. */
-export function infoFigureCells(count: number, alone = false): InfoFigureCell[] {
+/** The cells of a run of `count` photos. Untrusted numbers give no cells. */
+export function infoFigureCells(count: number): InfoFigureCell[] {
   if (!Number.isInteger(count) || count < 1) return [];
   const n = Math.min(count, 500);
-  if (n === 1) return [alone ? "solo" : "wide"];
+  if (n === 1) return ["single"];
   return Array.from({ length: n }, (_, index): InfoFigureCell => (n % 2 === 1 && index === 0 ? "wide" : "half"));
+}
+
+/** Owner decision 2026-11-27 (batch 14): the size of a «single» figure — the picture's own width and proportion as CSS custom properties
+ *  (the style sheet caps it by the column and by a height); null for a size that is not two positive finite numbers (only checked numbers reach the style). */
+export function infoSingleStyle(size: { width: number; height: number }): Record<"--info-single-w" | "--info-single-ratio", string> | null {
+  const ratio = infoFrameRatio(size);
+  if (!ratio) return null;
+  return { "--info-single-w": `${Math.min(Math.round(size.width), 10000)}px`, "--info-single-ratio": ratio };
 }
 
 /** The 320×180 preview of a YouTube video (never enlarged: the card shows it at most 240px wide); "" for anything that is not a video id. */

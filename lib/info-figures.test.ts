@@ -1,17 +1,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { infoFigureCells, infoYoutubeThumb } from "./info-figures.ts";
+import { infoFigureCells, infoSingleStyle, infoYoutubeThumb } from "./info-figures.ts";
 
 const lf = (text: string) => text.replace(/\r\n/g, "\n");
 const info = lf(readFileSync(new URL("../components/portia-desktop-info.tsx", import.meta.url), "utf8"));
 const css = lf(readFileSync(new URL("../app/portia.css", import.meta.url), "utf8"));
 
-test("owner 2026-11-25 (third pass): a run of Info photos takes its cells by count — solo, wide, pairs, one wide before pairs", () => {
-  assert.deepEqual(infoFigureCells(1), ["wide"]);
-  assert.deepEqual(infoFigureCells(1, true), ["solo"], "a subsection that is one picture gets the tall figure");
+// Owner decision 2026-11-27 (batch 14), replacing «a lone picture full width and tall»: a lone photo is «single», at most its own size.
+test("owner 2026-11-25 (third pass): a run of Info photos takes its cells by count — single, pairs, one wide before pairs", () => {
+  assert.deepEqual(infoFigureCells(1), ["single"], "owner 2026-11-27: a lone photo, alone in its subsection or not, is «single»");
   assert.deepEqual(infoFigureCells(2), ["half", "half"]);
-  assert.deepEqual(infoFigureCells(2, true), ["half", "half"], "alone only changes a single photo");
   assert.deepEqual(infoFigureCells(3), ["wide", "half", "half"]);
   assert.deepEqual(infoFigureCells(4), ["half", "half", "half", "half"]);
   assert.deepEqual(infoFigureCells(5), ["wide", "half", "half", "half", "half"]);
@@ -25,7 +24,7 @@ test("owner 2026-11-25: the video preview is YouTube's 320px picture of a checke
 });
 
 test("owner 2026-11-25: the Info article draws figures by cell and a compact video card that plays in a dialog; owner 2026-11-26: the editor opens both too", () => {
-  assert.ok(info.includes("const cells = infoFigureCells(run.ids.length, runs.length === 1);"));
+  assert.ok(info.includes("const cells = infoFigureCells(run.ids.length);"));
   assert.ok(info.includes('className="info-figures"'));
   assert.ok(info.includes("data-cell={cell}"));
   assert.ok(info.includes("<InfoVideoViewer videoId={video}"));
@@ -39,4 +38,11 @@ test("owner 2026-11-25: the Info article draws figures by cell and a compact vid
   assert.match(css, /@container info-blocks \(max-width: 599px\) \{\n  \.info-figures \{ grid-template-columns: minmax\(0, 1fr\); \}/);
   assert.doesNotMatch(css, /is-maximized[^{]*\.info-figures/, "no maximized rule for the figures");
   assert.match(css, /\.info-video-card \{ display: grid; grid-template-columns: clamp\(128px, 26%, 240px\) minmax\(0, 1fr\);/);
+});
+
+test("owner decision 2026-11-27 (batch 14): a lone photo is never enlarged — its own width and proportion, capped by the style sheet", () => {
+  assert.deepEqual(infoSingleStyle({ width: 800, height: 1100 }), { "--info-single-w": "800px", "--info-single-ratio": "800 / 1100" });
+  for (const bad of [{ width: 0, height: 10 }, { width: Number.NaN, height: 1 }, { width: 10, height: -1 }]) assert.equal(infoSingleStyle(bad), null);
+  assert.ok(css.includes(".info-figure[data-cell=\"single\"] { justify-self: start; width: min(var(--info-single-w, 640px), calc(var(--info-single-cap) * (var(--info-single-ratio, 16 / 9)))); max-width: 100%;"), "at most its own width, within the column and the height cap");
+  assert.ok(info.includes('cell === "single" ? single : undefined'), "the visitor's figure and the editor's carry the same size");
 });

@@ -3821,16 +3821,20 @@ body { -webkit-user-select: none; user-select: none; }
 :is(.record-view, .live-surface) :is(.subject-media, .subject-media *, .section-kicker, .section-kicker *, .class-cell > span, .class-cell > small, .metric-grid > div > span, .mutation-index, .record-footer, .record-footer *, .access-summary > span, .log-number, .log-action) { -webkit-user-select: none; user-select: none; }
 .guide-photo-open img { cursor: inherit; }
 /* Owner 2026-11-25 (third pass: «Информация» is not «Справочник»): the photos of an article are figures, as large as the pane allows. A run of
-   photos takes its cells by count (lib/info-figures.ts): the only block of a subsection → one tall 3:2 figure; one photo → a full-width 16:9
-   figure; an even count → pairs of 4:3 halves; an odd count → one full-width figure, then pairs. A box comes from the pane and its cell alone
+   photos takes its cells by count (lib/info-figures.ts): one photo → «single» (below); an even count → pairs of 4:3 halves; an odd count → one full-width figure, then pairs. A box comes from the pane and its cell alone
    (known before loading, the same for every source); a height cap keeps it on the screen. The whole picture sits in it at most at its own
    pixels (scale-down, mediaBox), its blurred copy fills the rest; a chosen part covers the box. Narrower than 600px (a normal window, a phone,
    a narrow live surface) every photo takes the whole width. A click opens it whole (GuidePhotoViewer). */
 .info-blocks { container: info-blocks / inline-size; }
 .info-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
 .info-figures > * { min-width: 0; }
-.info-figures > :is([data-cell="solo"], [data-cell="wide"]) { grid-column: 1 / -1; }
-.info-figures [data-cell="solo"] { --portia-image-ratio: 3 / 2; --info-figure-cap: min(72svh, 720px); }
+.info-figures > :is([data-cell="single"], [data-cell="wide"]) { grid-column: 1 / -1; }
+/* Owner decision 2026-11-27 (batch 14, replacing «a lone picture full width and tall»): a lone photo is at most its own size (lib/info-figures.ts
+   infoSingleStyle: its width and proportion), within the column and min(60svh, 520px) high, at the start of the column; before the picture tells its
+   size, a 16:9 place up to 640px. The editor's row shrinks to it, so its chips stay on the picture's corner. */
+.info-figures [data-cell="single"] { --info-single-cap: min(60svh, 520px); --portia-image-ratio: var(--info-single-ratio, 16 / 9); --info-figure-cap: none; }
+.info-figure[data-cell="single"] { justify-self: start; width: min(var(--info-single-w, 640px), calc(var(--info-single-cap) * (var(--info-single-ratio, 16 / 9)))); max-width: 100%; }
+.info-figures > .live-block[data-cell="single"] { justify-self: start; width: fit-content; max-width: 100%; }
 .info-figures [data-cell="wide"] { --portia-image-ratio: 16 / 9; --info-figure-cap: min(62svh, 560px); }
 .info-figures [data-cell="half"] { --portia-image-ratio: 4 / 3; --info-figure-cap: min(48svh, 440px); }
 @container info-blocks (max-width: 599px) {
