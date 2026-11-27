@@ -21,8 +21,9 @@ import {
   accessPreviewStates, applyLiveAdd, applyLiveCards, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveTableSwap, applyLiveText, isSignificantRemoval, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlices, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS, LIVE_SEAM_TABS,
   type AccessPreviewId, type LiveAddKind, type LiveApp, type LivePhraseGroup, type LiveCardsTarget, type LiveChoiceTarget, type LiveContainer, type LiveDateTarget, type LiveFlagTarget, type LiveImageTarget, type LiveList, type LiveRemovable, type LiveSettingsPatch, type LiveTarget,
 } from "@/lib/live-edit";
-import { moveGuideCard } from "@/lib/editor-items";
+import { makeId, moveGuideCard } from "@/lib/editor-items";
 import { moveGuideCardAcross } from "@/lib/guide-card-move";
+import { copyInfoSection, copyInfoSubsection } from "@/lib/info-copy";
 import { filterInfoIndex, infoPageLevels, levelChipText } from "@/lib/info-index-filter";
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
 import { findGuide, findInfo, type PortiaContent, type RichTextDocument, type Virus } from "@/lib/portia-content";
@@ -40,10 +41,11 @@ export const liveCopy = {
   toggleOffHint: "Править прямо на странице посетителя",
   toggleOnHint: "Вернуться к полям формы",
   untitled: "Без названия",
-  /** «Информация» (owner 2026-11-27): the editor's search over its contents, the level chip's hint. */
+  /** «Информация» (owner 2026-11-27): the editor's search over its contents, the copy of a page, the level chip's hint. */
   indexSearch: "Найти в разделах",
   indexSearchClear: "Очистить поиск",
   indexNothing: "Ничего не найдено",
+  copyPage: (title: string) => `Сделать копию: «${title}»`,
   levelChip: (text: string) => (text === "все" ? "Видят все" : `Видят с допуска ${text.replace("+", "")}`),
   addLabel: "Добавить:",
   /** «Информация» (owner 2026-11-26, batch 11): the bar at the top of an article names the page it adds to. */
@@ -466,6 +468,12 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
   // Owner 2026-11-27: a search over the contents (titles and texts); a matching section shows its matching subsections, opened. The site is not filtered.
   const [query, setQuery] = useState("");
   const found = filterInfoIndex(sections, query);
+  // «Сделать копию» of the page on show: the copy stands right after it and is opened (one undo step brings the list back).
+  const copyPage = (sectionId: string, subsectionId: string | null) => {
+    const id = makeId("info");
+    bridge.changeDraft((next) => { if (subsectionId) copyInfoSubsection(next, subsectionId, id); else copyInfoSection(next, sectionId, id); });
+    select(id, subsectionId ? sectionId : id);
+  };
   // Another article starts at its top, as in the visitor's window; a new one has its title selected to type over.
   useEffect(() => { if (documentRef.current) documentRef.current.scrollTop = 0; }, [shownId]);
   useEffect(() => {
@@ -499,6 +507,7 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
             const count = section.subsections.length;
             const levels = infoPageLevels(section);
             const chip = (level: Parameters<typeof levelChipText>[0]) => <em className="live-level-chip" data-level={level} title={liveCopy.levelChip(levelChipText(level))}>{levelChipText(level)}</em>;
+            const copy = (sub: { id: string; title: string } | null) => <span className="live-tools live-remove-wrap live-copy-wrap"><button type="button" className="live-remove live-copy" aria-label={liveCopy.copyPage((sub ? sub.title : section.title) || liveCopy.untitled)} title={liveCopy.copyPage((sub ? sub.title : section.title) || liveCopy.untitled)} onClick={() => copyPage(section.id, sub?.id ?? null)}><span aria-hidden="true">⧉</span></button></span>;
             // A section is a row of the order list, and so is each of its subsections; the keyboard button stands inside the row, the × beside the button.
             const order = live.order({ kind: "info-sections" }, index, section.title);
             return <div key={section.id} className="live-index-row" {...order.rowProps}>
@@ -509,6 +518,7 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
                 </button>
                 {count ? <button type="button" className="info-sub-toggle" aria-expanded={open} aria-controls={`live-info-subsections-${section.id}`} aria-label={liveCopy.infoSubsections(count)} onClick={() => setToggled((map) => new Map(map).set(section.id, !open))}><em className="info-sub-marker" aria-hidden="true">{open ? "▾" : "▸"} {count}</em></button> : null}
               </div>
+              {current && !entry?.subsection ? copy(null) : null}
               {live.remove({ kind: "info-section", sectionId: section.id }, section.title)}
               {open && count ? <div className="info-subsections" id={`live-info-subsections-${section.id}`}>{section.subsections.map((sub, subIndex) => {
                 if (matches?.size && !matches.has(sub.id)) return null;
@@ -518,6 +528,7 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
                   <button type="button" className={sub.id === entry?.subsection?.id ? "active" : ""} data-info-id={sub.id} title={sub.title || liveCopy.untitled} onClick={() => select(sub.id, section.id)}>
                     <small>{indexNumber(index)}.{subIndex + 1}</small><span>{sub.title || liveCopy.untitled}</span>{chip(levels.subsections.get(sub.id) ?? levels.section)}
                   </button>
+                  {sub.id === entry?.subsection?.id ? copy(sub) : null}
                   {live.remove({ kind: "info-subsection", sectionId: section.id, subsectionId: sub.id }, sub.title)}
                 </div>;
               })}</div> : null}

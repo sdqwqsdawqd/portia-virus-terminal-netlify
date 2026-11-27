@@ -3128,6 +3128,12 @@ button.photo-toggle:focus-visible { outline: 2px solid var(--teal); outline-offs
 /* a subsection's title is cut with «…»; its chip stands in a column of its own, so it is never cut away */
 .live-surface .info-index .info-subsections button:has(> .live-level-chip) { grid-template-columns: auto minmax(0, 1fr) auto; }
 .info-subsections button > .live-level-chip { margin-left: 0; }
+/* Owner 2026-11-27: «Сделать копию» (⧉) of the page on show stands left of its ×; the row keeps room for both. */
+.live-surface .info-index .live-index-row > .live-copy-wrap { right: 32px; }
+.live-surface .info-index .live-index-row:has(> .live-copy-wrap) > .info-section-row { padding-right: 56px; }
+.live-surface .info-index .info-subsections .live-index-row:has(> .live-copy-wrap) > button:not(.order-drag-handle) { padding-right: 58px; }
+.live-surface .info-index button.live-copy { color: oklch(.812 calc(.02 * var(--accent-chroma)) var(--accent-hue)); }
+@media (hover: hover) { .live-surface .info-index button.live-copy:hover { border-color: var(--teal-dim); color: var(--teal); } }
 .live-surface .info-index .live-add-bar button.live-button { display: inline-flex; align-items: center; grid-template-columns: none; width: auto; border: 1px solid var(--line); background: transparent; color: oklch(.812 calc(.02 * var(--accent-chroma)) var(--accent-hue)); }
 @media (hover: hover) { .live-surface .info-index .live-add-bar button.live-button:hover:not(:disabled) { border-color: var(--teal); background: var(--teal-soft); } }
 .live-table .live-remove-wrap, .live-table .live-editable + .live-remove-wrap { position: static; margin-left: 6px; }
