@@ -3624,7 +3624,13 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .etab-nav > .etab-level { flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .etab-nav > .etab-level .access-level-caption { max-width: min(380px, 30vw); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .etab-nav > .etab-level .access-level-caption::after { content: ":"; }
-.etab-nav > .etab-level > .access-level-picker + .access-level-picker { padding-left: 14px; border-left: 1px solid var(--line); }
+/* Owner 2026-11-27 (batch 14, «уровни Устава и раздела стоят вместе и отвлекают»): the level of the page stays at the left of the row; the second
+   level of the tab (who sees «Устав») stands apart at the far right of the row, before ↶, and quieter — dimmer words, a thinner button. */
+.etab-nav > .etab-level:has(> .access-level-picker + .access-level-picker) { flex: 1 1 auto; }
+.etab-nav > .etab-level > .access-level-picker + .access-level-picker { margin-left: auto; opacity: .72; }
+.etab-nav > .etab-level > .access-level-picker + .access-level-picker:is(:focus-within, :has(button[aria-expanded="true"])) { opacity: 1; }
+@media (hover: hover) { .etab-nav > .etab-level > .access-level-picker + .access-level-picker:hover { opacity: 1; } }
+.etab-nav > .etab-level > .access-level-picker + .access-level-picker button.access-level-toggle { border-color: var(--line); }
 .etab-nav > .editor-section-addbar + .etab-level { margin-left: 6px; }
 @media (max-width: 900px) {
   .etab-nav:has(> .etab-level) { flex-wrap: wrap; }
