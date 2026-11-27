@@ -3115,6 +3115,12 @@ button.photo-toggle:focus-visible { outline: 2px solid var(--teal); outline-offs
 .live-surface .info-index .live-add-bar { padding: 12px 6px 0; }
 /* Owner 2026-11-27: «Добавить: Раздел · Подраздел» heads the contents, above the first section, with a hairline under it. */
 .live-surface .info-index > .live-add-bar:first-child { margin: 0 0 12px; padding: 0 6px 12px; border-bottom: 1px solid var(--line); }
+/* Owner 2026-11-27: who sees each page, at a glance — a small muted chip after its title («все», «2+», …); a closed page's chip is teal. */
+.live-level-chip { display: inline-block; margin-left: 2px; padding: 0 4px; border: 1px solid var(--line); border-radius: var(--radius-control); color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font: 700 11px/15px var(--sans); font-style: normal; letter-spacing: .04em; white-space: nowrap; vertical-align: 1px; }
+.live-level-chip:not([data-level="1"]) { border-color: var(--teal-dim); color: var(--teal); }
+/* a subsection's title is cut with «…»; its chip stands in a column of its own, so it is never cut away */
+.live-surface .info-index .info-subsections button:has(> .live-level-chip) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.info-subsections button > .live-level-chip { margin-left: 0; }
 .live-surface .info-index .live-add-bar button.live-button { display: inline-flex; align-items: center; grid-template-columns: none; width: auto; border: 1px solid var(--line); background: transparent; color: oklch(.812 calc(.02 * var(--accent-chroma)) var(--accent-hue)); }
 @media (hover: hover) { .live-surface .info-index .live-add-bar button.live-button:hover:not(:disabled) { border-color: var(--teal); background: var(--teal-soft); } }
 .live-table .live-remove-wrap, .live-table .live-editable + .live-remove-wrap { position: static; margin-left: 6px; }

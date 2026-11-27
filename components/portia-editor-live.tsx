@@ -23,6 +23,7 @@ import {
 } from "@/lib/live-edit";
 import { moveGuideCard } from "@/lib/editor-items";
 import { moveGuideCardAcross } from "@/lib/guide-card-move";
+import { infoPageLevels, levelChipText } from "@/lib/info-index-filter";
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
 import { findGuide, findInfo, type PortiaContent, type RichTextDocument, type Virus } from "@/lib/portia-content";
 import { TRANSMISSION_SEPARATOR, shownTransmissionRoutes } from "@/lib/transmission-routes";
@@ -39,6 +40,8 @@ export const liveCopy = {
   toggleOffHint: "Править прямо на странице посетителя",
   toggleOnHint: "Вернуться к полям формы",
   untitled: "Без названия",
+  /** «Информация» (owner 2026-11-27): the level chip's hint. */
+  levelChip: (text: string) => (text === "все" ? "Видят все" : `Видят с допуска ${text.replace("+", "")}`),
   addLabel: "Добавить:",
   /** «Информация» (owner 2026-11-26, batch 11): the bar at the top of an article names the page it adds to. */
   addTo: (title: string) => `Добавить в «${title}»:`,
@@ -484,13 +487,15 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
             const current = section.id === entry?.section.id;
             const open = toggled.get(section.id) ?? current;
             const count = section.subsections.length;
+            const levels = infoPageLevels(section);
+            const chip = (level: Parameters<typeof levelChipText>[0]) => <em className="live-level-chip" data-level={level} title={liveCopy.levelChip(levelChipText(level))}>{levelChipText(level)}</em>;
             // A section is a row of the order list, and so is each of its subsections; the keyboard button stands inside the row, the × beside the button.
             const order = live.order({ kind: "info-sections" }, index, section.title);
             return <div key={section.id} className="live-index-row" {...order.rowProps}>
               {order.handle}
               <div className="info-section-row">
                 <button type="button" className={current && !entry?.subsection ? "active" : ""} data-info-id={section.id} onClick={() => select(section.id, section.id)}>
-                  <small>{indexNumber(index)}</small><span>{section.title || liveCopy.untitled}</span>
+                  <small>{indexNumber(index)}</small><span>{section.title || liveCopy.untitled} {chip(levels.section)}</span>
                 </button>
                 {count ? <button type="button" className="info-sub-toggle" aria-expanded={open} aria-controls={`live-info-subsections-${section.id}`} aria-label={liveCopy.infoSubsections(count)} onClick={() => setToggled((map) => new Map(map).set(section.id, !open))}><em className="info-sub-marker" aria-hidden="true">{open ? "▾" : "▸"} {count}</em></button> : null}
               </div>
@@ -500,7 +505,7 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
                 return <div key={sub.id} className="live-index-row" {...subOrder.rowProps}>
                   {subOrder.handle}
                   <button type="button" className={sub.id === entry?.subsection?.id ? "active" : ""} data-info-id={sub.id} title={sub.title || liveCopy.untitled} onClick={() => select(sub.id, section.id)}>
-                    <small>{indexNumber(index)}.{subIndex + 1}</small><span>{sub.title || liveCopy.untitled}</span>
+                    <small>{indexNumber(index)}.{subIndex + 1}</small><span>{sub.title || liveCopy.untitled}</span>{chip(levels.subsections.get(sub.id) ?? levels.section)}
                   </button>
                   {live.remove({ kind: "info-subsection", sectionId: section.id, subsectionId: sub.id }, sub.title)}
                 </div>;
