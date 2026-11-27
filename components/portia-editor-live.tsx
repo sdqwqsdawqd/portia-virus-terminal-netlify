@@ -1604,13 +1604,16 @@ function LiveCardSection({ bridge, cardId, title }: { bridge: LiveEditorBridge; 
   const shown = title || liveCopy.untitled;
   return <span className="live-tools live-choice">
     <button type="button" className="live-choice-button" aria-haspopup="true" aria-expanded={open} aria-label={`${liveCopy.cardSection}: ${shown}`} onClick={() => setOpen((value) => !value)}>{shown}</button>
+    {/* Owner 2026-11-27 (batch 14, «список слишком большой»): a compact list of the sections as small rows, as wide as their names; a press moves the
+        card there and closes it (Esc and a press outside close it too), the current one is marked ✓. */}
     {open && <LivePopover onClose={() => setOpen(false)}>
-      <label className="editor-field"><span>{liveCopy.cardSection}</span><select value={current} onChange={(event) => {
-        const to = event.target.value;
-        if (!to || to === current) return;
-        bridge.changeDraft((next) => { moveGuideCard(next, cardId, to, Number.MAX_SAFE_INTEGER); });
-        setOpen(false);
-      }}>{sections.map((section) => <option key={section.id} value={section.id} disabled={section.id !== current && liveAddBlocked(bridge.draft, { kind: "guide-section", sectionId: section.id }, "card")}>{section.title || liveCopy.untitled}</option>)}</select></label>
+      <div className="live-section-list" role="group" aria-label={liveCopy.cardSection}>{sections.map((section) => {
+        const here = section.id === current;
+        return <button type="button" key={section.id} className="live-section-option" aria-pressed={here} disabled={!here && liveAddBlocked(bridge.draft, { kind: "guide-section", sectionId: section.id }, "card")} onClick={() => {
+          if (!here) bridge.changeDraft((next) => { moveGuideCard(next, cardId, section.id, Number.MAX_SAFE_INTEGER); });
+          setOpen(false);
+        }}><span aria-hidden="true">{here ? "✓" : ""}</span>{section.title || liveCopy.untitled}</button>;
+      })}</div>
     </LivePopover>}
   </span>;
 }

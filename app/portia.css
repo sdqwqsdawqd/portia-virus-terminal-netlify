@@ -3723,6 +3723,16 @@ html[data-motion="full"] .removed-toast { animation: fade-in 220ms var(--ease-ou
 .live-surface .guide-page .eyebrow .live-choice-button { min-height: 0; padding: 0; border: 0; letter-spacing: inherit; text-decoration: underline dashed color-mix(in oklch, currentColor 50%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .live-surface .guide-page .eyebrow .live-choice-button::after { content: "▾"; margin-left: 4px; font-size: .8em; opacity: .7; }
 .live-surface .guide-page .eyebrow .live-popover { font: 400 12px/1.4 var(--sans); letter-spacing: 0; }
+/* Owner 2026-11-27 (batch 14): the sections of a card are a compact list — as wide as their names, small rows, no «Готово» (a press chooses). */
+.live-popover:has(> .live-section-list) { width: max-content; max-width: min(320px, 90vw); padding: 4px; gap: 0; }
+.live-popover:has(> .live-section-list) > .live-popover-done { display: none; }
+.live-section-list { display: grid; max-height: 260px; overflow-y: auto; }
+.live-surface button.live-section-option { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: center; gap: 4px; min-height: 26px; padding: 0 10px 0 4px; border: 0; background: transparent; color: oklch(.86 calc(.018 * var(--accent-chroma)) var(--accent-hue)); font: 400 12px/1.3 var(--sans); letter-spacing: 0; text-align: left; text-transform: none; white-space: nowrap; cursor: pointer; }
+.live-surface button.live-section-option[aria-pressed="true"] { color: var(--teal); }
+.live-surface button.live-section-option:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+@media (hover: hover) { .live-surface button.live-section-option:hover:not(:disabled) { background: var(--teal-soft); color: var(--teal); } }
+.live-surface button.live-section-option:disabled { opacity: .45; cursor: not-allowed; }
+@media (max-width: 900px) { .live-surface button.live-section-option { min-height: 36px; } }
 /* The place to add a card is the next tile of the grid: the visitor's empty tile with a dashed edge and a «+». */
 .live-surface .guide-tile.live-add-tile { border-style: dashed; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); }
 .live-surface .guide-tile.live-add-tile:focus-visible { border-color: var(--teal); color: var(--teal); }
