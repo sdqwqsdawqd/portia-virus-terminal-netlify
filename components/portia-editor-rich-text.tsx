@@ -604,6 +604,7 @@ export function FloatingTextFormatPanel({ target, previewSurface, onPreviewSurfa
 
   // Owner 2026-11-27 (batch 13): a link between articles is set here, like any style: select words, «Ссылка ▾», pick the page; «Убрать ссылку» takes it off.
   const links = target.links;
+  const lists = target.area !== "assistant";
   const [linkOpen, setLinkOpen] = useState(false);
   const linkAt = multi ? (set[0] ? richTextStyleAt(docFor(set[0].key), set[0].from).link : undefined) : range ? richTextStyleAt(target.document, range.from).link : undefined;
   const linkedPage = linkAt ? links?.find((page) => page.value === linkAt) : undefined;
@@ -796,19 +797,24 @@ export function FloatingTextFormatPanel({ target, previewSurface, onPreviewSurfa
       <button type="button" className="corner-close" onClick={finish} aria-label="Закрыть панель оформления">×</button>
     </header>
     <div className="format-presets format-choice-row" role="group" aria-label="Готовые стили">
-      <button type="button" className={plainMarked ? "selected" : ""} aria-pressed={plainMarked} disabled={!hasTarget} onClick={() => applyOp("reset", resetRichTextStyle)}>Обычный</button>
-      <button type="button" className={marked(stylePresets.heading) ? "selected" : ""} aria-pressed={marked(stylePresets.heading)} disabled={!hasTarget} onClick={() => togglePresetStyle("heading", stylePresets.heading)}>Заголовок</button>
-      <button type="button" className={marked(stylePresets.important) ? "selected" : ""} aria-pressed={marked(stylePresets.important)} disabled={!hasTarget} onClick={() => togglePresetStyle("important", stylePresets.important)}>Важно</button>
-      {/* Owner 2026-11-25 (item 22): the list buttons stand on the right of the same row, not on a row of their own. */}
-      {target.area !== "assistant" && <div className="format-lists" role="group" aria-label="Списки">
-        <button type="button" className={caretList === "bullet" ? "selected" : ""} aria-pressed={caretList === "bullet"} disabled={multi || !target.key} onClick={() => applyList("bullet")}>• Список</button>
-        <button type="button" className={caretList === "number" ? "selected" : ""} aria-pressed={caretList === "number"} disabled={multi || !target.key} onClick={() => applyList("number")}>1. Список</button>
-      </div>}
+      <button type="button" className={plainMarked ? "selected" : ""} aria-pressed={plainMarked} disabled={!hasTarget} title="Снять всё оформление" onClick={() => applyOp("reset", resetRichTextStyle)}>Обычный</button>
+      <button type="button" className={marked(stylePresets.heading) ? "selected" : ""} aria-pressed={marked(stylePresets.heading)} disabled={!hasTarget} title="Крупно и жирно" onClick={() => togglePresetStyle("heading", stylePresets.heading)}>Заголовок</button>
+      <button type="button" className={marked(stylePresets.important) ? "selected" : ""} aria-pressed={marked(stylePresets.important)} disabled={!hasTarget} title="Красным, полужирно" onClick={() => togglePresetStyle("important", stylePresets.important)}>Важно</button>
     </div>
-    {links && <div className="format-text-tools format-choice-row" role="group" aria-label="Ссылка на страницу">
-      <span className="format-tools-label">Ссылка</span>
-      <button type="button" className={linkAt ? "selected format-link-button" : "format-link-button"} aria-expanded={linkOpen} disabled={!hasTarget} title={hasTarget ? "Ссылка на раздел или карточку" : "Выделите слова в тексте"} onClick={() => setLinkOpen((value) => !value)}>{linkedPage ? linkedPage.label : "На страницу"} <span aria-hidden="true">{linkOpen ? "▴" : "▾"}</span></button>
-      {linkAt && <button type="button" disabled={!hasTarget} onClick={() => applyLink(null)}>Убрать ссылку</button>}
+    {/* Owner 2026-11-27 (batch 13): the tools of the text in one compact row under the styles — the list of the line (three small icon buttons
+        with their names in the hint: points, numbers, none; the one in force is lit) and the link to a page. */}
+    {(lists || links) && <div className="format-text-tools" role="group" aria-label="Список и ссылка">
+      {lists && <div className="format-lists format-choice-row" role="group" aria-label="Списки">
+        <span className="format-tools-label">Список</span>
+        <button type="button" className={caretList === "bullet" ? "selected format-icon-button" : "format-icon-button"} aria-pressed={caretList === "bullet"} disabled={multi || !target.key} title="• Список с точками" aria-label="Список с точками" onClick={() => applyList("bullet")}><ListIcon kind="bullet" /></button>
+        <button type="button" className={caretList === "number" ? "selected format-icon-button" : "format-icon-button"} aria-pressed={caretList === "number"} disabled={multi || !target.key} title="1. Нумерованный список" aria-label="Нумерованный список" onClick={() => applyList("number")}><ListIcon kind="number" /></button>
+        <button type="button" className={caretList === null ? "selected format-icon-button" : "format-icon-button"} aria-pressed={caretList === null} disabled={multi || !target.key} title="— Без списка" aria-label="Без списка" onClick={() => { if (caretList) applyList(caretList); }}><ListIcon kind="none" /></button>
+      </div>}
+      {links && <div className="format-link-tools format-choice-row" role="group" aria-label="Ссылка на страницу">
+        <span className="format-tools-label">Ссылка</span>
+        <button type="button" className={linkAt ? "selected format-link-button" : "format-link-button"} aria-expanded={linkOpen} disabled={!hasTarget} title={hasTarget ? "Ссылка на раздел или карточку" : "Выделите слова в тексте"} onClick={() => setLinkOpen((value) => !value)}>{linkedPage ? linkedPage.label : "На страницу"} <span aria-hidden="true">{linkOpen ? "▴" : "▾"}</span></button>
+        {linkAt && <button type="button" disabled={!hasTarget} onClick={() => applyLink(null)}>Убрать ссылку</button>}
+      </div>}
     </div>}
     {links && linkOpen && hasTarget && <div className="format-link-pages" role="group" aria-label="Страница для ссылки">
       {linkGroups.length ? linkGroups.map(([group, list]) => <div key={group} className="format-link-group" role="group" aria-label={group}>
@@ -845,6 +851,18 @@ export function FloatingTextFormatPanel({ target, previewSurface, onPreviewSurfa
     </div>
     <footer><div className="format-notes"><p>Без выделения — слово под курсором.</p><p className="format-multi-hint">Ctrl (Cmd) — добавить фрагмент. Esc — снять.</p></div><div><button type="button" className="finish-format" onClick={finish}>ГОТОВО</button></div></footer>
   </section>;
+}
+
+/** Owner 2026-11-27 (batch 13): the small pictures of the list buttons — lines led by points, by numbers, or by nothing. */
+function ListIcon({ kind }: { kind: ListKind | "none" }) {
+  const lines = [4, 8, 12];
+  return <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+    {lines.map((y, index) => <g key={y}>
+      {kind === "bullet" && <circle cx="2.5" cy={y} r="1.3" fill="currentColor" />}
+      {kind === "number" && <text x="0.6" y={y + 1.9} fontSize="5.4" fontWeight="700" fill="currentColor" fontFamily="var(--sans)">{index + 1}</text>}
+      <line x1={kind === "none" ? 1.5 : 5.5} x2="14.5" y1={y} y2={y} stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </g>)}
+  </svg>;
 }
 
 // Where the PC format panel was left, px from the viewport's right and bottom edges; read back on mount (D-07).

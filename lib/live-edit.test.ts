@@ -124,7 +124,7 @@ test("LIVE-05: the live text at rest is the visitor's FormattedText with its GIF
   assert.match(seam, /onActivate=\{\(formatTarget\) => bridge\.activateFormatter\(linkable \? \{ \.\.\.formatTarget, links: linkPagesOf\(bridge\.draft\) \} : formatTarget\)\}/);
   assert.ok(!seam.includes("LiveLinkTool"), "no «Ссылка ▾» under the text");
   const panel = read("components/portia-editor-rich-text.tsx");
-  assert.ok(panel.includes('<div className="format-text-tools format-choice-row" role="group" aria-label="Ссылка на страницу">') && panel.includes("Убрать ссылку"), "the panel sets and removes the link");
+  assert.ok(panel.includes('<div className="format-link-tools format-choice-row" role="group" aria-label="Ссылка на страницу">') && panel.includes("Убрать ссылку"), "the panel sets and removes the link");
   const card = read("components/portia-virus-card.tsx");
   const strip = card.slice(card.indexOf("export function EmbeddedMediaStrip"), card.indexOf("export function DossierSection"));
   assert.match(strip, /<EmbeddedImage\b/);

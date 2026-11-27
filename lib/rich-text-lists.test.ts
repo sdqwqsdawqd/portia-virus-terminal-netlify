@@ -57,12 +57,14 @@ test("26.2-13: Backspace right after the marker of an empty item removes it", ()
 test("26.2-13: the format panel has the two list buttons and the field continues and ends lists with Enter and Backspace", async () => {
   const { readFileSync } = await import("node:fs");
   const field = readFileSync(new URL("../components/portia-editor-rich-text.tsx", import.meta.url), "utf8");
-  assert.ok(field.includes('aria-label="Списки"') && field.includes("• Список") && field.includes("1. Список"));
-  // Owner 2026-11-25 (item 22): inside the row of ready styles, on its right end.
-  const presets = field.slice(field.indexOf('<div className="format-presets'), field.indexOf('<div className="format-tabs'));
-  assert.ok(presets.includes('<div className="format-lists" role="group" aria-label="Списки">'));
+  // Owner 2026-11-27 (batch 13): three small icon buttons of the panel's own size in the tools row under the styles — points, numbers, none —
+  // named in their hints; the list of the line under the caret is lit.
+  for (const name of ['aria-label="Список с точками"', 'aria-label="Нумерованный список"', 'aria-label="Без списка"', 'title="• Список с точками"', 'title="1. Нумерованный список"', 'title="— Без списка"']) assert.ok(field.includes(name), name);
+  const tools = field.slice(field.indexOf('<div className="format-text-tools"'), field.indexOf('<div className="format-tabs'));
+  assert.ok(tools.includes('<div className="format-lists format-choice-row" role="group" aria-label="Списки">'), "the lists in the tools row, styled as the panel's buttons");
+  assert.ok(tools.includes("aria-pressed={caretList === null}"), "«Без списка» is lit on a line with no list");
   const css = readFileSync(new URL("../app/portia.css", import.meta.url), "utf8");
-  assert.ok(css.includes(".format-presets > .format-lists { display: flex; gap: 5px; margin-left: auto; }"));
+  assert.ok(css.includes(".format-choice-row > button.format-icon-button { display: inline-grid; place-items: center; width: 30px; padding: 0; }"), "square, as tall as the other controls");
   assert.ok(field.includes("continueList(currentDocument, selection.start)"), "Enter");
   assert.ok(field.includes("removeEmptyMarker(currentDocument, selection.start)"), "Backspace");
   assert.ok(field.includes("toggleList(documentRef.current, listSelection, kind)"), "the buttons");

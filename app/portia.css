@@ -3487,7 +3487,6 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .rich-list-item { display: block; padding-left: 1.5em; text-indent: -1.5em; }
 .rich-list-item[data-list="number"] { padding-left: 1.9em; text-indent: -1.9em; }
 /* Owner 2026-11-25 (26.2-14, item 22): the list buttons sit on the right end of the row of ready styles. */
-.format-presets > .format-lists { display: flex; gap: 5px; margin-left: auto; }
 /* Owner 2026-11-24 (26.2-14, item 18): a photo of a guide card without its own frame is never a picture inside a wide empty box — in every window,
    once loaded, the box takes the picture's size (never enlarged past it, capped by the height of its place), the caption stands under it. */
 .guide-photo:not(.is-framed):has(.portia-image.is-loaded) { width: fit-content !important; } /* before loading the box keeps its place with the shimmer */
@@ -3600,9 +3599,13 @@ a.rich-link { cursor: pointer; }
 a.rich-link:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 @media (hover: hover) { a.rich-link:hover { text-decoration-color: var(--teal); text-decoration-thickness: 2px; } }
 /* Owner 2026-11-27 (batch 13): the text tools row of the format panel — «Ссылка» (a link between articles), its pages in a short list under the row. */
-.format-text-tools { flex: none; padding: 7px 9px 0; background: oklch(.196 calc(.018 * var(--accent-chroma)) var(--accent-hue)); }
+.format-text-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 7px 9px 0; background: oklch(.196 calc(.018 * var(--accent-chroma)) var(--accent-hue)); }
+.format-text-tools > .format-choice-row { flex-wrap: nowrap; min-width: 0; }
+/* The three list buttons are as tall as the other controls of the panel and square; the lit one is the list of the line under the caret. */
+.format-choice-row > button.format-icon-button { display: inline-grid; place-items: center; width: 30px; padding: 0; }
+.format-choice-row > button.format-icon-button svg { display: block; }
 .format-tools-label { color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font: 700 11px/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; }
-.format-text-tools > .format-tools-label { margin-right: 2px; }
+.format-text-tools .format-tools-label { margin-right: 2px; }
 .format-choice-row > button.format-link-button { max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .format-link-pages { flex: none; display: grid; gap: 8px; max-height: 176px; margin: 7px 9px 0; padding: 6px; overflow-y: auto; border: 1px solid oklch(.426 calc(.034 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-control); background: oklch(.179 calc(.017 * var(--accent-chroma)) var(--accent-hue)); }
 .format-link-group { display: grid; gap: 1px; }
