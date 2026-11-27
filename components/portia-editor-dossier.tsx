@@ -12,8 +12,7 @@ import { ImageFramingEditor, type ImageFramingBox } from "@/components/portia-im
 import type { ImageFraming } from "@/lib/image-framing";
 import { isLocalMediaPath } from "@/lib/media-url";
 import { MAX_SCIENTIST_LOGS } from "@/lib/content-limits";
-import { passesTarget, type Box } from "@/lib/sort-order";
-import { guideDropIndex } from "@/lib/guide-card-move";
+import { dropSlot, edgeScroll, moveTarget, type DragPoint } from "@/lib/drag-order";
 import { HOLD_MS, hasPlaceToGo, holdStep, holdTargetAllowed, idleHold, type HoldState, type HoldTarget } from "@/lib/hold-gesture";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import { CardTabs, cardTabsCopy, useCardTabSelection } from "@/components/portia-editor-card-tabs";
@@ -41,9 +40,6 @@ function mediaUrlFromText(value: string) {
   return extracted;
 }
 
-// A card moved to another section remounts its handle, and the new handle takes the drag over so one drag stays one gesture and one undo step.
-let dragHandoff: { itemId: string; dragId: string; x: number; y: number } | null = null;
-
 // After a lifted element is let go the browser still fires the click of the press: it is swallowed once, so a held tab or card head does not also open or fold.
 function swallowNextClick() {
   const swallow = (event: Event) => { event.stopPropagation(); event.preventDefault(); done(); };
@@ -68,37 +64,247 @@ function holdTargetOf(target: EventTarget | null, row: HTMLElement): HoldTarget 
   };
 }
 
-// owner 2026-11-20 (OWN-09): the row itself is held to drag; the button is the keyboard and screen reader way.
-// The button is invisible until the keyboard focuses it. The press is heard on the zone of the row (a card's head, otherwise the whole row);
-// a mouse or a pen lifts the row as soon as it drifts past the threshold (26.1-15: pressing and dragging at once), a finger after HOLD_MS without a drift,
-// and a still mouse hold of HOLD_MS lifts too; the lifted row (data-lifted) follows the pointer as before. The button still carries data-dragging and
-// data-drag-id for the whole drag, so editKeyFor folds one drag into one undo step.
+// Owner 2026-11-27 (batch 13, «чуть полегче двигать карточки и текст между собой»): one drag for every list of the editor. The row is pressed anywhere
+// that is not a field, a link, text being typed or a tool (or on its handle) and lifts after DRAG_LIFT_PX (4 px) with a mouse or a pen, after HOLD_MS
+// with a finger (a finger on the visible handle of a block lifts at once). The row stays in its place, dimmed; a copy of it follows the pointer, and a
+// teal line shows where it will land — between rows, or beside a tile of a grid, measured by lib/drag-order.ts. Nothing moves until the drop: then the
+// row lands exactly there (one change, one undo step), or nowhere after Esc. Near the edge of the box that scrolls, the list scrolls under a still
+// pointer. One drag at a time: the window listeners exist only while a press lasts (there were a set per row before).
+type DragSession = { row: HTMLElement; lifted: boolean; cancel: () => void };
+let session: DragSession | null = null;
+
+/**
+ * The rows a lifted row may land among: its own list, or — for a «Справочник» card — the grid of the section under the pointer. A list of the live page
+ * names itself on its rows (data-sort-list), so the rows of one list drawn in several places (the «Панель» of a card, a run of figures) stay one list.
+ */
+function dropTargetAt(row: HTMLElement, point: DragPoint, crossKind: string | null): { list: HTMLElement; rows: HTMLElement[]; head: HTMLElement | null } | null {
+  const own = row.parentElement;
+  if (!own) return null;
+  const rowsOf = (list: HTMLElement) => Array.from(list.querySelectorAll<HTMLElement>(":scope > [data-sort-index]"));
+  const key = row.dataset.sortList;
+  if (crossKind) {
+    // Owner 2026-11-26 (batch 11): a card goes into another section's grid, or onto its head (the end of that section).
+    for (const group of Array.from(document.querySelectorAll<HTMLElement>("[data-drop-group]"))) {
+      const box = group.getBoundingClientRect();
+      if (point.x < box.left || point.x > box.right || point.y < box.top || point.y > box.bottom) continue;
+      const list = group.querySelector<HTMLElement>(`[data-sort-group="${crossKind}"]`);
+      if (!list) continue;
+      const head = group.querySelector<HTMLElement>(":scope > :is(.nested-editor-head, .guide-section-head)");
+      const headBox = head?.getBoundingClientRect();
+      const onHead = headBox && point.y >= headBox.top && point.y <= headBox.bottom;
+      if (list.hidden || onHead) return list === own ? null : { list, rows: [], head };
+      return { list, rows: rowsOf(list), head: null };
+    }
+  }
+  return { list: own, rows: key ? Array.from(document.querySelectorAll<HTMLElement>("[data-sort-list]")).filter((item) => item.dataset.sortList === key && !item.closest(".drag-ghost")) : rowsOf(own), head: null };
+}
+
+function scrollerOf(element: HTMLElement): HTMLElement | null {
+  let box: HTMLElement | null = element.parentElement;
+  while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+  return box;
+}
+
+/**
+ * The copy of the lifted row that follows the pointer: no ids, no frames of video, never wider than 560 px nor taller than 220 px (a block of a whole
+ * page width would cover the place it is dropped on). It stands beside the row (so the styles of
+ * its place still dress it), fixed; `origin` is where a fixed box lands at 0,0 there (a moved window shifts it).
+ */
+function makeGhost(row: HTMLElement): { ghost: HTMLElement; origin: DragPoint } {
+  const box = row.getBoundingClientRect();
+  const ghost = row.cloneNode(true) as HTMLElement;
+  ghost.removeAttribute("id");
+  ghost.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
+  ghost.querySelectorAll("iframe, video").forEach((element) => element.replaceWith(document.createElement("div")));
+  delete ghost.dataset.lifted;
+  delete ghost.dataset.sortIndex;
+  delete ghost.dataset.sortList;
+  ghost.setAttribute("aria-hidden", "true");
+  ghost.setAttribute("inert", "");
+  ghost.classList.add("drag-ghost");
+  ghost.style.width = `${Math.min(box.width, 560)}px`;
+  ghost.style.height = `${Math.min(box.height, 220)}px`;
+  row.after(ghost);
+  const placed = ghost.getBoundingClientRect();
+  return { ghost, origin: { x: placed.left, y: placed.top } };
+}
+
+function beginRowDrag(options: { row: HTMLElement; zone: HTMLElement; button: HTMLButtonElement; event: PointerEvent; onHandle: boolean; read: () => { index: number; onMove: (from: number, to: number) => void; onMoveAcross?: (groupId: string, toIndex: number) => void; itemId?: string } }) {
+  const { row, zone, button, event, onHandle, read } = options;
+  session?.cancel();
+  const pointerId = event.pointerId;
+  // a finger on the visible handle lifts at once, like a mouse: the handle never scrolls the page (touch-action: none)
+  let hold: HoldState = holdStep(idleHold, { type: "down", x: event.clientX, y: event.clientY, at: event.timeStamp, pointerType: onHandle ? "mouse" : event.pointerType });
+  let pointer = { x: event.clientX, y: event.clientY };
+  let ghost: HTMLElement | null = null;
+  let origin: DragPoint = { x: 0, y: 0 };
+  let markerOrigin: DragPoint = { x: 0, y: 0 };
+  let marker: HTMLElement | null = null;
+  let grab = { x: 0, y: 0 };
+  let drop: { kind: "move"; to: number } | { kind: "across"; groupId: string; toIndex: number } | null = null;
+  let frame = 0;
+  let scroller: HTMLElement | null = null;
+  const parent = row.parentElement;
+  const crossKind = read().onMoveAcross && read().itemId && parent?.dataset.sortGroup ? parent.dataset.sortGroup : null;
+  const refuse = (inner: Event) => { if (inner.cancelable) inner.preventDefault(); };
+  // While pressed, the browser neither selects the words of the row nor starts its own drag of a picture (that ended the press before).
+  document.addEventListener("selectstart", refuse);
+  document.addEventListener("dragstart", refuse);
+  const timer = window.setTimeout(() => {
+    hold = holdStep(hold, { type: "tick", at: hold.at + HOLD_MS });
+    if (hold.phase === "lifted") lift();
+  }, HOLD_MS);
+  const place = () => {
+    if (!ghost || !marker) return;
+    ghost.style.transform = `translate(${pointer.x - grab.x - origin.x}px, ${pointer.y - grab.y - origin.y}px)`;
+    const target = dropTargetAt(row, pointer, crossKind);
+    drop = null;
+    marker.hidden = true;
+    if (!target) return;
+    const { index, itemId } = read();
+    if (target.head || !target.rows.length) {
+      if (target.list === parent || !itemId) return;
+      // the head or an empty grid of another section: the card lands at its end; the whole place is lit
+      const box = (target.head ?? target.list).getBoundingClientRect();
+      drop = { kind: "across", groupId: target.list.dataset.groupId ?? target.head?.parentElement?.dataset.dropGroup ?? "", toIndex: target.head ? Number.MAX_SAFE_INTEGER : 0 };
+      if (!drop.groupId) { drop = null; return; }
+      Object.assign(marker.style, { left: `${box.left - markerOrigin.x}px`, top: `${box.top - markerOrigin.y}px`, width: `${box.width}px`, height: `${box.height}px` });
+      marker.dataset.shape = "box";
+      marker.hidden = false;
+      return;
+    }
+    const gap = parseFloat(getComputedStyle(target.list).rowGap) || 8;
+    const found = dropSlot(target.rows.map((item) => item.getBoundingClientRect()), pointer, gap, target.rows.map((item) => item.parentElement));
+    if (!found) return;
+    // The place is read from the nearest row's own index: a «Панель» card shows some of its blocks in another column, an article its figures in runs.
+    const place = Number(target.rows[found.nearest].dataset.sortIndex) + (found.before ? 0 : 1);
+    if (!Number.isInteger(place)) return;
+    if (target.list === parent) {
+      const to = moveTarget(index, place);
+      if (to === null) return;
+      drop = { kind: "move", to };
+    } else {
+      const groupId = target.list.dataset.groupId;
+      if (!groupId) return;
+      drop = { kind: "across", groupId, toIndex: place };
+    }
+    const { left, top, width, height } = found.marker;
+    Object.assign(marker.style, { left: `${left - markerOrigin.x}px`, top: `${top - markerOrigin.y}px`, width: `${width}px`, height: `${height}px` });
+    marker.dataset.shape = found.marker.horizontal ? "row" : "column";
+    marker.hidden = false;
+  };
+  const scroll = () => {
+    if (scroller) {
+      const box = scroller.getBoundingClientRect();
+      const speed = edgeScroll(pointer.y, box.top, box.bottom);
+      if (speed) { scroller.scrollBy(0, speed); place(); }
+    } else {
+      // 56px: the system bar; 44px: the taskbar (window mode only).
+      const speed = edgeScroll(pointer.y, 56, window.innerHeight - 44);
+      if (speed) { window.scrollBy(0, speed); place(); }
+    }
+    frame = requestAnimationFrame(scroll);
+  };
+  function lift() {
+    if (current.lifted) return;
+    current.lifted = true;
+    window.clearTimeout(timer);
+    window.getSelection()?.removeAllRanges();
+    const box = row.getBoundingClientRect();
+    // the copy is held where the row was pressed, kept inside the copy when it is narrower or lower than the row
+    grab = { x: Math.min(pointer.x - box.left, Math.min(box.width, 560) - 24), y: Math.min(pointer.y - box.top, Math.min(box.height, 220) - 16) };
+    row.dataset.lifted = "true";
+    button.dataset.dragging = "true";
+    button.dataset.dragId = makeId("drag");
+    ({ ghost, origin } = makeGhost(row));
+    marker = document.createElement("div");
+    marker.className = "drag-drop-marker";
+    marker.hidden = true;
+    // beside the copy and under it, in the same place; where a fixed box lands at 0,0 there is measured, as for the copy
+    Object.assign(marker.style, { left: "0px", top: "0px", width: "1px", height: "1px" });
+    ghost.before(marker);
+    marker.hidden = false;
+    const zero = marker.getBoundingClientRect();
+    markerOrigin = { x: zero.left, y: zero.top };
+    marker.hidden = true;
+    document.documentElement.dataset.rowDrag = "true";
+    window.addEventListener("touchmove", refuse, { passive: false });
+    document.addEventListener("contextmenu", refuse);
+    try { zone.setPointerCapture(pointerId); } catch {}
+    scroller = scrollerOf(row);
+    place();
+    frame = requestAnimationFrame(scroll);
+  }
+  const end = (dropIt: boolean) => {
+    window.clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onCancel);
+    window.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("blur", onBlur);
+    window.removeEventListener("touchmove", refuse);
+    document.removeEventListener("selectstart", refuse);
+    document.removeEventListener("dragstart", refuse);
+    document.removeEventListener("contextmenu", refuse);
+    if (zone.hasPointerCapture(pointerId)) zone.releasePointerCapture(pointerId);
+    const landing = dropIt && current.lifted ? drop : null;
+    // the drop is written while the button still carries the drag's id: one drag, one undo step (editKeyFor)
+    if (landing?.kind === "move") read().onMove(read().index, landing.to);
+    if (landing?.kind === "across") read().onMoveAcross?.(landing.groupId, landing.toIndex);
+    ghost?.remove();
+    marker?.remove();
+    delete row.dataset.lifted;
+    delete button.dataset.dragging;
+    delete button.dataset.dragId;
+    delete document.documentElement.dataset.rowDrag;
+    if (session === current) session = null;
+  };
+  function onMove(inner: PointerEvent) {
+    if (inner.pointerId !== pointerId) return;
+    pointer = { x: inner.clientX, y: inner.clientY };
+    hold = holdStep(hold, { type: "move", x: inner.clientX, y: inner.clientY, at: inner.timeStamp, pressed: inner.buttons !== 0 });
+    // let go outside the page with no release heard, or a finger that moved early (a scroll): the press ends
+    if (hold.phase === "idle" || hold.phase === "cancelled") { end(false); return; }
+    if (hold.phase === "lifted") { lift(); place(); }
+  }
+  function onUp(inner: PointerEvent) {
+    if (inner.pointerId !== pointerId) return;
+    pointer = { x: inner.clientX, y: inner.clientY };
+    if (current.lifted) { place(); swallowNextClick(); }
+    end(true);
+  }
+  function onCancel(inner: PointerEvent) { if (inner.pointerId === pointerId) end(false); }
+  function onKey(inner: KeyboardEvent) { if (inner.key === "Escape" && current.lifted) { inner.preventDefault(); inner.stopPropagation(); end(false); } }
+  function onBlur() { end(false); }
+  const current: DragSession = { row, lifted: false, cancel: () => end(false) };
+  session = current;
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onCancel);
+  window.addEventListener("keydown", onKey, true);
+  window.addEventListener("blur", onBlur);
+}
+
+// owner 2026-11-20 (OWN-09): the row itself is held to drag; the button is the keyboard and screen reader way (arrows), and over a block of text — where
+// a press must stay a press into the text — it is the visible grip (owner 2026-11-27, batch 13). The button carries data-dragging and data-drag-id for
+// the whole drag, so editKeyFor folds the drop into one undo step.
 export function OrderDragHandle({ index, onMove, label, itemId, onMoveAcross }: { index: number; onMove: (from: number, to: number) => void; label: string; itemId?: string; onMoveAcross?: (groupId: string, toIndex: number) => void }) {
   const button = useRef<HTMLButtonElement>(null);
-  const indexRef = useRef(index);
-  const onMoveRef = useRef(onMove);
-  const onMoveAcrossRef = useRef(onMoveAcross);
-  const itemIdRef = useRef(itemId);
-  const holdTimer = useRef<number | null>(null);
-  const frame = useRef<number | null>(null);
-  const pointer = useRef({ x: 0, y: 0 });
-  const active = useRef(false);
-  const hold = useRef<HoldState>(idleHold);
-  const press = useRef<{ zone: HTMLElement; row: HTMLElement; pointerId: number } | null>(null);
-  const captured = useRef<{ zone: HTMLElement; pointerId: number } | null>(null);
-  const endLift = useRef<(() => void) | null>(null);
-  useEffect(() => { indexRef.current = index; onMoveRef.current = onMove; onMoveAcrossRef.current = onMoveAcross; itemIdRef.current = itemId; });
+  const latest = useRef({ index, onMove, onMoveAcross, itemId });
+  useEffect(() => { latest.current = { index, onMove, onMoveAcross, itemId }; });
   const placed = useRef<{ index: number; left: number; top: number } | null>(null);
-  // Has the row anywhere to go (26.1-15)? Under a strip of tabs only the selected section, subsection or card stands in the page: a list of one, nobody to swap with.
-  // Such a row is marked data-sort-alone (no open hand) and does not start a hold, so its head still folds and unfolds on a click.
+  // Has the row anywhere to go (26.1-15)? A row alone in its list has nowhere: it is marked data-sort-alone (no open hand) and does not start a drag,
+  // so a click on it still does what it did.
   function movable() {
     const row = button.current?.closest<HTMLElement>("[data-sort-index]");
     const parent = row?.parentElement;
     if (!row || !parent) return false;
-    const columns = parent.hasAttribute("data-sort-column") ? parent.parentElement : null;
-    const rows = columns ? columns.querySelectorAll(":scope > [data-sort-column] > [data-sort-index]") : parent.querySelectorAll(":scope > [data-sort-index]");
+    // a list of the live page drawn in several places (a strip of photos, a run of figures) counts all its rows
+    const key = row.dataset.sortList;
+    const rows = key ? Array.from(document.querySelectorAll<HTMLElement>("[data-sort-list]")).filter((item) => item.dataset.sortList === key) : parent.querySelectorAll(":scope > [data-sort-index]");
     const kind = parent.dataset.sortGroup;
-    const crossesLists = Boolean(onMoveAcrossRef.current && itemIdRef.current && kind);
+    const crossesLists = Boolean(latest.current.onMoveAcross && latest.current.itemId && kind);
     return hasPlaceToGo({
       rows: rows.length,
       crossesLists,
@@ -106,7 +312,7 @@ export function OrderDragHandle({ index, onMove, label, itemId, onMoveAcross }: 
       otherDropGroups: crossesLists ? Array.from(document.querySelectorAll<HTMLElement>("[data-drop-group]")).filter((card) => card.dataset.dropGroup !== parent.dataset.groupId).length : 0,
     });
   }
-  // Per-handle FLIP: every row whose index changed slides itself (along both axes, rows can sit in columns), so the dragged row and its displaced neighbours all animate.
+  // Per-handle FLIP: every row whose index changed slides itself (along both axes, tiles sit in grids), so the dropped row and its displaced neighbours all animate.
   useLayoutEffect(() => {
     const row = button.current?.closest<HTMLElement>("[data-sort-index]");
     if (row) { if (movable()) delete row.dataset.sortAlone; else row.dataset.sortAlone = "true"; }
@@ -122,199 +328,27 @@ export function OrderDragHandle({ index, onMove, label, itemId, onMoveAcross }: 
     row.animate([{ transform: `translate(${previous.left - left}px, ${previous.top - top}px)` }, { transform: "none" }], { duration: 160, easing });
   });
 
-  const stop = () => {
-    if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
-    if (frame.current !== null) cancelAnimationFrame(frame.current);
-    holdTimer.current = null;
-    frame.current = null;
-    active.current = false;
-    hold.current = idleHold;
-    press.current = null;
-    if (button.current) {
-      delete button.current.dataset.dragging;
-      delete button.current.dataset.dragId;
-      const row = button.current.closest<HTMLElement>("[data-sort-index]");
-      if (row) delete row.dataset.lifted;
-    }
-    endLift.current?.();
-    endLift.current = null;
-    const held = captured.current;
-    captured.current = null;
-    if (held?.zone.hasPointerCapture(held.pointerId)) held.zone.releasePointerCapture(held.pointerId);
-  };
-  // The element is up: marked lifted, the page neither scrolls nor selects text under the finger, and the list follows the pointer.
-  const beginLift = (row: HTMLElement | null, dragId: string) => {
-    active.current = true;
-    if (row) row.dataset.lifted = "true";
-    if (button.current) {
-      button.current.dataset.dragging = "true";
-      button.current.dataset.dragId = dragId;
-    }
-    const refuse = (event: Event) => { if (event.cancelable) event.preventDefault(); };
-    window.getSelection()?.removeAllRanges();
-    window.addEventListener("touchmove", refuse, { passive: false });
-    document.addEventListener("selectstart", refuse);
-    document.addEventListener("dragstart", refuse);
-    document.addEventListener("contextmenu", refuse);
-    endLift.current = () => {
-      window.removeEventListener("touchmove", refuse);
-      document.removeEventListener("selectstart", refuse);
-      document.removeEventListener("dragstart", refuse);
-      document.removeEventListener("contextmenu", refuse);
-    };
-    frame.current = requestAnimationFrame(autoscroll);
-  };
-  const liftPressed = () => {
-    const pressed = press.current;
-    if (!pressed || active.current) return;
-    // A lift by a move must not leave the 400 ms timer behind: it would fire a second lift.
-    if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
-    holdTimer.current = null;
-    beginLift(pressed.row, makeId("drag"));
-    try {
-      pressed.zone.setPointerCapture(pressed.pointerId);
-      captured.current = { zone: pressed.zone, pointerId: pressed.pointerId };
-    } catch {}
-  };
-  // Only lists of the same data-sort-group kind take a card (a card never becomes a block or a section, D-11); the new place is the row, the empty hint or the section head under the pointer.
-  const moveAcross = (own: HTMLElement | null | undefined, hits: Element[], x: number, y: number) => {
-    const kind = own?.dataset.sortGroup;
-    const across = onMoveAcrossRef.current;
-    const itemId = itemIdRef.current;
-    if (!own || !kind || !across || !itemId) return;
-    const list = `[data-sort-group="${kind}"]`;
-    for (const element of hits) {
-      let groupId: string | undefined;
-      let toIndex = 0;
-      const row = element.closest<HTMLElement>(`${list} > [data-sort-index]`);
-      const empty = element.closest<HTMLElement>(list);
-      // Owner 2026-11-26 (batch 11): a «Справочник» section's head takes a card too (it lands at the end of that section).
-      const head = element.closest<HTMLElement>("[data-drop-group] > :is(.nested-editor-head, .guide-section-head)");
-      if (row && row.parentElement !== own) {
-        const { left, top, width, height } = row.getBoundingClientRect();
-        groupId = row.parentElement?.dataset.groupId;
-        // tiles side by side (a grid of several columns) are read by the pointer's side, rows by its height
-        const sideBySide = row.parentElement ? getComputedStyle(row.parentElement).gridTemplateColumns.trim().split(/\s+/).length > 1 : false;
-        toIndex = guideDropIndex(Number(row.dataset.sortIndex), { left, top, width, height }, { x, y }, sideBySide);
-      } else if (!row && empty && empty !== own && !empty.querySelector(":scope > [data-sort-index]")) {
-        groupId = empty.dataset.groupId;
-      } else if (head && head.parentElement?.dataset.dropGroup !== own.dataset.groupId) {
-        groupId = head.parentElement?.dataset.dropGroup;
-        toIndex = Number.MAX_SAFE_INTEGER;
-      }
-      if (!groupId) continue;
-      dragHandoff = { itemId, dragId: button.current?.dataset.dragId ?? makeId("drag"), x, y };
-      across(groupId, toIndex);
-      return;
-    }
-  };
-  // A row swaps only once the pointer crosses the target's middle in reading order (sideways in a row of columns, downwards otherwise), so rows of unequal height do not flip back and forth.
-  const moveTo = (x: number, y: number) => {
-    // Nested «Информация» lists must not swap across levels: only rows sharing the dragged row's parent are targets.
-    // D-42: section cards stand in [data-sort-column] columns of one [data-sort-columns] container; there every row of those columns is a target, and nothing nested (subsections, blocks, cards) ever is.
-    const ownRow = button.current?.closest<HTMLElement>("[data-sort-index]");
-    const parent = ownRow?.parentElement;
-    const columns = parent?.hasAttribute("data-sort-column") ? parent.parentElement : null;
-    const hits = document.elementsFromPoint(x, y);
-    const row = hits
-      .map((element) => element.closest<HTMLElement>("[data-sort-index]"))
-      .find((candidate) => candidate && (columns
-        ? candidate.parentElement?.hasAttribute("data-sort-column") && candidate.parentElement.parentElement === columns
-        : candidate.parentElement === parent));
-    if (!row) { moveAcross(parent, hits, x, y); return; }
-    const target = Number(row.dataset.sortIndex);
-    if (!row || !Number.isInteger(target) || target === indexRef.current) return;
-    const boxOf = ({ left, top, width, height }: DOMRect): Box => ({ left, top, width, height });
-    if (!ownRow || !passesTarget(boxOf(ownRow.getBoundingClientRect()), boxOf(row.getBoundingClientRect()), { x, y }, target > indexRef.current)) return;
-    // Another column remounts the card and its handle; the new handle takes the drag over, so it stays one gesture and one undo step.
-    const itemId = itemIdRef.current;
-    if (itemId && row.parentElement !== parent) dragHandoff = { itemId, dragId: button.current?.dataset.dragId ?? makeId("drag"), x, y };
-    onMoveRef.current(indexRef.current, target);
-    indexRef.current = target;
-  };
-
-  // Near the edge of whatever scrolls (the editor, or the page on phones) the list keeps moving under a still finger.
-  const autoscroll = () => {
-    // Owner 2026-11-26 (batch 11): the nearest box that scrolls (the live «Справочник» scrolls inside its own window), else the editor, else the page.
-    let editor: HTMLElement | null = button.current?.parentElement ?? null;
-    while (editor && !(editor.scrollHeight > editor.clientHeight && /auto|scroll/.test(getComputedStyle(editor).overflowY))) editor = editor.parentElement;
-    const box = editor;
-    const scroller: { scrollBy: (x: number, y: number) => void } = box ?? window;
-    // 56px: sticky system bar; 44px: taskbar (window mode only).
-    const { top, bottom } = box ? box.getBoundingClientRect() : { top: 56, bottom: window.innerHeight - 44 };
-    const { x, y } = pointer.current;
-    const direction = y < top + 48 ? -1 : y > bottom - 48 ? 1 : 0;
-    if (direction) {
-      scroller.scrollBy(0, direction * 8);
-      moveTo(x, y);
-    }
-    frame.current = requestAnimationFrame(autoscroll);
-  };
-
-  // A stuck drag marker would fold every later edit into one undo step, so the drag also ends on unmount, on lost
-  // window focus, and on a release anywhere: once pointer capture is lost the handle may never see its pointerup.
-  // Tracking lives on window too, because a downward swap re-inserts the dragged row and drops pointer capture (03-REVIEW IN-05).
   useEffect(() => {
     const row = button.current?.closest<HTMLElement>("[data-sort-index]") ?? null;
     const zone = row?.querySelector<HTMLElement>(":scope > .nested-editor-head") ?? row;
     if (!row || !zone) return;
     const onPress = (event: PointerEvent) => {
-      // A second finger or a right-click must not start a hold or orphan the first one's timer and frame loop.
-      if (!event.isPrimary || event.button !== 0 || !holdTargetAllowed(holdTargetOf(event.target, row)) || !movable()) return;
-      stop();
-      pointer.current = { x: event.clientX, y: event.clientY };
-      press.current = { zone, row, pointerId: event.pointerId };
-      hold.current = holdStep(idleHold, { type: "down", x: event.clientX, y: event.clientY, at: event.timeStamp, pointerType: event.pointerType });
-      holdTimer.current = window.setTimeout(() => {
-        holdTimer.current = null;
-        hold.current = holdStep(hold.current, { type: "tick", at: hold.current.at + HOLD_MS });
-        if (hold.current.phase === "lifted") liftPressed();
-      }, HOLD_MS);
+      // A second finger or a right-click must not start a drag; a field, a link, text being typed or a tool keeps its press.
+      if (!event.isPrimary || event.button !== 0 || !button.current || !holdTargetAllowed(holdTargetOf(event.target, row)) || !movable()) return;
+      const onHandle = event.target instanceof Element && event.target.closest(".order-drag-handle") === button.current;
+      beginRowDrag({ row, zone, button: button.current, event, onHandle, read: () => latest.current });
     };
-    const onBlur = () => { dragHandoff = null; stop(); };
-    const onRelease = (event: PointerEvent) => {
-      if (!event.isPrimary) return;
-      dragHandoff = null;
-      if (holdStep(hold.current, { type: event.type === "pointercancel" ? "cancel" : "up" }).suppressClick) swallowNextClick();
-      stop();
-    };
-    // Gated by the phase of the hold, not by the lift timer: the timer is cleared at the lift, and the drag must go on after it.
-    const onTrack = (event: PointerEvent) => {
-      if (!event.isPrimary || hold.current.phase === "idle") return;
-      pointer.current = { x: event.clientX, y: event.clientY };
-      hold.current = holdStep(hold.current, { type: "move", x: event.clientX, y: event.clientY, at: event.timeStamp, pressed: event.buttons !== 0 });
-      // The button was let go outside the page and no release was heard: end the press rather than drag with no button down.
-      if (hold.current.phase === "idle") { stop(); return; }
-      // A finger that drifted too far before the time was up was scrolling, not holding.
-      if (hold.current.phase === "cancelled") { stop(); return; }
-      if (hold.current.phase === "lifted") liftPressed();
-      if (active.current) moveTo(event.clientX, event.clientY);
-    };
-    // Not cleared here: Strict Mode runs this effect twice; a release or blur clears it.
-    if (dragHandoff && dragHandoff.itemId === itemIdRef.current && button.current) {
-      hold.current = { phase: "lifted", x: dragHandoff.x, y: dragHandoff.y, at: 0, pointerType: "mouse", suppressClick: false };
-      pointer.current = { x: dragHandoff.x, y: dragHandoff.y };
-      beginLift(row, dragHandoff.dragId);
-    }
-    // WR-05 (26.1 review): Chromium and WebKit decide at touchstart whether a touch sequence can be cancelled, from the touchmove listeners that exist THEN
-    // (and touch-action is read at that moment too, so it cannot be switched on once the element is lifted). The listener added at the lift comes too late,
-    // so the zone carries a standing non-passive one that refuses the scroll only while the element is held. A press that is not held scrolls as before.
+    // WR-05 (26.1 review): Chromium and WebKit decide at touchstart whether a touch sequence can be cancelled, from the touchmove listeners that exist THEN,
+    // so the zone carries a standing non-passive one that refuses the scroll only while its row is lifted. A press that is not lifted scrolls as before.
     // Not verified on a physical phone: devices stay BLOCKED until a phase proves them.
-    const refuseScrollWhileLifted = (event: TouchEvent) => { if (hold.current.phase === "lifted" && event.cancelable) event.preventDefault(); };
+    const refuseScrollWhileLifted = (event: TouchEvent) => { if (session?.row === row && session.lifted && event.cancelable) event.preventDefault(); };
     zone.addEventListener("touchmove", refuseScrollWhileLifted, { passive: false });
     zone.addEventListener("pointerdown", onPress);
-    window.addEventListener("blur", onBlur);
-    window.addEventListener("pointermove", onTrack);
-    window.addEventListener("pointerup", onRelease);
-    window.addEventListener("pointercancel", onRelease);
     return () => {
       zone.removeEventListener("touchmove", refuseScrollWhileLifted);
       zone.removeEventListener("pointerdown", onPress);
-      window.removeEventListener("blur", onBlur);
-      window.removeEventListener("pointermove", onTrack);
-      window.removeEventListener("pointerup", onRelease);
-      window.removeEventListener("pointercancel", onRelease);
-      stop();
+      // the row of a drag that is going on is gone (a removed card): the drag ends with it
+      if (session?.row === row) session.cancel();
     };
   }, []);
 
@@ -331,7 +365,7 @@ export function OrderDragHandle({ index, onMove, label, itemId, onMoveAcross }: 
       event.preventDefault();
       onMove(index, index + step);
     }}
-  ><span aria-hidden="true">≡</span></button>;
+  ><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true" focusable="false">{[3, 8, 13].map((y) => <g key={y}><circle cx="2.5" cy={y} r="1.4" fill="currentColor" /><circle cx="7.5" cy={y} r="1.4" fill="currentColor" /></g>)}</svg></button>;
 }
 
 export function ArchivedVirusEditor({ virus, uploadState, uploadMessage, onUpload, onChange, onRemoveMutation, onRestore, onDelete, dossierChanged, restoreBlocked }: {

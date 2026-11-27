@@ -760,7 +760,8 @@ test("D-12: «Пользователи» styles — the bar lies on the top edge
 
 const dossierCode = stripComments(dossierSeam);
 const handleSource = (() => {
-  const start = dossierCode.indexOf("let dragHandoff");
+  // owner 2026-11-27 (batch 13): the drag session (beginRowDrag) and the handle; the click swallow and the press filter stand before them.
+  const start = dossierCode.indexOf("function swallowNextClick(");
   const end = dossierCode.indexOf("export function ArchivedVirusEditor(");
   assert.ok(start >= 0 && end > start, "OrderDragHandle is found in the dossier seam");
   return dossierCode.slice(start, end);
@@ -777,19 +778,22 @@ test("OWN-09: the row itself is held to drag: the hold model, the zone of the ro
   assert.ok(!handleSource.includes(", 170)"), "the 170 ms wait on the handle is replaced by HOLD_MS");
   assert.ok(handleSource.includes("HOLD_MS"), "the wait is HOLD_MS");
   assert.ok(handleSource.includes('row.dataset.lifted = "true"') && handleSource.includes("delete row.dataset.lifted"), "the row is marked lifted while it is dragged");
-  assert.ok(handleSource.includes('button.current.dataset.dragging = "true"') && handleSource.includes("dataset.dragId"), "one drag is still one undo step: the button carries data-dragging and data-drag-id (editKeyFor)");
+  assert.ok(handleSource.includes('button.dataset.dragging = "true"') && handleSource.includes("dataset.dragId"), "one drag is still one undo step: the button carries data-dragging and data-drag-id (editKeyFor)");
+  // owner 2026-11-27 (batch 13): nothing moves until the drop, which lands where the line shows (lib/drag-order.ts), written while the drag id is on.
+  assert.ok(handleSource.includes("dropSlot(") && handleSource.includes("moveTarget(") && handleSource.includes("edgeScroll("), "the place, the move and the edge scroll come from the pure geometry");
+  assert.ok(handleSource.indexOf('if (landing?.kind === "move") read().onMove(read().index, landing.to);') < handleSource.indexOf("delete button.dataset.dragging;"), "the drop is written before the drag id leaves");
 });
 
 test("OWN-09: the click after a drag is swallowed once, the page does not scroll or select while the element is lifted", () => {
   assert.ok(/addEventListener\("click", [a-zA-Z]+, \{ capture: true \}\)/.test(handleSource), "a one-shot click listener in the capture phase");
-  assert.ok(handleSource.includes("suppressClick"), "the model says when the click is swallowed");
+  assert.ok(handleSource.includes("if (current.lifted) { place(); swallowNextClick(); }"), "the click after a drop is swallowed (owner 2026-11-27: the photo viewer stays shut after a drag)");
   assert.ok(handleSource.includes('"touchmove"') && handleSource.includes("passive: false"), "a non-passive touchmove stops the page scroll once lifted");
   assert.ok(handleSource.includes('"selectstart"'), "no text selection while dragging");
   // 26.1 WR-05: the browser decides at touchstart whether the touch can be cancelled, so a standing non-passive listener sits on the zone from mount and
   // refuses the scroll only while the hold is lifted; the one added at the lift stays as a second line.
   assert.ok(handleSource.includes('zone.addEventListener("touchmove", refuseScrollWhileLifted, { passive: false })'), "a standing non-passive touchmove on the zone");
   assert.ok(handleSource.includes('zone.removeEventListener("touchmove", refuseScrollWhileLifted)'), "removed with the effect");
-  assert.ok(handleSource.includes('hold.current.phase === "lifted" && event.cancelable'), "it refuses only while lifted");
+  assert.ok(handleSource.includes("session?.row === row && session.lifted && event.cancelable"), "it refuses only while its row is lifted");
   assert.ok(handleSource.indexOf("refuseScrollWhileLifted, { passive: false }") < handleSource.indexOf('zone.addEventListener("pointerdown"'), "registered with the effect, before any press");
 });
 
@@ -810,14 +814,14 @@ test("OWN-09: the handle is invisible, the lifted element is visible", () => {
   assert.equal(declared(".order-drag-handle:focus-visible", "clip-path"), "none", "a plaque when the keyboard is on it");
   assert.equal(declared(".order-drag-handle:focus-visible", "width"), "24px");
   assert.equal(declared(".order-drag-handle:focus-visible", "height"), "24px");
+  // owner 2026-11-27 (batch 13): the lifted row stays in its place, dimmed and outlined; its copy follows the pointer, a teal line shows the drop.
   const lifted = '[data-sort-index][data-lifted="true"]';
-  assert.equal(declared(lifted, "z-index"), "5");
-  assert.equal(declared(lifted, "cursor"), "grabbing");
-  assert.match(declared(lifted, "box-shadow") ?? "", /^0 10px 24px/, "the shadow is always there");
-  assert.equal(declared(lifted, "translate"), undefined, "the rise is not in the plain rule: reduced and off keep only the shadow");
-  assert.equal(declared(`html[data-motion="full"] ${lifted}`, "translate"), "0 -2px");
-  assert.equal(declared(`html[data-motion="full"] ${lifted}`, "scale"), "1.015");
+  assert.equal(declared(lifted, "opacity"), ".38");
+  assert.equal(declared(lifted, "outline"), "1px dashed var(--teal)");
   assert.equal(declared(lifted, "user-select"), "none");
+  assert.equal(declared(".drag-ghost", "pointer-events"), "none");
+  assert.equal(declared(".drag-drop-marker", "background"), "var(--teal)");
+  assert.match(declared('html[data-row-drag="true"] *', "cursor") ?? "", /^grabbing/, "the closed hand everywhere while a row is held");
 });
 
 test("OWN-09: the grids that kept a column for the handle give it up", () => {
@@ -850,7 +854,8 @@ test("OWN-09: on a mouse the hold zones show a grab hand, fields keep their own 
   assert.equal(declared(".info-table-row[data-sort-index]", "cursor", MOUSE), "grab");
   assert.equal(declared(".info-table-head > [data-column]", "cursor", MOUSE), "grab");
   assert.equal(declared(".info-table-row input", "cursor", MOUSE), undefined, "a field in a table row keeps the text cursor");
-  assert.match(declared('[data-sort-index][data-lifted="true"] *', "cursor") ?? "", /^grabbing/);
+  // owner 2026-11-27 (batch 13): the closed hand is on the whole page while a row is held (the pointer is over other rows, not the lifted one).
+  assert.match(declared('html[data-row-drag="true"] *', "cursor") ?? "", /^grabbing/);
   // The touch-action of a card head is not changed: a finger scrolls the page until the element is lifted.
   assert.equal(declared(".nested-editor-head", "touch-action"), undefined);
   assert.equal(declared("[data-sort-index] > .nested-editor-head", "touch-action"), undefined);
@@ -904,22 +909,22 @@ const swapSource = (() => {
 })();
 
 test("OWN-09 (26.1-15): both gestures tell the model which pointer pressed, so a mouse lifts by moving and a finger by holding", () => {
-  assert.ok(handleSource.includes("pointerType: event.pointerType"), "OrderDragHandle passes the kind of pointer on the press");
+  assert.ok(handleSource.includes('pointerType: onHandle ? "mouse" : event.pointerType'), "OrderDragHandle passes the kind of pointer on the press (a finger on the visible grip lifts at once)");
   assert.ok(swapSource.includes("pointerType: event.pointerType"), "ColumnSwapHandle passes the kind of pointer on the press");
-  assert.ok(handleSource.includes("pressed: event.buttons !== 0") && swapSource.includes("pressed: event.buttons !== 0"), "a missed release (button up, no pointerup) ends the press instead of dragging with no button down");
+  assert.ok(handleSource.includes("pressed: inner.buttons !== 0") && swapSource.includes("pressed: event.buttons !== 0"), "a missed release (button up, no pointerup) ends the press instead of dragging with no button down");
 });
 
 test("OWN-09 (26.1-15): the tracker follows the pointer after the lift whether or not the hold timer is still set (it is cleared at the lift)", () => {
   assert.ok(!/holdTimer\.current === null\) return/.test(handleSource), "OrderDragHandle: the tracker does not stop when the lift timer is cleared");
   assert.ok(!/timer === null\) return/.test(swapSource), "ColumnSwapHandle: the tracker does not stop when the lift timer is cleared");
-  assert.ok(handleSource.includes('hold.current.phase === "idle"'), "OrderDragHandle: the tracker is gated by the phase of the hold");
+  assert.ok(handleSource.includes('hold.phase === "idle"'), "OrderDragHandle: the tracker is gated by the phase of the hold");
   assert.ok(swapSource.includes('state.phase === "idle"'), "ColumnSwapHandle: the tracker is gated by the phase of the hold");
-  assert.ok(handleSource.includes("liftPressed()") && /const liftPressed = \(\) => \{[^}]*window\.clearTimeout\(holdTimer\.current\)/.test(handleSource), "a lift by a move cancels the 400 ms timer, so it cannot fire a second lift");
+  assert.ok(/function lift\(\) \{\n\s*if \(current\.lifted\) return;\n\s*current\.lifted = true;\n\s*window\.clearTimeout\(timer\);/.test(handleSource), "a lift by a move cancels the 400 ms timer, so it cannot fire a second lift");
 });
 
 test("OWN-09 (26.1-15): a lift by a move starts following the pointer in the same event", () => {
-  const track = handleSource.slice(handleSource.indexOf("const onTrack"));
-  assert.ok(track.indexOf("liftPressed()") >= 0 && track.indexOf("liftPressed()") < track.indexOf("if (active.current) moveTo("), "lift first, then the swap under the pointer, in one move event");
+  const track = handleSource.slice(handleSource.indexOf("function onMove(inner: PointerEvent)"));
+  assert.ok(track.includes('if (hold.phase === "lifted") { lift(); place(); }'), "lift first, then the place under the pointer, in one move event");
 });
 
 test("OWN-09 (26.1-15): the e2e spec has the second gesture, press and drag at once, next to the 450 ms hold", () => {

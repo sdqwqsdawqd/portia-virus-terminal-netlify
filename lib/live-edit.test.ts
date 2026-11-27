@@ -141,7 +141,8 @@ test("LIVE-05: the live text at rest is the visitor's FormattedText with its GIF
 
 test("LIVE-02: the seam makes rows with the held order and a confirmed remove, and closes the format panel for what is removed", () => {
   const seam = read("components/portia-editor-live.tsx");
-  assert.match(seam, /rowProps: \{ "data-sort-index": index \}/);
+  // owner 2026-11-27 (batch 13): a row also names its list, so a list drawn in several places is one list for a drag.
+  assert.match(seam, /rowProps: \{ "data-sort-index": index, "data-sort-list": liveListKey\(list\) \}/);
   assert.match(seam, /<OrderDragHandle\b/);
   assert.match(seam, /<ConfirmDialog\b/);
   assert.match(seam, /bridge\.closeFormatterFor\(\.\.\.liveRemovedKeys\(/);

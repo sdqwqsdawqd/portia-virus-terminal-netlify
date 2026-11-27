@@ -50,6 +50,8 @@ test("owner 2026-11-26 (batch 11): the live «Справочник» wires the d
   assert.match(page, /data-sort-group": "guide-cards", "data-group-id": section\.id/);
   assert.match(page, /"data-drop-group": section\.id/);
   const handle = readFileSync(new URL("../components/portia-editor-dossier.tsx", import.meta.url), "utf8");
-  assert.match(handle, /\[data-drop-group\] > :is\(\.nested-editor-head, \.guide-section-head\)/);
-  assert.match(handle, /guideDropIndex\(/);
+  assert.match(handle, /document\.querySelectorAll<HTMLElement>\("\[data-drop-group\]"\)/);
+  assert.match(handle, /:scope > :is\(\.nested-editor-head, \.guide-section-head\)/, "the head of a section takes a card (its end)");
+  // owner 2026-11-27 (batch 13): the place in another grid is read by the shared geometry of every drag (lib/drag-order.ts), not by guideDropIndex.
+  assert.match(handle, /dropSlot\(/);
 });

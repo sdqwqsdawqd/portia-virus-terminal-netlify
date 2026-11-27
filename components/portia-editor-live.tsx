@@ -216,7 +216,7 @@ export const liveCopy = {
   timingWrong: "Секунды: 1–3600, минимум не выше максимума",
   timingPatienceWrong: "Числа больше нуля, через запятую",
   richEmpty: "Нажмите, чтобы написать",
-  lists: { "guide-sections": "раздел", "guide-cards": "карточка", "guide-blocks": "блок", "info-sections": "раздел", "info-subsections": "подраздел", "info-blocks": "блок", "info-table-rows": "строка", viruses: "вирус", recycle: "файл" } satisfies Record<LiveList["kind"], string>,
+  lists: { "guide-sections": "раздел", "guide-cards": "карточка", "guide-blocks": "блок", "info-sections": "раздел", "info-subsections": "подраздел", "info-blocks": "блок", "info-table-rows": "строка", viruses: "вирус", mutations: "мутация", recycle: "файл" } satisfies Record<LiveList["kind"], string>,
   removeLabel: "Удалить",
   removeTitle: "Удалить?",
   removeText: (label: string) => `Удалить вместе с содержимым: ${label}.`,
@@ -912,6 +912,9 @@ function LiveTiming({ bridge }: { bridge: LiveEditorBridge }) {
   </div>;
 }
 
+/** Owner 2026-11-27 (batch 13): the name of a list on its rows (data-sort-list): its kind and the id of what holds it. */
+const liveListKey = (list: LiveList) => [list.kind, ..."sectionId" in list ? [list.sectionId] : [], ..."cardId" in list ? [list.cardId] : [], ..."subsectionId" in list ? [list.subsectionId] : [], ..."blockId" in list ? [list.blockId] : [], ..."virusId" in list ? [list.virusId] : []].join(":");
+
 /** The tools of the live mode of `app`, over the editor's bridge. */
 /** `onAdded` hears of every element the bar adds (its kind, its id, the container), so a surface can put the new section or subsection on show. */
 export type LiveHooks = { onAdded?: (kind: LiveAddKind, id: string, container: LiveContainer) => void };
@@ -926,7 +929,7 @@ export function createLiveApi(app: LiveApp, bridge: LiveEditorBridge, hooks: Liv
     cards: (target, cardIds) => <LiveCardsPicker bridge={bridge} target={target} cardIds={cardIds} />,
     addBar: (container) => <LiveAddBar bridge={bridge} container={container} onAdded={hooks.onAdded} />,
     order: (list, index, title, itemId) => ({
-      rowProps: { "data-sort-index": index },
+      rowProps: { "data-sort-index": index, "data-sort-list": liveListKey(list) },
       // Owner 2026-11-26 (batch 11): a «Справочник» card is also dragged into another section's grid (or onto its head: the end); one drag, one undo step.
       handle: <OrderDragHandle index={index} label={title || liveCopy.lists[list.kind]} itemId={list.kind === "guide-cards" ? itemId : undefined}
         onMoveAcross={list.kind === "guide-cards" && itemId ? (groupId, toIndex) => bridge.changeDraft((next) => { moveGuideCardAcross(next, itemId, groupId, toIndex); }) : undefined}

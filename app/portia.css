@@ -731,11 +731,19 @@ button.order-drag-handle, .editor-section-tabs nav .order-drag-handle { position
 .order-drag-handle[data-dragging="true"], .column-swap-handle[data-dragging] { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
 @media (hover: hover) { .order-drag-handle:hover { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); } }
 .order-drag-handle span { font: 700 15px/1 var(--sans); }
-/* OWN-09: the held element is lifted: a shadow always, a small rise and growth only when animations are full (reduced and off keep the shadow alone). */
-[data-sort-index][data-lifted="true"], .info-table-head > [data-column][data-lifted="true"] { position: relative; z-index: 5; cursor: grabbing; user-select: none; -webkit-user-select: none; box-shadow: 0 10px 24px rgba(0,0,0,.45); }
-html[data-motion="full"] [data-sort-index][data-lifted="true"], html[data-motion="full"] .info-table-head > [data-column][data-lifted="true"] { translate: 0 -2px; scale: 1.015; transition: translate 120ms var(--ease-out), scale 120ms var(--ease-out); }
-/* Everything inside a lifted element shows the closed hand, whatever cursor it has otherwise (a button says pointer, a head says grab). */
-[data-sort-index][data-lifted="true"] *, .info-table-head > [data-column][data-lifted="true"] * { cursor: grabbing !important; }
+/* OWN-09: a held table column is lifted: a shadow always, a small rise and growth only when animations are full (reduced and off keep the shadow alone). */
+.info-table-head > [data-column][data-lifted="true"] { position: relative; z-index: 5; cursor: grabbing; user-select: none; -webkit-user-select: none; box-shadow: 0 10px 24px rgba(0,0,0,.45); }
+html[data-motion="full"] .info-table-head > [data-column][data-lifted="true"] { translate: 0 -2px; scale: 1.015; transition: translate 120ms var(--ease-out), scale 120ms var(--ease-out); }
+/* Owner 2026-11-27 (batch 13): a lifted row stays in its place, dimmed and outlined — the place it leaves; its copy (.drag-ghost) follows the pointer and a
+   teal line (.drag-drop-marker) shows where it will land: between rows, beside a tile, or a whole lit place (the head or the empty grid of another section). */
+[data-sort-index][data-lifted="true"] { opacity: .38; outline: 1px dashed var(--teal); outline-offset: 2px; user-select: none; -webkit-user-select: none; }
+.drag-ghost { position: fixed !important; inset: 0 auto auto 0 !important; z-index: 60; margin: 0 !important; overflow: hidden; pointer-events: none; opacity: .94; outline: 1px solid var(--teal); border-radius: var(--radius-card); background: var(--panel); box-shadow: 0 16px 36px rgba(0,0,0,.55); transition: none !important; animation: none !important; }
+html[data-motion="full"] .drag-ghost { scale: 1.02; }
+.drag-drop-marker { position: fixed !important; z-index: 59; margin: 0; pointer-events: none; border-radius: var(--radius-control); background: var(--teal); box-shadow: 0 0 0 1px color-mix(in oklch, var(--teal) 40%, transparent), 0 0 12px color-mix(in oklch, var(--teal) 70%, transparent); }
+.drag-drop-marker[data-shape="box"] { background: var(--teal-soft); box-shadow: inset 0 0 0 2px var(--teal); }
+.drag-drop-marker[hidden] { display: none; }
+/* Everything shows the closed hand while a row or a column is held, whatever cursor it has otherwise (a button says pointer, a head says grab). */
+html[data-row-drag="true"], html[data-row-drag="true"] *, .info-table-head > [data-column][data-lifted="true"] * { cursor: grabbing !important; }
 .info-table-head > [data-column][data-lifted="true"] { background: var(--teal-soft); outline: 1px solid var(--teal); }
 /* OWN-09: on a mouse the places that start a hold show an open hand; fields keep their text cursor, the action buttons keep the pointer. The touch-action of the heads is not touched: a finger scrolls until the element is lifted. */
 @media (hover: hover) and (pointer: fine) {
@@ -3043,6 +3051,13 @@ span.live-editable:empty::before { content: attr(data-placeholder); opacity: .55
 }
 .live-tile > .guide-tile { width: 100%; }
 @media (hover: hover) { .live-block:hover { outline: 1px dashed var(--line); outline-offset: 6px; } }
+/* Owner 2026-11-27 (batch 13): a block of text is pressed into its words, so it is moved by its grip — at its left edge, shown while the pointer is on the
+   block or the keyboard is in it, always on a touch screen (a finger on the grip lifts the block at once). */
+.live-surface .live-block:has(.live-rich, [contenteditable]) > button.order-drag-handle { top: -2px; left: -30px; width: 22px; height: 30px; overflow: visible; clip-path: none; border: 1px solid transparent; background: transparent; opacity: 0; transition: opacity 120ms var(--ease-out); }
+.live-surface .live-block:has(.live-rich, [contenteditable]):focus-within > button.order-drag-handle { opacity: 1; }
+@media (hover: hover) { .live-surface .live-block:has(.live-rich, [contenteditable]):hover > button.order-drag-handle { opacity: 1; } }
+@media (hover: none) { .live-surface .live-block:has(.live-rich, [contenteditable]) > button.order-drag-handle { opacity: .75; } }
+@media (max-width: 900px) { .live-surface .live-block:has(.live-rich, [contenteditable]) > button.order-drag-handle { left: -24px; width: 24px; height: 36px; } }
 .live-tools { position: relative; }
 .live-surface .live-tools button.live-button { min-height: 28px; padding: 0 10px; font-size: 11px; }
 .live-add-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }

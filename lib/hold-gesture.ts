@@ -3,8 +3,9 @@
 
 /** How long the pointer must stay put before the element is lifted. */
 export const HOLD_MS = 400;
-/** How far the pointer may drift during that time (a finger always moves a little). */
-export const HOLD_SLOP_PX = 6;
+/** How far the pointer may drift during that time (a finger always moves a little); a mouse or a pen that drifts further lifts the row.
+ * Owner 2026-11-27 (batch 13): 4 px (lib/drag-order.ts DRAG_LIFT_PX), so a drag starts at once and a click still clicks. */
+export const HOLD_SLOP_PX = 4;
 
 /** The kind of pointer that pressed. A mouse and a pen start the drag by moving; a finger must hold, because moving a finger is a scroll. */
 export type HoldPointer = "mouse" | "pen" | "touch";

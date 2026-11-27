@@ -618,6 +618,8 @@ export type LiveList =
   | { kind: "info-table-rows"; subsectionId: string; blockId: string }
   /** The viruses of the archive, in the order of the list. */
   | { kind: "viruses" }
+  /** Owner 2026-11-27 (batch 13): the mutations of a virus, held to reorder like the other lists (their formatted descriptions follow them). */
+  | { kind: "mutations"; virusId: string }
   /** The rows of the bin, files and viruses together, in the order the editor keeps (recycleOrder). */
   | { kind: "recycle" };
 
@@ -788,6 +790,7 @@ function listOf(draft: PortiaContent, list: LiveList): unknown[] | null {
   if (list.kind === "info-blocks") return findInfo(draft.infoSections, list.subsectionId) ? infoBlocksFor(draft, list.subsectionId) : null;
   if (list.kind === "info-table-rows") { const block = findInfoBlock(draft, list.subsectionId, list.blockId); return block?.type === "table" ? block.rows : null; }
   if (list.kind === "viruses") return draft.viruses;
+  if (list.kind === "mutations") return findLiveVirus(draft, list.virusId)?.mutations ?? null;
   if (list.kind === "recycle") return null;
   return findGuide(draft.guideSections, list.cardId)?.card?.blocks ?? null;
 }
@@ -812,8 +815,16 @@ export function applyLiveMove(draft: PortiaContent, list: LiveList, from: number
   }
   const items = listOf(draft, list);
   if (!items || !Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= items.length || to >= items.length || from === to) return false;
+  // A mutation's formatted description is kept under its place (portiaTextKey.mutation), so the descriptions move with the mutations.
+  const keys = list.kind === "mutations" ? items.map((_, index) => portiaTextKey.mutation(list.virusId, index)) : [];
+  const documents = keys.map((key) => draft.formattedText[key]);
   const [item] = items.splice(from, 1);
   items.splice(to, 0, item);
+  if (keys.length) {
+    const [document] = documents.splice(from, 1);
+    documents.splice(to, 0, document);
+    keys.forEach((key, index) => { if (documents[index] === undefined) delete draft.formattedText[key]; else draft.formattedText[key] = documents[index]; });
+  }
   return true;
 }
 

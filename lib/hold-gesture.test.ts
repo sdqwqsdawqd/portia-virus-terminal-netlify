@@ -7,9 +7,10 @@ import { HOLD_MS, HOLD_SLOP_PX, hasPlaceToGo, holdStep, holdTargetAllowed, idleH
 const down = (at = 0, x = 100, y = 100, pointerType?: string): HoldState => holdStep(idleHold, { type: "down", x, y, at, pointerType });
 const touchDown = (at = 0, x = 100, y = 100): HoldState => down(at, x, y, "touch");
 
-test("the hold takes 400 ms and 6 px", () => {
+// owner 2026-11-27 (batch 13): «чуть полегче двигать» — a mouse or a pen lifts the row after 4 px (was 6).
+test("the hold takes 400 ms and 4 px", () => {
   assert.equal(HOLD_MS, 400);
-  assert.equal(HOLD_SLOP_PX, 6);
+  assert.equal(HOLD_SLOP_PX, 4);
 });
 
 test("a press starts pressing; nothing is lifted yet", () => {
@@ -18,10 +19,10 @@ test("a press starts pressing; nothing is lifted yet", () => {
   assert.equal(state.suppressClick, false);
 });
 
-test("a move of up to 6 px keeps pressing, for every kind of pointer", () => {
+test("a move of up to 4 px keeps pressing, for every kind of pointer", () => {
   for (const kind of ["mouse", "pen", "touch"]) {
-    assert.equal(holdStep(down(0, 100, 100, kind), { type: "move", x: 106, y: 100, at: 100 }).phase, "pressing", kind);
-    assert.equal(holdStep(down(0, 100, 100, kind), { type: "move", x: 103, y: 104, at: 100 }).phase, "pressing", `${kind}: 5 px diagonally is still within 6 px`);
+    assert.equal(holdStep(down(0, 100, 100, kind), { type: "move", x: 104, y: 100, at: 100 }).phase, "pressing", kind);
+    assert.equal(holdStep(down(0, 100, 100, kind), { type: "move", x: 102, y: 103, at: 100 }).phase, "pressing", `${kind}: 3.6 px diagonally is still within 4 px`);
   }
 });
 
@@ -67,7 +68,7 @@ test("the tick at 400 ms lifts, an earlier tick does not", () => {
 });
 
 test("mouse: a still hold of 400 ms lifts too (the second way to pick up), a small tremble does not stop it", () => {
-  const trembling = holdStep(down(0, 100, 100, "mouse"), { type: "move", x: 104, y: 102, at: 200 });
+  const trembling = holdStep(down(0, 100, 100, "mouse"), { type: "move", x: 103, y: 102, at: 200 });
   assert.equal(trembling.phase, "pressing");
   assert.equal(holdStep(trembling, { type: "tick", at: HOLD_MS }).phase, "lifted");
 });

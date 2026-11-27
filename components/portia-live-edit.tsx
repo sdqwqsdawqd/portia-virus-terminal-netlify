@@ -13,7 +13,8 @@ import type { RichTextDocument, Virus } from "@/lib/portia-content";
 // this file holds types and a hook, nothing that edits.
 
 /** What `order` hands a row: the attribute that makes it a row of the order lists, and the keyboard button that goes inside the row. */
-export type LiveOrder = { rowProps: { "data-sort-index": number }; handle: ReactNode };
+/** Owner 2026-11-27 (batch 13): `data-sort-list` names the list on each of its rows, so a list drawn in several places is still one list for a drag. */
+export type LiveOrder = { rowProps: { "data-sort-index": number; "data-sort-list"?: string }; handle: ReactNode };
 
 /** The drawing functions of the live mode. Each returns what the visitor's component puts in the place of its plain markup; texts and labels are the seam's, never the component's. */
 export type LiveEditApi = {

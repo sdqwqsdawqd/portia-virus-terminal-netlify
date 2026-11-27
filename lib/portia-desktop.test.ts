@@ -411,13 +411,14 @@ test("editor form cards keep one fixed width set by a single variable and fill c
   assert.equal(editorSource.match(/editor-card-columns/g)?.length, 1); // never the sorted recommendation or access lists (D-15); owner 2026-11-26: «Справочник» and «Информация» have no form
 });
 
-test("drag sorting in columns decides by reading order and slides rows along both axes", () => {
+// owner 2026-11-27 (batch 13): the drop is read by the shared geometry (lib/drag-order.ts: the nearest row, split across in a grid and down in a column),
+// the rows slide to their new places along both axes after the drop.
+test("drag sorting decides by the nearest row (across in a grid, down in a column) and slides rows along both axes", () => {
   const dossier = readFileSync(new URL("../components/portia-editor-dossier.tsx", import.meta.url), "utf8");
-  assert.ok(dossier.includes('from "@/lib/sort-order"'));
-  assert.match(dossier, /passesTarget\(/);
+  assert.ok(dossier.includes('from "@/lib/drag-order"'));
+  assert.match(dossier, /dropSlot\(/);
   assert.match(dossier, /offsetLeft/);
   assert.match(dossier, /translate\(\$\{previous\.left - left\}px, \$\{previous\.top - top\}px\)/);
-  assert.ok(dossier.includes("if (!row) { moveAcross(parent, hits, x, y); return; }")); // moveAcross and the same-parent rule are untouched
 });
 
 test("on phone Vivian is hidden while a window is open and is a sibling of the workspace (STAB-DESK-04)", () => {
