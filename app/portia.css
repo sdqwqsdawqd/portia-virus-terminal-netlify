@@ -3994,6 +3994,21 @@ button.info-video-thumb { cursor: pointer; }
   /* The level plates and the quick statuses open the same way: one row of 44px+ plates at the bottom of the screen. */
   .content-editor :is(.live-record-tools, .live-level-tools) .access-level-options:not([hidden]) { position: fixed; top: auto; left: 0; right: 0; bottom: 44px; z-index: 945; box-sizing: border-box; display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; padding: 12px 12px 14px; translate: none; border-width: 1px 0 0; border-radius: var(--radius-dialog) var(--radius-dialog) 0 0; background: var(--panel); box-shadow: 0 -14px 34px rgba(0, 0, 0, .55); }
   .content-editor :is(.live-record-tools, .live-level-tools) .access-level-options:not([hidden]) > * { flex: 1 1 0; min-width: 0; min-height: 48px; }
+  /* Touch: a field of 16px or more (a phone zooms into a smaller one); the in-place words keep the visitor's font (owner 33). */
+  .content-editor :is(input:not([type=checkbox], [type=radio], [type=file], [type=range], [type=color]), select, textarea), .content-editor .live-surface :is(.search-box, .info-index > .live-index-search) input, .content-editor .formatted-text-field .formatted-rich-input { font-size: 16px; }
+  /* Touch: every control of the page is a 44px target. */
+  .content-editor .live-surface .live-fold, .content-editor .live-surface :is(.live-image > .live-image-tools, .live-tools, .photo-control) button.photo-toggle, .content-editor .live-surface .trash-files button.order-drag-handle { min-width: 44px; min-height: 44px; }
+  .content-editor .add-record, .content-editor .access-editor-add > button { min-height: 44px; }
+  .content-editor .live-surface :is(.live-status-toggle, .live-copy, .live-remove, .info-sub-toggle, .live-add-slot-toggle), .content-editor .live-surface .live-tools :is(.live-status-toggle, .live-copy, .live-remove, .live-add-slot-toggle) { min-width: 44px; min-height: 44px; }
+  .content-editor :is(label.publish-toggle, label.live-flag) { min-height: 44px; }
+  .content-editor .live-surface .live-record-tools .live-button, .content-editor .live-surface .info-index > .live-index-search input { min-height: 44px; }
+  /* The grip of a text block stays narrow in the margin beside the text; its touch area reaches 44px. */
+  .content-editor .live-surface .live-block > button.order-drag-handle::after { content: ""; position: absolute; inset: -4px -10px; }
+  /* A word-sized button in a line of text (the section of a card) keeps its look; its touch area reaches 44px above and below. */
+  .content-editor .live-surface .live-choice-button { position: relative; }
+  .content-editor .live-surface .live-choice-button::after { content: ""; position: absolute; inset: -15px 0; }
+  /* «Рекомендации»: the preview stays inside the width (its row of suggestions scrolls sideways, as before). */
+  .content-editor .recommendation-preview { grid-template-columns: minmax(0, 1fr); }
   /* While a sheet is open the dock under it steps aside; the sheet has its own «Готово» or closes on a press elsewhere. */
   body:has(.content-editor :is(.live-surface .live-popover, :is(.live-record-tools, .live-level-tools) .access-level-options:not([hidden]))) .etab-bar :is(.etab-actions, .etab-unsaved) { display: none; }
 }
