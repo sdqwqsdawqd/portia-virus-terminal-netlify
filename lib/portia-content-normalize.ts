@@ -331,6 +331,75 @@ export function normalizeGuideSections(value: unknown): GuideSection[] {
   });
 }
 
+// RLS25-31: one id space spans every node of «Информация» (sections, subsections, the blocks of both, table rows) and «Справочник» (sections, cards,
+// blocks, rows): the formatting keys (`info:<id>:body`, `info-block:<id>:text`, `guide-block:<id>:text`), the redaction allow-list and the link targets
+// all name a node by its id alone, so two nodes sharing one would share one formatting document across levels. In document order the first node keeps
+// its id; a later one becomes `<id>-dup-<n>`, an id no node holds and no formatting key names, so it starts with no formatting rather than the shared one.
+// A shared document is kept for the node that keeps the id only when its plain text is that node's own text: a document written for a renamed
+// (possibly closed) duplicate never moves to an open page. Content without a repeated id is returned as it came, so the pass is idempotent.
+function uniqueContentIds(infoSections: InfoSection[], guideSections: GuideSection[], formattedText: Record<string, RichTextDocument>) {
+  type Node = { id: string };
+  type Holder = { id: string; text: string };
+  const nodes: Node[] = [];
+  const blocksOf = (blocks: readonly (InfoBlock | GuideBlock)[]) => {
+    for (const block of blocks) {
+      nodes.push(block);
+      if (block.type === "table") nodes.push(...block.rows);
+    }
+  };
+  for (const section of infoSections) {
+    nodes.push(section);
+    blocksOf(section.blocks ?? []);
+    for (const subsection of section.subsections) {
+      nodes.push(subsection);
+      blocksOf(subsection.blocks);
+    }
+  }
+  for (const section of guideSections) {
+    nodes.push(section);
+    for (const card of section.cards) {
+      nodes.push(card);
+      blocksOf(card.blocks);
+    }
+  }
+  const counts = new Map<string, number>();
+  for (const node of nodes) counts.set(node.id, (counts.get(node.id) ?? 0) + 1);
+  if (![...counts.values()].some((count) => count > 1)) return;
+
+  const used = new Set(counts.keys());
+  const named = (id: string) => [`info:${id}:body`, `info-block:${id}:text`, `guide-block:${id}:text`].some((key) => Object.hasOwn(formattedText, key));
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const node of nodes) {
+    if (!seen.has(node.id)) {
+      seen.add(node.id);
+      continue;
+    }
+    repeated.add(node.id);
+    let n = 1;
+    while (used.has(`${node.id}-dup-${n}`) || named(`${node.id}-dup-${n}`)) n += 1;
+    node.id = `${node.id}-dup-${n}`;
+    used.add(node.id);
+  }
+
+  // The node of each formatting kind that now holds a repeated id, with the plain text its document must spell.
+  const holders = { info: new Map<string, Holder>(), "info-block": new Map<string, Holder>(), "guide-block": new Map<string, Holder>() };
+  const textOfBlock = (block: InfoBlock | GuideBlock) => ("text" in block ? block.text : "");
+  for (const section of infoSections) {
+    holders.info.set(section.id, { id: section.id, text: section.body });
+    for (const block of [...(section.blocks ?? []), ...section.subsections.flatMap((subsection) => subsection.blocks)]) holders["info-block"].set(block.id, { id: block.id, text: textOfBlock(block) });
+  }
+  for (const block of guideSections.flatMap((section) => section.cards.flatMap((card) => card.blocks))) holders["guide-block"].set(block.id, { id: block.id, text: textOfBlock(block) });
+  for (const id of repeated) {
+    for (const [kind, key] of [["info", `info:${id}:body`], ["info-block", `info-block:${id}:text`], ["guide-block", `guide-block:${id}:text`]] as const) {
+      const document = formattedText[key];
+      if (!document) continue;
+      const holder = holders[kind].get(id);
+      if (!holder || document.runs.map((run) => run.text).join("") !== holder.text) delete formattedText[key];
+    }
+  }
+}
+
 // D-03: only the apps this phase levels keep an entry; a damaged level is the highest one, an empty result is no field at all.
 function normalizeAppLevels(value: unknown): Partial<Record<(typeof LEVELED_APP_IDS)[number], AccessLevel>> | undefined {
   if (!isRecord(value) || Array.isArray(value)) return undefined;
@@ -455,14 +524,19 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
 
   const searchRecommendations = candidate.searchRecommendations.filter((item): item is string => typeof item === "string");
 
+  const infoSections = normalizeInfoSections(candidate.infoSections);
+  const guideSections = normalizeGuideSections(candidate.guideSections);
+  const formattedText = normalizeFormattedText(candidate.formattedText);
+  uniqueContentIds(infoSections, guideSections, formattedText);
+
   const redaction = normalizeContentRedaction(candidate.redaction);
   const appLevels = normalizeAppLevels(candidate.appLevels);
 
   return {
     viruses,
     recycledViruses,
-    infoSections: normalizeInfoSections(candidate.infoSections),
-    guideSections: normalizeGuideSections(candidate.guideSections),
+    infoSections,
+    guideSections,
     broadcasts: normalizeBroadcasts(candidate.broadcasts),
     broadcastSections: normalizeOutlineSections(candidate.broadcastSections, "broadcast-section"),
     recycleFiles,
@@ -490,7 +564,7 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
     assistantAutoIntervalSeconds,
     assistantAutoMinSeconds,
     assistantAutoMaxSeconds,
-    formattedText: normalizeFormattedText(candidate.formattedText),
+    formattedText,
     ...(appLevels ? { appLevels } : {}),
     ...(redaction ? { redaction } : {}),
   };

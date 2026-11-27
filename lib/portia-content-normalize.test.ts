@@ -927,3 +927,56 @@ test("26.2-12: publishedAt keeps a real day and drops anything else", () => {
   assert.equal(normalizeBroadcasts([{ ...base, publishedAt: "2026-11-24" }])[0].publishedAt, "2026-11-24");
   for (const bad of ["24.11.2026", "2026-11-24T10:00", 20261124, null, "<b>", ""]) assert.equal(normalizeBroadcasts([{ ...base, publishedAt: bad }])[0].publishedAt, "", String(bad));
 });
+
+// RLS25-31: ids are unique across the whole «Информация» and «Справочник» content, so one formatting document is never shared between pages.
+const dupContent = () => {
+  const content: Record<string, unknown> = structuredClone(portiaContentFixture);
+  const rich = (text: string) => ({ runs: [{ text, style: { fontWeight: 700 } }] });
+  content.infoSections = [
+    { id: "open", title: "Открытая", body: "Открыто", subsections: [{ id: "sub", title: "Под", blocks: [{ id: "blk", type: "text", text: "Открытый текст" }] }] },
+    { id: "closed", title: "Закрытая", level: 4, body: "Секрет", blocks: [{ id: "blk", type: "text", text: "Секретный текст" }], subsections: [{ id: "sub", title: "Под", level: 4, blocks: [{ id: "tbl", type: "table", rows: [{ id: "blk", key: "к", value: "з" }] }] }] },
+  ];
+  content.guideSections = [{ id: "g", title: "Г", photo: "", cards: [{ id: "open", title: "К", cover: "", blocks: [{ id: "gb", type: "text", text: "Гайд" }] }, { id: "card2", title: "К2", level: 4, cover: "", blocks: [{ id: "gb", type: "text", text: "Секрет гайда" }] }] }];
+  content.formattedText = { "info-block:blk:text": rich("Секретный текст"), "guide-block:gb:text": rich("Секрет гайда"), "info:open:body": rich("Открыто"), "info-block:blk-dup-1:text": rich("старое") };
+  return content;
+};
+
+test("RLS25-31: a repeated id is renamed after its first use, unused and without the shared formatting", () => {
+  const result = normalizePortiaContent(dupContent())!;
+  const [open, closed] = result.infoSections;
+  assert.equal(open.id, "open");
+  assert.equal(open.subsections[0].id, "sub");
+  assert.equal(open.subsections[0].blocks[0].id, "blk");
+  // `blk-dup-1` is named by a stored formatting key, so the next free name is taken.
+  assert.equal(closed.blocks?.[0].id, "blk-dup-2");
+  assert.equal(closed.subsections[0].id, "sub-dup-1");
+  const table = closed.subsections[0].blocks[0];
+  assert.ok(table.type === "table");
+  assert.equal(table.rows[0].id, "blk-dup-3");
+  assert.equal(result.guideSections[0].cards[0].id, "open-dup-1");
+  assert.equal(result.guideSections[0].cards[1].blocks[0].id, "gb-dup-1");
+  // The shared documents were written for the closed duplicates (their text is not the first holder's), so they are gone; the rest stays.
+  assert.equal(result.formattedText["info-block:blk:text"], undefined);
+  assert.equal(result.formattedText["guide-block:gb:text"], undefined);
+  assert.ok(result.formattedText["info:open:body"]);
+  assert.ok(result.formattedText["info-block:blk-dup-1:text"]);
+  assert.equal(result.formattedText["info-block:blk-dup-2:text"], undefined);
+  const ids = [...result.infoSections.flatMap((section) => [section.id, ...(section.blocks ?? []).map((block) => block.id), ...section.subsections.flatMap((sub) => [sub.id, ...sub.blocks.map((block) => block.id)])])];
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test("RLS25-31: a shared document matching the first holder's text stays with it", () => {
+  const content = dupContent();
+  (content.formattedText as Record<string, unknown>)["info-block:blk:text"] = { runs: [{ text: "Открытый текст", style: { fontWeight: 700 } }] };
+  const result = normalizePortiaContent(content)!;
+  assert.deepEqual(result.formattedText["info-block:blk:text"], { runs: [{ text: "Открытый текст", style: { fontWeight: 700 } }] });
+});
+
+test("RLS25-31: the pass is idempotent and leaves content without repeated ids untouched", () => {
+  const once = normalizePortiaContent(dupContent())!;
+  assert.deepEqual(normalizePortiaContent(structuredClone(once)), once);
+  const plain = normalizePortiaContent(structuredClone(portiaContentFixture))!;
+  assert.deepEqual(normalizePortiaContent(structuredClone(plain)), plain);
+  assert.deepEqual(plain.infoSections, normalizeInfoSections(portiaContentFixture.infoSections));
+  assert.deepEqual(plain.guideSections, normalizeGuideSections(portiaContentFixture.guideSections));
+});

@@ -553,3 +553,24 @@ test("formattedText: ассистент — только четыре точны
     assert.deepEqual(keys, ["assistant:activity", "assistant:advice", "assistant:idle", "assistant:offended"], `level ${level}`);
   }
 });
+
+// RLS25-31: two pages sharing a block id once shared `info-block:<id>:text`; normalization now renames the later one, so a low viewer of the open page
+// never receives the formatted text written for the closed one.
+test("RLS25-31: a block id repeated on an open and a closed page leaks none of the closed page's formatted text", () => {
+  const raw: Record<string, unknown> = structuredClone(portiaContentFixture);
+  raw.infoSections = [
+    { id: "open", title: "Открытая", body: "", subsections: [{ id: "o-sub", title: "Под", blocks: [{ id: "shared", type: "text", text: "Открытый текст" }] }] },
+    { id: "closed", title: "Закрытая", level: 4, body: "", subsections: [{ id: "c-sub", title: "Тайна", blocks: [{ id: "shared", type: "text", text: "Секрет" }] }] },
+  ];
+  raw.guideSections = [{ id: "g", title: "Г", photo: "", cards: [{ id: "c1", title: "К", cover: "", blocks: [{ id: "gshared", type: "text", text: "Гайд" }] }, { id: "c2", title: "К2", level: 4, cover: "", blocks: [{ id: "gshared", type: "callout", label: "", text: "Секрет гайда" }] }] }];
+  raw.formattedText = { "info-block:shared:text": { runs: [{ text: "Секрет", style: { color: "#ff0000" } }] }, "guide-block:gshared:text": { runs: [{ text: "Секрет гайда" }] } };
+  const content = normalizePortiaContent(raw)!;
+  const result = redactContentForViewer(content, 1, slotOf);
+  const sent = JSON.stringify(result.formattedText);
+  assert.ok(!sent.includes("Секрет"), sent);
+  assert.equal(result.infoSections.length, 1);
+  assert.equal(result.infoSections[0].subsections[0].blocks[0].id, "shared");
+  // The owner of the closed page still reads its own text (the plain text is never cut).
+  const full = redactContentForViewer(content, 5, slotOf);
+  assert.ok(JSON.stringify(full.infoSections).includes("Секрет"));
+});
