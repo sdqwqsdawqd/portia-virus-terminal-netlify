@@ -3113,8 +3113,15 @@ button.photo-toggle:focus-visible { outline: 2px solid var(--teal); outline-offs
 .live-surface .info-index .info-subsections .live-index-row > .live-remove-wrap { top: 50%; transform: translateY(-50%); }
 .live-surface .info-index button.live-remove { display: grid; place-items: center; grid-template-columns: none; gap: 0; width: 22px; height: 22px; padding: 0; border: 1px solid var(--line); background: var(--panel-2); color: #b96a63; }
 .live-surface .info-index .live-add-bar { padding: 12px 6px 0; }
-/* Owner 2026-11-27: «Добавить: Раздел · Подраздел» heads the contents, above the first section, with a hairline under it. */
-.live-surface .info-index > .live-add-bar:first-child { margin: 0 0 12px; padding: 0 6px 12px; border-bottom: 1px solid var(--line); }
+/* Owner 2026-11-27: «Добавить: Раздел · Подраздел» heads the contents, under the search, with a hairline under it. */
+.live-surface .info-index > .live-index-search + .live-add-bar { margin: 0 0 12px; padding: 0 6px 12px; border-bottom: 1px solid var(--line); }
+/* Owner 2026-11-27: the editor's search over the contents — the site's search box, compact; the × clears it. */
+.live-surface .info-index > .live-index-search { height: auto; min-height: 34px; margin: 0 6px 10px; padding: 0 4px 0 10px; }
+.live-surface .info-index > .live-index-search input { min-height: 0; padding: 6px 0; font-size: 13px; }
+.live-surface .info-index > .live-index-search input::-webkit-search-cancel-button { display: none; }
+.live-surface .info-index button.live-index-search-clear { display: grid; flex: none; place-items: center; grid-template-columns: none; width: 24px; height: 24px; padding: 0; border: 0; background: transparent; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); }
+@media (hover: hover) { .live-surface .info-index button.live-index-search-clear:hover { color: var(--teal); } }
+.live-surface .info-index > .live-index-nothing { margin: 0 6px 12px; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font: 400 12px/1.4 var(--sans); }
 /* Owner 2026-11-27: who sees each page, at a glance — a small muted chip after its title («все», «2+», …); a closed page's chip is teal. */
 .live-level-chip { display: inline-block; margin-left: 2px; padding: 0 4px; border: 1px solid var(--line); border-radius: var(--radius-control); color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font: 700 11px/15px var(--sans); font-style: normal; letter-spacing: .04em; white-space: nowrap; vertical-align: 1px; }
 .live-level-chip:not([data-level="1"]) { border-color: var(--teal-dim); color: var(--teal); }

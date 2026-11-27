@@ -23,7 +23,7 @@ import {
 } from "@/lib/live-edit";
 import { moveGuideCard } from "@/lib/editor-items";
 import { moveGuideCardAcross } from "@/lib/guide-card-move";
-import { infoPageLevels, levelChipText } from "@/lib/info-index-filter";
+import { filterInfoIndex, infoPageLevels, levelChipText } from "@/lib/info-index-filter";
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
 import { findGuide, findInfo, type PortiaContent, type RichTextDocument, type Virus } from "@/lib/portia-content";
 import { TRANSMISSION_SEPARATOR, shownTransmissionRoutes } from "@/lib/transmission-routes";
@@ -40,7 +40,10 @@ export const liveCopy = {
   toggleOffHint: "Править прямо на странице посетителя",
   toggleOnHint: "Вернуться к полям формы",
   untitled: "Без названия",
-  /** «Информация» (owner 2026-11-27): the level chip's hint. */
+  /** «Информация» (owner 2026-11-27): the editor's search over its contents, the level chip's hint. */
+  indexSearch: "Найти в разделах",
+  indexSearchClear: "Очистить поиск",
+  indexNothing: "Ничего не найдено",
   levelChip: (text: string) => (text === "все" ? "Видят все" : `Видят с допуска ${text.replace("+", "")}`),
   addLabel: "Добавить:",
   /** «Информация» (owner 2026-11-26, batch 11): the bar at the top of an article names the page it adds to. */
@@ -460,6 +463,9 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
   } });
   const shownId = entry?.subsection?.id ?? entry?.section.id ?? "";
   const documentRef = useRef<HTMLElement>(null);
+  // Owner 2026-11-27: a search over the contents (titles and texts); a matching section shows its matching subsections, opened. The site is not filtered.
+  const [query, setQuery] = useState("");
+  const found = filterInfoIndex(sections, query);
   // Another article starts at its top, as in the visitor's window; a new one has its title selected to type over.
   useEffect(() => { if (documentRef.current) documentRef.current.scrollTop = 0; }, [shownId]);
   useEffect(() => {
@@ -482,10 +488,14 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
       <div className="info-library">
         <nav className="info-index" aria-label={liveCopy.infoIndex} id="info-sections-list">
           {/* Owner 2026-11-27: «Добавить: Раздел · Подраздел» heads the contents (above the first section), not under the list; «Подраздел» adds to the section on show. */}
+          <label className="search-box live-index-search"><span aria-hidden="true">⌕</span><span className="sr-only">{liveCopy.indexSearch}</span><input type="search" value={query} placeholder={liveCopy.indexSearch} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape" && query) { event.stopPropagation(); setQuery(""); } }} />{query ? <button type="button" className="live-index-search-clear" aria-label={liveCopy.indexSearchClear} onClick={() => setQuery("")}><span aria-hidden="true">×</span></button> : null}</label>
           {live.addBar({ kind: "info-index", sectionId: entry?.section.id ?? "" })}
+          {found?.size === 0 ? <p className="live-index-nothing">{liveCopy.indexNothing}</p> : null}
           {sections.map((section, index) => {
+            const matches = found?.get(section.id);
+            if (found && !matches) return null;
             const current = section.id === entry?.section.id;
-            const open = toggled.get(section.id) ?? current;
+            const open = matches?.size ? true : toggled.get(section.id) ?? current;
             const count = section.subsections.length;
             const levels = infoPageLevels(section);
             const chip = (level: Parameters<typeof levelChipText>[0]) => <em className="live-level-chip" data-level={level} title={liveCopy.levelChip(levelChipText(level))}>{levelChipText(level)}</em>;
@@ -501,6 +511,7 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
               </div>
               {live.remove({ kind: "info-section", sectionId: section.id }, section.title)}
               {open && count ? <div className="info-subsections" id={`live-info-subsections-${section.id}`}>{section.subsections.map((sub, subIndex) => {
+                if (matches?.size && !matches.has(sub.id)) return null;
                 const subOrder = live.order({ kind: "info-subsections", sectionId: section.id }, subIndex, sub.title);
                 return <div key={sub.id} className="live-index-row" {...subOrder.rowProps}>
                   {subOrder.handle}
