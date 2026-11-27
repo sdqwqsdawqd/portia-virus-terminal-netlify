@@ -3688,7 +3688,14 @@ html[data-motion="full"] .removed-toast { animation: fade-in 220ms var(--ease-ou
 /* A block is added between two others: a compact «+» on the line between them (the line shows on hover); pressed, it is the bar «Добавить: …». */
 .live-add-slot { position: relative; display: flex; align-items: center; justify-content: center; min-height: 24px; margin: -14px 0; }
 /* Owner 2026-11-26 (batch 9): the place between two blocks is always seen — a faint dashed line with the «+» on it, never only on hover. */
-.live-add-slot::before { content: ""; position: absolute; top: 50%; right: 0; left: 0; border-top: 1px dashed var(--line); pointer-events: none; }
+/* Owner 2026-11-27 (batch 14, the editor's quieter pass): the «+» between blocks is half-seen and its dashed line shows only while it is pointed
+   at or focused — a long article no longer reads as striped; on a touch screen the «+» is fully seen. */
+.live-add-slot::before { content: ""; position: absolute; top: 50%; right: 0; left: 0; border-top: 1px dashed transparent; pointer-events: none; }
+.live-surface .live-add-slot:not(.is-open) > button.live-add-slot-toggle { opacity: .45; }
+.live-surface .live-add-slot:focus-within > button.live-add-slot-toggle { opacity: 1; }
+.live-add-slot:focus-within::before { border-top-color: var(--line-bright); }
+@media (hover: hover) { .live-surface .live-add-slot:hover > button.live-add-slot-toggle { opacity: 1; } }
+@media (hover: none) { .live-surface .live-add-slot:not(.is-open) > button.live-add-slot-toggle { opacity: 1; } }
 @media (hover: hover) { .live-add-slot:is(:hover, :focus-within)::before { border-top-color: var(--line-bright); } }
 .live-surface .live-add-slot > button.live-add-slot-toggle { position: relative; width: 26px; min-height: 22px; padding: 0; border-color: var(--line-bright); background: var(--panel); color: var(--teal); font: 700 14px/1 var(--sans); }
 @media (hover: hover) { .live-surface .live-add-slot > button.live-add-slot-toggle:is(:hover, :focus-visible) { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); opacity: 1; } }
