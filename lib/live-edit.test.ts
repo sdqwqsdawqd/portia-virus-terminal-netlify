@@ -86,7 +86,8 @@ test("LIVE-04: GuideApp asks for the live API and every live class stands in a b
   const lines = guide.split("\n");
   const classed = lines.flatMap((line, index) => (/["`]live-[a-z]/.test(line) ? [{ line, before: lines.slice(Math.max(0, index - 4), index).join(" ") }] : []));
   // Owner 2026-11-26 («Справочник» is the site itself): the tools row under a card's title (level, cover) in the «Панель» and in the one column.
-  assert.equal(classed.length, 6, "the live classes of GuideApp: block row, two card tools rows, fold button, section tools, tile row");
+  // owner 2026-11-27 (batch 14): the section photo is a chip on the head (live-section-photo), no longer a tools row under it.
+  assert.equal(classed.length, 6, "the live classes of GuideApp: block row, two card tools rows, section photo chip, fold button, tile row");
   for (const { line, before } of classed) {
     // The compiler already keeps `live.x(` out of a visitor's render (live may be null); a bare class needs its guard on the line or within the four above.
     assert.ok(/\blive\.\w+|\blive &&|\blive \?/.test(line) || /\{live \?/.test(before), `a live class outside a live branch: ${line.trim().slice(0, 100)}`);

@@ -3114,6 +3114,30 @@ button.photo-toggle:focus-visible { outline: 2px solid var(--teal); outline-offs
 .live-surface .record-document .live-tools button.photo-toggle { border-color: #beb8aa; background: var(--paper); color: oklch(.418 calc(.014 * var(--accent-chroma)) var(--accent-hue)); }
 @media (hover: hover) { .live-surface .record-document .live-tools button.photo-toggle:is(:hover, [aria-expanded="true"]) { border-color: var(--teal-dim); color: var(--teal-dim); } }
 .photo-control > .photo-control-panel > .live-popover { z-index: 30; }
+/* Owner 2026-11-27 (batch 14, «кнопка фото — маленькой кнопкой в углу фото»): on every picture of the editor (a dossier, a card, an article, a file
+   of «Корзина»), «ФОТО ▾» / «ЗАМЕНИТЬ ▾» and the × of a photo are small chips in its top right corner on a dark glass, half-seen until the picture
+   is pointed at or a chip is focused (always fully seen on a touch screen). No row under a picture holds them any more. */
+.live-image > .live-image-tools { top: 6px; right: 6px; bottom: auto; left: auto; }
+.live-surface .live-block:has(> .live-remove-wrap) .live-image > .live-image-tools, .live-surface .live-panel-lead:has(> .live-remove-wrap) > .live-image > .live-image-tools { right: 32px; }
+.live-surface .live-panel-lead > .live-remove-wrap { position: absolute; top: 6px; right: 6px; z-index: 4; }
+:is(.live-surface .live-image > .live-image-tools, .image-form-thumb) button.photo-toggle { min-height: 22px; padding: 0 7px; gap: 4px; border-color: color-mix(in oklch, var(--teal) 35%, transparent); background: oklch(.16 calc(.012 * var(--accent-chroma)) var(--accent-hue) / .62); color: oklch(.93 calc(.02 * var(--accent-chroma)) var(--accent-hue)); font-size: 11px; letter-spacing: .04em; backdrop-filter: blur(3px); opacity: .78; }
+.live-surface :is(.live-block:has(.live-image), .live-panel-lead) > .live-remove-wrap > .live-remove { border-color: color-mix(in oklch, var(--teal) 30%, transparent); background: oklch(.16 calc(.012 * var(--accent-chroma)) var(--accent-hue) / .62); backdrop-filter: blur(3px); opacity: .78; }
+:is(.live-surface :is(.live-image, .live-block:has(.live-image), .live-panel-lead), .image-form-thumb):focus-within :is(button.photo-toggle, .live-remove), :is(.live-surface .live-image > .live-image-tools, .image-form-thumb) button.photo-toggle[aria-expanded="true"] { opacity: 1; background: oklch(.16 calc(.012 * var(--accent-chroma)) var(--accent-hue) / .9); }
+@media (hover: hover) { :is(.live-surface :is(.live-image, .live-block:has(.live-image), .live-panel-lead), .image-form-thumb):hover :is(button.photo-toggle, .live-remove) { opacity: 1; background: oklch(.16 calc(.012 * var(--accent-chroma)) var(--accent-hue) / .9); } }
+@media (hover: none) { :is(.live-surface .live-image > .live-image-tools, .image-form-thumb) button.photo-toggle, .live-surface :is(.live-block:has(.live-image), .live-panel-lead) > .live-remove-wrap > .live-remove { opacity: 1; } }
+@media (max-width: 900px) {
+  :is(.live-surface .live-image > .live-image-tools, .image-form-thumb) button.photo-toggle { min-height: 32px; padding: 0 10px; }
+  .live-surface :is(.live-block:has(.live-image), .live-panel-lead) > .live-remove-wrap > .live-remove { width: 32px; height: 32px; }
+  .live-surface .live-block:has(> .live-remove-wrap) .live-image > .live-image-tools, .live-surface .live-panel-lead:has(> .live-remove-wrap) > .live-image > .live-image-tools { right: 42px; }
+}
+/* the photo of a section: a chip on its head, before the fold; the head lets its popover out */
+.live-section-photo { position: relative; z-index: 2; flex: none; margin: 0 6px 0 auto; }
+.live-surface .guide-section-head.has-photo { overflow: visible; }
+.live-surface .guide-section-head .live-section-photo button.photo-toggle { min-height: 22px; padding: 0 7px; }
+/* a picture field of a form: the chip on the corner of its preview */
+.image-form-thumb { position: relative; display: inline-block; max-width: 100%; }
+.image-form-thumb > .editor-image-preview { margin: 0; }
+.image-form-thumb > .photo-control { position: absolute; top: 8px; right: 8px; z-index: 2; }
 .image-form-field { position: relative; }
 .image-form-field[data-drop-over] { outline: 2px dashed var(--teal); outline-offset: 4px; }
 .image-form-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; min-width: 0; }
@@ -3121,8 +3145,6 @@ button.photo-toggle:focus-visible { outline: 2px solid var(--teal); outline-offs
 .editor-image-preview.is-thumb img { max-height: 120px; }
 @media (max-width: 900px) {
   button.photo-toggle, .live-surface .live-tools button.photo-toggle { min-height: var(--tap-target); }
-  /* the photo of a card strip: the control stands left of the block's × (which is a tap target wide on a phone) */
-  .live-surface .guide-app .guide-photo-strip .live-image:has(> .guide-photo-open) > .live-image-tools { right: calc(var(--tap-target) + 8px); }
 }
 .live-video { display: grid; gap: 4px; }
 .live-video input { width: 100%; max-width: var(--field-max); }
@@ -3265,19 +3287,12 @@ button.photo-toggle:focus-visible { outline: 2px solid var(--teal); outline-offs
 @media (hover: hover) { .live-surface .live-record-tools > button.live-button:hover { border-color: var(--danger); background: rgba(174, 64, 54, .08); } }
 /* A dossier picture keeps its tools on its caption plate (they cover nothing of the picture): «Заменить» on the dark glass of the guide pictures
    and the quick × of the live mode; the caption gives them room. A press on the picture opens it whole (the site's viewer). */
-.live-image:has(> .subject-media > figcaption) > .live-image-tools { top: auto; right: 5px; bottom: 4px; left: auto; display: flex; align-items: center; gap: 6px; }
-.live-surface .live-image:has(> .subject-media > figcaption) > .live-image-tools > button.live-button { min-height: 24px; padding: 0 9px; border-color: color-mix(in oklch, var(--teal) 55%, transparent); background: color-mix(in oklch, var(--panel) 88%, transparent); color: oklch(.93 calc(.02 * var(--accent-chroma)) var(--accent-hue)); }
-@media (hover: hover) { .live-surface .live-image:has(> .subject-media > figcaption) > .live-image-tools > button.live-button:hover { background: var(--panel); } }
-.live-image:has(> .subject-media > figcaption) > .live-image-tools > .live-remove { width: 24px; height: 24px; opacity: 1; }
-.live-image:has(> .subject-media > figcaption) > .subject-media > figcaption { padding-right: 118px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .live-image.is-viewable > .subject-media { cursor: zoom-in; }
 /* «Добавить: Вирус» stands where the visitor's list has its footer: under the list, with the footer's edge and padding. */
 .live-surface .archive-browser > .live-add-bar { flex: none; margin: 0; padding: 10px 18px; border-top: 1px solid var(--line); }
 @media (max-width: 900px) {
   .content-editor > .live-surface[data-live-app="viruses"] { flex: none; min-height: 0; margin: 0 -15px -42px; }
   .content-editor > .live-surface[data-live-app="viruses"] > .archive-grid { flex: none; }
-  .live-image:has(> .subject-media > figcaption) > .live-image-tools > :is(button.live-button, .live-remove) { min-height: 32px; }
-  .live-image:has(> .subject-media > figcaption) > .live-image-tools > .live-remove { width: 32px; height: 32px; }
   .live-image:has(> .subject-media > figcaption) > .subject-media > figcaption { padding-block: 13px; }
 }
 /* 26.1-12: «Корзина» — те же колонки, строки и просмотрщик, что у участника; просмотрщик лежит поверх списка и прокручивается внутри. */
@@ -3574,8 +3589,6 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .live-panel-lead .live-lead-open { position: absolute; inset: 0; }
 /* Owner 2026-11-26: «Заменить» over a guide picture stands on a dark glass of its own (read on any picture, the picture still seen through it);
    the caption under a photo reads a little brighter. Neither covers more of the picture than before. */
-.live-surface .guide-app .live-image > .live-image-tools > button.live-button { border-color: color-mix(in oklch, var(--teal) 55%, transparent); background: color-mix(in oklch, var(--panel) 72%, transparent); color: oklch(.93 calc(.02 * var(--accent-chroma)) var(--accent-hue)); backdrop-filter: blur(3px); }
-@media (hover: hover) { .live-surface .guide-app .live-image > .live-image-tools > button.live-button:hover { background: color-mix(in oklch, var(--panel) 88%, transparent); } }
 .live-surface .guide-app .guide-photo figcaption, .live-surface .guide-app .live-panel-lead-tools .live-editable { color: oklch(.78 calc(.03 * var(--accent-chroma)) var(--accent-hue)); }
 @media (width > 900px) {
   .live-surface.is-wide .guide-app.is-panel .guide-blocks > .live-block > :is(.live-rich, .live-rich-edit, .guide-table) { border: 1px solid var(--line); border-radius: var(--radius-card); background: color-mix(in oklch, var(--panel) 65%, transparent); padding: 10px 14px; }
@@ -3647,8 +3660,6 @@ html[data-motion="full"] .removed-toast { animation: fade-in 220ms var(--ease-ou
 @media (max-width: 900px) { .removed-toast > .secondary-control { min-height: var(--tap-target); } }
 /* A figure keeps the visitor's frame and its blurred fill in the editor; «Заменить» stands on a dark glass over it, as on a guide picture. */
 .info-figure > .live-image > .info-figure-open { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); }
-.live-surface .info-figure .live-image > .live-image-tools > button.live-button { border-color: color-mix(in oklch, var(--teal) 55%, transparent); background: color-mix(in oklch, var(--panel) 72%, transparent); color: oklch(.93 calc(.02 * var(--accent-chroma)) var(--accent-hue)); backdrop-filter: blur(3px); }
-@media (hover: hover) { .live-surface .info-figure .live-image > .live-image-tools > button.live-button:hover { background: color-mix(in oklch, var(--panel) 88%, transparent); } }
 /* A block is added between two others: a compact «+» on the line between them (the line shows on hover); pressed, it is the bar «Добавить: …». */
 .live-add-slot { position: relative; display: flex; align-items: center; justify-content: center; min-height: 24px; margin: -14px 0; }
 /* Owner 2026-11-26 (batch 9): the place between two blocks is always seen — a faint dashed line with the «+» on it, never only on hover. */
@@ -3721,13 +3732,8 @@ html[data-motion="full"] .removed-toast { animation: fade-in 220ms var(--ease-ou
 /* The tile that adds a card to a block «Карточки» stands in the block's grid and stretches to its row like the other tiles. */
 .live-cards-tools { display: flex; min-width: 0; }
 .live-cards-tools > .guide-tile.live-add-tile { flex: 1 1 auto; width: 100%; }
-/* The tools of a picture no longer cover it: «Заменить» and the × of a photo stand on a line of their own under its caption (a thumbnail of the
-   «Панель» is too narrow to share it), the × of a tile on its title, the «Заменить» of the «Панель» cover under the cover. */
-.live-surface .guide-photo-strip .guide-photo:has(> .live-image > .guide-photo-open) { padding-bottom: 28px; }
-.live-surface .guide-photo-strip .live-image:has(> .guide-photo-open) > .live-image-tools { top: calc(100% + 32px); right: 28px; left: auto; }
-.live-surface .guide-app .guide-photo-strip .live-image:has(> .guide-photo-open) > .live-image-tools > button.live-button { min-height: 22px; padding: 0 8px; }
+/* The × of a tile stands on its title (owner 2026-11-27, batch 14: the tools of a picture are corner chips on it, see .live-image-tools). */
 .live-surface .guide-photo-strip .live-image:has(> .guide-photo-open) ~ figcaption { min-height: 22px; line-height: 22px; }
-.live-surface .guide-photo-strip > .live-block > .live-remove-wrap { top: auto; right: 0; bottom: 0; }
 .live-surface .live-tile > .live-remove-wrap { top: auto; right: 6px; bottom: 6px; }
 .live-surface .live-tile > .guide-tile .guide-tile-title { padding-right: 32px; }
 @media (max-width: 900px) {
@@ -3740,11 +3746,6 @@ html[data-motion="full"] .removed-toast { animation: fade-in 220ms var(--ease-ou
   .live-surface .guide-page .guide-blocks > .live-block > .live-remove-wrap .live-remove { width: 32px; height: 32px; }
 }
 @media (width > 900px) {
-  .live-surface.is-wide .guide-app.is-panel .live-panel-lead > .live-image > .live-image-tools { top: calc(100% + 8px); right: 0; left: auto; }
-  .live-surface.is-wide .guide-app.is-panel .live-panel-lead:not(:has(+ .live-panel-lead-tools)) { margin-bottom: 26px; }
-  .live-surface.is-wide .guide-app.is-panel .live-panel-lead:has(+ .live-panel-lead-tools) > .live-image > .live-image-tools { right: 30px; }
-  .live-surface.is-wide .guide-app.is-panel .live-panel-lead-tools { min-height: 24px; padding-right: 108px; }
-  .live-surface.is-wide .guide-app.is-panel .live-panel-lead-tools > .live-remove-wrap { position: absolute; top: 0; right: 0; }
   /* the × of a text, a table or a callout stands on the top edge of its frame, not on its first line */
   .live-surface .guide-page .guide-blocks > .live-block > .live-remove-wrap { top: -11px; right: 10px; }
 }

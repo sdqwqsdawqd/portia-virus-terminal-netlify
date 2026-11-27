@@ -245,6 +245,8 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
           {lead.kind === "cover"
             ? live.image({ kind: "guide-card-cover", cardId: card.id }, { value: card.cover, framing: card.coverFraming, children: <button type="button" className="guide-photo-open live-lead-open" aria-label="Открыть фото целиком" onClick={() => openView("cover")}><PortiaImage src={card.cover} alt="" recordId={`${card.id}:cover`} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(card.coverFraming)} /></button> })
             : leadPhoto?.type === "photo" && live.image({ kind: "guide-photo-url", cardId: card.id, blockId: leadPhoto.id }, { value: leadPhoto.url, framing: leadPhoto.framing, children: <button type="button" className="guide-photo-open live-lead-open" aria-label="Открыть фото целиком" onClick={() => openView(leadPhoto.id)}><PortiaImage src={leadPhoto.url} alt={leadPhoto.caption} recordId={leadPhoto.id} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(leadPhoto.framing)} /></button> })}
+          {/* Owner 2026-11-27 (batch 14): the × of the lead photo is a corner chip of the picture, beside «Заменить ▾». */}
+          {live && leadPhoto?.type === "photo" && live.remove({ kind: "guide-block", cardId: card.id, blockId: leadPhoto.id }, blockName(leadPhoto))}
         </div> : <button type="button" className="guide-panel-lead" aria-label="Открыть фото целиком" onClick={() => openView(lead.kind === "cover" ? "cover" : lead.blockId)}>
           {lead.kind === "cover"
             // Owner 2026-11-24 (item 18): the lead picture shows the part cut for the card. Owner 2026-11-25: never distorted (cover), and one size
@@ -253,7 +255,7 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
             : leadPhoto?.type === "photo" && <PortiaImage src={leadPhoto.url} alt={leadPhoto.caption} recordId={leadPhoto.id} priority="lazy" icon="guide" className="is-fill" framing={tileFraming(leadPhoto.framing)} />}
         </button>}
         {live && leadPhoto?.type === "photo"
-          ? <div className="guide-panel-lead-caption live-panel-lead-tools">{live.text({ kind: "guide-photo-caption", cardId: card.id, blockId: leadPhoto.id }, leadPhoto.caption)}{live.remove({ kind: "guide-block", cardId: card.id, blockId: leadPhoto.id }, blockName(leadPhoto))}</div>
+          ? <div className="guide-panel-lead-caption live-panel-lead-tools">{live.text({ kind: "guide-photo-caption", cardId: card.id, blockId: leadPhoto.id }, leadPhoto.caption)}</div>
           : leadPhoto?.type === "photo" && leadPhoto.caption.trim() && <p className="guide-panel-lead-caption">{leadPhoto.caption}</p>}
         {panel.gallery.length > 0 && <div className="guide-panel-gallery guide-photo-strip">{panel.gallery.map((id) => shownBlock(id))}</div>}
         {mediaBar}
@@ -305,6 +307,7 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
         {live ? <div className={`guide-section-head${section.photo ? " has-photo" : ""}`}>
           {section.photo && <PortiaImage src={section.photo} alt="" recordId={`${section.id}:band`} priority="lazy" icon="guide" className="guide-section-band is-fill is-quiet" framing={section.photoFraming} />}
           <span className="guide-section-title" id={`${gridId}-title`}>{live.text({ kind: "guide-section-title", sectionId: section.id }, section.title)}</span>
+          <span className="live-section-photo">{live.image({ kind: "guide-section-photo", sectionId: section.id }, { value: section.photo, framing: section.photoFraming })}{/* owner 2026-11-27 (batch 14): a chip on the head, no row under it */}</span>
           <button type="button" className="live-fold" aria-expanded={!shut} aria-controls={gridId} aria-labelledby={`${gridId}-title`} onClick={() => setLiveFolded((current) => current.includes(section.id) ? current.filter((id) => id !== section.id) : [...current, section.id])}><span className="guide-section-chevron" aria-hidden="true" /></button>
           {live.remove({ kind: "guide-section", sectionId: section.id }, section.title)}
         </div> : <button type="button" className={`guide-section-head${section.photo ? " has-photo" : ""}`} aria-expanded={!folded} aria-controls={gridId} onClick={() => setFoldedIds((current) => current.includes(section.id) ? current.filter((id) => id !== section.id) : [...current, section.id])}>
@@ -312,7 +315,6 @@ export function GuideApp({ sections, formattedText, openCardId, onOpenCard, hitI
           <span className="guide-section-title">{section.title || "Без названия"}</span>
           <span className="guide-section-chevron" aria-hidden="true" />
         </button>}
-        {live && <div className="live-section-tools">{live.image({ kind: "guide-section-photo", sectionId: section.id }, { value: section.photo, framing: section.photoFraming })}</div>}
         <div className="guide-grid" id={gridId} hidden={shut} ref={guideColumns} {...(live ? { "data-sort-group": "guide-cards", "data-group-id": section.id } : {})}>
           {!cardRows.length && !live && <p className="guide-section-empty">В разделе пока нет карточек</p>}
           {cardRows.map((cardRow, cardIndex) => {

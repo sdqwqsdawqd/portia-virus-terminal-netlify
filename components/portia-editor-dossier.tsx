@@ -873,8 +873,11 @@ function ImageFormField({ label, value, placement, previewFailed, onPreviewError
     <span>{label}</span>
     <div className="image-form-row">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {value && !previewFailed && <figure className={`editor-image-preview is-thumb ${placement}`}><img src={value} alt={`${photoCopy.preview}: ${label}`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={onPreviewError} /></figure>}
-      <PhotoControl value={value} uploading={uploading} open={open} onOpenChange={setOpen} panel={children} />
+      {/* Owner 2026-11-27 (batch 14): the control is a small chip on the corner of the preview, not a button beside it. */}
+      {value && !previewFailed ? <span className="image-form-thumb">
+        <figure className={`editor-image-preview is-thumb ${placement}`}><img src={value} alt={`${photoCopy.preview}: ${label}`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={onPreviewError} /></figure>
+        <PhotoControl value={value} uploading={uploading} open={open} onOpenChange={setOpen} panel={children} />
+      </span> : <PhotoControl value={value} uploading={uploading} open={open} onOpenChange={setOpen} panel={children} />}
     </div>
     {!open && refusal && <span className="editor-media-error" role="alert">{refusal}</span>}
     {value && previewFailed && <span className="editor-media-error">Не удалось открыть. Нужна прямая HTTPS-ссылка на файл.</span>}
