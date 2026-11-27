@@ -3972,6 +3972,30 @@ button.info-video-thumb { cursor: pointer; }
   .etab-bar > .etab-unsaved > .etab-unsaved-details { top: auto; bottom: 100%; left: 0; right: auto; margin: 0 0 13px; }
   /* While the on-screen keyboard is up the dock steps aside, so it never covers the field being typed in. */
   html[data-keyboard] .etab-bar :is(.etab-actions, .etab-unsaved) { display: none; }
+  /* Lists first (owner 2026-11-28): «База вирусов» and «Информация» show their list, a press opens the record over the whole width with «← Назад». */
+  .live-surface[data-phone-view="list"] :is(.record-view, .info-document), .live-surface[data-phone-view="detail"] :is(.archive-browser, .info-index) { display: none; }
+  .live-surface[data-phone-view] .virus-list { flex-direction: column; gap: 6px; padding: 0 10px 12px; overflow: visible; scroll-snap-type: none; }
+  .live-surface[data-phone-view] .virus-list > .live-index-row, .live-surface[data-phone-view] .virus-row { width: 100%; min-width: 0; }
+  .live-surface[data-phone-view] .archive-browser { border-bottom: 0; }
+  .live-surface[data-phone-view="list"] .info-index { padding: 4px 10px 12px; }
+  .live-surface[data-phone-view="detail"] .info-document { padding-top: 0; }
+  /* «← Назад» says its word and is a full tap target here (the visitor's phone keeps the bare arrow); on the light dossier it sits on a dark strip. */
+  .content-editor :is(.live-phone-back, .guide-back-bar) { height: auto; margin: 0 0 10px; }
+  .content-editor .guide-back-bar button { width: auto; min-height: 44px; padding: 0 14px; font-size: 13px; }
+  .content-editor .guide-back-bar .guide-back-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .record-view > .live-phone-back { margin: 0; padding: 8px 0 10px; background: var(--panel); }
+  /* The in-place panels (photo, section, classification, link) are a sheet at the bottom of the screen, over the dock: the whole width, inside the screen, never over the field above. */
+  .live-surface .live-popover, .live-surface .live-popover:is(:has(> .image-editor-field.is-compact), :has(> .classification-editor-field), :has(> .route-dropdown), :has(> .live-section-list)) { position: fixed; top: auto; left: 0; right: 0; bottom: 44px; z-index: 945; box-sizing: border-box; width: auto; max-width: none; max-height: min(70svh, calc(100svh - 120px)); overflow-y: auto; overscroll-behavior: contain; padding: 12px 12px 14px; border-width: 1px 0 0; border-radius: var(--radius-dialog) var(--radius-dialog) 0 0; box-shadow: 0 -14px 34px rgba(0, 0, 0, .55); }
+  .live-surface .live-popover > .live-popover-done, .live-surface .live-popover:has(> :is(.image-editor-field.is-compact, .classification-editor-field, .route-dropdown)) > .live-popover-done { justify-self: stretch; min-height: 44px; }
+  .live-surface .live-popover:has(> .live-section-list) > .live-popover-done { display: none; }
+  .live-surface .live-popover .live-section-option { min-height: 44px; }
+  /* The dossier head scrolls with the page on a phone, so its blur is not needed; without it the sheets below are laid out against the screen. */
+  .content-editor .live-surface .record-header { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* The level plates and the quick statuses open the same way: one row of 44px+ plates at the bottom of the screen. */
+  .content-editor :is(.live-record-tools, .live-level-tools) .access-level-options:not([hidden]) { position: fixed; top: auto; left: 0; right: 0; bottom: 44px; z-index: 945; box-sizing: border-box; display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; padding: 12px 12px 14px; translate: none; border-width: 1px 0 0; border-radius: var(--radius-dialog) var(--radius-dialog) 0 0; background: var(--panel); box-shadow: 0 -14px 34px rgba(0, 0, 0, .55); }
+  .content-editor :is(.live-record-tools, .live-level-tools) .access-level-options:not([hidden]) > * { flex: 1 1 0; min-width: 0; min-height: 48px; }
+  /* While a sheet is open the dock under it steps aside; the sheet has its own «Готово» or closes on a press elsewhere. */
+  body:has(.content-editor :is(.live-surface .live-popover, :is(.live-record-tools, .live-level-tools) .access-level-options:not([hidden]))) .etab-bar :is(.etab-actions, .etab-unsaved) { display: none; }
 }
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }

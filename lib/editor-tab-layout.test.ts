@@ -1269,3 +1269,14 @@ test("owner 2026-11-28: on a phone the actions are one dock above the bottom nav
   assert.ok(code.includes("button?.click()"), "a press in the sheet presses the button itself, so its rules stay one");
   assert.ok(code.includes("window.visualViewport") && code.includes('toggleAttribute("data-keyboard"'), "the keyboard is read from the visual viewport");
 });
+
+test("owner 2026-11-28: on a phone the lists come first and a record opens full width with «Назад»; the panels are bottom sheets", () => {
+  const live = read("components/portia-editor-live.tsx");
+  assert.equal((live.match(/data-phone-view=\{phone \? phoneView : undefined\}/g) ?? []).length, 2, "«База вирусов» and «Информация»");
+  assert.equal((live.match(/<PhoneBackBar onBack=/g) ?? []).length, 2);
+  assert.equal(phoneDeclared('.live-surface[data-phone-view="list"] :is(.record-view, .info-document), .live-surface[data-phone-view="detail"] :is(.archive-browser, .info-index)', "display"), "none");
+  assert.match(read("components/portia-popover-fit.ts"), /position === "fixed"\) return;/, "a sheet fixed to the screen is placed by the CSS alone");
+  const sheet = ".live-surface .live-popover, .live-surface .live-popover:is(:has(> .image-editor-field.is-compact), :has(> .classification-editor-field), :has(> .route-dropdown), :has(> .live-section-list))";
+  assert.equal(phoneDeclared(sheet, "position"), "fixed");
+  assert.equal(phoneDeclared(sheet, "bottom"), "44px");
+});

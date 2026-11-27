@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type UIEvent } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type UIEvent } from "react";
 import { createPortal } from "react-dom";
 import { AccessGateScreen, type AccessGateFormState } from "@/components/portia-access-gate-screen";
 import { GuideApp, GuidePhotoViewer } from "@/components/portia-desktop-documents";
@@ -183,6 +183,9 @@ export const liveCopy = {
   /** Owner 2026-11-26 (batch 11): the new virus is made from the editor's bar, top left, as «+ ДОБАВИТЬ РАЗДЕЛ» on the other tabs. */
   virusCreate: "+ СОЗДАТЬ ВИРУС",
   virusesList: "Список вирусов",
+  // Owner 2026-11-28 (editor on phones): the list first, a record full width, and the way back to the list.
+  phoneBack: "Назад",
+  phoneBackToList: "Назад к списку",
   virusesLabels: ["СУБЪЕКТ", "СТАТУС"],
   virusesRecords: "Записи вирусов",
   virusesEmpty: "Вирусов пока нет",
@@ -496,7 +499,10 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
   const entry = infoShownEntry(sections, picked, bridge.infoSection);
   // Item 25: as on the site (owner 2026-11-24, variant «в»), the counter of the subsections is a button of its own; a section folded or opened by it keeps that until another is picked.
   const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const phone = usePhoneLayout();
+  const [phoneView, setPhoneView] = useState<PhoneView>("list");
   const select = (id: string, sectionId: string) => {
+    if (phone) { setPhoneView("detail"); phoneViewTop(); }
     setPicked(id);
     bridge.setInfoSection(sectionId);
     setToggled((current) => { if (!current.has(sectionId)) return current; const next = new Map(current); next.delete(sectionId); return next; });
@@ -538,7 +544,7 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [typeTitle, shownId]);
-  return <div className="live-surface" data-live-app="info">
+  return <div className="live-surface" data-live-app="info" data-phone-view={phone ? phoneView : undefined}>
     <LiveEditContext.Provider value={live}>
       <div className="info-library">
         <nav className="info-index" aria-label={liveCopy.infoIndex} id="info-sections-list">
@@ -583,6 +589,7 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
           })}
         </nav>
         <article className="info-document" ref={documentRef}>
+          {phone && phoneView === "detail" && <PhoneBackBar onBack={() => { setPhoneView("list"); phoneViewTop(); }} />}
           {entry ? <InfoArticle key={entry.subsection?.id ?? entry.section.id} section={entry.section} subsection={entry.subsection} formattedText={bridge.draft.formattedText} phone={false} next={null} onNext={noNext} /> : <p className="guide-section-empty">{liveCopy.infoEmpty}</p>}
         </article>
       </div>
@@ -620,6 +627,26 @@ function BroadcastsSurface({ bridge }: { bridge: LiveEditorBridge }) {
   </div>;
 }
 
+/**
+ * Owner 2026-11-28 (editor on phones): below 600px «База вирусов» and «Информация» show the list first; a press on a row opens the record over the
+ * whole width with «← Назад» above it, and «Назад» brings the list back. Above 600px both stand side by side as before (no mark is set).
+ */
+const PHONE_LAYOUT = "(max-width: 600px)";
+const watchPhoneLayout = (change: () => void) => {
+  const query = window.matchMedia(PHONE_LAYOUT);
+  query.addEventListener("change", change);
+  return () => query.removeEventListener("change", change);
+};
+export function usePhoneLayout() {
+  return useSyncExternalStore(watchPhoneLayout, () => window.matchMedia(PHONE_LAYOUT).matches, () => false);
+}
+type PhoneView = "list" | "detail";
+/** The new half starts at the top of the page: the window's tabs and the record (or the list) are seen at once. */
+const phoneViewTop = () => window.requestAnimationFrame(() => window.scrollTo({ top: 0 }));
+function PhoneBackBar({ onBack }: { onBack: () => void }) {
+  return <div className="guide-back-bar live-phone-back"><button type="button" aria-label={liveCopy.phoneBackToList} onClick={onBack}><span aria-hidden="true">←</span><span className="guide-back-label">{liveCopy.phoneBack}</span></button></div>;
+}
+
 // The editor sees every level (shownViewerLevel gives 5 to the editor); a record is closed only by the server mark, which a draft never carries.
 const editorLevel = 5;
 
@@ -636,17 +663,19 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
   // Owner 2026-11-26 (batch 11): «+ СОЗДАТЬ ВИРУС» of the editor's bar picks the new virus in the editor; the page follows it at once (a search that
   // would hide it is cleared). A pick on the page itself sets both, so it changes nothing here.
   const [followed, setFollowed] = useState(bridge.virusId);
+  const phone = usePhoneLayout();
+  const [phoneView, setPhoneView] = useState<PhoneView>("list");
   if (followed !== bridge.virusId) {
     setFollowed(bridge.virusId);
-    if (bridge.virusId && bridge.virusId !== picked) { setPicked(bridge.virusId); setOpenLog(null); setQuery(""); }
+    if (bridge.virusId && bridge.virusId !== picked) { setPicked(bridge.virusId); setOpenLog(null); setQuery(""); setPhoneView("detail"); }
   }
   const needle = query.trim().toLocaleLowerCase("ru");
   // What is shown: the picked virus, else the one the editor has open, else the first; a vanished id (a removed virus) falls through.
   const virus = viruses.find((item) => item.id === picked) ?? viruses.find((item) => item.id === bridge.virusId) ?? viruses[0] ?? null;
-  const select = (id: string) => { setPicked(id); setOpenLog(null); bridge.setVirusId(id); };
+  const select = (id: string) => { setPicked(id); setOpenLog(null); bridge.setVirusId(id); if (phone) { setPhoneView("detail"); phoneViewTop(); } };
   const live = createLiveApi("viruses", bridge);
   const rows = viruses.map((item, index) => ({ item, index })).filter(({ item }) => !needle || `${item.name} ${item.code}`.toLocaleLowerCase("ru").includes(needle));
-  return <div className="live-surface" data-live-app="viruses">
+  return <div className="live-surface" data-live-app="viruses" data-phone-view={phone ? phoneView : undefined}>
     <LiveEditContext.Provider value={live}>
       <div className="archive-grid">
         <aside className="archive-browser" aria-label={liveCopy.virusesList}>
@@ -670,6 +699,7 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
           </div>
         </aside>
         <article className="record-view">
+          {phone && phoneView === "detail" && <PhoneBackBar onBack={() => { setPhoneView("list"); phoneViewTop(); }} />}
           {!virus
             ? <div className="record-empty empty-state"><strong>{liveCopy.virusPick}</strong></div>
             : openLog

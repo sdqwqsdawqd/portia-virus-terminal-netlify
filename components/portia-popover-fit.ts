@@ -41,6 +41,8 @@ export function usePopoverFit(ref: RefObject<HTMLElement | null>, open: boolean,
       popup.style.maxHeight = "";
       popup.style.maxWidth = "";
       popup.style.overflowY = "";
+      // Owner 2026-11-28 (editor on phones): a pop-up the CSS lays out as a sheet fixed to the screen is placed by the CSS alone.
+      if (getComputedStyle(popup).position === "fixed") return;
       const rect = popup.getBoundingClientRect();
       if (!rect.width && !rect.height) return;
       // The button that opened it: the one given, else the pop-up's own button beside it (the parent's direct button child).
