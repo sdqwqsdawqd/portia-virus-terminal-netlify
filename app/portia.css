@@ -3572,6 +3572,23 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .etab-nav > .etab-level .access-level-picker > :is(.access-level-hint, .access-level-notice) { max-width: none; margin: 0; white-space: normal; }
 .etab-nav > .etab-level .access-level-picker > .secondary-control { margin-top: 0; }
 .etab-nav > .etab-level button.access-level-toggle { margin-top: 0; }
+/* Owner 2026-11-27: a link between articles — the words keep their look, underlined in teal; pressed on the site, it opens that page. */
+.rich-link { color: inherit; text-decoration: underline; text-decoration-color: var(--teal-dim); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a.rich-link { cursor: pointer; }
+a.rich-link:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+@media (hover: hover) { a.rich-link:hover { text-decoration-color: var(--teal); text-decoration-thickness: 2px; } }
+/* «Ссылка ▾» under a text being edited, its pages in a compact list on the popover panel. */
+.live-link-tool { position: relative; display: flex; margin-top: 6px; }
+.live-surface :is(.live-link-tool > button.live-button, .live-link-pages > button.live-link-remove) { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: transparent; color: oklch(.812 calc(.02 * var(--accent-chroma)) var(--accent-hue)); font: 700 11px/1.35 var(--sans); letter-spacing: .06em; text-transform: uppercase; }
+.live-surface .live-link-tool > button.live-button[aria-expanded="true"] { border-color: var(--teal-dim); color: var(--teal); }
+@media (hover: hover) { .live-surface :is(.live-link-tool > button.live-button, .live-link-pages > button.live-link-remove):hover { border-color: var(--teal); background: var(--teal-soft); } }
+.live-link-pages { display: grid; gap: 10px; max-height: 300px; overflow-y: auto; }
+.live-link-group { display: grid; gap: 2px; }
+.live-link-page { box-sizing: border-box; width: 100%; min-height: 0; padding: 5px 8px; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: oklch(.812 calc(.02 * var(--accent-chroma)) var(--accent-hue)); font: 400 13px/1.3 var(--sans); text-align: left; cursor: pointer; }
+.live-link-page[aria-pressed="true"] { border-color: var(--teal-dim); background: var(--teal-soft); color: var(--teal); }
+@media (hover: hover) { .live-link-page:hover { border-color: var(--teal-dim); color: var(--teal); } }
+.live-link-hint { margin: 0; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font: 400 12px/1.4 var(--sans); }
+.live-link-pages > .live-link-remove { justify-self: start; }
 /* Owner 2026-11-27: after a removal in the editor, «Удалено · Вернуть» for a few seconds — a small strip at the bottom centre, above the taskbar. */
 .removed-toast { position: fixed; z-index: 960; left: 50%; bottom: 64px; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border: 1px solid var(--teal-dim); border-radius: var(--radius-control); background: var(--panel); box-shadow: 0 12px 28px rgba(0, 0, 0, .45); color: oklch(.912 calc(.013 * var(--accent-chroma)) var(--accent-hue)); font: 700 12px/1.35 var(--sans); letter-spacing: .04em; transform: translateX(-50%); }
 .removed-toast > .secondary-control { min-height: 32px; padding: 0 12px; }

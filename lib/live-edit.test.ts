@@ -120,7 +120,8 @@ test("LIVE-05: the live text at rest is the visitor's FormattedText with its GIF
   assert.match(seam, /<EmbeddedMediaStrip\b/);
   assert.match(seam, /<FormattedTextarea\b[\s\S]*area=\{richAreaOf\(target\)\}/);
   assert.match(seam, /const key = liveTextKey\(target\);/);
-  assert.match(seam, /onActivate=\{bridge\.activateFormatter\}/);
+  // owner 2026-11-27: the field also remembers its last selection for «Ссылка», then hands the target to the editor as before.
+  assert.match(seam, /onActivate=\{\(formatTarget\) => \{ lastTarget\.current = formatTarget; bridge\.activateFormatter\(formatTarget\); \}\}/);
   const card = read("components/portia-virus-card.tsx");
   const strip = card.slice(card.indexOf("export function EmbeddedMediaStrip"), card.indexOf("export function DossierSection"));
   assert.match(strip, /<EmbeddedImage\b/);

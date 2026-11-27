@@ -338,7 +338,8 @@ test("D-55 (20-37): the card module imports only react, the content types, the i
   const code = stripComments(read(cardPath));
   // OWN-03 (26.1-04): lib/transmission-routes.ts imports nothing, so the card still reaches no desktop, editor, network or storage.
   // 26.1-12: the shared live context (a hook and types, nothing that edits) is the one more door; without a provider the card draws its old markup.
-  assert.deepEqual(importsOf(code).sort(), ["@/components/portia-icons", "@/components/portia-live-edit", "@/lib/portia-content", "@/lib/rich-text-media", "@/lib/transmission-routes", "react"]);
+  // owner 2026-11-27: lib/rich-link.ts (links between articles) is pure and imports only types; a link does nothing without the desktop's provider.
+  assert.deepEqual(importsOf(code).sort(), ["@/components/portia-icons", "@/components/portia-live-edit", "@/lib/portia-content", "@/lib/rich-link", "@/lib/rich-text-media", "@/lib/transmission-routes", "react"]);
   assert.deepEqual(ioTokens(code), []);
 });
 

@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { classificationOptions, portiaTextKey, type PortiaContent, type RichTextDocument, type Virus } from "@/lib/portia-content";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import { useLiveEdit, type LiveEditApi, type LiveVirusField } from "@/components/portia-live-edit";
 import { splitEmbeddedMedia } from "@/lib/rich-text-media";
+import { parseRichLink, type RichLinkTarget } from "@/lib/rich-link";
 import { shownTransmissionRoutes, transmissionDescription } from "@/lib/transmission-routes";
 
 /**
@@ -41,10 +42,17 @@ function documentBackground(hex: string | undefined, opacity: number | undefined
 }
 
 /**
+ * Owner 2026-11-27: what a link between articles does when pressed — the desktop opens that page (in «Информация» or «Справочник»). Without a provider
+ * (the editor's page) a link is drawn but does nothing. Only internal targets exist (lib/rich-link.ts); the server already dropped links to closed pages.
+ */
+export const RichLinkContext = createContext<((target: RichLinkTarget) => void) | null>(null);
+
+/**
  * `embedMedia` (default true) turns a link to a picture or GIF into the picture; with false every link stays plain text and the browser
  * loads no outside address (the template builder, T-20-87). `emptyText` (default none) is shown instead of an empty field.
  */
 export function FormattedText({ text, document, className = "", trimLeadingBlankLines = false, eagerMedia = false, embedMedia = true, emptyText }: { text?: string; document?: RichTextDocument; className?: string; trimLeadingBlankLines?: boolean; eagerMedia?: boolean; embedMedia?: boolean; emptyText?: string }) {
+  const openLink = useContext(RichLinkContext);
   const runs = document?.runs?.length ? document.runs : [{ text: text ?? "" }];
   const fullText = runs.map((run) => run.text).join("");
   const contentStart = trimLeadingBlankLines ? (fullText.match(/^(?:[ \t]*\r?\n)+/)?.[0].length ?? 0) : 0;
@@ -80,12 +88,17 @@ export function FormattedText({ text, document, className = "", trimLeadingBlank
       const from = Math.max(start, runStart);
       const to = Math.min(end, runEnd);
       if (from >= to) return;
-      into.push(<span key={`${key}-${runIndex}-${from}`} style={{
+      const styled = <span key={`${key}-${runIndex}-${from}`} style={{
         color: run.style?.color,
         fontSize: run.style?.fontSize ? `${run.style.fontSize}px` : undefined,
         fontWeight: run.style?.fontWeight,
         backgroundColor: documentBackground(run.style?.backgroundColor, run.style?.backgroundOpacity),
-      }}>{fullText.slice(from, to)}</span>);
+      }}>{fullText.slice(from, to)}</span>;
+      const link = parseRichLink(run.style?.link);
+      if (!link) { into.push(styled); return; }
+      into.push(openLink
+        ? <a key={`${key}-${runIndex}-${from}-link`} className="rich-link" href={`#${link.kind}:${link.id}`} onClick={(event) => { event.preventDefault(); openLink(link); }}>{styled}</a>
+        : <span key={`${key}-${runIndex}-${from}-link`} className="rich-link">{styled}</span>);
     });
   };
 

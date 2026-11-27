@@ -24,6 +24,7 @@ import { type ImageFraming, normalizeImageFraming } from "./image-framing.ts";
 import { MIN_ACCESS_LEVEL, requiredLevelOf, type AccessLevel } from "./access-levels.ts";
 import { normalizeContentRedaction } from "./level-placeholders.ts";
 import { canonicalTransmission } from "./transmission-routes.ts";
+import { parseRichLink, richLinkValue } from "./rich-link.ts";
 
 // Every save and every cached read passes through here: unknown input in, a complete PortiaContent out.
 // It coerces shape and never cuts or drops user content (D-01); the limits in content-limits.ts only drive editor warnings.
@@ -72,6 +73,9 @@ function normalizeRichText(value: unknown): RichTextDocument | undefined {
     if (typeof rawStyle.fontSize === "number" && Number.isFinite(rawStyle.fontSize)) style.fontSize = Math.min(48, Math.max(10, Math.round(rawStyle.fontSize)));
     if (typeof rawStyle.fontWeight === "number" && [400, 500, 600, 700, 800, 900].includes(rawStyle.fontWeight)) style.fontWeight = rawStyle.fontWeight;
     if (typeof rawStyle.backgroundOpacity === "number" && Number.isFinite(rawStyle.backgroundOpacity)) style.backgroundOpacity = Math.min(1, Math.max(0, rawStyle.backgroundOpacity));
+    // Owner 2026-11-27: a link between articles is kept only as an internal target (`info:<id>` / `guide:<id>`); any other value (a URL, javascript:) goes.
+    const link = parseRichLink(rawStyle.link);
+    if (link) style.link = richLinkValue(link);
     return [{ text: run.text, ...(Object.keys(style).length ? { style } : {}) }];
   });
 

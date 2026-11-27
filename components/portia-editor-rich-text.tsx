@@ -86,6 +86,8 @@ function renderRichTextEditor(root: HTMLElement, document: RichTextDocument) {
     if (run.style?.fontWeight) span.style.fontWeight = String(run.style.fontWeight);
     const background = rgba(run.style?.backgroundColor, run.style?.backgroundOpacity);
     if (background) span.style.backgroundColor = background;
+    // Owner 2026-11-27: a link between articles is underlined in the field too (the visitor sees it as a link).
+    if (run.style?.link) span.className = "rich-link";
     fragment.append(span);
   });
   if (!plainText || plainText.endsWith("\n")) {

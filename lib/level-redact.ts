@@ -16,6 +16,7 @@ import { MAX_ACCESS_LEVEL, requiredLevelOf, type AccessLevel } from "./access-le
 import { effectiveLevel } from "./level-hierarchy.ts";
 import { portiaTextKey, type ContentRedaction, type PortiaContent, type RedactedSlot, type ScientistLog, type Virus } from "./portia-content.ts";
 import { normalizeSearch } from "./search-index.ts";
+import { withoutLinks } from "./rich-link.ts";
 
 // Opaque, stable key of one record id (the HMAC lives in content-response.ts). It never contains the id.
 export type SlotKey = (id: string) => string;
@@ -217,7 +218,13 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
     }
     return false;
   };
-  const formattedText = Object.fromEntries(Object.entries(content.formattedText).filter(([key]) => textKeyAllowed(key)));
+  // Owner 2026-11-27: a link between articles survives only when its page is open to this viewer (an open «Информация» section or subsection, an open
+  // «Справочник» card); otherwise its text stays and the link goes, so a closed page is never named by its id.
+  const openLinkIds = { info: new Set([...info.open.map((section) => section.id), ...info.openChildren.map((subsection) => subsection.id)]), guide: new Set(guide.openChildren.map((card) => card.id)) };
+  const linkOpen = (target: { kind: "info" | "guide"; id: string }) => openLinkIds[target.kind].has(target.id);
+  const formattedText = Object.fromEntries(Object.entries(content.formattedText).filter(([key]) => textKeyAllowed(key)).map(([key, document]) => [key, withoutLinks(document, linkOpen)]));
+  // The text of a scientist record carries its own document; its links follow the same rule.
+  const logLinks = (virus: Virus): Virus => virus.scientistLogs.some((log) => log.richContent) ? { ...virus, scientistLogs: virus.scientistLogs.map((log) => log.richContent ? { ...log, richContent: withoutLinks(log.richContent, linkOpen) } : log) } : virus;
 
   const redaction: ContentRedaction = {
     level,
@@ -232,8 +239,8 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
   };
 
   return {
-    viruses: openViruses.map((virus) => redactScientistLogs(virus, level)),
-    recycledViruses: openRecycled.map((virus) => redactScientistLogs(virus, level)),
+    viruses: openViruses.map((virus) => logLinks(redactScientistLogs(virus, level))),
+    recycledViruses: openRecycled.map((virus) => logLinks(redactScientistLogs(virus, level))),
     infoSections: info.open,
     guideSections: guide.open,
     broadcasts: publishedBroadcasts,

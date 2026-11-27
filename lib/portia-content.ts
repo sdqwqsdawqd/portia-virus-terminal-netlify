@@ -15,6 +15,8 @@ export type RichTextStyle = {
   fontWeight?: number;
   backgroundColor?: string;
   backgroundOpacity?: number;
+  /** Owner 2026-11-27: a link to another page of the site, `info:<id>` or `guide:<id>` only (lib/rich-link.ts); never a URL. */
+  link?: string;
 };
 
 export type RichTextRun = {
