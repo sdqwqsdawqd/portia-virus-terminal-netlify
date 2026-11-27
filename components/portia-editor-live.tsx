@@ -13,6 +13,7 @@ import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import { LevelPicker } from "@/components/portia-level-picker";
 import { LevelPreview } from "@/components/portia-level-preview";
 import { LiveEditContext, type LiveEditApi } from "@/components/portia-live-edit";
+import { announceRemoval } from "@/components/portia-editor-removed-toast";
 import { EmbeddedMediaStrip, FormattedText } from "@/components/portia-virus-card";
 import { accessGateLayout } from "@/lib/access-gate-view";
 import { broadcastLead, localDateKey, type BroadcastTab } from "@/lib/broadcasts";
@@ -1572,6 +1573,8 @@ export function LiveRemove({ bridge, item, title }: { bridge: LiveEditorBridge; 
   const remove = () => {
     bridge.closeFormatterFor(...liveRemovedKeys(bridge.draft, item));
     bridge.changeDraft((next) => { applyLiveRemove(next, item); });
+    // Owner 2026-11-27: «Удалено · Вернуть» (RemovedToast) for a few seconds.
+    announceRemoval();
   };
   return <span className="live-tools live-remove-wrap">
     <button type="button" className="live-remove" aria-label={`${liveCopy.removeLabel}: ${name}`} onClick={() => { if (isSignificantRemoval(item, bridge.draft)) setAsked(true); else remove(); }}><span aria-hidden="true">×</span></button>
@@ -1598,7 +1601,7 @@ export function LiveRemove({ bridge, item, title }: { bridge: LiveEditorBridge; 
  * item (lib/live-edit.ts), the one rule of both modes.
  */
 export function ConfirmRemoveButton({ kind, title, filled, ariaLabel, disabled, onRemove }: { kind: LiveRemovable["kind"]; title: string; filled: boolean; ariaLabel?: string; disabled?: boolean; onRemove: () => void }) {
-  return <RemoveWithQuestion significant={filled} name={`${liveCopy.removeNames[kind]} «${title || liveCopy.untitled}»`} label={liveCopy.removeLabel} ariaLabel={ariaLabel} disabled={disabled} onRemove={onRemove} />;
+  return <RemoveWithQuestion significant={filled} name={`${liveCopy.removeNames[kind]} «${title || liveCopy.untitled}»`} label={liveCopy.removeLabel} ariaLabel={ariaLabel} disabled={disabled} onRemove={() => { onRemove(); announceRemoval(); }} />;
 }
 
 // ---- «Доступ» (26.1-19; owner 2026-11-21, item 13, checkpoint answered: option A) ----

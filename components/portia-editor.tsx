@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AccessLiveTab, ConfirmRemoveButton, InfoPageLevel, LiveSurface, useLiveMode, VirusCreateButton } from "@/components/portia-editor-live";
+import { RemovedToast } from "@/components/portia-editor-removed-toast";
 import { isSignificantRemoval } from "@/lib/live-edit";
 import { changedDossierTabs, changedSections, deniedSections, editorSections, revertSections, sectionLabels, type EditorSection } from "@/lib/editor-changes";
 import { draftEdits, partialSave, rebaseDecision, SaveConflictError, SectionClosedError, saveStatusText, type DraftEdit, type SaveStatus } from "@/lib/editor-save-status";
@@ -1172,6 +1173,8 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
       )}
 
       <FormatLaunchButton target={formatTarget} open={formatterOpen} onToggle={() => setFormatterOpen((current) => !current)} />
+      {/* Owner 2026-11-27: after a removal, «Удалено · Вернуть» for a few seconds; «Вернуть» is the undo step. */}
+      <RemovedToast draft={draft} onUndo={() => step("undo")} />
 
       {live.on ? <LiveSurface tab={tab} bridge={{ draft, changeDraft, changeFormattedText, activateFormatter, closeFormatterFor, uploadImage, uploadState, uploadMessage, guideSection: activeGuideSection, setGuideSection: setSelectedGuideSection, infoSection: activeInfoSection, setInfoSection: setSelectedInfoSection, infoPage: selectedInfoPage, setInfoPage: setSelectedInfoPage, virusId: selectedVirusId, setVirusId: setSelectedVirusId, recycledVirusId: selectedRecycledVirusId, setRecycledVirusId: setSelectedRecycledVirusId, recycleFileId: selectedRecycleFileId, setRecycleFileId: setSelectedRecycleFileId, broadcastTab: broadcastEditorTab, setBroadcastTab: selectBroadcastTab, virusLevel, guideLevel, infoLevel, appLevels, recycleVirus: (id) => { setSelectedVirusId(id); setDialog("recycle"); } }} /> : <>
       {tab === "broadcasts" && (

@@ -1682,8 +1682,6 @@ function applyVirusCreateHunk(text: string): string {
   return next;
 }
 
-// Owner 2026-11-27 (audit step 6): an upload is stopped after UPLOAD_TIMEOUT_MS (60 s) with a visible refusal instead of hanging on
-// «Загружаем…», and a second file while one uploads is answered «Загрузка уже идёт» instead of being dropped silently.
 // Owner 2026-11-27 (PORTIA-26.2-UX-INFO-TOP): «Информация» — the nav slot of the editor's bar shows the level of the page on show (a section or a
 // subsection; InfoPageLevel in portia-editor-live.tsx), where «+ ДОБАВИТЬ РАЗДЕЛ» and the section tabs were; the page picked in the contents is the
 // editor's state (selectedInfoPage), handed to the page by the bridge. Sections are added at the head of the contents. No Russian text is added.
@@ -1699,6 +1697,17 @@ function applyInfoTopLevelHunk(text: string): string {
   return next;
 }
 
+// Owner 2026-11-27 (PORTIA-26.2-UX-REMOVED-TOAST): after a removal, «Удалено · Вернуть» for about six seconds; the editor mounts the one RemovedToast
+// (components/portia-editor-removed-toast.tsx, where its Russian text lives) beside the format launch button, «Вернуть» is the editor's undo step.
+function applyRemovedToastHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, "import { AccessLiveTab, ConfirmRemoveButton, InfoPageLevel, LiveSurface, useLiveMode, VirusCreateButton } from \"@/components/portia-editor-live\";\n", "import { AccessLiveTab, ConfirmRemoveButton, InfoPageLevel, LiveSurface, useLiveMode, VirusCreateButton } from \"@/components/portia-editor-live\";\nimport { RemovedToast } from \"@/components/portia-editor-removed-toast\";\n", "REMOVED-TOAST: the import");
+  next = replaceOnce(next, "      <FormatLaunchButton target={formatTarget} open={formatterOpen} onToggle={() => setFormatterOpen((current) => !current)} />\n", "      <FormatLaunchButton target={formatTarget} open={formatterOpen} onToggle={() => setFormatterOpen((current) => !current)} />\n      {/* Owner 2026-11-27: after a removal, «Удалено · Вернуть» for a few seconds; «Вернуть» is the undo step. */}\n      <RemovedToast draft={draft} onUndo={() => step(\"undo\")} />\n", "REMOVED-TOAST: the toast");
+  return next;
+}
+
+// Owner 2026-11-27 (audit step 6): an upload is stopped after UPLOAD_TIMEOUT_MS (60 s) with a visible refusal instead of hanging on
+// «Загружаем…», and a second file while one uploads is answered «Загрузка уже идёт» instead of being dropped silently.
 function applyUploadTimeoutHunk(text: string): string {
   let next = text;
   next = replaceOnce(next, "import { uploadRefusal } from \"@/lib/image-upload\";", "import { UPLOAD_TIMEOUT_MS, uploadRefusal } from \"@/lib/image-upload\";", "UPLOAD-TIMEOUT: the timeout constant");
@@ -1760,6 +1769,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-UX-VIRUS-CREATE", apply: applyVirusCreateHunk }, // owner 2026-11-26 (batch 11): «+ СОЗДАТЬ ВИРУС» in the bar of the virus tab
   { id: "PORTIA-26.2-AUDIT-UPLOAD-TIMEOUT", apply: applyUploadTimeoutHunk }, // owner 2026-11-27 (audit step 6): upload timeout and «Загрузка уже идёт»
   { id: "PORTIA-26.2-UX-INFO-TOP", apply: applyInfoTopLevelHunk }, // owner 2026-11-27: «Информация» — the level of the page on show in the bar, no section tabs
+  { id: "PORTIA-26.2-UX-REMOVED-TOAST", apply: applyRemovedToastHunk }, // owner 2026-11-27: «Удалено · Вернуть» after a removal
 ];
 
 function expectedEditor(sample: string): string {
@@ -1892,7 +1902,7 @@ test("D-64: the guard notices any other edit, a missing hunk, a changed text and
   const withoutSectionNav = approvedEditorEdits.filter((edit) => !edit.id.startsWith("PORTIA-26.2-UX") /* owner 2026-11-25: the UX hunks anchor on text this hunk adds */ && !edit.id.startsWith("PORTIA-26-07") && edit.id !== "PORTIA-26-R01" && edit.id !== "PORTIA-26.1-LIVE" && edit.id !== "PORTIA-26.1-LIVE-ACCESS" && edit.id !== "PORTIA-26.2-LEVEL-PREVIEW" && !edit.id.startsWith("PORTIA-26-G")).reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutSectionNav), null, "a file without the PORTIA-26-07 hunk is a difference");
   assert.throws(() => applySectionNavHunk(expected), /exactly one approved anchor/, "the section nav hunk cannot be applied twice");
-  const withoutInfoBroadcastNav = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26-07b" && edit.id !== "PORTIA-26-G04" && edit.id !== "PORTIA-26.2-UX-INFO-B" /* owner 2026-11-26: INFO-B anchors on the nav slot 07b writes */ && edit.id !== "PORTIA-26.2-UX-VIRUS-CREATE" /* owner 2026-11-26 (batch 11): anchors on that nav slot too */ && edit.id !== "PORTIA-26.2-UX-INFO-TOP" /* owner 2026-11-27: anchors on the import VIRUS-CREATE writes and on that nav slot */).reduce((text, edit) => edit.apply(text), sample);
+  const withoutInfoBroadcastNav = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26-07b" && edit.id !== "PORTIA-26-G04" && edit.id !== "PORTIA-26.2-UX-INFO-B" /* owner 2026-11-26: INFO-B anchors on the nav slot 07b writes */ && edit.id !== "PORTIA-26.2-UX-VIRUS-CREATE" /* owner 2026-11-26 (batch 11): anchors on that nav slot too */ && edit.id !== "PORTIA-26.2-UX-INFO-TOP" /* owner 2026-11-27: anchors on the import VIRUS-CREATE writes and on that nav slot */ && edit.id !== "PORTIA-26.2-UX-REMOVED-TOAST" /* owner 2026-11-27: anchors on the import INFO-TOP writes */).reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutInfoBroadcastNav), null, "a file without the PORTIA-26-07b hunk is a difference");
   assert.throws(() => applyInfoBroadcastNavHunk(expected), /exactly one approved anchor/, "the info and broadcast nav hunk cannot be applied twice");
   // 26.1-02: PORTIA-26.1-EMP cuts the whole function out, so the effect of the bar hunk shows only before that cut.

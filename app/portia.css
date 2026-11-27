@@ -3572,6 +3572,11 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .etab-nav > .etab-level .access-level-picker > :is(.access-level-hint, .access-level-notice) { max-width: none; margin: 0; white-space: normal; }
 .etab-nav > .etab-level .access-level-picker > .secondary-control { margin-top: 0; }
 .etab-nav > .etab-level button.access-level-toggle { margin-top: 0; }
+/* Owner 2026-11-27: after a removal in the editor, «Удалено · Вернуть» for a few seconds — a small strip at the bottom centre, above the taskbar. */
+.removed-toast { position: fixed; z-index: 960; left: 50%; bottom: 64px; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border: 1px solid var(--teal-dim); border-radius: var(--radius-control); background: var(--panel); box-shadow: 0 12px 28px rgba(0, 0, 0, .45); color: oklch(.912 calc(.013 * var(--accent-chroma)) var(--accent-hue)); font: 700 12px/1.35 var(--sans); letter-spacing: .04em; transform: translateX(-50%); }
+.removed-toast > .secondary-control { min-height: 32px; padding: 0 12px; }
+html[data-motion="full"] .removed-toast { animation: fade-in 220ms var(--ease-out); }
+@media (max-width: 900px) { .removed-toast > .secondary-control { min-height: var(--tap-target); } }
 /* The form's «Приложения» (who sees «Устав») under the contents, the label and the picker in one row; the contents' own button rules do not reach it. */
 .live-surface .info-index .live-info-apps { align-items: center; gap: 8px; margin: 14px 6px 0; padding-top: 12px; border-top: 1px solid var(--line); }
 .live-level-tools.live-info-apps .access-level-picker { flex-direction: row; align-items: center; gap: 8px; }
