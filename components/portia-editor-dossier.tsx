@@ -872,9 +872,9 @@ function ImageFormField({ label, value, placement, previewFailed, onPreviewError
   >
     <span>{label}</span>
     <div className="image-form-row">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       {/* Owner 2026-11-27 (batch 14): the control is a small chip on the corner of the preview, not a button beside it. */}
       {value && !previewFailed ? <span className="image-form-thumb">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <figure className={`editor-image-preview is-thumb ${placement}`}><img src={value} alt={`${photoCopy.preview}: ${label}`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={onPreviewError} /></figure>
         <PhotoControl value={value} uploading={uploading} open={open} onOpenChange={setOpen} panel={children} />
       </span> : <PhotoControl value={value} uploading={uploading} open={open} onOpenChange={setOpen} panel={children} />}
