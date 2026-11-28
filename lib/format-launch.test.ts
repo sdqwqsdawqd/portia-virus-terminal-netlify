@@ -136,6 +136,8 @@ test("D-57 (20-37): the template builder uses the shared launch button", () => {
 //      значения данных в blankVirus, подсказки и тексты не тронуты. Источник одобрения: 26.2-OWNER-REQUEST, пункт 5 (владелец 2026-11-22), план 26.2-04.
 //  30. PORTIA-26.2-SPACE-HINTS (владелец 2026-11-28, аудит места, шаг 8) — шесть подсказок файла сокращены до одной фразы ≤ 8 слов (applySpaceHintsHunk;
 //      строки реестра D-56 h-44, h-45, h-47, h-49, h-53, h-66; D-58 для них снят владельцем). Меняются только тексты шести абзацев.
+//  31. PORTIA-26.2-SPACE-HEADER (владелец 2026-11-28, аудит места, шаг 9) — строки «УПРАВЛЕНИЕ СОДЕРЖИМЫМ · Редактор PORTIA · подсказка» над вкладками нет
+//      (applySpaceHeaderHunk): заголовок остаётся для экранного диктора (sr-only), заметка — тихой строкой в конце ряда вкладок («В общей базе», полный текст в title).
 // D-58 запрещает в этом файле правки подсказок и текстов: набор русских строк файла равен набору образца после одобренных правок.
 // Любая будущая одобренная правка файла обязана расширить реестр: новый коммит-образец или новая разрешённая замена здесь, иначе тест упадёт.
 const SAMPLE_COMMIT = "449c756200b3db32f9cfaf4b3ca36b47822b395b";
@@ -1771,6 +1773,15 @@ function applySpaceHintsHunk(text: string): string {
   return next;
 }
 
+/** owner 2026-11-28 space audit (step 9): no header row above the editor tabs. The heading stays for screen readers; the note «Изменения сохраняются в общей базе!»
+ *  becomes the title of a short quiet line at the end of the tabs row. */
+function applySpaceHeaderHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, "  const header = (\n    <header className=\"editor-header\">\n      <div>\n        <span className=\"eyebrow\">УПРАВЛЕНИЕ СОДЕРЖИМЫМ</span>\n        <h1>Редактор PORTIA</h1>\n        <p>Изменения сохраняются в общей базе!</p>\n      </div>\n    </header>\n  );", "  const header = (\n    // owner 2026-11-28 space audit (step 9): the window title already says «Редактор»; the heading stays for screen readers, the note moves into the tabs row.\n    <h1 className=\"sr-only\">Редактор PORTIA</h1>\n  );", "SPACE-HEADER: header");
+  next = replaceOnce(next, "          );\n        })}\n      </nav>\n      {editorSections.some((section) => section === tab) && (", "          );\n        })}\n        <small className=\"editor-header\" title=\"Изменения сохраняются в общей базе!\">В общей базе</small>\n      </nav>\n      {editorSections.some((section) => section === tab) && (", "SPACE-HEADER: note");
+  return next;
+}
+
 const approvedEditorEdits: readonly { id: string; apply: (text: string) => string; normalizeActual?: (text: string) => string }[] = [
   { id: "D-57", apply: applyLaunchButtonHunk },
   { id: "D-62", apply: applyInfoAddSectionHunk },
@@ -1828,6 +1839,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-UX-LEVELS-TOP", apply: applyLevelsTopHunk }, // owner 2026-11-27 (batch 13): every level of a tab in the bar under the tabs
   { id: "PORTIA-26.2-UX-BROADCAST-KIND", apply: applyBroadcastKindHunk }, // owner 2026-11-27 (batch 14): the kind of a «Сводка» record comes from its add button
   { id: "PORTIA-26.2-SPACE-HINTS", apply: applySpaceHintsHunk }, // owner 2026-11-28 space audit (step 8): six editor hints ≤ 8 words
+  { id: "PORTIA-26.2-SPACE-HEADER", apply: applySpaceHeaderHunk }, // owner 2026-11-28 space audit (step 9): no header row above the editor tabs
 ];
 
 function expectedEditor(sample: string): string {

@@ -749,7 +749,7 @@ test("D-12: «Пользователи» on a PC is a list/detail body: the rows
 test("D-12: «Пользователи» styles — the bar lies on the top edge on a PC; the picked row has the shared selected look", () => {
   // owner 2026-11-26 (batch 9): every tab of the editor keeps the header at the same place (no 12px drop on «Сотрудники», «Повышение», «Доступ»)
   assert.equal(declared(".content-editor", "padding-top", DESKTOP), "0", "sticky counts from the inner edge");
-  assert.equal(declared(".content-editor > .editor-header", "margin-top", DESKTOP), "16px"); // owner 2026-11-25: compact editor header (UX-01)
+  assert.equal(declared(".content-editor > .editor-tabs", "margin-top", DESKTOP), "12px"); // owner 2026-11-28 space audit (step 9): no header row, the tabs are the first row
   assert.equal(declared(".etab-nav > .users-sections", "margin"), "0");
   assert.match(styles, /\.editor-section-tabs nav button\[aria-current="true"\], \.users-sections button\[aria-current="true"\]/, "the current section has the tab family's 3px line");
   assert.equal(declared(".users-pick-row", "width"), "100%", "the row button fills its row");

@@ -983,13 +983,8 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
     : null;
 
   const header = (
-    <header className="editor-header">
-      <div>
-        <span className="eyebrow">УПРАВЛЕНИЕ СОДЕРЖИМЫМ</span>
-        <h1>Редактор PORTIA</h1>
-        <p>Изменения сохраняются в общей базе!</p>
-      </div>
-    </header>
+    // owner 2026-11-28 space audit (step 9): the window title already says «Редактор»; the heading stays for screen readers, the note moves into the tabs row.
+    <h1 className="sr-only">Редактор PORTIA</h1>
   );
   // STAB-APP-09 fail-closed: whatever the last answer said, no section is shown while the rights are unchecked. The editor stays mounted, so the content draft survives until the check passes or the window closes.
   if (accessFailed) {
@@ -1052,6 +1047,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
             </button>
           );
         })}
+        <small className="editor-header" title="Изменения сохраняются в общей базе!">В общей базе</small>
       </nav>
       {editorSections.some((section) => section === tab) && (
         <EditorActionBar
