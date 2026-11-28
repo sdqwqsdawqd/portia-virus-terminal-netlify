@@ -30,7 +30,7 @@ export default function RootLayout({
 }>) {
   // SSR default for data-motion is full: without the head script (extension, CSP) the interface stays in «Включены» (D-10).
   return (
-    <html lang="ru" data-motion="full" className={`${golos.variable} ${plexSerif.variable} ${plexMono.variable}`} suppressHydrationWarning>
+    <html lang="ru" data-motion="full" data-scroll-behavior="smooth" className={`${golos.variable} ${plexSerif.variable} ${plexMono.variable}`} suppressHydrationWarning>
       <head>
         {/* Owner 2026-11-22, item 3: a plain inline script that the browser runs itself while parsing <head>, before the static access gate.
             The former next/script form only queued it in self.__next_s until Next's chunks loaded, so a slow first load painted the gate teal.
