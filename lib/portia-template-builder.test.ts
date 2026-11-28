@@ -361,7 +361,9 @@ test("D-55 (20-43): the builder shows the form or the card through a view switch
   // card at once without the switch, elsewhere the switch shows one of them as before (lib/portia-template-dossier.test.ts checks the rule).
   expectMatch(code, /const layout = templateLayout\(\{ wide, view \}\);/);
   expectMatch(code, /className="template-form"[^>]*\bhidden=\{!layout\.showForm\}/, "the form stays mounted and is only hidden");
-  expectMatch(code, /: layout\.showPreview && <TemplatePreview\b/, "outside a wide window the card is drawn only in its own view");
+  // owner 2026-11-29: the preview is the one of the mode in use (ModePreview: the virus card or the research report), drawn by the same rule.
+  expectMatch(code, /: layout\.showPreview && <ModePreview\b/, "outside a wide window the card is drawn only in its own view");
+  expectMatch(code, /mode === "virus" \? <TemplatePreview dossier=\{dossier\} \/>/, "the virus mode shows the virus card as before");
   expectMatch(code, /closeFormatter\(\);\s*setView\(next\)/, "a view change closes the format panel as a tab change does");
   const toolbar = /<div ref=\{toolbarRef\} className="template-toolbar">[\s\S]*?<div className="template-form"/.exec(code)?.[0] ?? "";
   expectMatch(toolbar, /Скачать PNG/, "the download buttons sit outside the form, so both views have them");

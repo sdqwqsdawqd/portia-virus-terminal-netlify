@@ -58,11 +58,24 @@ import {
   type TemplateCssRule,
   type TemplateImage,
 } from "@/lib/portia-template-export";
+import {
+  emptyTemplateReport,
+  hasTemplateReportContent,
+  setReportImage,
+  setReportImageFraming,
+  templateReportSnapshotKey,
+  templateReportTitle,
+  type TemplateReport,
+} from "@/lib/portia-template-report";
+import { TemplateReportDocument, TemplateReportForm } from "@/components/portia-template-report";
 
 type ExportPhase = "idle" | "preparing" | "error" | "too-large" | "done";
 // The builder shows the form or the card, never both: the card takes the full width and the form stays compact (D-55).
 type BuilderView = "fields" | "preview";
 type ExportFormat = "png" | "html";
+// Owner 2026-11-29: «Шаблон» has two modes, the virus (the card of «База вирусов») and the research report; each keeps its own draft.
+type BuilderMode = "virus" | "report";
+type ExportSource = { kind: "virus"; dossier: TemplateDossier } | { kind: "report"; report: TemplateReport };
 
 // The status line must be on screen for a moment even though building the file is instant.
 const preparingMinimumMs = 400;
@@ -70,8 +83,8 @@ const preparingMinimumMs = 400;
 // The editor says "Текст и GIF можно сочетать"; a template is self-contained, so pictures are added as files only (D-24).
 const textHint = "Изображения — только файлом.";
 
-type ImageSlot = "infected" | number;
-const slotKey = (slot: ImageSlot) => (slot === "infected" ? "infected" : `mutation:${slot}`);
+type ImageSlot = "infected" | number | "report";
+const slotKey = (slot: ImageSlot) => (slot === "infected" || slot === "report" ? slot : `mutation:${slot}`);
 
 const sizeLabel = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} МБ` : `${Math.max(1, Math.round(bytes / 1024))} КБ`);
 
@@ -171,6 +184,11 @@ function TemplatePreview({ dossier }: { dossier: TemplateDossier }) {
   return <TemplateCard dossier={dossier} label="Предпросмотр шаблона" />;
 }
 
+/** Owner 2026-11-29: the preview of the mode in use — the virus card or the research report. */
+function ModePreview({ mode, dossier, report }: { mode: BuilderMode; dossier: TemplateDossier; report: TemplateReport }) {
+  return mode === "virus" ? <TemplatePreview dossier={dossier} /> : <TemplateReportDocument report={report} label="Предпросмотр отчёта" />;
+}
+
 /* ---------------------------------------------------------------- the card as a file (D-55) */
 
 type CardCapture = Readonly<{ html: string; xhtml: string; css: string; title: string }>;
@@ -247,6 +265,8 @@ async function measureCardPage(page: string): Promise<number> {
  * archive, an upload or browser storage. The finished work leaves only as a downloaded HTML or PNG file.
  */
 export function PortiaTemplateBuilder({ onClose, standalone = false, wide = false }: { onClose: () => void; standalone?: boolean; /** Owner 2026-11-22, item 11: the «Шаблон» window is maximized on a screen of 1000px or wider. */ wide?: boolean }) {
+  const [mode, setMode] = useState<BuilderMode>("virus");
+  const [report, setReport] = useState<TemplateReport>(() => emptyTemplateReport());
   const [dossier, setDossier] = useState<TemplateDossier>(() => emptyTemplateDossier());
   const [dossierTab, setDossierTab] = useState<DossierTab>("main");
   const cardTabs = useCardTabSelection();
@@ -257,7 +277,7 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
   const [previewSurface, setPreviewSurface] = useState<EditorPreviewSurface | null>(null);
   const [phase, setPhase] = useState<ExportPhase>("idle");
   const [lastFormat, setLastFormat] = useState<ExportFormat>("html");
-  const [exportedKey, setExportedKey] = useState<string | null>(null);
+  const [exportedKeys, setExportedKeys] = useState<Record<BuilderMode, string | null>>({ virus: null, report: null });
   const [confirmClose, setConfirmClose] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const stayRef = useRef<HTMLButtonElement>(null);
@@ -265,7 +285,7 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
   const confirmRef = useRef<HTMLElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   // The draft being exported: while it is set, the hidden frame draws the card the files are made from (D-55).
-  const [exportSource, setExportSource] = useState<TemplateDossier | null>(null);
+  const [exportSource, setExportSource] = useState<ExportSource | null>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const exportingRef = useRef(false);
   const readingRef = useRef(false);
@@ -277,14 +297,21 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
   useEffect(() => { if (confirmClose) stayRef.current?.focus(); }, [confirmClose]);
 
   const virus = dossier.virus;
-  const hasContent = hasTemplateDossierContent(dossier);
-  const dirty = hasContent && templateDossierSnapshotKey(dossier) !== exportedKey;
+  const virusDirty = hasTemplateDossierContent(dossier) && templateDossierSnapshotKey(dossier) !== exportedKeys.virus;
+  const reportDirty = hasTemplateReportContent(report) && templateReportSnapshotKey(report) !== exportedKeys.report;
+  // The toolbar speaks of the draft of the mode in use; closing asks while either draft is not downloaded.
+  const hasContent = mode === "virus" ? hasTemplateDossierContent(dossier) : hasTemplateReportContent(report);
+  const dirty = mode === "virus" ? virusDirty : reportDirty;
   // Nothing may be downloaded, replaced, removed or left while a file is being read or built.
   const busy = phase === "preparing" || reading;
 
   // A new edit makes a previous "done" or "error" status stale, but never clears the typed text.
   const change = (updater: (current: TemplateDossier) => TemplateDossier) => {
     setDossier(updater);
+    setPhase((current) => (current === "preparing" ? current : "idle"));
+  };
+  const changeReport = (updater: (current: TemplateReport) => TemplateReport) => {
+    setReport(updater);
     setPhase((current) => (current === "preparing" ? current : "idle"));
   };
   const updateVirus = (update: (next: Virus) => void) => change((current) => editTemplateVirus(current, update));
@@ -306,6 +333,13 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
     setView(next);
     requestAnimationFrame(() => toolbarRef.current?.scrollIntoView({ block: "nearest" }));
   };
+  // Owner 2026-11-29: a mode change keeps both drafts; the status of the other draft's download does not carry over.
+  const selectMode = (next: BuilderMode) => {
+    if (next === mode || busy) return;
+    closeFormatter();
+    setMode(next);
+    setPhase("idle");
+  };
   const removeMutation = (index: number) => {
     if (busy) return;
     // A delete shifts the later mutations' index keys, so it closes the format panel; the slot errors are tied to those indexes and go with it.
@@ -322,7 +356,8 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
     setImageErrors((current) => ({ ...current, [key]: false }));
     try {
       const decoded = await decodeLocalTemplateImage(file);
-      change((current) => setTemplateImage(current, slot, decoded));
+      if (slot === "report") changeReport((current) => setReportImage(current, decoded));
+      else change((current) => setTemplateImage(current, slot, decoded));
     } catch {
       // The text and a previously accepted picture stay exactly as they were.
       setImageErrors((current) => ({ ...current, [key]: true }));
@@ -335,15 +370,18 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
   const removeImage = (slot: ImageSlot) => {
     if (busy) return;
     setImageErrors((current) => ({ ...current, [slotKey(slot)]: false }));
-    change((current) => setTemplateImage(current, slot, null));
+    if (slot === "report") changeReport((current) => setReportImage(current, null));
+    else change((current) => setTemplateImage(current, slot, null));
   };
 
   const runExport = async (format: ExportFormat) => {
     if (exportingRef.current || readingRef.current || !hasContent) return;
     exportingRef.current = true;
     // The file is built from this snapshot, so edits made while it is being prepared never mix versions.
-    const snapshot = dossier;
-    const snapshotKey = templateDossierSnapshotKey(snapshot);
+    const snapshot: ExportSource = mode === "virus" ? { kind: "virus", dossier } : { kind: "report", report };
+    const snapshotKey = snapshot.kind === "virus" ? templateDossierSnapshotKey(snapshot.dossier) : templateReportSnapshotKey(snapshot.report);
+    // The virus file is named after the virus (OWN-12), the report after its title «Отчёт об исследовании №…».
+    const fileName = snapshot.kind === "virus" ? snapshot.dossier.virus.name : templateReportTitle(snapshot.report);
     setLastFormat(format);
     setPhase("preparing");
     setConfirmClose(false);
@@ -356,7 +394,7 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
       let card: CardCapture;
       try {
         flushSync(() => setExportSource(snapshot));
-        card = captureCard(frameRef.current, snapshot.virus.name.trim() === "" ? templateDefaultTitle : snapshot.virus.name.trim());
+        card = captureCard(frameRef.current, fileName.trim() === "" ? templateDefaultTitle : fileName.trim());
       } finally {
         setExportSource(null);
       }
@@ -372,8 +410,8 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
       await minimumShown;
       // D-61: downloadTemplateBlob throws only before the browser has the file; once it returns the file is handed over, so "done" is
       // set whatever the cleanup after the click did, and the error below can only mean that no file was passed.
-      downloadTemplateBlob(content, templateDownloadName(snapshot.virus.name, format));
-      setExportedKey(snapshotKey);
+      downloadTemplateBlob(content, templateDownloadName(fileName, format));
+      setExportedKeys((current) => ({ ...current, [snapshot.kind]: snapshotKey }));
       setPhase("done");
     } catch (error) {
       // A failure also waits out the minimum, so the status is never skipped and the result is announced after it.
@@ -402,7 +440,7 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
 
   const requestClose = () => {
     if (busy) return;
-    if (dirty) {
+    if (virusDirty || reportDirty) {
       closeFormatter();
       setConfirmClose(true);
     } else onClose();
@@ -441,6 +479,12 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
       <ActiveFormatContext.Provider value={{ key: formatTarget?.key ?? null, surface: previewSurface, phonePanelOpen: formatterOpen && window.matchMedia("(max-width: 900px)").matches }}>
       <div className="template-grid" inert={confirmClose || undefined}>
         <div ref={toolbarRef} className="template-toolbar">
+          {/* Owner 2026-11-29: the two modes of «Шаблон», words of the in-window tabs like «Вид». */}
+          <div className="template-view template-mode" role="group" aria-labelledby={`${idPrefix}-mode`}>
+            <span id={`${idPrefix}-mode`}>Режим</span>
+            <button type="button" aria-pressed={mode === "virus"} disabled={busy} onClick={() => selectMode("virus")}>Вирус</button>
+            <button type="button" aria-pressed={mode === "report"} disabled={busy} onClick={() => selectMode("report")}>Отчёт об исследовании</button>
+          </div>
           {layout.showViewToggle && <div className="template-view" role="group" aria-labelledby={`${idPrefix}-view`}>
             <span id={`${idPrefix}-view`}>Вид</span>
             <button type="button" aria-pressed={view === "fields"} onClick={() => selectView("fields")}>Поля</button>
@@ -461,7 +505,7 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
         <div className="template-form" aria-label="Поля шаблона" role="group" hidden={!layout.showForm}>
           <FormatLaunchButton target={formatTarget} open={formatterOpen} onToggle={() => setFormatterOpen((current) => !current)} />
 
-          <div className="editor-form virus-editor-form">
+          <div className="editor-form virus-editor-form" hidden={mode !== "virus"}>
             <DossierTabs active={dossierTab} changed={[]} onSelect={selectDossierTab} tabs={["main", "text", "mutations"]} />
             {dossierTab === "main" && <EditorGroup title="Основные данные">
               <Field label="Название"><input value={virus.name} maxLength={120} autoComplete="off" onChange={(event) => updateVirus((next) => { next.name = event.target.value; })} /></Field>
@@ -504,14 +548,17 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
             </EditorGroup>}
           </div>
 
+          {/* Owner 2026-11-29: the report's form stays mounted beside the virus form, so a mode change keeps its open section too. */}
+          <TemplateReportForm report={report} busy={busy} hidden={mode !== "report"} onChange={changeReport}
+            photo={<TemplateImageField label="Фото к РП-отчёту" placement="dossier" image={report.rpImage} error={imageErrors.report === true} busy={busy} onFile={(file) => { void chooseImage("report", file); }} onRemove={() => removeImage("report")} onFrame={(framing) => changeReport((current) => setReportImageFraming(current, framing))} />} />
         </div>
-        {wide ? <div className="template-wide-pane"><TemplatePreview dossier={dossier} /></div> : layout.showPreview && <TemplatePreview dossier={dossier} />}
+        {wide ? <div className="template-wide-pane"><ModePreview mode={mode} dossier={dossier} report={report} /></div> : layout.showPreview && <ModePreview mode={mode} dossier={dossier} report={report} />}
       </div>
       </ActiveFormatContext.Provider>
       {formatterOpen && formatTarget && createPortal(<FloatingTextFormatPanel key={formatTarget.key} target={formatTarget} previewSurface={previewSurface} onPreviewSurface={setPreviewSurface} onUpdate={setFormatTarget} onBatch={(_id, run) => run()} onClose={() => setFormatterOpen(false)} positionStorageKey={null} />, document.getElementById("desktop") ?? document.body)}
     </div>
     {exportSource && <div ref={frameRef} className="template-export-frame" aria-hidden="true" inert>
-      <TemplateCard dossier={exportSource} exporting />
+      {exportSource.kind === "virus" ? <TemplateCard dossier={exportSource.dossier} exporting /> : <TemplateReportDocument report={exportSource.report} exporting />}
     </div>}
   </div>;
 }

@@ -91,7 +91,9 @@ const MIN_CHROMA = 6;
 const LITERAL = /#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})\b|rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/g;
 // Tokens, theme blocks, swatches, canon classification colours, the success message and the rainbow picker keep their literals.
 const ROOT_KEEP = new Set(["--teal", "--teal-dim", "--teal-soft", "--desktop-glow", "--desktop-grid", "--desktop-base", "--desktop-deep", "--accent-hue", "--mark-filter", "--assistant-filter"]);
-const SKIP_SELECTORS = ["html[data-accent=", ".swatch.", ".class-cell.level-", ".class-cell.transmission strong", ".classification-select-wrap > strong", ".classification-select-wrap.level-", ".owner-login-success", ".custom-hue input"];
+const SKIP_SELECTORS = ["html[data-accent=", ".swatch.", ".class-cell.level-", ".class-cell.transmission strong", ".classification-select-wrap > strong", ".classification-select-wrap.level-", ".owner-login-success", ".custom-hue input",
+  // owner 2026-11-29: the report of «Шаблон» — the stamp «ПУБЛИЧНО» and the answer «НЕТ» take the level-1 green of the class cells (a meaning, not the accent).
+  ".report-stamp.is-public", ".report-answer.is-no"];
 
 function hslHue([r, g, b]: Rgb) {
   const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
