@@ -6,6 +6,8 @@ import { RowBadges, ScientistDocument, VirusRecord } from "@/components/portia-d
 import { BroadcastCard, BroadcastsHeader, InfoArticle, broadcastTabs } from "@/components/portia-desktop-info";
 import { TrashFileRow, TrashHeader, TrashListHead, TrashViewer, type TrashEntry } from "@/components/portia-desktop-trash";
 import { RedactedPlaceholder } from "@/components/portia-redacted";
+import { ArchiveSectionTabs, CombinationsBrowser } from "@/components/portia-desktop-combinations";
+import { sectionPlaceholders, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
 import { emptyCopy } from "@/lib/app-state";
 import { broadcastFeed, localDateKey, type BroadcastTab } from "@/lib/broadcasts";
 import { levelCopy } from "@/lib/level-copy";
@@ -71,10 +73,23 @@ export function LevelPreview({ draft, onBack }: { draft: PortiaContent; onBack: 
 }
 
 function ArchivePreview({ content, level }: { content: PortiaContent; level: number }) {
+  // Owner 2026-11-29: the visitor's «Вирусы · Патогены · Комбинации», each with the slots the server would send at this level.
+  const [section, setSection] = useState<ArchiveSection>("viruses");
+  const [combination, setCombination] = useState("");
+  return <>
+    <ArchiveSectionTabs value={section} onChange={setSection} />
+    {section === "combinations"
+      ? <CombinationsBrowser combinations={content.combinations ?? []} placeholders={content.redaction?.combinations} picked={combination} onPick={setCombination} />
+      : <VirusSectionPreview key={section} content={content} level={level} section={section} />}
+  </>;
+}
+
+function VirusSectionPreview({ content, level, section }: { content: PortiaContent; level: number; section: Exclude<ArchiveSection, "combinations"> }) {
   const [picked, setPicked] = useState("");
   const [openLog, setOpenLog] = useState<string | null>(null);
-  const rows = mergePlaceholders(content.viruses, content.redaction?.viruses);
-  const virus = content.viruses.find((item) => item.id === picked) ?? content.viruses[0] ?? null;
+  const records = sectionViruses(content.viruses, section);
+  const rows = mergePlaceholders(records, sectionPlaceholders(content.redaction, section));
+  const virus = records.find((item) => item.id === picked) ?? records[0] ?? null;
   return <div className="archive-grid">
     <aside className="archive-browser" aria-label={levelPreviewCopy.appNames.archive}>
       <div className="browser-heading"><div><h1>{levelPreviewCopy.appNames.archive}</h1></div><span className="record-count">{String(rows.length).padStart(2, "0")}</span></div>

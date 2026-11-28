@@ -196,7 +196,8 @@ test("исходник GET: шлюз, зритель, тело по зрител
 
 test("исходник «Базы вирусов»: список строится слиянием с маркером сервера, заглушка — row", () => {
   const source = componentFamily("portia-desktop").map((part) => part.text).join("\n");
-  assert.ok(source.includes("mergePlaceholders(content.viruses, content.redaction?.viruses)"));
+  // owner 2026-11-29: the list is the section on show («Вирусы» or «Патогены») merged with that section's slots of the server.
+  assert.ok(source.includes("mergePlaceholders(sectionRecords, sectionPlaceholders(content.redaction, virusSection))"));
   assert.match(source, /<RedactedPlaceholder[^>]*variant="row"/);
   assert.ok(source.includes("row.position + 1"));
   assert.ok(!/level-redact/.test(source), "the browser never runs the redaction");

@@ -28,7 +28,9 @@ import { richLinkValue } from "@/lib/rich-link";
 import { copyInfoSection, copyInfoSubsection } from "@/lib/info-copy";
 import { filterInfoIndex, infoPageLevels, levelChipText } from "@/lib/info-index-filter";
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
-import { findGuide, findInfo, type PortiaContent, type RichTextDocument, type Virus } from "@/lib/portia-content";
+import { findGuide, findInfo, type PortiaContent, type RichTextDocument, type Virus, type VirusCombination } from "@/lib/portia-content";
+import { ArchiveSectionTabs, CombinationsBrowser, type CombinationEdit } from "@/components/portia-desktop-combinations";
+import { addCombination, addCombinationPhrase, combinationChoicesOf, findCombination, moveCombination, removeCombination, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
 import { TRANSMISSION_SEPARATOR, shownTransmissionRoutes } from "@/lib/transmission-routes";
 
 // LIVE-01..05 (26.1-10): the seam of the live editing mode. The editor shows the visitor's own app on the draft; here lives everything that edits it.
@@ -182,6 +184,17 @@ export const liveCopy = {
   virusesTitle: "База вирусов",
   /** Owner 2026-11-26 (batch 11): the new virus is made from the editor's bar, top left, as «+ ДОБАВИТЬ РАЗДЕЛ» on the other tabs. */
   virusCreate: "+ СОЗДАТЬ ВИРУС",
+  /** Owner 2026-11-29: the sections «Патогены» and «Комбинации» of «База вирусов». */
+  pathogenCreate: "+ СОЗДАТЬ ПАТОГЕН",
+  combinationCreate: "+ СОЗДАТЬ КОМБИНАЦИЮ",
+  pathogensTitle: "Патогены",
+  pathogensList: "Список патогенов",
+  pathogensEmpty: "Патогенов пока нет",
+  pathogenPick: "Выберите патоген в списке",
+  combinationName: "комбинацию",
+  combinationRemove: "УДАЛИТЬ",
+  pathogenNew: { name: "НОВЫЙ ПАТОГЕН", code: "PTG-" },
+  combinationShot: "Результат комбинации",
   virusesList: "Список вирусов",
   // Owner 2026-11-28 (editor on phones): the list first, a record full width, and the way back to the list.
   phoneBack: "Назад",
@@ -258,6 +271,8 @@ export const liveCopy = {
     guideSection: (title: string) => `Раздел «${title}»`,
     guideCard: (title: string) => `Карточка «${title}»`,
     virus: (title: string) => `Вирус «${title}»`,
+    pathogen: (title: string) => `Патоген «${title}»`,
+    combination: (title: string) => `Комбинация «${title}»`,
   },
   /** «Доступ» (26.1-19): the preview of the visitor's gate screens. */
   access: {
@@ -479,10 +494,37 @@ export function GuidePageLevel({ sections, page, level }: { sections: PortiaCont
 }
 
 /** Owner 2026-11-27 (batch 13): «База вирусов» — who sees the virus on show stands in the editor's bar beside «+ СОЗДАТЬ ВИРУС», not in the dossier header. */
-export function VirusPageLevel({ viruses, id, level }: { viruses: Virus[]; id: string; level: (virus: Virus, caption: string) => ReactNode }) {
-  const virus = viruses.find((item) => item.id === id) ?? viruses[0];
+/** Owner 2026-11-29: the level of the record of the section on show — a virus, a pathogen or a combination («Вирусы · Патогены · Комбинации»). */
+export function VirusPageLevel({ viruses, id, level, combinations, combinationLevel }: { viruses: Virus[]; id: string; level: (virus: Virus, caption: string) => ReactNode; combinations?: VirusCombination[]; combinationLevel?: (combination: VirusCombination, caption: string) => ReactNode }) {
+  const view = useArchiveView();
+  if (view.section === "combinations") {
+    const list = combinations ?? [];
+    const combination = list.find((item) => item.id === view.combinationId) ?? list[0];
+    if (!combination || !combinationLevel) return null;
+    return <div className="live-tools live-level-tools etab-level">{combinationLevel(combination, liveCopy.levelOf.combination(combination.name || liveCopy.untitled))}</div>;
+  }
+  const list = sectionViruses(viruses, view.section);
+  const virus = list.find((item) => item.id === id) ?? list[0];
   if (!virus) return null;
-  return <div className="live-tools live-level-tools etab-level">{level(virus, liveCopy.levelOf.virus(virus.name || liveCopy.untitled))}</div>;
+  const caption = view.section === "pathogens" ? liveCopy.levelOf.pathogen(virus.name || liveCopy.untitled) : liveCopy.levelOf.virus(virus.name || liveCopy.untitled);
+  return <div className="live-tools live-level-tools etab-level">{level(virus, caption)}</div>;
+}
+
+/**
+ * Owner 2026-11-29: the section «База вирусов» shows and the combination picked in it. The page and the editor's bar (the create button and the level)
+ * read the same answer; one editor runs at a time, so it is one small store of this module, not the draft (nothing of it is saved).
+ */
+type ArchiveView = { section: ArchiveSection; combinationId: string };
+let archiveView: ArchiveView = { section: "viruses", combinationId: "" };
+const archiveListeners = new Set<() => void>();
+function setArchiveView(patch: Partial<ArchiveView>) {
+  archiveView = { ...archiveView, ...patch };
+  for (const listener of archiveListeners) listener();
+}
+const watchArchiveView = (listener: () => void) => { archiveListeners.add(listener); return () => { archiveListeners.delete(listener); }; };
+const readArchiveView = () => archiveView;
+function useArchiveView(): ArchiveView {
+  return useSyncExternalStore(watchArchiveView, readArchiveView, readArchiveView);
 }
 const indexNumber = (index: number) => String(index + 1).padStart(2, "0");
 
@@ -655,7 +697,10 @@ const editorLevel = 5;
  * (VirusRecord, the visitor's own card, inside the provider). A scientist's record opens as the visitor's document, in the same place.
  */
 function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
-  const viruses = bridge.draft.viruses;
+  const view = useArchiveView();
+  const section = view.section;
+  // Owner 2026-11-29: the list of the section on show; a row keeps its place in the whole list (the order handle moves it there).
+  const viruses = section === "combinations" ? [] : sectionViruses(bridge.draft.viruses, section);
   const [picked, setPicked] = useState(bridge.virusId);
   const [openLog, setOpenLog] = useState<string | null>(null);
   // Owner 2026-11-26: the visitor's own search of the list (the same field, the same match by name or code), so the list stands where the visitor's does.
@@ -674,17 +719,28 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
   const virus = viruses.find((item) => item.id === picked) ?? viruses.find((item) => item.id === bridge.virusId) ?? viruses[0] ?? null;
   const select = (id: string) => { setPicked(id); setOpenLog(null); bridge.setVirusId(id); if (phone) { setPhoneView("detail"); phoneViewTop(); } };
   const live = createLiveApi("viruses", bridge);
-  const rows = viruses.map((item, index) => ({ item, index })).filter(({ item }) => !needle || `${item.name} ${item.code}`.toLocaleLowerCase("ru").includes(needle));
+  const pathogens = section === "pathogens";
+  const rows = viruses.map((item, index) => ({ item, index, at: bridge.draft.viruses.indexOf(item) })).filter(({ item }) => !needle || `${item.name} ${item.code}`.toLocaleLowerCase("ru").includes(needle));
+  const switchSection = (next: ArchiveSection) => {
+    setArchiveView({ section: next });
+    setQuery("");
+    setOpenLog(null);
+    if (next !== "combinations") { const first = sectionViruses(bridge.draft.viruses, next)[0]; if (first) { setPicked(first.id); bridge.setVirusId(first.id); } }
+  };
+  const tabs = <ArchiveSectionTabs value={section} onChange={switchSection} />;
+  const phoneBack = phone && phoneView === "detail" ? <PhoneBackBar onBack={() => { setPhoneView("list"); phoneViewTop(); }} /> : null;
   return <div className="live-surface" data-live-app="viruses" data-phone-view={phone ? phoneView : undefined}>
-    <LiveEditContext.Provider value={live}>
+    {tabs}
+    {section === "combinations" ? <CombinationsBrowser combinations={bridge.draft.combinations ?? []} picked={view.combinationId} onPick={(id) => { setArchiveView({ combinationId: id }); if (phone) { setPhoneView("detail"); phoneViewTop(); } }} edit={combinationEditOf(bridge)} detailTop={phoneBack} />
+    : <LiveEditContext.Provider value={live}>
       <div className="archive-grid">
-        <aside className="archive-browser" aria-label={liveCopy.virusesList}>
-          <div className="browser-heading"><div><h1>{liveCopy.virusesTitle}</h1></div><span className="record-count">{String(viruses.length).padStart(2, "0")}</span></div>
+        <aside className="archive-browser" aria-label={pathogens ? liveCopy.pathogensList : liveCopy.virusesList}>
+          <div className="browser-heading"><div><h1>{pathogens ? liveCopy.pathogensTitle : liveCopy.virusesTitle}</h1></div><span className="record-count">{String(viruses.length).padStart(2, "0")}</span></div>
           <label className="search-box"><span aria-hidden="true">⌕</span><span className="sr-only">{liveCopy.virusesSearchLabel}</span><input value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder={liveCopy.virusesSearch} /></label>
           <div className="browser-labels" aria-hidden="true"><span>{liveCopy.virusesLabels[0]}</span><span>{liveCopy.virusesLabels[1]}</span></div>
           <div className="virus-list" role="listbox" aria-label={liveCopy.virusesRecords}>
-            {rows.map(({ item, index }) => {
-              const order = live.order({ kind: "viruses" }, index, item.name);
+            {rows.map(({ item, index, at }) => {
+              const order = live.order({ kind: "viruses" }, at, item.name);
               return <div key={item.id} className="live-index-row" {...order.rowProps}>
                 {!needle && order.handle}
                 <button type="button" role="option" aria-selected={item.id === virus?.id} className={`virus-row${item.id === virus?.id ? " active" : ""}`} onClick={() => select(item.id)}>
@@ -694,20 +750,20 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
                 </button>
               </div>;
             })}
-            {!viruses.length && <div className="list-empty">{liveCopy.virusesEmpty}</div>}
+            {!viruses.length && <div className="list-empty">{pathogens ? liveCopy.pathogensEmpty : liveCopy.virusesEmpty}</div>}
             {viruses.length > 0 && !rows.length && <div className="list-empty">{liveCopy.virusesNoMatch}</div>}
           </div>
         </aside>
         <article className="record-view">
-          {phone && phoneView === "detail" && <PhoneBackBar onBack={() => { setPhoneView("list"); phoneViewTop(); }} />}
+          {phoneBack}
           {!virus
-            ? <div className="record-empty empty-state"><strong>{liveCopy.virusPick}</strong></div>
+            ? <div className="record-empty empty-state"><strong>{pathogens ? liveCopy.pathogenPick : liveCopy.virusPick}</strong></div>
             : openLog
               ? <ScientistDocument key={openLog} virus={virus} logId={openLog} viewerLevel={editorLevel} onBack={() => setOpenLog(null)} />
               : <VirusRecord virus={virus} formattedText={bridge.draft.formattedText} viewerLevel={editorLevel} onOpenLog={setOpenLog} />}
         </article>
       </div>
-    </LiveEditContext.Provider>
+    </LiveEditContext.Provider>}
   </div>;
 }
 
@@ -718,14 +774,42 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
 export function VirusCreateButton({ draft, changeDraft, onCreated }: { draft: PortiaContent; changeDraft: LiveEditorBridge["changeDraft"]; onCreated: (id: string) => void }) {
   const container = { kind: "viruses" } as const;
   const blocked = liveAddBlocked(draft, container, "virus");
+  // Owner 2026-11-29: the button makes a record of the section on show — a virus, a pathogen (the same record with its marker) or a combination.
+  const { section } = useArchiveView();
+  if (section === "combinations") return <div className="editor-section-addbar"><div className="editor-section-addbar-row">
+    <button type="button" className="secondary-control" onClick={() => {
+      const id = makeId("combination");
+      changeDraft((next) => { addCombination(next, id); });
+      setArchiveView({ combinationId: id });
+    }}>{liveCopy.combinationCreate}</button>
+  </div></div>;
+  const pathogen = section === "pathogens";
   return <div className="editor-section-addbar"><div className="editor-section-addbar-row">
     <button type="button" className="secondary-control" disabled={blocked} title={blocked ? liveCopy.full : undefined} onClick={() => {
       if (blocked) return;
       const id = liveNewId(container, "virus");
-      changeDraft((next) => { applyLiveAdd(next, container, "virus", id); });
+      changeDraft((next) => { applyLiveAdd(next, container, "virus", id); if (pathogen) { const made = next.viruses.find((item) => item.id === id); if (made) Object.assign(made, { kind: "pathogen", ...liveCopy.pathogenNew }); } });
       onCreated(id);
-    }}>{liveCopy.virusCreate}</button>
+    }}>{pathogen ? liveCopy.pathogenCreate : liveCopy.virusCreate}</button>
   </div></div>;
+}
+
+/** Owner 2026-11-29: the ways «Комбинации» change the draft, over the editor's bridge (each change is one undo step of the editor). */
+function combinationEditOf(bridge: LiveEditorBridge): CombinationEdit {
+  const change: CombinationEdit["change"] = (id, update) => bridge.changeDraft((next) => { const combination = findCombination(next, id); if (combination) update(combination); });
+  return {
+    choices: combinationChoicesOf(bridge.draft),
+    catalog: bridge.draft.combinationPhrases ?? { pros: [], cons: [] },
+    change,
+    addPhrase: (id, side, text) => bridge.changeDraft((next) => { addCombinationPhrase(next, id, side, text); }),
+    text: ({ value, label, onCommit, className, multiline, placeholder }) => <LiveCommitText value={value} label={label} className={className} multiline={multiline} placeholder={placeholder} onCommit={async (raw) => { onCommit(multiline ? raw : raw.trim()); return true; }} />,
+    image: (combination, picture) => <LiveImage bridge={bridge} target={{ kind: "combination-image", combinationId: combination.id }} value={combination.image} framing={combination.imageFraming}>{picture}</LiveImage>,
+    tools: (combination) => <div className="live-tools live-record-tools"><RemoveWithQuestion significant name={`${liveCopy.combinationName} «${combination.name || liveCopy.untitled}»`} label={liveCopy.combinationRemove} onRemove={() => { bridge.changeDraft((next) => { removeCombination(next, combination.id); }); announceRemoval(); }} /></div>,
+    row: (index, title, row, searching) => <div className="live-index-row" data-sort-index={index} data-sort-list="combinations">
+      {!searching && <OrderDragHandle index={index} label={title || liveCopy.untitled} onMove={(from, to) => bridge.changeDraft((next) => { moveCombination(next, from, to); })} />}
+      {row}
+    </div>,
+  };
 }
 
 /**
@@ -1303,8 +1387,8 @@ function LivePopover({ onClose, children }: { onClose: () => void; children: Rea
   return <PopoverPanel onClose={onClose} doneLabel={liveCopy.done}>{children}</PopoverPanel>;
 }
 
-const frameBoxOf = { "guide-section-photo": "band", "guide-card-cover": "tile", "guide-photo-url": "free", "info-photo-url": "natural", "virus-infected": "natural", "mutation-image": "natural", "recycle-file-image": "natural" } as const;
-const placementOf = { "guide-section-photo": "guide", "guide-card-cover": "guide", "guide-photo-url": "guide", "info-photo-url": "guide", "virus-infected": "dossier", "mutation-image": "mutation", "recycle-file-image": "recycle" } as const;
+const frameBoxOf = { "guide-section-photo": "band", "guide-card-cover": "tile", "guide-photo-url": "free", "info-photo-url": "natural", "virus-infected": "natural", "mutation-image": "natural", "recycle-file-image": "natural", "combination-image": "natural" } as const;
+const placementOf = { "guide-section-photo": "guide", "guide-card-cover": "guide", "guide-photo-url": "guide", "info-photo-url": "guide", "virus-infected": "dossier", "mutation-image": "mutation", "recycle-file-image": "recycle", "combination-image": "dossier" } as const;
 
 // Owner 2026-11-26 («Справочник»): a picture place drawn anew in another layout keeps its popover open — a cover uploaded on a card page of the one
 // column turns the page into the «Панель» led by that cover, which draws the page's tools again. The open places are kept by their target (and by
@@ -1354,7 +1438,7 @@ export function LiveImage({ bridge, target, value, framing, children, label, fie
   const uploading = dropped && bridge.uploadState === "uploading";
   // Owner 2026-11-26 («База вирусов»): a dossier picture keeps its tools on its caption plate (they no longer cover the picture), with a quick × that
   // takes the picture away (↶ brings it back), and a press on the picture itself opens it whole in the site's own viewer.
-  const dossier = (target.kind === "virus-infected" || target.kind === "mutation-image") && children !== undefined;
+  const dossier = (target.kind === "virus-infected" || target.kind === "mutation-image" || target.kind === "combination-image") && children !== undefined;
   const [viewing, setViewing] = useState(false);
   // Owner 2026-11-26 (batch 11): «Видимая часть» frames the picture in the proportions of the very box the page shows it in (the visitor's box: a
   // tile, the «Панель» lead, a strip thumbnail, an article figure, a dossier cell, a section band), measured here while the panel is open.
@@ -1425,7 +1509,7 @@ export function LiveImage({ bridge, target, value, framing, children, label, fie
       setDropped(true);
       void bridge.uploadImage(file, write);
     }}
-  >{children}{tools}{viewing && <GuidePhotoViewer items={[{ key: `${target.kind}:${value}`, src: value, caption: "" }]} index={0} title={target.kind === "mutation-image" ? liveCopy.mutationShot : liveCopy.infectedLabel} onIndex={noNext} onClose={() => setViewing(false)} />}</div>;
+  >{children}{tools}{viewing && <GuidePhotoViewer items={[{ key: `${target.kind}:${value}`, src: value, caption: "" }]} index={0} title={target.kind === "mutation-image" ? liveCopy.mutationShot : target.kind === "combination-image" ? liveCopy.combinationShot : liveCopy.infectedLabel} onIndex={noNext} onClose={() => setViewing(false)} />}</div>;
 }
 
 /**

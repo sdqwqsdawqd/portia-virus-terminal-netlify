@@ -198,7 +198,8 @@ test("D-10 the table of contents draws a closed section and a closed subsection 
 test("S1 empty: a copy of placeholders only is not an empty database; the dossier, the article and the list say nothing is open", () => {
   assert.ok(desktop.includes("levelCopy.archiveNoOpen.heading") && desktop.includes("levelCopy.archiveNoOpen.body"));
   assert.ok(desktop.includes("levelCopy.sectionsNoOpen.heading") && desktop.includes("levelCopy.sectionsNoOpen.body"));
-  assert.ok(desktop.includes("count: virusRecordCount"), "the archive counts placeholders");
+  // owner 2026-11-29: the count of the section on show («Комбинации» count their own records and slots).
+  assert.ok(desktop.includes(': virusRecordCount });') && desktop.includes('sectionCount(content, "combinations")'), "the archive counts placeholders");
   assert.ok(desktop.includes("content.infoSections.length + (content.redaction?.infoSections.length ?? 0)"));
   // A database with nothing at all keeps its own empty text.
   assert.ok(desktop.includes("emptyCopy.archive.heading") && desktop.includes("emptyCopy.info.heading"));

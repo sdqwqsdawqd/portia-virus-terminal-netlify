@@ -134,7 +134,8 @@ test("component families import only their own seams and the known shared compon
     // portia-access-gate-screen: owner 2026-11-21 item 13: live «Доступ» shows the visitor's gate screens (AccessGateScreen, no requests). Its own file: the gate itself carries device caches and the session.
     // portia-level-preview: 26.2-15 (O24-21), live «Доступ» shows the site as a visitor of a chosen level sees it, from the draft, read only.
     // portia-popover-fit: owner 2026-11-25 (item 1), the shared hook that keeps a custom pop-up on the screen (lib/popover-fit.ts).
-    "portia-editor": ["portia-popover-fit", "custom-color-picker", "portia-promotion-editor", "portia-desktop-states", "portia-image-framing", "portia-users-tab", "portia-level-picker", "portia-image-rewrite", "portia-icons", "portia-live-edit", "portia-desktop-documents", "portia-desktop-info", "portia-desktop-dossier", "portia-desktop-trash", "portia-virus-card", "portia-access-gate-screen", "portia-level-preview"],
+    // portia-desktop-combinations: owner 2026-11-29, the live «База вирусов» draws the visitor's «Вирусы · Патогены · Комбинации» tabs and combinations on the draft.
+    "portia-editor": ["portia-popover-fit", "custom-color-picker", "portia-promotion-editor", "portia-desktop-states", "portia-image-framing", "portia-users-tab", "portia-level-picker", "portia-image-rewrite", "portia-icons", "portia-live-edit", "portia-desktop-documents", "portia-desktop-info", "portia-desktop-dossier", "portia-desktop-trash", "portia-virus-card", "portia-access-gate-screen", "portia-level-preview", "portia-desktop-combinations"],
   } as const;
   for (const [main, family] of [["portia-desktop", desktopFamily], ["portia-editor", editorFamily]] as const) {
     const members = family.map((part) => part.file.replace(/\.tsx$/, ""));

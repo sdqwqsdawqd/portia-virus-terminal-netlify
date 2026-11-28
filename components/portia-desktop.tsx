@@ -33,6 +33,8 @@ import { EmbeddedDocument, GuideApp } from "@/components/portia-desktop-document
 import { BroadcastCard, BroadcastsHeader, InfoArticle, broadcastTabs } from "@/components/portia-desktop-info";
 import { FormattedText, LoadingState, RowBadges, ScientistDocument, VirusRecord } from "@/components/portia-desktop-dossier";
 import { TrashFileRow, TrashHeader, TrashListHead, TrashViewer } from "@/components/portia-desktop-trash";
+import { ArchiveSectionTabs, CombinationsBrowser } from "@/components/portia-desktop-combinations";
+import { sectionCount, sectionOfVirus, sectionPlaceholders, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
 import { PortiaImage } from "@/components/portia-desktop-media";
 import { newRecommendationSeed, pickSearchRecommendations, seededRandom } from "@/lib/search-recommendations";
 import { infoCurrentTitle, infoNextTarget, infoOverviewVisible, infoSectionsButtonLabel, infoSectionsHitCount, revealInfoForSearch, toggleInfoExpanded, type InfoNextTarget } from "@/lib/info-phone-nav";
@@ -57,7 +59,8 @@ function reconcileVirusSelection(previous: PortiaContent, next: PortiaContent, c
   const result = reconcileSelection(
     { id: current.id, lostSlot: lostOf(current)?.slot ?? null },
     simpleSlotChain(previous, current.id),
-    { ids: next.viruses.map((virus) => virus.id), slots: next.redaction?.slots ?? {}, placeholders: next.redaction?.viruses ?? [] },
+    // Owner 2026-11-29: a pathogen is a record of the same list; its closed slot is in its own section's list.
+    { ids: next.viruses.map((virus) => virus.id), slots: next.redaction?.slots ?? {}, placeholders: [...(next.redaction?.viruses ?? []), ...(next.redaction?.pathogens ?? [])] },
   );
   return selectionResult(result, next.viruses[0]?.id ?? "");
 }
@@ -501,6 +504,9 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
   const topZ = useRef(20);
   const [activeVirusId, setActiveVirusId] = useState(initialContent.viruses[0]?.id ?? "");
   const [virusQuery, setVirusQuery] = useState("");
+  // Owner 2026-11-29: «База вирусов» — «Вирусы · Патогены · Комбинации»; the picked combination of the third section.
+  const [archiveSection, setArchiveSection] = useState<ArchiveSection>("viruses");
+  const [activeCombinationId, setActiveCombinationId] = useState("");
   const [globalQuery, setGlobalQuery] = useState("");
   // D-14: the record a search result named, highlighted in its owner app until the timer or the next click there.
   const [searchHit, setSearchHit] = useState<{ appId: AppId; type: string; id: string } | null>(null);
@@ -1699,18 +1705,21 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
   const virusLostShown = activeVirusId === "" ? virusLost : null;
   const infoLostShown = selectedInfoId === "" ? infoLost : null;
   const guideLostShown = guideCardId === "" ? guideLost : null;
-  const activeVirus = virusLostShown ? undefined : content.viruses.find((virus) => virus.id === activeVirusId) ?? content.viruses[0];
-  const filteredViruses = content.viruses.filter((virus) => normalizeSearch(`${virus.name} ${virus.code} ${virus.status}`).includes(normalizeSearch(virusQuery)));
+  // Owner 2026-11-29: the list of the section on show (viruses or pathogens); «Комбинации» draw their own list.
+  const virusSection = archiveSection === "pathogens" ? "pathogens" : "viruses";
+  const sectionRecords = sectionViruses(content.viruses, virusSection);
+  const activeVirus = virusLostShown ? undefined : sectionRecords.find((virus) => virus.id === activeVirusId) ?? sectionRecords[0];
+  const filteredViruses = sectionRecords.filter((virus) => normalizeSearch(`${virus.name} ${virus.code} ${virus.status}`).includes(normalizeSearch(virusQuery)));
   const virusListbox = contentReady && filteredViruses.length > 0;
   // Phase 24, D-08: closed records stand where they were, drawn from the server marker only. A search drops them (they have no name or code).
   const virusSearching = normalizeSearch(virusQuery) !== "";
-  const virusRows = virusSearching ? mergePlaceholders(filteredViruses, undefined) : mergePlaceholders(content.viruses, content.redaction?.viruses);
-  const virusRecordCount = content.viruses.length + (content.redaction?.viruses.length ?? 0);
+  const virusRows = virusSearching ? mergePlaceholders(filteredViruses, undefined) : mergePlaceholders(sectionRecords, sectionPlaceholders(content.redaction, virusSection));
+  const virusRecordCount = sectionCount(content, virusSection);
   // D-05: the dossier area shows the stale strip only while last-good records are on screen; the other apps join in 19-08.
   // One appViewState rule for every app (D-05..D-08); the window bodies below only choose what to draw.
   const contentBase = { denied: false, ready: contentReady, hasData: contentSync.lastGoodAt !== null, failure: contentSync.failure };
   // Closed records still stand in the list as placeholders, so a copy of placeholders only is "not empty": the window then says there is nothing open.
-  const archiveView = appViewState({ ...contentBase, count: virusRecordCount });
+  const archiveView = appViewState({ ...contentBase, count: archiveSection === "combinations" ? sectionCount(content, "combinations") : virusRecordCount });
   const infoView = appViewState({ ...contentBase, count: content.infoSections.length + (content.redaction?.infoSections.length ?? 0) });
   const guideView = appViewState({ ...contentBase, count: content.guideSections.length + (content.redaction?.guideSections.length ?? 0) });
   const broadcastsView = appViewState({ ...contentBase, count: content.broadcasts.length });
@@ -2031,6 +2040,8 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
     setUnavailableResults([]);
     if (result.type === "virus") {
       setVirusQuery("");
+      const found = content.viruses.find((item) => item.id === result.id);
+      if (found) setArchiveSection(sectionOfVirus(found));
       setActiveVirusId(result.id);
       setOpenLog(null);
       openApp("archive");
@@ -2199,7 +2210,15 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
           {qualificationLocked && <div className="qualification-focus-backdrop" aria-hidden="true"><span>ИДЁТ КВАЛИФИКАЦИОННАЯ ПРОВЕРКА</span></div>}
 
           <AppWindow app="archive" state={windows.archive} active={activeApp === "archive"} onFocus={focusApp} onMinimize={minimizeApp} onMaximize={toggleMaximize} onClose={closeApp} onGeometry={updateWindowGeometry} className="archive-window" meta={levelCopy.archiveMeta(contentReady ? shownViewerLevel(content, viewerLevel) : viewerLevel)}>
-            <div className="archive-grid">
+            <ArchiveSectionTabs value={archiveSection} onChange={(section) => { setArchiveSection(section); setVirusQuery(""); setOpenLog(null); }} />
+            {archiveSection === "combinations" ? <CombinationsBrowser
+              combinations={content.combinations ?? []}
+              placeholders={content.redaction?.combinations}
+              picked={activeCombinationId}
+              onPick={setActiveCombinationId}
+              loading={archiveView === "loading" ? { list: <AppSkeleton shape="archive" />, record: <AppSkeleton shape="document" /> } : archiveView === "fatal" ? { list: null, record: contentFatal("microscopeGuide") } : undefined}
+              detailTop={archiveView === "stale" ? contentStaleBanner : undefined}
+            /> : <div className="archive-grid">
               <aside className="archive-browser" aria-label="Список вирусов">
                 <div className="browser-heading"><div><h1>База вирусов</h1></div><span className="record-count">{String(virusRecordCount).padStart(2, "0")}</span></div>
                 <label className="search-box"><span aria-hidden="true">⌕</span><span className="sr-only">Поиск по базе</span><input value={virusQuery} onChange={(event) => setVirusQuery(event.target.value)} type="search" placeholder="Поиск по имени или коду" /></label>
@@ -2218,7 +2237,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
                     </button>
                     );
                   })}
-                  {!filteredViruses.length && content.viruses.length > 0 && <div className="list-empty">Совпадений в архиве нет</div>}
+                  {!filteredViruses.length && sectionRecords.length > 0 && <div className="list-empty">Совпадений в архиве нет</div>}
                   </>}
                 </div>
                 <div className="browser-footer"><span><i className="status-dot" />СИНХРОНИЗИРОВАНО</span><span>РЕВИЗИЯ {String(revision).padStart(2, "0")}</span></div>
@@ -2227,7 +2246,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
                 {archiveView === "stale" && contentStaleBanner}
                 {archiveView === "loading" ? <AppSkeleton shape="document" /> : archiveView === "fatal" ? contentFatal("microscopeGuide") : archiveView === "empty" ? <div className="record-empty empty-state"><PortiaIllustration name="microscopeGuide" /><strong>{emptyCopy.archive.heading}</strong><span>{emptyCopy.archive.body}</span></div> : virusLostShown ? <RedactedPlaceholder variant="block" level={virusLostShown.level} /> : !activeVirus ? <div className="record-empty empty-state"><PortiaIllustration name="microscopeGuide" /><strong>{levelCopy.archiveNoOpen.heading}</strong><span>{levelCopy.archiveNoOpen.body}</span></div> : openLog ? <ScientistDocument key={openLog} virus={activeVirus} logId={openLog} viewerLevel={shownViewerLevel(content, viewerLevel)} onBack={() => setOpenLog(null)} /> : <VirusRecord virus={activeVirus} formattedText={content.formattedText} viewerLevel={shownViewerLevel(content, viewerLevel)} onOpenLog={setOpenLog} />}
               </article>
-            </div>
+            </div>}
           </AppWindow>
 
           <AppWindow app="employees" state={windows.employees} active={activeApp === "employees"} onFocus={focusApp} onMinimize={minimizeApp} onMaximize={toggleMaximize} onClose={closeApp} onGeometry={updateWindowGeometry} className="utility-window personnel-window" meta={`${employees.length} ПРОФИЛЕЙ`}>

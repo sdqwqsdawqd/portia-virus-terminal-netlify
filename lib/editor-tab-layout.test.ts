@@ -462,7 +462,8 @@ test("D-13a: «Сводка» switches «Новости» / «Квесты» in 
   assert.ok(slot.includes('{label} <span className="tab-count">{draft.broadcasts.filter((item) => broadcastTabOf(item.type) === id).length}</span>'), "the count is a plaque after the label");
   // Owner 2026-11-26 (batch 11): the virus tab has «+ СОЗДАТЬ ВИРУС» in the same slot; no nav for the other tabs.
   // Owner 2026-11-27 (batch 13): and who sees the virus on show beside it.
-  assert.match(slot, /\) : tab === "viruses" \? <><VirusCreateButton draft=\{draft\} changeDraft=\{changeDraft\} onCreated=\{setSelectedVirusId\} \/><VirusPageLevel viruses=\{draft\.viruses\} id=\{selectedVirusId\} level=\{virusLevel\} \/><\/> : undefined\}\n$/, "no nav for the other tabs");
+  // Owner 2026-11-29: and the level of a combination when «Комбинации» is on show.
+  assert.match(slot, /\) : tab === "viruses" \? <><VirusCreateButton draft=\{draft\} changeDraft=\{changeDraft\} onCreated=\{setSelectedVirusId\} \/><VirusPageLevel viruses=\{draft\.viruses\} id=\{selectedVirusId\} level=\{virusLevel\} combinations=\{draft\.combinations\} combinationLevel=\{combinationLevel\} \/><\/> : undefined\}\n$/, "no nav for the other tabs");
   const body = editorSlice('{tab === "broadcasts" && (', '{tab === "recycle" && (');
   assert.ok(!body.includes("Разделы сводки"), "the body no longer holds the group nav");
 });
