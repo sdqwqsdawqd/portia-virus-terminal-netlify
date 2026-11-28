@@ -13,7 +13,7 @@
 // - Free text of published broadcasts and assistant phrases is not leveled: if an editor names a closed record there, the
 //   server does not cut it. This is a known limit written in .planning/PROJECT.md, not hidden. A draft broadcast is not sent.
 // - Owner 2026-11-29: a closed pathogen or combination is a slot of its own list (`redaction.pathogens`, `redaction.combinations`) with the same
-//   three fields as a closed virus, at its index in that list. An open combination is copied by name; a card naming a record closed to the
+//   three fields as a closed virus, at its index in that list; its slot is taken in its own namespace (combinationSlotId, Low-1). An open combination is copied by name; a card naming a record closed to the
 //   viewer (and not a public catalog name, lib/virus-catalog.ts) keeps only its count and `withheld: true`. The editor's catalog of pros and
 //   cons (`combinationPhrases`) is never sent: an open record carries its own phrases.
 import { MAX_ACCESS_LEVEL, requiredLevelOf, type AccessLevel } from "./access-levels.ts";
@@ -25,6 +25,9 @@ import { withoutLinks } from "./rich-link.ts";
 
 // Opaque, stable key of one record id (the HMAC lives in content-response.ts). It never contains the id.
 export type SlotKey = (id: string) => string;
+
+// Low-1: what the slot of a combination is taken of. U+0000 cannot be stored in jsonb, so no stored id of another record spells this value.
+export const combinationSlotId = (id: string) => `combination\u0000${id}`;
 
 const BASE_LEVEL = requiredLevelOf(undefined);
 // A search line and a closed name this short would match half of the language.
@@ -202,11 +205,11 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
   (content.combinations ?? []).forEach((combination, index) => {
     const required = requiredLevelOf(combination.level);
     if (required > level) {
-      combinationRows.push({ slot: slotOf(combination.id), requiredLevel: required, at: index });
+      combinationRows.push({ slot: slotOf(combinationSlotId(combination.id)), requiredLevel: required, at: index });
       terms.push(combination.name);
       return;
     }
-    slots[combination.id] = slotOf(combination.id);
+    slots[combination.id] = slotOf(combinationSlotId(combination.id));
     openCombinations.push({
       id: combination.id,
       name: combination.name,

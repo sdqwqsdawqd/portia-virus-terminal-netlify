@@ -404,6 +404,33 @@ function uniqueContentIds(infoSections: InfoSection[], guideSections: GuideSecti
   }
 }
 
+// Every id of «Информация» and «Справочник» (sections, subsections, cards, their blocks and table rows) — the id space of RLS25-31.
+function contentNodeIds(infoSections: readonly InfoSection[], guideSections: readonly GuideSection[]): string[] {
+  const ids: string[] = [];
+  const blocksOf = (blocks: readonly (InfoBlock | GuideBlock)[]) => {
+    for (const block of blocks) {
+      ids.push(block.id);
+      if (block.type === "table") ids.push(...block.rows.map((row) => row.id));
+    }
+  };
+  for (const section of infoSections) {
+    ids.push(section.id);
+    blocksOf(section.blocks ?? []);
+    for (const subsection of section.subsections) {
+      ids.push(subsection.id);
+      blocksOf(subsection.blocks);
+    }
+  }
+  for (const section of guideSections) {
+    ids.push(section.id);
+    for (const card of section.cards) {
+      ids.push(card.id);
+      blocksOf(card.blocks);
+    }
+  }
+  return ids;
+}
+
 // Owner 2026-11-29: a phrase list (the pros or cons of a combination, a list of the catalog): text only, trimmed, no empty line, each once.
 function normalizePhraseList(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
@@ -422,9 +449,9 @@ export function normalizeCombinationPhrases(value: unknown): CombinationPhrases 
 }
 
 // Owner 2026-11-29: «Комбинации». Strict shapes: every field is built by name (an unknown key, a note, a forged marker of the server do not
-// pass), at most MAX_COMBINATION_CARDS cards in their order, a count is a whole number 1..MAX_COMBINATION_COUNT. RLS25-31: a combination id is
-// unique across the records of «База вирусов» (the slots of the visitor's copy and the media rewrite name a record by its id alone): an id a virus
-// or an earlier combination holds becomes `<id>-dup-<n>`.
+// pass), at most MAX_COMBINATION_CARDS cards in their order, a count is a whole number 1..MAX_COMBINATION_COUNT. RLS25-31 / Low-1: a combination
+// id is unique across `taken` (normalizePortiaContent passes every other id of the content: the slots of the visitor's copy and the media rewrite
+// name a record by its id alone): an id another record or an earlier combination holds becomes `<id>-dup-<n>`.
 export function normalizeCombinations(value: unknown, taken: ReadonlySet<string> = new Set()): VirusCombination[] {
   if (!Array.isArray(value)) return [];
   const items = value.filter(isRecord);
@@ -534,7 +561,6 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
   const viruses = rawViruses.map((virus, index) => normalizeVirus(virus, virusIds[index]));
   const recycledViruses = rawRecycled.map((virus, index) => normalizeVirus(virus, recycledIds[index]));
   const recycleFiles = normalizeRecycleFiles(candidate.recycleFiles, viruses);
-  const combinations = normalizeCombinations(candidate.combinations, new Set([...virusIds, ...recycledIds]));
   const combinationPhrases = normalizeCombinationPhrases(candidate.combinationPhrases);
   const validRecycleKeys = new Set([
     ...recycleFiles.map((file) => `file:${file.id}`),
@@ -590,6 +616,13 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
   const guideSections = normalizeGuideSections(candidate.guideSections);
   const formattedText = normalizeFormattedText(candidate.formattedText);
   uniqueContentIds(infoSections, guideSections, formattedText);
+  const broadcasts = normalizeBroadcasts(candidate.broadcasts);
+  // Security review 2026-11-29 (Low-1): a combination id is unique across every id of the content — the records of «База вирусов» and the recycle
+  // bin, every node of «Информация» and «Справочник» (after RLS25-31 made them unique) and the broadcasts — so its slot and its key in
+  // `redaction.slots` never coincide with those of another record. The other lists do not depend on the combinations: the pass stays idempotent.
+  const combinations = normalizeCombinations(candidate.combinations, new Set([
+    ...virusIds, ...recycledIds, ...recycleFiles.map((file) => file.id), ...contentNodeIds(infoSections, guideSections), ...broadcasts.map((broadcast) => broadcast.id),
+  ]));
 
   const redaction = normalizeContentRedaction(candidate.redaction);
   const appLevels = normalizeAppLevels(candidate.appLevels);
@@ -601,7 +634,7 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
     combinationPhrases,
     infoSections,
     guideSections,
-    broadcasts: normalizeBroadcasts(candidate.broadcasts),
+    broadcasts,
     broadcastSections: normalizeOutlineSections(candidate.broadcastSections, "broadcast-section"),
     recycleFiles,
     recycleOrder,

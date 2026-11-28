@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizePortiaContent, normalizeCombinations } from "./portia-content-normalize.ts";
-import { redactContentForViewer, withoutViewerMarkers } from "./level-redact.ts";
+import { combinationSlotId, redactContentForViewer, withoutViewerMarkers } from "./level-redact.ts";
 import { isViewerShapedContent, normalizeContentRedaction } from "./level-placeholders.ts";
 import { prepareContentSave } from "./content-save.ts";
 import { changedSections, sectionOfKey } from "./editor-changes.ts";
@@ -82,14 +82,14 @@ test("redaction: a closed pathogen and a closed combination are slots of their o
   assert.deepEqual(level1.viruses.map((item) => item.id), ["v1", "p1"]);
   assert.deepEqual(level1.redaction?.viruses, [{ slot: slotOf("v2"), requiredLevel: 4, at: 1 }], "the index among the viruses");
   assert.deepEqual(level1.redaction?.pathogens, [{ slot: slotOf("p2"), requiredLevel: 5, at: 1 }], "the index among the pathogens");
-  assert.deepEqual(level1.redaction?.combinations, [{ slot: slotOf("c2"), requiredLevel: 3, at: 1 }]);
+  assert.deepEqual(level1.redaction?.combinations, [{ slot: slotOf(combinationSlotId("c2")), requiredLevel: 3, at: 1 }], "a combination slot has its own namespace (Low-1)");
   for (const slot of [...level1.redaction!.pathogens!, ...level1.redaction!.combinations!]) assert.deepEqual(Object.keys(slot).sort(), ["at", "requiredLevel", "slot"]);
   const text = JSON.stringify(level1);
   for (const secret of ["Closed combo", "Тайный плюс", "тайна", "Deep Pathogen", "Secret Strain", photo(2)]) assert.ok(!text.includes(secret), `a level-1 copy never names ${secret}`);
   assert.deepEqual(level1.combinationPhrases, { pros: [], cons: [] }, "the editor's catalog is never sent");
   const open = level1.combinations![0];
   assert.deepEqual(open.cards, [{ virus: "Omega Red", count: 2 }, { virus: "", count: 1, withheld: true }, { virus: "Deleted", count: 3 }], "a card naming a closed record keeps only its count");
-  assert.equal(level1.redaction?.slots.c1, slotOf("c1"));
+  assert.equal(level1.redaction?.slots.c1, slotOf(combinationSlotId("c1")));
   assert.equal(isViewerShapedContent(level1), true);
 
   const level5 = redactContentForViewer(content, 5, slotOf);
@@ -185,3 +185,25 @@ test("editing a combination: up to five ordered cards, a count 1..999, pros and 
   assert.deepEqual(phraseChoices({ pros: ["A"], cons: [] }, { pros: ["B", "A"], cons: [] }, "pros"), ["A", "B"]);
   assert.equal(addCombinationPhrase(draft, "missing", "pros", "x"), false);
 });
+
+test("security Low-1: a combination id is unique across every id of the content, and its slot is in a namespace of its own", () => {
+  const content = normalizePortiaContent({
+    ...emptyPortiaContent,
+    viruses: [virus("v1", "Omega Red")],
+    infoSections: [{ id: "info-1", title: "Раздел", body: "", subsections: [{ id: "sub-1", title: "Под", blocks: [{ id: "blk-1", type: "text", text: "т" }] }] }],
+    guideSections: [{ id: "guide-1", title: "Справка", cards: [{ id: "card-1", title: "Карта", blocks: [] }] }],
+    broadcasts: [{ id: "b-1", title: "Эфир", body: "", published: true }],
+    recycleFiles: [{ id: "file-1", kind: "text", name: "Файл", content: "" }],
+    combinations: ["v1", "info-1", "sub-1", "blk-1", "guide-1", "card-1", "b-1", "file-1", "own"].map((id) => ({ id, name: id, cards: [] })),
+  })!;
+  const ids = content.combinations!.map((item) => item.id);
+  assert.deepEqual(ids.slice(0, -1).map((id) => id.endsWith("-dup-1")), ids.slice(0, -1).map(() => true), `every taken id is renamed: ${ids.join()}`);
+  assert.equal(ids.at(-1), "own");
+  const others = new Set(["v1", "info-1", "sub-1", "blk-1", "guide-1", "card-1", "b-1", "file-1", ...content.recycleFiles.map((file) => file.id)]);
+  assert.ok(ids.every((id) => !others.has(id)));
+  assert.deepEqual(normalizePortiaContent(content), content, "idempotent");
+  assert.notEqual(slotOf(combinationSlotId("x")), slotOf("x"), "the slot of a combination never equals the slot of a record with the same id");
+  const copy = redactContentForViewer({ ...content, combinations: [{ id: "info-1", name: "C", level: 5, cards: [], image: "", pros: [], cons: [], notes: "" }] }, 1, slotOf);
+  assert.notEqual(copy.redaction!.combinations![0].slot, copy.redaction!.slots["info-1"]);
+});
+
