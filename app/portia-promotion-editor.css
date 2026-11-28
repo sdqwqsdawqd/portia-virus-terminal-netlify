@@ -54,6 +54,16 @@
 .promotion-requests-toolbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .promotion-requests-toolbar .promotion-queue-filters { flex: 1 1 auto; min-width: 0; margin-bottom: 0; }
 .promotion-requests-toolbar .promotion-device-reset { flex: 0 1 360px; margin: 0; }
+/* Owner 2026-11-28 space audit (step 15): «Обычные · Тесты» under ЗАПРОСЫ are filters, not a second row of tabs — pills like the search filters
+   (32px on a PC, 44px on a phone), and «Тесты» no longer repeats the tab КВАЛИФИКАЦИЯ. */
+.promotion-queue-filters { flex-wrap: wrap; gap: 6px; }
+.promotion-queue-filters button { min-height: 32px; padding: 0 12px; border: 1px solid oklch(.342 calc(.032 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-plaque); background: rgba(255,255,255,.015); color: oklch(.702 calc(.023 * var(--accent-chroma)) var(--accent-hue)); font: 600 12px var(--sans); }
+.promotion-queue-filters button.active { border-color: var(--teal); background: var(--teal-soft); color: oklch(.961 calc(.008 * var(--accent-chroma)) var(--accent-hue)); box-shadow: none; }
+.promotion-reset-more { position: relative; flex: none; }
+.promotion-reset-more > summary { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: var(--radius-control); color: var(--muted); font: 700 16px var(--sans); list-style: none; cursor: pointer; }
+.promotion-reset-more > summary::-webkit-details-marker { display: none; }
+.promotion-reset-more[open] > summary { border-color: var(--teal); color: var(--teal); }
+.promotion-requests-toolbar .promotion-reset-more > .promotion-device-reset { position: absolute; z-index: 5; top: calc(100% + 4px); right: 0; width: min(330px, calc(100vw - 60px)); max-width: none; margin: 0; background: var(--panel); box-shadow: 0 12px 28px rgba(0, 0, 0, .4); }
 .promotion-requests-toolbar .promotion-device-reset label { flex-basis: 150px; }
 .promotion-requests-toolbar .promotion-device-reset button { max-width: 160px; }
 
@@ -171,8 +181,9 @@
   .promotion-device-reset { width: 100%; flex-wrap: wrap; }
   .promotion-device-reset label { flex: 1 1 180px; }
   .promotion-device-reset button { max-width: none; }
-  .promotion-requests-toolbar { display: block; }
-  .promotion-requests-toolbar .promotion-queue-filters { margin-bottom: 10px; }
+  .promotion-requests-toolbar { align-items: center; gap: 8px; margin-bottom: 8px; }
+  .promotion-requests-toolbar .promotion-queue-filters { margin-bottom: 0; }
+  .promotion-queue-filters button { min-height: var(--tap-target); padding: 0 14px; }
   .promotion-requests-toolbar .promotion-device-reset { width: 100%; }
   .promotion-question-list-heading { align-items: stretch; flex-direction: column; }
   .promotion-question-list-heading input { width: 100%; min-height: var(--tap-target); }

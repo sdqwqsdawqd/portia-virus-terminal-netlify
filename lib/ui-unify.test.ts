@@ -310,7 +310,7 @@ const TABS = [
   ".editor-section-tabs nav button",
   ".users-sections button",
   ".promotion-editor-branches button",
-  ".promotion-queue-filters button",
+  // owner 2026-11-28 space audit (step 15): «Обычные · Тесты» are filters (aria-pressed), drawn as pills like the search filters — not tabs.
   ".promotion-bank-workflow-tabs button",
 ];
 const ACTIVE_TABS = [
@@ -318,7 +318,6 @@ const ACTIVE_TABS = [
   '.editor-section-tabs nav button[aria-current="true"]',
   '.users-sections button[aria-current="true"]',
   ".promotion-editor-branches button.active",
-  ".promotion-queue-filters button.active",
   ".promotion-bank-workflow-tabs button.active",
 ];
 
@@ -335,6 +334,10 @@ test("UI-03: tabs share one box and the active tab carries a 3px line at every w
   for (const selector of ACTIVE_TABS) {
     assert.match(lastDeclaration(cascadeCss, selector, "box-shadow") ?? "", /inset 0 -3px 0 var\(--teal\)/u, `${selector} active line`);
   }
+  // owner 2026-11-28 space audit (step 15): the request filters are pills — 32px on a PC, the tap target on a phone, the plaque radius.
+  assert.equal(lastDeclaration(cascadeCss, ".promotion-queue-filters button", "min-height"), "32px");
+  assert.equal(lastDeclaration(cascadeCss, ".promotion-queue-filters button", "min-height", PHONE), "var(--tap-target)");
+  assert.equal(lastDeclaration(cascadeCss, ".promotion-queue-filters button", "border-radius"), "var(--radius-plaque)");
   // 26-07 moved the section tabs to aria-current; the old aria-pressed selector matched nothing and is gone (26-09).
   assert.doesNotMatch(portiaCss, /\.editor-section-tabs nav button\[aria-pressed="true"\]/u);
 });

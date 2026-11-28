@@ -2761,7 +2761,7 @@ html:is([data-motion="reduced"], [data-motion="off"]) :is(.promotion-card, .prom
 .promotion-phone-back { min-height: 40px; margin: 0 0 16px; padding: 0 8px; border: 0; background: transparent; color: var(--muted); font: 700 11px/1.35 var(--sans); }
 
 /* 20-06 (D-18/D-20): reviewer hierarchy. Queue / object / preview stay separate; every action and the long text wrap inside the window. */
-.promotion-editor-branches button, .promotion-queue-filters button { min-width: 44px; min-height: 44px; }
+.promotion-editor-branches button { min-width: 44px; min-height: 44px; }
 .promotion-editor-branches button.active { box-shadow: inset 0 -3px var(--teal); }
 .promotion-editor-conflict { display: grid; gap: 8px; margin: 0 0 16px; padding: 16px; border: 1px solid oklch(.58 .08 80 / .55); border-radius: var(--radius-card); background: oklch(.3 .04 80 / .18); color: oklch(.82 .07 80); font: 400 12px/1.5 var(--doc); }
 .promotion-editor-conflict p { margin: 0; overflow-wrap: anywhere; }
@@ -4248,8 +4248,8 @@ button.info-video-thumb { cursor: pointer; }
 .editor-field input, .editor-field select { max-width: var(--field-max); }
 .editor-field textarea { padding: 8px 16px; border-radius: var(--radius-field); }
 /* Вкладки: одна полоса; у текущей вкладки линия 3px на любой ширине, линия ошибки сохранения сильнее. */
-.editor-tabs button, .editor-section-tabs nav button, .users-sections button, .promotion-editor-branches button, .promotion-queue-filters button, .promotion-bank-workflow-tabs button { min-height: 40px; padding: 0 16px; border-radius: var(--radius-tab); font-size: 11px; font-weight: 700; }
-.editor-tabs button.active, .editor-section-tabs nav button[aria-current="true"], .users-sections button[aria-current="true"], .promotion-editor-branches button.active, .promotion-queue-filters button.active, .promotion-bank-workflow-tabs button.active { box-shadow: inset 0 -3px 0 var(--teal); }
+.editor-tabs button, .editor-section-tabs nav button, .users-sections button, .promotion-editor-branches button, .promotion-bank-workflow-tabs button { min-height: 40px; padding: 0 16px; border-radius: var(--radius-tab); font-size: 11px; font-weight: 700; }
+.editor-tabs button.active, .editor-section-tabs nav button[aria-current="true"], .users-sections button[aria-current="true"], .promotion-editor-branches button.active, .promotion-bank-workflow-tabs button.active { box-shadow: inset 0 -3px 0 var(--teal); }
 .editor-tabs button[data-save-error], .editor-tabs button.active[data-save-error] { box-shadow: inset 0 -2px 0 var(--danger); }
 /* Строки списков: карточка 7px, отступ 8px 16px, заголовок 13px, подпись 11px, зазор 8px. */
 .editor-record-list button, .users-row, .global-result, .personnel-list > button { padding: 8px 16px; border-radius: var(--radius-card); }
@@ -4259,7 +4259,7 @@ button.info-video-thumb { cursor: pointer; }
 @media (max-width: 900px) {
   .primary-control, .secondary-control, .danger-control, .app-state-action, .info-next button, .promotion-action, .promotion-preview-actions > button, .promotion-device-reset button { min-height: var(--tap-target); }
   .editor-field input, .editor-field select, .global-search-box, .search-box, .promotion-device-reset input, .promotion-final-decision input, .promotion-bank-settings input, .promotion-bank-editor > label > input, .promotion-bank-editor select, .promotion-preview select, .promotion-question-list-heading input { min-height: var(--tap-target); }
-  .editor-tabs button, .editor-section-tabs nav button, .users-sections button, .promotion-editor-branches button, .promotion-queue-filters button, .promotion-bank-workflow-tabs button { min-height: var(--tap-target); }
+  .editor-tabs button, .editor-section-tabs nav button, .users-sections button, .promotion-editor-branches button, .promotion-bank-workflow-tabs button { min-height: var(--tap-target); }
 }
 /* Угол окна (UI-05, D-22): кнопки управления вплотную к правому краю полосы, 46x46 (высота полосы ПК, исключение A10 из правила 44px),
    крестик — последний, в самом углу; контролы выше рёбер ресайза (z-index 9), поэтому угол NE под ними неактивен. Цвета наведения — прежние. */
@@ -4452,7 +4452,9 @@ button.info-video-thumb { cursor: pointer; }
 @media (max-width: 900px) {
   .app-window:has(.etab-bar), .content-editor:has(.etab-bar) { overflow: clip; }
   .etab-bar { top: 48px; flex-wrap: wrap; row-gap: 0; padding: 0; }
-  .etab-status { flex: 1 1 0; margin: 0; line-height: 44px; }
+  /* Owner 2026-11-28 space audit (step 15): the status / error line of a phone is one compact line (~23px, was 44px), cut with «…» (full text in title). */
+  .etab-status { flex: 1 1 0; margin: 0; padding: 4px 0; line-height: 1.4; }
+  .etab-status:empty { padding: 0; }
   .etab-nav { order: 1; flex-basis: 100%; min-height: 44px; }
   .etab-actions .editor-undo-step { width: 44px; min-width: 44px; }
   /* Owner 2026-11-25 (UX-07): the action row takes its own line and its buttons share it, so «СОХРАНИТЬ» is never cut at the right edge. */

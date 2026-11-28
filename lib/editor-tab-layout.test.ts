@@ -678,8 +678,10 @@ test("261117-bi1 R2: the device-reset form is defined once, stands in the branch
   assert.ok(mapEnd > 0, "the branch buttons are mapped");
   assert.ok(bar.slice(mapEnd).includes("{!isPhone && deviceReset}</nav>"), "on a PC the form follows the three branch buttons in the strip");
   const toolbar = promotionSlice('<div className="promotion-requests-toolbar">', '<div className="promotion-editor-workbench etab-body">');
-  assert.ok(toolbar.includes("{isPhone && deviceReset}"), "on a phone the form keeps its place in the request toolbar");
-  assert.ok(toolbar.indexOf("{isPhone && deviceReset}") > toolbar.indexOf("promotion-queue-filters"), "after the filters, as before");
+  // owner 2026-11-28 space audit (step 15): on a phone the form waits behind «⋯» at the end of the filter row (it was a 114px card above the queue).
+  const phoneReset = '{isPhone && canManageEditors && <details className="promotion-reset-more"><summary aria-label="Сброс привязки устройства" title="Сброс привязки устройства">⋯</summary>{deviceReset}</details>}';
+  assert.ok(toolbar.includes(phoneReset), "on a phone the form keeps its place in the request toolbar, behind «⋯»");
+  assert.ok(toolbar.indexOf(phoneReset) > toolbar.indexOf("promotion-queue-filters"), "after the filters, as before");
   for (const text of ['<span className="sr-only">Точный ник для отзыва привязки</span>', 'placeholder="Ник для сброса привязки"', "disabled={!resetNickname.trim()}>СБРОСИТЬ ПРИВЯЗКУ</button>", "maxLength={64}", 'confirmLabel: "Сбросить привязку", cancelLabel: "Не сбрасывать", run: () => void resetDevice(key)']) {
     assert.equal(promotionMain.split(text).length - 1, 1, `${text}: unchanged, once`);
   }
