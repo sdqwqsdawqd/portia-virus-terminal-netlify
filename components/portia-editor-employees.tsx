@@ -432,7 +432,7 @@ export function EmployeeProfilesEditor({ onSaved, onRemoved, uploadState, upload
           <Field label="Ранг"><input value={details.rank} maxLength={64} onChange={(event) => editDetails((value) => ({ ...value, rank: event.target.value }))} /></Field>
           <Field label="Позывной"><input value={details.callsign} maxLength={64} onChange={(event) => editDetails((value) => ({ ...value, callsign: event.target.value }))} /></Field>
         </>}
-        {employeeRatings.map(({ key, label }) => <Field key={key} label={`${label} — от 1 до 10`}><select value={draft[key] ?? ""} onChange={(event) => editProfile((profile) => ({ ...profile, [key]: event.target.value === "" ? null : Number(event.target.value) }))}><option value="">—</option>{Array.from({ length: 10 }, (_, index) => index + 1).map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>)}
+        {employeeRatings.map(({ key, label }) => <Field key={key} label={label}><select value={draft[key] ?? ""} onChange={(event) => editProfile((profile) => ({ ...profile, [key]: event.target.value === "" ? null : Number(event.target.value) }))}><option value="">—</option>{Array.from({ length: 10 }, (_, index) => index + 1).map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>)}
         <ImageEditorField label="Фото сотрудника" value={draft.photoUrl} placement="employee" maxHint="Пусто — используется аватар Roblox" uploadState={uploadState} uploadMessage={uploadMessage} onChange={(value) => editProfile((profile) => ({ ...profile, photoUrl: value }))} onUpload={(file) => {
           const startedFor = selected.id;
           onUpload(file, (url) => {
