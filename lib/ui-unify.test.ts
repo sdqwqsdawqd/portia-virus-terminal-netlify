@@ -1101,6 +1101,10 @@ test("owner 2026-11-25 big screen: maximized windows fill a 1920–2560px screen
   assert.equal(lastDeclaration(portiaCss, ".live-surface .info-index .live-add-bar button", "border-radius"), "var(--radius-control)");
   for (const heading of [".personnel-index h1", ".promotion-identity h1", ".promotion-gate header h1", ".template-header h1"]) assert.match(lastDeclaration(portiaCss, heading, "font") ?? "", / 22px\//u, heading);
   assert.equal(lastDeclaration(portiaCss, ".editor-record-list button > small", "white-space"), "nowrap");
+  // Owner 2026-11-28 space audit (step 17): a phone hides the clock bar while a window is open, the window has no margins (+56px).
+  assert.equal(lastDeclaration(portiaCss, "body:has(.workspace.mobile-app-open) .system-bar", "display", PHONE), "none");
+  assert.equal(lastDeclaration(portiaCss, ".workspace.mobile-app-open", "padding", PHONE), "0 0 44px");
+  assert.equal(lastDeclaration(portiaCss, ".workspace.mobile-app-open .etab-bar", "top", PHONE), "0");
   // «Сотрудники»: no cap. Owner 2026-11-28 space audit (step 12): the title, the rank and the scores are the head's right column (next to the name);
   // from 2000px the head only gets a bigger avatar (240 × 260px).
   assert.equal(lastDeclaration(portiaCss, at(".personnel-profile-head"), "grid-template-columns", wide), "240px minmax(0, 1fr) minmax(0, 1.4fr)");

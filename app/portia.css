@@ -1822,6 +1822,19 @@ html[data-icon-size="large"] .desktop-icon-symbol { width: 62px; height: 62px; }
   .desktop-icon-label { display: -webkit-box; max-width: 100%; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 }
 
+/* Owner 2026-11-28 space audit (step 17): on a phone an open window takes the whole screen above the taskbar — the clock bar (48px) is hidden
+   while a window is open and the window loses the 8px margins round it, its corners and side borders (+56px of height, +16px of width).
+   The desktop with no window open keeps the clock bar. Sticky bars that stood under the clock bar now stand at the top of the screen. */
+@media (max-width: 900px) {
+  body:has(.workspace.mobile-app-open) .system-bar { display: none; }
+  .workspace.mobile-app-open { min-height: calc(100svh - 44px); padding: 0 0 44px; }
+  .workspace.mobile-app-open :is(.app-window, .archive-window, .global-search-window) { min-height: calc(100svh - 44px); border-width: 0 0 1px; border-radius: 0; }
+  .workspace.mobile-app-open :is(.global-search-app, .info-app, .settings-app, .trash-app, .broadcasts-app, .content-editor, .info-library, .personnel-app), .workspace.mobile-app-open .trash-app.is-viewing .trash-layout { min-height: calc(100svh - 88px); }
+  .workspace.mobile-app-open .etab-bar { top: 0; }
+  .workspace.mobile-app-open .record-view { scroll-margin-top: 0; }
+  .workspace.mobile-app-open .content-editor:has(> .etab-bar) :is(.nested-editor-card, .editor-record-row) { scroll-margin-top: 100px; }
+}
+
 @media (max-width: 430px) {
   .system-brand { gap: 8px; }
   .system-brand .portia-mark { width: 26px; height: 26px; }
