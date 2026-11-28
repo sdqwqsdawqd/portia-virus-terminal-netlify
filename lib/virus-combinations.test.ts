@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizePortiaContent, normalizeCombinations } from "./portia-content-normalize.ts";
-import { combinationSlotId, redactContentForViewer, withoutViewerMarkers } from "./level-redact.ts";
+import { combinationSlotId, redactContentForViewer, WITHHELD_NAME, withoutViewerMarkers } from "./level-redact.ts";
 import { isViewerShapedContent, normalizeContentRedaction } from "./level-placeholders.ts";
 import { prepareContentSave } from "./content-save.ts";
 import { changedSections, sectionOfKey } from "./editor-changes.ts";
@@ -216,4 +216,29 @@ test("security Low-3: a card typed as the code or a punctuation variant of a clo
   assert.equal(virusNameKey("Omega-Red"), virusNameKey("omega red"));
   assert.equal(virusNameKey("H.H.C.2164"), virusNameKey("hhc 2164"));
   assert.deepEqual(redactContentForViewer(content, 5, slotOf).combinations![0].cards.map((card) => card.virus), ["C-v2", "c v2", "SECRET-STRAIN", "secret.strain", "Secret  Strain", "Omega-Red", "C-v1", "VID 91"]);
+});
+
+test("security Low-2: the free text of an open combination naming a closed record is withheld", () => {
+  const content = stored();
+  content.infoSections = [{ id: "s-closed", title: "Проект Гидра", body: "", level: 4, subsections: [] }];
+  Object.assign(content.combinations![0], {
+    name: "Secret-Strain combo",
+    pros: ["Быстро", "Лучше чем Secret Strain", "Дружит с C-v2"],
+    cons: ["Дорого", "Хуже Closed combo"],
+    notes: "первая строка\nсм. проект гидра\nпро DEEP.PATHOGEN\nпоследняя",
+  });
+  content.combinations!.push({ id: "c3", name: "Fine", cards: [], image: "", pros: ["Ок"], cons: [], notes: "Omega Red" });
+  const copy = redactContentForViewer(content, 1, slotOf);
+  const [open, fine] = copy.combinations!;
+  assert.equal(open.name, WITHHELD_NAME);
+  assert.deepEqual(open.pros, ["Быстро"]);
+  assert.deepEqual(open.cons, ["Дорого"]);
+  assert.equal(open.notes, "первая строка\nпоследняя");
+  assert.deepEqual([fine.name, fine.pros, fine.notes], ["Fine", ["Ок"], "Omega Red"], "text naming open records only is kept");
+  const text = JSON.stringify(copy.combinations);
+  for (const secret of ["Secret", "C-v2", "Closed combo", "гидра", "DEEP"]) assert.ok(!text.includes(secret), secret);
+  const full = redactContentForViewer(content, 5, slotOf).combinations![0];
+  assert.equal(full.name, "Secret-Strain combo");
+  assert.equal(full.pros.length, 3);
+  assert.equal(stored().combinations![0].notes, "заметка", "the input is never mutated");
 });

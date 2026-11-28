@@ -13,10 +13,14 @@
 // - Free text of published broadcasts and assistant phrases is not leveled: if an editor names a closed record there, the
 //   server does not cut it. This is a known limit written in .planning/PROJECT.md, not hidden. A draft broadcast is not sent.
 // - Owner 2026-11-29: a closed pathogen or combination is a slot of its own list (`redaction.pathogens`, `redaction.combinations`) with the same
-//   three fields as a closed virus, at its index in that list; its slot is taken in its own namespace (combinationSlotId, Low-1). An open combination is copied by name; a card naming a record closed to the
-//   viewer by its name or code (case, spaces, hyphens and dots do not matter, Low-3), and not carried by an open record or the public catalog
-//   (lib/virus-catalog.ts), keeps only its count and `withheld: true`. The editor's catalog of pros and
-//   cons (`combinationPhrases`) is never sent: an open record carries its own phrases.
+//   three fields as a closed virus, at its index in that list; a combination's slot is taken in its own namespace (combinationSlotId, Low-1).
+//   An open combination is copied by name; a card naming a record closed to the viewer by its name or code (case, spaces, hyphens and dots do
+//   not matter, Low-3), and not carried by an open record or the public catalog (lib/virus-catalog.ts), keeps only its count and
+//   `withheld: true`. Its free text goes through the closed-name check (Low-2): a pro, a con or a line of the notes naming a closed record is
+//   dropped, a name naming one is «ЗАСЕКРЕЧЕНО». The editor's catalog of pros and cons (`combinationPhrases`) is never sent.
+// - Known limits of that check (it matches text, it does not understand it): a closed record named by a paraphrase, a translation, a
+//   misspelling or a word split by other letters is not caught; a short closed name or code (2+ letters) may also drop an innocent phrase
+//   (fail closed). A card naming a closed record by a name it shares with an open record or the catalog is shown: that name is public.
 import { MAX_ACCESS_LEVEL, requiredLevelOf, type AccessLevel } from "./access-levels.ts";
 import { effectiveLevel } from "./level-hierarchy.ts";
 import { isPathogen, portiaTextKey, type CombinationCard, type ContentRedaction, type PortiaContent, type RedactedSlot, type ScientistLog, type Virus, type VirusCombination } from "./portia-content.ts";
@@ -29,6 +33,8 @@ export type SlotKey = (id: string) => string;
 
 // Low-1: what the slot of a combination is taken of. U+0000 cannot be stored in jsonb, so no stored id of another record spells this value.
 export const combinationSlotId = (id: string) => `combination\u0000${id}`;
+// The name an open combination shows when its own name names a closed record.
+export const WITHHELD_NAME = "ЗАСЕКРЕЧЕНО";
 
 const BASE_LEVEL = requiredLevelOf(undefined);
 // A search line and a closed name this short would match half of the language.
@@ -193,18 +199,10 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
     else recycleRows.push({ slot: slotOf(id), requiredLevel: required, at: index });
   });
 
-  // Owner 2026-11-29: «Комбинации». A closed one is a slot; an open one is built field by field (D-04).
-  // Low-3: a card names a record by its name or its code, whatever the case, the spaces, the hyphens and the dots (virusNameKey).
-  const recordKeys = (viruses: readonly Virus[]) => viruses.flatMap((virus) => [virusNameKey(virus.name), virusNameKey(virus.code)]).filter(Boolean);
-  const closedVirusNames = new Set(recordKeys(closedViruses));
-  const openVirusNames = new Set(recordKeys([...openViruses, ...openRecycled]));
-  const cardFor = (card: CombinationCard): CombinationCard => {
-    const key = virusNameKey(card.virus);
-    const closedName = key !== "" && closedVirusNames.has(key) && !openVirusNames.has(key) && !isCatalogVirusName(card.virus);
-    return closedName ? { virus: "", count: card.count, withheld: true } : { virus: card.virus, count: card.count };
-  };
+  // Owner 2026-11-29: «Комбинации». A closed one is a slot; an open one is built field by field (D-04) once every closed name is known (below).
+  // Low-1: the slot of a combination is taken in a namespace of its own, so it never equals the slot of a virus, a file or a node with the same id.
   const combinationRows: RedactedSlot[] = [];
-  const openCombinations: VirusCombination[] = [];
+  const openCombinationSources: VirusCombination[] = [];
   (content.combinations ?? []).forEach((combination, index) => {
     const required = requiredLevelOf(combination.level);
     if (required > level) {
@@ -213,17 +211,7 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
       return;
     }
     slots[combination.id] = slotOf(combinationSlotId(combination.id));
-    openCombinations.push({
-      id: combination.id,
-      name: combination.name,
-      ...(combination.level !== undefined ? { level: combination.level } : {}),
-      cards: combination.cards.map(cardFor),
-      image: combination.image,
-      ...(combination.imageFraming ? { imageFraming: combination.imageFraming } : {}),
-      pros: [...combination.pros],
-      cons: [...combination.cons],
-      notes: combination.notes,
-    });
+    openCombinationSources.push(combination);
   });
 
   // «Информация» and «Справочник».
@@ -239,6 +227,35 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
   const closedTerms = terms.map((term) => normalizeSearch(term.trim())).filter((term) => term.length >= MIN_TERM_LENGTH);
   const searchRecommendations = content.searchRecommendations.filter((line) => !namesClosedRecord(line, closedTerms));
   const recommendationsChanged = searchRecommendations.length !== content.searchRecommendations.length;
+
+  // An open combination. A card naming a record closed to the viewer — by its name or its code, whatever the case, the spaces, the hyphens and the
+  // dots (Low-3) — keeps only its count, unless an open record or the public catalog carries that name. Its free text (Low-2) goes through the
+  // closed-name check: a pro or a con naming a closed record is dropped, so is a line of the notes, and a name naming one is «ЗАСЕКРЕЧЕНО».
+  const recordKeys = (viruses: readonly Virus[]) => viruses.flatMap((virus) => [virusNameKey(virus.name), virusNameKey(virus.code)]).filter(Boolean);
+  const closedVirusNames = new Set(recordKeys(closedViruses));
+  const openVirusNames = new Set(recordKeys([...openViruses, ...openRecycled]));
+  const cardFor = (card: CombinationCard): CombinationCard => {
+    const key = virusNameKey(card.virus);
+    const closedName = key !== "" && closedVirusNames.has(key) && !openVirusNames.has(key) && !isCatalogVirusName(card.virus);
+    return closedName ? { virus: "", count: card.count, withheld: true } : { virus: card.virus, count: card.count };
+  };
+  const closedKeys = terms.map(virusNameKey).filter((key) => key.length >= MIN_TERM_LENGTH);
+  const namesClosed = (text: string) => {
+    if (namesClosedRecord(text, closedTerms)) return true;
+    const key = virusNameKey(text);
+    return key.length >= MIN_TERM_LENGTH && closedKeys.some((term) => key.includes(term));
+  };
+  const openCombinations: VirusCombination[] = openCombinationSources.map((combination) => ({
+    id: combination.id,
+    name: namesClosed(combination.name) ? WITHHELD_NAME : combination.name,
+    ...(combination.level !== undefined ? { level: combination.level } : {}),
+    cards: combination.cards.map(cardFor),
+    image: combination.image,
+    ...(combination.imageFraming ? { imageFraming: combination.imageFraming } : {}),
+    pros: combination.pros.filter((phrase) => !namesClosed(phrase)),
+    cons: combination.cons.filter((phrase) => !namesClosed(phrase)),
+    notes: combination.notes.split("\n").filter((line) => !namesClosed(line)).join("\n"),
+  }));
 
   // `formattedText` is an allow-list (D-04): a key is kept only when it names an open record that exists. Unknown prefixes go.
   const openVirusIds = new Set([...openViruses, ...openRecycled].map((virus) => virus.id));
