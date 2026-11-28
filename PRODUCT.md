@@ -27,7 +27,7 @@ An in-world station terminal built specifically around Portia's own virus classi
 
 - The roster comes from the squad's Google Sheet (sheet "Portia", 34 numbered staff slots) and is enriched with Roblox avatars; it refreshes automatically.
 - Editors work in the in-site editor (Settings → Open editor); changes are stored in Supabase and appear for everyone.
-- Hosted on Netlify, deployed from the GitHub `main` branch.
+- Hosted on Vercel (owner 2026-11-28: moved from Netlify), deployed from the GitHub `main` branch.
 
 ## Capabilities and Constraints
 
@@ -36,7 +36,7 @@ An in-world station terminal built specifically around Portia's own virus classi
 - Scientist logs: 0–5 per virus; level II is readable, levels III and IV appear locked.
 - Per-device settings (background, colour, shortcut size and position) are stored in the browser.
 - Interface language: Russian only.
-- Stack: Next.js on Netlify, Supabase for data, auth and media.
+- Stack: Next.js on Vercel, Supabase for data, auth and media.
 
 ## Brand Commitments
 

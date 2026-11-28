@@ -4,7 +4,7 @@ This directory contains the Phase 15 Playwright contract. It preserves the curre
 
 ## Supported runtime
 
-- Node.js: `22.13.x`. This is an intentional Phase 15 pin (ROADMAP; reference evidence runtime 22.13.1) and is narrower than the `>=22.13.0 <23` engine range, which defines the application and Netlify runtime.
+- Node.js: `22.13.x`. This is an intentional Phase 15 pin (ROADMAP; reference evidence runtime 22.13.1) and is narrower than the `>=22.13.0 <23` engine range, which defines the application and Vercel runtime (owner 2026-11-28: Netlify → Vercel; Vercel takes the 22.x major from it).
 - Playwright: `1.64.1`.
 - axe Playwright adapter: `4.14.0`.
 - Package manager: npm with the committed `package-lock.json`; use `npm ci` in a clean checkout.

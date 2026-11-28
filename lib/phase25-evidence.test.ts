@@ -137,14 +137,16 @@ test("Phase 25 owner checklist: the closure operators and the step order (D-05, 
   const bulk = byHeading("Массовое одобрение");
   const editorLogin = byHeading("Проверка входа редактора");
   const contract = byFirstMention("20261115000100_");
-  const purge = stepIndex((step) => step.text.includes("api.netlify.com/api/v1/purge"), "the CDN purge");
+  // Owner 2026-11-28: Netlify -> Vercel. The purge step is the Vercel CLI by tag (dashboard as the fallback).
+  const purge = stepIndex((step) => step.text.includes("vercel cache dangerously-delete --tag"), "the CDN purge");
   assert.ok(expand < deploy && deploy < siteCheck, "expand, then deploy, then the site check");
   assert.ok(siteCheck < contract && bulk < contract && editorLogin < contract, "the contract goes after the deploy, the site check, the bulk approval and the editor login (D-06)");
   assert.ok(editorLogin < on, "the closure turns on only after the editor login check");
   assert.ok(contract < on, "the closure turns on after the contract, as the separate last switch (D-05)");
   assert.ok(on < purge, "the CDN purge comes after the closure is on");
   for (const tag of ["portia-content", "portia-employees"]) assert.ok(list[purge].text.includes(tag), tag);
-  for (const name of ["NETLIFY_AUTH_TOKEN", "NETLIFY_SITE_ID", "Clear cache and deploy site"]) assert.ok(list[purge].text.includes(name), name);
+  for (const name of ["vercel cache dangerously-delete --tag portia-content", "vercel cache dangerously-delete --tag portia-employees", "Purge cache", "https://vercel.com/docs/caching/cdn-cache/purge"]) assert.ok(list[purge].text.includes(name), name);
+  assert.ok(!list[purge].text.includes("api.netlify.com"), "no Netlify API call is left in the purge step");
   // A file step applies one file through psql, in one transaction.
   for (const file of ["20261109000000_", "20261110000000_", "20261115000000_", "20261115000100_"]) {
     const step = list[byFirstMention(file)].text;
@@ -170,7 +172,7 @@ test("Phase 25 owner checklist: rollback signs stand next to the switch-on step,
   assert.ok(quick >= 0 && emergency > quick, "quick, then emergency");
   assert.ok(rollback.slice(quick, emergency).includes(OFF), "the quick rollback is the switch-off operator");
   const emergencyText = rollback.slice(emergency);
-  const publish = emergencyText.indexOf("Publish deploy");
+  const publish = emergencyText.indexOf("Instant Rollback"); // owner 2026-11-28: Netlify "Publish deploy" -> Vercel Instant Rollback
   const file = emergencyText.indexOf(EMERGENCY);
   assert.ok(publish >= 0 && file > publish, "the previous deploy is published first, then the emergency file");
   assert.ok(emergencyText.includes("--single-transaction") && emergencyText.includes("ON_ERROR_STOP=1"), "psql, one transaction");
@@ -188,7 +190,7 @@ test("Phase 25 owner checklist: after-apply checks are read-only and every live 
   }
   const text = section(checklist, "Проверки после применения") + section(checklist, "Проверка сайта после применения");
   for (const needle of ["/rest/v1/portia_content", "/rest/v1/portia_employee_profiles", "/rest/v1/portia_manual_employees", "portia-media", "Cache-Control",
-    "Netlify-CDN-Cache-Control", "Netlify-Cache-Tag", "Cache-Status", "Set-Cookie", "portia_content_read", "portia_employees_read", "404"]) {
+    "Vercel-CDN-Cache-Control", "Vercel-Cache-Tag", "x-vercel-cache", "Set-Cookie", "portia_content_read", "portia_employees_read", "404"]) { // owner 2026-11-28: Netlify -> Vercel
     assert.ok(text.includes(needle), `checks must contain ${needle}`);
   }
   const live = tableRows(section(checklist, "Статус"), ["Файл", "Проверка"]).filter((row) => !row[0].includes(".sql"));
@@ -201,7 +203,8 @@ test("Phase 25 owner checklist: after-apply checks are read-only and every live 
 
 test("Phase 25 owner checklist: secrets by name only, no values (D-07)", () => {
   const before = section(checklist, "Перед началом");
-  for (const name of ["PORTIA_PROMOTION_DEVICE_SECRET", "PORTIA_ACCESS_SUBMIT_SECRET", "NETLIFY_AUTH_TOKEN", "NETLIFY_SITE_ID"]) assert.ok(before.includes(name), name);
+  // Owner 2026-11-28: Netlify -> Vercel; the purge needs a Vercel CLI login, not a Netlify token.
+  for (const name of ["PORTIA_PROMOTION_DEVICE_SECRET", "PORTIA_ACCESS_SUBMIT_SECRET", "vercel login"]) assert.ok(before.includes(name), name);
   assert.ok(section(checklist, "Секрет подписи заявок и чтения").includes("length(v) >= 32"));
   assert.ok(!/Bearer [A-Za-z0-9_-]{20,}/.test(checklist), "no token value");
 });
@@ -289,7 +292,7 @@ test("Phase 25 review: the scope names the three SQL files and the four routes; 
     assert.match(row[3], /^(fixed in `[0-9a-f]{7,40}`|accepted|release-ledger)/, `${row[0]}: no open finding`);
   }
   assert.match(rlsReview, /BLOCKED ревьюера/);
-  for (const lane of ["PostgREST", "Storage", "Netlify", "staging"]) assert.ok(rlsReview.slice(rlsReview.indexOf("BLOCKED ревьюера")).includes(lane), `the BLOCKED list names ${lane}`);
+  for (const lane of ["PostgREST", "Storage", "Vercel", "staging"]) assert.ok(rlsReview.slice(rlsReview.indexOf("BLOCKED ревьюера")).includes(lane), `the BLOCKED list names ${lane}`);
   assert.ok(!/\bPASS\b[^\n]*(Postgres|staging|production|CDN|устройств)/.test(rlsReview), "no live lane is a pass in the review");
 });
 
@@ -311,7 +314,7 @@ test("Phase 25 matrix: one row per tracked route and per tracked migration, the 
   const lanes = tableRows(section(securityMatrix, "Phase 25 environment"), ["Lane"]);
   assert.ok(lanes.length >= 5);
   for (const lane of lanes) {
-    if (/Postgres|staging|Staging|production|CDN|Netlify|Storage|physical devices/.test(lane[0])) assert.match(lane[1], /^BLOCKED/, `${lane[0]} must stay BLOCKED`);
+    if (/Postgres|staging|Staging|production|CDN|Netlify|Vercel|Storage|physical devices/.test(lane[0])) assert.match(lane[1], /^BLOCKED/, `${lane[0]} must stay BLOCKED`);
     else assert.match(lane[1], /^PASS-local( \(mocked API\))?$/, lane[0]);
   }
 });

@@ -8,7 +8,7 @@
 
 - Посетители открывают сайт без регистрации и видят актуальную базу.
 - Содержимое и профили сотрудников хранятся в Supabase и обновляются на сайте без изменения кода.
-- Состав сотрудников раз в час подтягивается из Google-таблицы и Roblox; Netlify Blobs хранит только этот кэш и запасную копию содержимого на случай недоступности Supabase.
+- Состав сотрудников сервер подтягивает из Google-таблицы и Roblox; короткая копия живёт только в памяти функции, общего кэша CDN нет (каждый ответ API — `no-store`).
 - У каждого редактора собственный аккаунт Supabase; владелец сам выдаёт и отзывает доступ по email.
 - Если два редактора сохраняют одновременно, второй получит предупреждение вместо молчаливой перезаписи чужих правок.
 
@@ -24,7 +24,7 @@
 
 ## Переменные окружения
 
-Добавьте локально в `.env.local`, а затем в **Netlify → Project configuration → Environment variables**:
+Добавьте локально в `.env.local`, а затем в **Vercel → Project → Settings → Environment Variables**. Полный список имён — в `.env.example` (там же `PORTIA_PROMOTION_DEVICE_SECRET`, `PORTIA_ACCESS_SUBMIT_SECRET`, `PORTIA_E2E_PRODUCTION_PROJECT_IDS`); значения не копируйте в чат и документы:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
@@ -33,15 +33,15 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
 
 Publishable key разрешено использовать в браузере. Service Role key этому сайту не нужен и не должен добавляться в публичные переменные.
 
-## Публикация в Netlify
+## Публикация в Vercel
 
-Сайт работает только на Netlify: ежечасные функции (`netlify/functions/`) и кэш Netlify Blobs на других хостингах недоступны.
+Решение владельца 2026-11-28: сайт переезжает с Netlify на Vercel (бесплатный план Hobby, адрес `*.vercel.app`). Пошаговый переезд — `.planning/phases/PORTIA-26.2-pravki-vladeltsa-22-11-okna-na-ves-ekran-telefon-zagruzka-ka/26.2-VERCEL-MIGRATION.md`.
 
-Netlify подключён к GitHub-репозиторию и публикует ветку `main` автоматически:
+Vercel подключён к GitHub-репозиторию, рабочая ветка — `main`. Версию Node он берёт из `engines` в `package.json` (22.x), команду сборки — из `vercel.json` (`npm run build`, после неё проверка сборки `postbuild`).
 
 1. Изменения вносятся в отдельной ветке и оформляются как Pull Request.
-2. Netlify собирает для Pull Request предварительную версию со ссылкой — проверьте её.
-3. После слияния Pull Request в `main` Netlify сам публикует сайт.
+2. Vercel собирает для Pull Request предварительную версию (Preview) со ссылкой — проверьте её.
+3. После слияния Pull Request в `main` Vercel сам публикует сайт (Production).
 
 Предварительная версия работает с той же базой Supabase, что и основной сайт: изменения, сохранённые в ней через редактор, попадут на основной сайт.
 
