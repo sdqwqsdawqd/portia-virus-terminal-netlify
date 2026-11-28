@@ -1335,8 +1335,11 @@ html[data-motion="full"] .boot-lines p { clip-path: inset(0 100% 0 0); animation
 
 .record-view { min-width: 0; overflow-y: auto; color: var(--ink); background: var(--paper); scrollbar-color: #8e998f #d8d4c8; }
 .record-view.record-transition-out { opacity: .25; transform: translateX(-5px); transition: opacity 85ms ease, transform 85ms ease; }
-.record-header { position: sticky; z-index: 5; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 92px; padding: 17px clamp(20px, 4vw, 52px); border-bottom: 1px solid #cdc9bd; background: rgba(243, 240, 230, .94); backdrop-filter: blur(12px); }
-.record-header h2 { margin: 5px 0 0; color: oklch(.2 calc(.013 * var(--accent-chroma)) var(--accent-hue)); font: 700 clamp(26px, 3vw, 40px)/1 var(--display); letter-spacing: -.02em; }
+/* Owner 2026-11-28 space audit (step 10): the record header is one line of ~60px (was 92 + padding = 104px, 130px on a phone):
+   the code and the name side by side on the left, the status (in the editor also «▾» and «В КОРЗИНУ») on the right. */
+.record-header { position: sticky; z-index: 5; top: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; min-height: 0; padding: 12px clamp(20px, 4vw, 52px); border-bottom: 1px solid #cdc9bd; background: rgba(243, 240, 230, .94); backdrop-filter: blur(12px); }
+.record-header > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; min-width: 0; }
+.record-header h2 { margin: 0; color: oklch(.2 calc(.013 * var(--accent-chroma)) var(--accent-hue)); font: 700 clamp(24px, 2.4vw, 32px)/1.05 var(--display); letter-spacing: -.02em; overflow-wrap: anywhere; }
 .record-status { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #beb8aa; color: oklch(.418 calc(.014 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--mono); letter-spacing: .06em; }
 .record-status span { width: 7px; height: 7px; border-radius: var(--radius-round); background: var(--danger); }
 .record-document { width: min(1060px, 100%); margin: 0 auto; padding: clamp(22px, 4vw, 50px); container-type: inline-size; }
@@ -1603,9 +1606,9 @@ html[data-icon-size="large"] .desktop-icon-symbol { width: 62px; height: 62px; }
   .virus-row { min-width: 210px; min-height: 62px; scroll-snap-align: start; background: rgba(255,255,255,.018); border-color: oklch(.333 calc(.028 * var(--accent-chroma)) var(--accent-hue)); }
   .list-empty { min-width: calc(100vw - 48px); }
   .record-view { overflow: visible; scroll-margin-top: 48px; }
-  .record-header { position: relative; display: block; min-height: 83px; padding: 14px 16px; }
-  .record-header h2 { font-size: clamp(25px, 9vw, 34px); }
-  .record-status { width: max-content; max-width: 140px; margin-top: 10px; padding: 6px 7px; font-size: 11px; white-space: normal; line-height: 1.25; }
+  .record-header { position: relative; gap: 6px 12px; padding: 10px; } /* owner 2026-11-28 space audit (step 10): one row, phone padding 10 (was a 130px block) */
+  .record-header h2 { font-size: clamp(22px, 7vw, 28px); }
+  .record-status { width: max-content; max-width: 140px; padding: 6px 7px; font-size: 11px; white-space: normal; line-height: 1.25; }
   .record-document { padding: 20px 16px 36px; }
   .record-hero { gap: 30px; }
   .record-hero > .subject-media { max-width: 100%; }
