@@ -46,7 +46,7 @@ test("a dossier box is capped where the picture was capped, so the caption under
   const styles = read("../app/portia.css");
   assert.match(styles, /\.subject-media \.portia-image\[data-box="fixed"\] \{ max-height: min\(64vh, 620px\); \}/);
   assert.match(styles, /\.mutation-card \.subject-media \.portia-image\[data-box="fixed"\] \{ max-height: 360px; \}/);
-  assert.match(styles, /@media \(max-width: 900px\) \{\n {2}\.subject-media \.portia-image\[data-box="fixed"\] \{ max-height: 72svh; \}/);
+  assert.match(styles, /@media \(max-width: 900px\) \{\n {2}\.subject-media \.portia-image\[data-box="fixed"\] \{ max-height: 42svh; \}/); // owner 2026-11-28 space audit (step 3)
   // The place keeps its proportion through --portia-image-ratio and keeps it after loading; the placeholder of a failed picture fills the same box.
   assert.match(styles, /\.portia-image \{[^}]*aspect-ratio: var\(--portia-image-ratio, 4 \/ 3\)/);
   assert.match(styles, /\.portia-image\.is-loaded:not\(\[data-box="fixed"\]\) \{ aspect-ratio: auto; \}/);

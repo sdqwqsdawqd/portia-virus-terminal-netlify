@@ -1595,7 +1595,8 @@ html[data-icon-size="large"] .desktop-icon-symbol { width: 62px; height: 62px; }
   .record-document { padding: 20px 16px 36px; }
   .record-hero { gap: 30px; }
   .record-hero > .subject-media { max-width: 100%; }
-  .subject-media .portia-image img { max-height: 72svh; }
+  /* Owner 2026-11-28 space audit (step 3): the dossier photo of a phone takes at most 42% of the screen (was 72svh), the text starts sooner. */
+  .subject-media .portia-image img { max-height: 42svh; }
   .media-empty { aspect-ratio: 16 / 11; min-height: 220px; }
   .subject-media .portia-image { --portia-image-ratio: 16 / 11; }
   .class-cell { min-height: 70px; padding: 10px; }
@@ -3443,7 +3444,7 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 .subject-media .portia-image[data-box="fixed"] { max-height: min(64vh, 620px); }
 .mutation-card .subject-media .portia-image[data-box="fixed"] { max-height: 360px; }
 @media (max-width: 900px) {
-  .subject-media .portia-image[data-box="fixed"] { max-height: 72svh; }
+  .subject-media .portia-image[data-box="fixed"] { max-height: 42svh; }
 }
 /* Owner 2026-11-22, items 10-11 (26.2-07, variant 3 «Панель»): an open «Справочник» card in a maximized window on a screen of 1000px or wider — one
    rule for every card. Left: a narrow sticky column with «Назад», the lead picture (the cover or the first photo) in a fixed 260px frame and the
