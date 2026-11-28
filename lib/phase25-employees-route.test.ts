@@ -26,7 +26,7 @@ test("GET /api/employees: every answer is no-store, no shared cache helper, no t
   const responses = get.split("Response.json(").slice(1);
   assert.ok(responses.length >= 4, "401, success, gate failure and sync failure");
   for (const response of responses) assert.ok(response.slice(0, response.indexOf(";\n")).includes("noStoreHeaders"), response.slice(0, 80));
-  assert.ok(!/publicCacheHeaders|Netlify-Cache-Tag|employeesCacheTag/.test(get), "T-25-12");
+  assert.ok(!/publicCacheHeaders|Netlify-Cache-Tag|Vercel-Cache-Tag|employeesCacheTag/.test(get), "T-25-12");
   assert.ok(!source.includes("publicCacheHeaders"), "the file no longer imports the public cache helper");
 });
 
@@ -47,14 +47,15 @@ test("GET /api/employees: a failed or refused signed read keeps the old degradat
   assert.ok(get.includes("{ status: 502, headers: noStoreHeaders }"));
 });
 
-test("editor writes keep the session client, their purge for one release, and reset the server snapshot after the purge", () => {
+// Owner 2026-11-28: Netlify → Vercel. The one-release purge of the old Netlify copies is gone (Vercel never held a public copy).
+test("editor writes keep the session client and reset the server snapshot; no CDN purge", () => {
   for (const name of ["PATCH", "POST", "DELETE"]) {
     const from = source.indexOf(`export async function ${name}`);
     assert.ok(from >= 0, name);
     const next = ["PATCH", "POST", "DELETE"].map((other) => source.indexOf(`export async function ${other}`, from + 1)).filter((index) => index > from);
     const body = source.slice(from, next.length ? Math.min(...next) : undefined);
     assert.ok(body.includes("createServerSupabaseClient()"), name);
-    assert.ok(body.includes("purgeCacheTag(employeesCacheTag)"), `${name}: the purge of the old public copies stays for one release`);
+    assert.ok(!body.includes("purgeCacheTag("), `${name}: no CDN purge on Vercel`);
     assert.ok(body.includes("resetEmployeesSnapshot()"), `${name}: the instance snapshot is dropped after a write`);
     assert.ok(body.indexOf("canEdit") < body.indexOf("resetEmployeesSnapshot()"), `${name}: the refusal comes before the reset`);
   }

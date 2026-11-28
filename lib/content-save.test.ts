@@ -82,7 +82,8 @@ test("LVL-08 / D-17 PUT: prepareContentSave стоит после normalizePorti
   assert.ok(normalize >= 0 && prepare >= 0 && closed >= 0);
   assert.ok(normalize < prepare && prepare < closed);
   assert.ok(prepare < putBody.indexOf('.from("portia_content")'), "refused before any read or write of the row");
-  assert.ok(prepare < putBody.indexOf("purgeCacheTag("), "refused before the cache purge");
+  // Owner 2026-11-28: Netlify → Vercel — nothing is cached publicly, so the save has no CDN purge to come before.
+  assert.ok(!putBody.includes("purgeCacheTag("), "no CDN purge on Vercel");
   assert.match(putBody, /prepared\.kind === "refuse"/);
   const refuse = putBody.slice(putBody.indexOf('prepared.kind === "refuse"'));
   assert.ok(refuse.slice(0, refuse.indexOf(";\n")).includes("noStoreHeaders"), "the refusal carries no-store");
@@ -96,7 +97,7 @@ test("D-17 PUT пишет поднятый контент и отвечает le
   assert.match(putBody, /levelsRaised: prepared\.levelsRaised/);
   assert.match(putBody, /code: refusal\.code, sections: refusal\.sections/);
   assert.match(putBody, /contentRefusal\(baseline, normalized, access\.openTabs\)/, "the closed-section check still compares the editor's own intent");
-  assert.match(putBody, /purgeCacheTag\(contentCacheTag\)/);
+  assert.doesNotMatch(putBody, /purgeCacheTag|contentCacheTag/, "owner 2026-11-28: Netlify → Vercel, no public copy to purge");
   assert.match(putBody, /\.eq\("revision", baseRevision\)/, "the same CAS by revision");
   assert.match(putBody, /status: 409/);
 });

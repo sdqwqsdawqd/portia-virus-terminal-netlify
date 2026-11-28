@@ -465,7 +465,8 @@ test("every Response.json in the sensitive promotion routes (success, error and 
     for (const call of calls) assert.ok(call.includes("noStoreHeaders"), `${name}: ${call.slice(0, 90)}`);
   }
   const cdn = readFileSync(new URL("./portia-cdn.ts", import.meta.url), "utf8");
-  assert.match(cdn, /noStoreHeaders\s*=\s*\{[^}]*"Cache-Control":\s*"no-store"[^}]*"Netlify-CDN-Cache-Control":\s*"no-store"/);
+  // Owner 2026-11-28: Netlify → Vercel; Vercel-CDN-Cache-Control has the top priority in the Vercel CDN.
+  assert.match(cdn, /noStoreHeaders\s*=\s*\{[^}]*"Cache-Control":\s*"no-store"[^}]*"Vercel-CDN-Cache-Control":\s*"no-store"/);
 });
 
 test("the qualification test route projection is a closed allowlist that drops every privileged field", async () => {

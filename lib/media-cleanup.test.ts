@@ -75,7 +75,8 @@ test("the content save notes and removes after the write, with the editor's own 
   const content = read("app/api/content/route.ts");
   const put = content.slice(content.indexOf("export async function PUT"));
   assert.ok(put.indexOf('.select("payload, revision")') < put.indexOf(".update(row)"), "the stored copy is read before the write");
-  assert.ok(put.indexOf("await removeUnusedMedia(") > put.indexOf("await purgeCacheTag(contentCacheTag);"), "removal only after the save is stored");
+  // Owner 2026-11-28: Netlify → Vercel; the anchor was the CDN purge, now it is the check of the stored save itself.
+  assert.ok(put.indexOf("await removeUnusedMedia(") > put.indexOf("if (saveError || !saved) throw saveError;"), "removal only after the save is stored");
   assert.ok(put.includes("sweep: !restricted"), "RLS25-26: only an editor with every tab open sweeps");
   assert.ok(put.includes("if (readError) throw readError;"), "RLS25-30: a failed read fails the save, so the notes are never erased by a blind write");
   assert.ok(!put.includes("mediaRemoved"), "RLS25-28: the answer says nothing about removed files");

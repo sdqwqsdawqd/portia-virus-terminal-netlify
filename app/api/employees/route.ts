@@ -5,7 +5,7 @@ import { resolveGateFor } from "@/lib/gate-for-request";
 import { viewerOf } from "@/lib/access-viewer";
 import { contentAccessRequired } from "@/lib/content-response";
 import { readEmployeeRows, ServerReadError, type EmployeeRows } from "@/lib/server-read";
-import { employeesCacheTag, noStoreHeaders, purgeCacheTag } from "@/lib/portia-cdn";
+import { noStoreHeaders } from "@/lib/portia-cdn";
 import { resetEmployeesSnapshot } from "@/lib/employees-snapshot-cache";
 import { parseLimitedJsonObject } from "@/lib/request-json";
 
@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 // Built for each viewer (Phase 25, SEC-01/SEC-02), so no CDN or browser may keep it: every answer is no-store and carries no
 // cache tag. The viewer comes from the gate decision only, the same gate as /api/content. A closed site with no access is refused
 // before the tables, Google Sheets or Roblox are touched. Profiles and manual employees come from a signed server function.
-// The old public copies are emptied by the owner by tag (D-07); the writes below still purge that tag for one release.
+// Owner 2026-11-28: Netlify → Vercel. The one-release purge of the old Netlify copies is gone: Vercel never held a public copy.
 export async function GET(request: Request) {
   try {
     const client = await createServerSupabaseClient();
@@ -83,7 +83,6 @@ export async function PATCH(request: Request) {
       const { error, status } = refusals[result.status];
       return Response.json({ error }, { status, headers: noStoreHeaders });
     }
-    await purgeCacheTag(employeesCacheTag);
     resetEmployeesSnapshot();
     const { employee, ratingsPending, detailsPending } = result;
     return Response.json({ employee, ratingsPending, detailsPending }, { headers: noStoreHeaders });
@@ -119,7 +118,6 @@ export async function POST(request: Request) {
       return Response.json({ error }, { status, headers: noStoreHeaders });
     }
 
-    await purgeCacheTag(employeesCacheTag);
     resetEmployeesSnapshot();
     return Response.json({ employee: withProfile(result.employee, profiles) }, { status: 201, headers: noStoreHeaders });
   } catch (error) {
@@ -148,7 +146,6 @@ export async function DELETE(request: Request) {
     if (result.status === "sheet") return Response.json({ error: "Нельзя удалить сотрудника из таблицы.", code: "sheet-employee" }, { status: 403, headers: noStoreHeaders });
     if (result.status === "not-found") return Response.json({ error: "Сотрудник не найден. Обновите страницу." }, { status: 404, headers: noStoreHeaders });
 
-    await purgeCacheTag(employeesCacheTag);
     resetEmployeesSnapshot();
     return Response.json({ id }, { headers: noStoreHeaders });
   } catch (error) {

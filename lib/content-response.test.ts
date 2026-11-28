@@ -190,7 +190,7 @@ test("исходник GET: шлюз, зритель, тело по зрител
   const responses = get.split("Response.json(").slice(1);
   assert.ok(responses.length >= 4);
   for (const response of responses) assert.ok(response.slice(0, response.indexOf(";\n")).includes("noStoreHeaders"), response.slice(0, 80));
-  assert.ok(!/publicCacheHeaders|Netlify-Cache-Tag|contentCacheTag/.test(get));
+  assert.ok(!/publicCacheHeaders|Netlify-Cache-Tag|Vercel-Cache-Tag|contentCacheTag/.test(get));
   assert.ok(!source.includes("publicCacheHeaders"));
 });
 

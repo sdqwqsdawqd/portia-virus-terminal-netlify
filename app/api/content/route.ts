@@ -10,7 +10,7 @@ import { readContentRow, ServerReadError } from "@/lib/server-read";
 import { getEditorAccess } from "@/lib/editor-access";
 import { prepareContentSave } from "@/lib/content-save";
 import { closedSectionsOf, contentRefusal } from "@/lib/editor-tabs";
-import { contentCacheTag, noStoreHeaders, purgeCacheTag } from "@/lib/portia-cdn";
+import { noStoreHeaders } from "@/lib/portia-cdn";
 import { readLimitedJsonObject } from "@/lib/request-json";
 import { droppedMediaKeys, nextMediaTrash, normalizeMediaTrash } from "@/lib/media-cleanup";
 import { removeUnusedMedia } from "@/lib/media-cleanup-run";
@@ -21,7 +21,8 @@ const conflictMessage = "Пока вы редактировали, кто-то �
 
 // Built for each viewer (Phase 24, D-04/D-05/D-06), so no CDN or browser may keep it: every answer is no-store and carries no
 // cache tag. The viewer comes from the gate decision only (editor session, then the device cookie). A closed site with no access
-// is refused before the content row is read, and the row is read by a signed server function (Phase 25). The save below still purges the old public copies for one release.
+// is refused before the content row is read, and the row is read by a signed server function (Phase 25). Owner 2026-11-28 (Netlify → Vercel): the save no longer purges
+// the old Netlify copies; Vercel never held a public copy.
 export async function GET(request: Request) {
   try {
     const client = await createServerSupabaseClient();
@@ -119,8 +120,6 @@ export async function PUT(request: Request) {
       return Response.json({ error: conflictMessage }, { status: 409, headers: noStoreHeaders });
     }
     if (saveError || !saved) throw saveError;
-
-    await purgeCacheTag(contentCacheTag);
 
     // Owner 2026-11-25: a picture dropped a week ago and still shown nowhere leaves the storage, and so does an upload nobody saved for a week
     // (only an editor with every tab open sweeps, RLS25-26). A picture another place still shows stays. The editor's session removes them, so the

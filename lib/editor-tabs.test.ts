@@ -156,11 +156,12 @@ test("contentRefusal: only «Сотрудники» closed leaves content free",
 
 const routeText = (path: string) => readFileSync(new URL(`../app/api/${path}/route.ts`, import.meta.url), "utf8");
 
-test("PUT /api/content refuses before the write and the cache purge", () => {
+// Owner 2026-11-28: Netlify → Vercel; the save has no CDN purge any more (lib/portia-cdn.ts).
+test("PUT /api/content refuses before the write", () => {
   const put = routeText("content").split("export async function PUT")[1];
   const refusal = put.indexOf("contentRefusal(");
   assert.ok(refusal > 0);
-  for (const later of [".update(row)", ".insert(", "purgeCacheTag("]) {
+  for (const later of [".update(row)", ".insert("]) {
     assert.ok(refusal < put.indexOf(later), `contentRefusal must come before ${later}`);
   }
 });

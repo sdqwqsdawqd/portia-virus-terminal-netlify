@@ -1641,7 +1641,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
     setSaveNotice("");
     setSaveState("saving");
     try {
-      // Up to MAX_CONTENT_BODY_BYTES (5 MB, lib/content-limits.ts) plus auth, upsert and CDN purge: aborting after the server committed would turn the retry into a false conflict.
+      // Up to MAX_CONTENT_BODY_BYTES (4 MB, lib/content-limits.ts) plus auth and upsert: aborting after the server committed would turn the retry into a false conflict.
       let response: Response;
       try {
         response = await fetchWithTimeout("/api/content", {
