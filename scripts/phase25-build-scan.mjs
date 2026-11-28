@@ -1,6 +1,6 @@
 // SEC-03: the build must not carry site content; prints paths and markers only, never file contents.
 // Runs as the npm "postbuild" hook (and by hand): walks .next, exits 1 on a marker, 2 when the directory is missing.
-// Plain ESM with no TypeScript import: Netlify builds on Node 22.13.0 without the strip-types flag.
+// Plain ESM with no TypeScript import: the host (Vercel since owner 2026-11-28, Node 22.x from package.json engines) runs it without the strip-types flag.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

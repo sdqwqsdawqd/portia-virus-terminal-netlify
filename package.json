@@ -14,7 +14,7 @@
     "test:promotion-live": "node --experimental-strip-types --test lib/portia-promotion-live.test.ts",
     "test:staging-live": "node --experimental-strip-types --test --test-concurrency=1 lib/portia-*-live.test.ts",
     "test:staging-live:tracer": "node --experimental-strip-types --test --test-name-pattern=tracer lib/portia-staging-live.test.ts",
-    "test:e2e:preflight":"node --experimental-strip-types scripts/phase15-e2e-preflight.mjs visitor",
+    "test:e2e:preflight": "node --experimental-strip-types scripts/phase15-e2e-preflight.mjs visitor",
     "test:e2e:preflight:mutation": "node --experimental-strip-types scripts/phase15-e2e-preflight.mjs mutation",
     "test:e2e:smoke": "npm run test:e2e:preflight --silent && playwright test --project=chromium-desktop --grep @smoke",
     "test:e2e": "npm run test:e2e:preflight --silent && playwright test",
@@ -25,7 +25,6 @@
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next"
   },
   "dependencies": {
-    "@netlify/functions": "^6.0.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.3",
     "next": "16.4.5",

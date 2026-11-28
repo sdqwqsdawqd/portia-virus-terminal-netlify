@@ -15,7 +15,7 @@ import { expect, test } from "../fixtures/test";
 // Nothing here reaches a data source: page.route("**/api/**") answers the known paths with answers built by the same server modules the real
 // route uses (contentBodyFor, slotKeyFactory) over invented records, and aborts any other own /api request. No nickname, link or key of a real
 // person is used. What this proves is the browser layout and the in-page refresh on mocked answers; live roles, Postgres/RLS, staging,
-// production, the Netlify CDN and physical devices are NOT proven here (BLOCKED until their phase).
+// production, the Vercel CDN (owner 2026-11-28: Netlify → Vercel) and physical devices are NOT proven here (BLOCKED until their phase).
 
 // A fixed string of the right length, not a secret of any environment: the slot keys only have to be stable inside one run.
 const slotSecret = "phase24-e2e-mock-slot-key-0123456789";
@@ -363,7 +363,7 @@ test.describe("access-levels backstop (mocked /api/**)", () => {
 // Phase 25 (SEC-04, D-09, D-16, D-21, T-25-28): the device copies follow the gate decision, in a browser build with EVERY /api/** answer replaced.
 // Keys under test: portia-content-last-success-v2 and portia-employees-last-success-v2; the names are imported from lib/device-cache.ts and never
 // retyped here, so a renamed key cannot make "empty" pass on an old name. The old (legacy) names come from the same file.
-// What this proves is the browser logic on mocked gate answers; live roles, Postgres/RLS, staging, production, the Netlify CDN and physical devices are NOT proven here.
+// What this proves is the browser logic on mocked gate answers; live roles, Postgres/RLS, staging, production, the Vercel CDN (owner 2026-11-28: Netlify → Vercel) and physical devices are NOT proven here.
 const approved = (level: AccessLevel, nickname = "MockVisitor") => approvedState(level, nickname);
 const gateOf = (decision: Record<string, unknown>, viewer: Cut | null): Mode => ({ kind: "gate", decision, viewer });
 const openApproved = (level: AccessLevel, nickname = "MockVisitor") => gateOf({ mode: "open", state: approved(level, nickname) }, { editor: false, level });

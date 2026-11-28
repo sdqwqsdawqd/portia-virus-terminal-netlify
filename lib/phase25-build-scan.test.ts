@@ -1,4 +1,4 @@
-// Phase 25 (SEC-03, D-01 4б): offline check of the post-build content scan. Running the hook on Netlify is BLOCKED (A4).
+// Phase 25 (SEC-03, D-01 4б): offline check of the post-build content scan. Running the hook on Vercel is BLOCKED (A4; owner 2026-11-28: Netlify → Vercel).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

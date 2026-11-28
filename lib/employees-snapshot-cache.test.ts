@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { createSnapshotCache, employeesSnapshot, resetEmployeesSnapshot } from "./employees-snapshot-cache.ts";
 
 // Offline contract of the server snapshot of Google Sheets + Roblox (Phase 25, plan 25-03, D-23). The TTL values are [ASSUMED]:
-// the limits of Google Sheets and Roblox were not measured, and the live behavior on Netlify is BLOCKED.
+// the limits of Google Sheets and Roblox were not measured, and the live behavior on Vercel is BLOCKED (owner 2026-11-28: Netlify → Vercel).
 
 type Entry = { complete: boolean; n: number };
 
