@@ -1280,3 +1280,18 @@ test("owner 2026-11-28: on a phone the lists come first and a record opens full 
   assert.equal(phoneDeclared(sheet, "position"), "fixed");
   assert.equal(phoneDeclared(sheet, "bottom"), "44px");
 });
+
+test("owner 2026-11-28 (second pass): on a phone nothing of the editor lies over another control or off the screen", () => {
+  // the pencil, the toast and the text panel stand above the dock (44px nav + 56px dock), never on it
+  assert.equal(phoneDeclared("body:has(.content-editor > .etab-bar) .global-format-launch", "bottom"), "108px");
+  assert.equal(phoneDeclared("body:has(.floating-text-format) .global-format-launch", "display"), "none");
+  assert.equal(phoneDeclared(".removed-toast", "bottom"), "108px");
+  assert.equal(phoneDeclared(".removed-toast > .secondary-control", "min-height"), "44px");
+  assert.equal(phoneDeclared("body:has(.content-editor > .etab-bar) .floating-text-format", "bottom"), "100px");
+  // the grip and × of a text stand in its top right corner and the text flows around them
+  assert.equal(phoneDeclared(".content-editor .live-surface .live-block:has(.live-rich, [contenteditable]):not(:has(.live-image)) > .live-remove-wrap", "top"), "0");
+  assert.match(phoneBlock, /\.live-block > button\.order-drag-handle \+ \.live-rich::before, [^{]*\{ content: ""; float: right; width: 50px; height: 44px; \}/);
+  // the «who sees it» pickers wrap instead of being cut; the status ▾ is centred in its square
+  assert.equal(phoneDeclared(".content-editor > .etab-bar > .etab-nav > .etab-level", "flex-wrap"), "wrap");
+  assert.equal(phoneDeclared(".content-editor .live-surface .live-record-tools button.live-status-toggle", "place-content"), "center");
+});

@@ -4011,6 +4011,77 @@ button.info-video-thumb { cursor: pointer; }
   .content-editor .recommendation-preview { grid-template-columns: minmax(0, 1fr); }
   /* While a sheet is open the dock under it steps aside; the sheet has its own «Готово» or closes on a press elsewhere. */
   body:has(.content-editor :is(.live-surface .live-popover, :is(.live-record-tools, .live-level-tools) .access-level-options:not([hidden]))) .etab-bar :is(.etab-actions, .etab-unsaved) { display: none; }
+  /* Nothing over nothing (owner 2026-11-28, second pass): every control of the phone editor is whole, on the screen and alone under the finger. */
+  /* The bar under the tabs: «+ Создать…» and each «who sees it» picker wrap to a line of their own when they do not fit, so no caption or plate is cut. */
+  .content-editor > .etab-bar > .etab-nav > .etab-level { flex: 1 1 auto; flex-wrap: wrap; row-gap: 6px; }
+  .content-editor > .etab-bar > .etab-nav > .etab-level > .access-level-picker { max-width: 100%; }
+  /* The status of a virus and its ▾ are one row of the same height; the arrow sits in the middle of its square. */
+  .content-editor .live-surface .live-status-tools { align-items: stretch; }
+  .content-editor .live-surface .live-status-tools > .record-status { box-sizing: border-box; min-height: 44px; margin-top: 0; align-items: center; }
+  .content-editor .live-surface .live-status-tools > .record-status > span:first-child { margin-top: 0; }
+  .content-editor .live-surface .live-record-tools button.live-status-toggle { display: inline-grid; place-content: center; place-items: center; width: 44px; margin: 0; padding: 0; }
+  /* A text block: its grip and its × stand together in its top right corner, and the first lines of the text flow around them (never under them). */
+  .content-editor .live-surface .live-block:has(.live-rich, [contenteditable]):not(:has(.live-image)) > button.order-drag-handle { top: 0; left: auto; right: 0; width: 44px; height: 44px; }
+  .content-editor .live-surface .live-block:has(.live-rich, [contenteditable]):not(:has(.live-image)):has(> .live-remove-wrap) > button.order-drag-handle { right: 46px; }
+  .content-editor .live-surface .live-block:has(.live-rich, [contenteditable]):not(:has(.live-image)) > button.order-drag-handle::after { content: none; }
+  .content-editor .live-surface .live-block:has(.live-rich, [contenteditable]):not(:has(.live-image)) > .live-remove-wrap { top: 0; right: 0; }
+  .content-editor .live-surface .live-block > button.order-drag-handle + .live-rich::before, .content-editor .live-surface .live-block > button.order-drag-handle + .guide-heading::before, .content-editor .live-surface .live-block > button.order-drag-handle + .guide-callout::before, .content-editor .live-surface .live-block > button.order-drag-handle + .guide-table::before, .content-editor .live-surface .live-block > button.order-drag-handle + .live-rich-edit .formatted-rich-input::before { content: ""; float: right; width: 50px; height: 44px; }
+  .content-editor .live-surface .live-block:has(> .live-remove-wrap) > button.order-drag-handle + .live-rich::before, .content-editor .live-surface .live-block:has(> .live-remove-wrap) > button.order-drag-handle + .guide-heading::before, .content-editor .live-surface .live-block:has(> .live-remove-wrap) > button.order-drag-handle + .guide-callout::before, .content-editor .live-surface .live-block:has(> .live-remove-wrap) > button.order-drag-handle + .guide-table::before, .content-editor .live-surface .live-block:has(> .live-remove-wrap) > button.order-drag-handle + .live-rich-edit .formatted-rich-input::before { width: 96px; }
+  .content-editor .live-surface .live-block > button.order-drag-handle + .live-rich, .content-editor .live-surface .live-block > button.order-drag-handle + .guide-heading, .content-editor .live-surface .live-block > button.order-drag-handle + .guide-callout, .content-editor .live-surface .live-block > button.order-drag-handle + .guide-table { display: flow-root; }
+  /* A text is at least a 44px line to press; a callout's caption is a 44px line, so its text starts below the grip and the ×. */
+  .content-editor .live-surface .live-rich { box-sizing: border-box; min-height: 44px; }
+  .content-editor .live-surface .guide-callout > .guide-callout-label { display: flex; align-items: center; min-height: 44px; margin-top: -10px; }
+  /* A row of cards: its × stands in a strip of its own above the cards, not on a card. */
+  .content-editor .live-surface .guide-blocks > .live-block:has(> .guide-grid):has(> .live-remove-wrap) { padding-top: 48px; }
+  .content-editor .live-surface .guide-page .guide-blocks > .live-block:has(> .guide-grid) > .live-remove-wrap { top: 0; right: 0; }
+  /* A picture with a caption: its grip is a chip on the left edge of the picture, under the row of its corner chips (the margin beside it is too narrow for a finger). */
+  .content-editor .live-surface .live-block:has(.live-image):has(.live-rich, [contenteditable]) > button.order-drag-handle { top: 56px; left: 6px; z-index: 5; width: 44px; height: 44px; border-color: color-mix(in oklch, var(--teal) 30%, transparent); background: oklch(.16 calc(.012 * var(--accent-chroma)) var(--accent-hue) / .62); opacity: 1; backdrop-filter: blur(3px); }
+  .content-editor .live-surface .live-block:has(.live-image):has(.live-rich, [contenteditable]) > button.order-drag-handle::after { content: none; }
+  /* A picture: «Заменить ▾» stands left of its ×, not under it. */
+  .content-editor .live-surface .live-block:has(> .live-remove-wrap) .live-image > .live-image-tools, .content-editor .live-surface .live-panel-lead:has(> .live-remove-wrap) > .live-image > .live-image-tools { right: 56px; }
+  /* «Информация», the contents: every row is a 44px line; ⧉ and × stand at its right end and the title, its chip and «▾ 2» keep clear of them. */
+  .content-editor .live-surface .info-index .live-index-row > :is(.info-section-row, button:not(.order-drag-handle)) { box-sizing: border-box; min-height: 44px; }
+  .content-editor .live-surface .info-index .live-index-row > .info-section-row { padding-right: 48px; }
+  .content-editor .live-surface .info-index .live-index-row:has(> .live-copy-wrap) > .info-section-row { padding-right: 96px; }
+  .content-editor .live-surface .info-index .info-subsections .live-index-row > button:not(.order-drag-handle) { padding-right: 50px; }
+  .content-editor .live-surface .info-index .info-subsections .live-index-row:has(> .live-copy-wrap) > button:not(.order-drag-handle) { padding-right: 98px; }
+  .content-editor .live-surface .info-index .live-index-row > .live-remove-wrap { top: 0; right: 0; }
+  .content-editor .live-surface .info-index .live-index-row > .live-copy-wrap { right: 48px; }
+  .content-editor .live-surface .info-index .info-subsections .live-index-row > .live-remove-wrap { top: 50%; }
+  .content-editor .image-editor-field.is-compact .image-editor-row > input { font-size: 16px; }
+  /* A tick with its words: the press reaches a little left of the box too. */
+  .content-editor label.publish-toggle { margin-left: -12px; padding-left: 12px; }
+  /* The searches of the lists are a 44px field. */
+  .content-editor .live-surface .search-box { height: auto; min-height: 44px; }
+  .content-editor .live-surface .search-box input { align-self: stretch; min-height: 42px; }
+  /* A question (« Удалить? ») answers with 44px buttons. */
+  .portia-dialog-actions button { min-height: 44px; }
+  /* «Удалено · Вернуть» stands above the dock, never on it; «Вернуть» is a 44px target. */
+  .removed-toast { bottom: 108px; }
+  .removed-toast > .secondary-control { min-height: 44px; padding-inline: 12px; }
+  body:has(.content-editor > .etab-bar):has(.removed-toast):not(:has(.floating-text-format)) .content-editor { padding-bottom: 176px; }
+  body:has(.content-editor > .etab-bar):has(.floating-text-format:not([data-collapsed])) .removed-toast { bottom: calc(min(46svh, 390px) + 108px); }
+  body:has(.content-editor > .etab-bar):has(.floating-text-format[data-collapsed]) .removed-toast { bottom: 152px; }
+  /* «Оформление» (the pencil) stands above the dock at the right, a 44px square; the page leaves room under it, so nothing stays hidden behind it.
+     While the panel is open the pencil steps aside (the panel has its own × and «Готово»). */
+  body:has(.content-editor > .etab-bar) .global-format-launch { bottom: 108px; height: 44px; }
+  .global-format-launch:is(body:has(.content-editor > .etab-bar) *) > button, .global-format-launch:is(body:has(.content-editor > .etab-bar) *) > button:is(:hover, :focus-visible, [aria-expanded="true"]) { width: 44px; min-width: 44px; min-height: 44px; padding-inline: 12px; }
+  body:has(.content-editor > .etab-bar) .global-format-launch > button > :is(strong, em) { display: none; }
+  body:has(.content-editor > .etab-bar):has(.global-format-launch):not(:has(.floating-text-format, .removed-toast)) .content-editor { padding-bottom: 124px; }
+  body:has(.floating-text-format) .global-format-launch { display: none; }
+  /* The panel of the text stands on the dock (the save stays in sight, D-01); with the keyboard up the dock is away and the panel comes down. */
+  body:has(.content-editor > .etab-bar) .floating-text-format { bottom: 100px; }
+  html[data-keyboard] body:has(.content-editor > .etab-bar) .floating-text-format { bottom: 44px; }
+  .desktop:has(> .floating-text-format) .content-editor { padding-bottom: calc(min(46svh, 390px) + 152px); }
+  /* With 44px controls the panel is a little taller and scrolls as a whole; its head and «Готово» stay in place. */
+  .floating-text-format { height: auto; max-height: min(46svh, 390px); overflow-y: auto; overscroll-behavior: contain; }
+  .floating-text-format > header, .floating-text-format > footer { position: sticky; z-index: 1; }
+  .floating-text-format > header { top: 0; }
+  .floating-text-format > footer { bottom: 0; margin-top: auto; }
+  .floating-text-format > .rich-text-toolbar { flex: none; overflow: visible; }
+  .floating-text-format :is(.format-choice-row, .format-tabs, footer) button, .floating-text-format .format-swatches > button, .floating-text-format .custom-color { min-width: 44px; min-height: 44px; }
+  .floating-text-format .format-swatches > button, .floating-text-format .custom-color { height: 44px; }
+  .floating-text-format .format-swatches > button > i { width: 24px; height: 24px; }
 }
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
