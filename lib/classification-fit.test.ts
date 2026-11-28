@@ -259,7 +259,8 @@ test("the template export is untouched: levels, transmission cell and the builde
 
 // OWN-04 (owner 2026-11-20): when a class is chosen in the editor or the template, the label of a variant is read in full; the names of the
 // viruses in the editor's list wrap instead of ending in «…». The select's text is the site's monospace (--sans, 0.6em a glyph) at 13px,
-// so the longest label is a sum again: "N уровень — " and the value, the select's padding, the native arrow and the level plate beside it.
+// so the longest label is a sum again: the value, the select's padding, the native arrow and the level plate beside it.
+// Owner 2026-11-28 space audit (step 4): a variant no longer starts with "N уровень — " — the level is read once, on the plate.
 const SELECT_FONT = 13;
 const SELECT_PADDING = 20; // 10px each side of `.editor-field select`; the select inside the wrap has no border of its own
 const SELECT_ARROW = 24; // the native arrow of a select, with its gap
@@ -269,7 +270,7 @@ const PLATE_LETTER_SPACING = 0.04; // em, `.classification-select-wrap > strong`
 const plateWords = ["УРОВЕНЬ 3", "МЕТОД"];
 
 const optionLabels = (Object.values(classificationOptions) as readonly (readonly { value: string; level?: number }[])[])
-  .flatMap((options) => options.map((option) => `${option.level ? `${option.level} уровень — ` : ""}${option.value}`));
+  .flatMap((options) => options.map((option) => option.value));
 const longestLabel = Math.max(...optionLabels.map((label) => [...label].length));
 const plateText = Math.max(...plateWords.map((word) => [...word].length));
 
@@ -279,9 +280,9 @@ function px(value: string | undefined, name: string) {
   return Number(match[1]);
 }
 
-test("OWN-04 the longest variant label is 26 glyphs: «1 уровень — Предупреждение»", () => {
-  assert.equal(longestLabel, 26);
-  assert.ok(optionLabels.includes("1 уровень — Предупреждение"));
+test("OWN-04 the longest variant label is 17 glyphs: «Контактно-бытовой» (owner 2026-11-28 space audit: no level prefix)", () => {
+  assert.equal(longestLabel, 17);
+  assert.ok(optionLabels.includes("Контактно-бытовой") && !optionLabels.some((label) => label.includes("уровень")));
 });
 
 test("OWN-04 the level plate beside the select takes what its text needs and no fixed 92px", () => {

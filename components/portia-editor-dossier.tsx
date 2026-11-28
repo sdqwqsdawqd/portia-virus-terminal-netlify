@@ -649,10 +649,8 @@ export function ClassificationField({ label, classificationKey, value, onChange 
     <span>{label}</span>
     <div className={`classification-select-wrap${level ? ` level-${level}` : ""}`}>
       <select value={value} onChange={(event) => onChange(event.target.value)}>
-        {options.map((option) => {
-          const optionLevel = option.level;
-          return <option key={option.value} value={option.value}>{optionLevel ? `${optionLevel} уровень — ` : ""}{option.value}</option>;
-        })}
+        {/* Owner 2026-11-28 space audit (step 4): the level is read once — on the plate beside the select, as in the live editor; a variant is its name. */}
+        {options.map((option) => <option key={option.value} value={option.value}>{option.value}</option>)}
       </select>
       {level ? <strong>УРОВЕНЬ {level}</strong> : <strong className="neutral">МЕТОД</strong>}
     </div>
