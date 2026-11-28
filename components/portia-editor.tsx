@@ -1108,7 +1108,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
       {tab === "broadcasts" && (
         <EditorTabBody list={broadcastTocItems.length >= 5 && <EditorToc items={broadcastTocItems} onJump={(id) => { openBroadcast(id); jumpToCard(id); }} onAll={(open) => setAllOpen(broadcastTocItems.map((item) => item.id), open)} />} detail={
         <div className="editor-form flat-editor-form editor-card-columns">
-          <p className="editor-guidance">Публикуйте новости, еженедельные квесты и задачи. Выключенные записи сохраняются как черновики: снимите «Показывать посетителям», чтобы убрать запись с сайта.</p>
+          <p className="editor-guidance">Снимите «Показывать посетителям» — запись станет черновиком.</p>
           <BroadcastAddButtons tab={broadcastEditorTab} onAdd={addBroadcastEntry} />
           {shownBroadcasts.length === 0 && <div className="editor-empty">{broadcastEditorTab === "news" ? "Новостей пока нет." : "Квестов и задач пока нет."}</div>}
           <div className="broadcast-entry-list">{shownBroadcasts.map(renderBroadcastCard)}</div>
@@ -1181,7 +1181,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
             />
           ) : selectedRecycleFile ? (
             <div className="editor-form etab-detail">
-              <p className="editor-guidance">Посетители могут только открыть файл. Создание, изменение и удаление доступны здесь владельцу.</p>
+              <p className="editor-guidance">Посетители могут только открыть файл.</p>
               <EditorGroup title="Свойства файла">
                 <Field label="Имя файла"><input value={selectedRecycleFile.name} onChange={(event) => updateRecycleFile((file) => { file.name = event.target.value; })} /></Field>
                 <Field label="Исходное расположение"><input value={selectedRecycleFile.location} onChange={(event) => updateRecycleFile((file) => { file.location = event.target.value; })} /></Field>
@@ -1223,7 +1223,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
 
       {tab === "search" && (
         <div className="editor-form flat-editor-form etab-detail">
-          <p className="editor-guidance">Введите варианты рекомендаций по одному на строку. При каждом новом заходе сайт случайно показывает посетителю от 5 до 10 вариантов из этого списка.</p>
+          <p className="editor-guidance">Один вариант на строку; посетитель видит 5–10 случайных.</p>
           <FormattedTextarea area="search" label="Варианты рекомендаций — по одному на строку" tall value={draft.searchRecommendations.join("\n")}
             document={draft.formattedText[portiaTextKey.searchRecommendations]} formatKey={portiaTextKey.searchRecommendations}
             onActivate={activateFormatter} onChange={(value, document) => changeFormattedText(portiaTextKey.searchRecommendations, value, document, (next, text) => {
@@ -1236,7 +1236,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
 
       {tab === "assistant" && (
         <div className="editor-form flat-editor-form assistant-editor etab-detail">
-          <p className="editor-guidance">Каждая строка — отдельный совет. В одной строке можно совместить текст и GIF.</p>
+          <p className="editor-guidance">Каждая строка — отдельный совет, можно с GIF.</p>
           <div className="assistant-switches">
             <label className="publish-toggle"><input type="checkbox" checked={draft.assistantIdleEnabled} onChange={(event) => changeDraft((next) => { next.assistantIdleEnabled = event.target.checked; })} /><span>Фразы при долгом бездействии</span></label>
             <label className="publish-toggle"><input type="checkbox" checked={draft.assistantActivityEnabled} onChange={(event) => changeDraft((next) => { next.assistantActivityEnabled = event.target.checked; })} /><span>Фразы во время активности</span></label>
@@ -1267,7 +1267,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
               <Field label="Максимум, секунд"><input type="number" min="1" max="3600" step="1" value={draft.assistantAutoMaxSeconds} onChange={(event) => changeDraft((next) => { next.assistantAutoMaxSeconds = Number(event.target.value); })} /></Field>
             </div>
           )}
-          <p className="editor-guidance">Если за выбранный промежуток пользователь ничего не делал, Вивьян выберет фразу бездействия. Если он нажимал, печатал, прокручивал страницу или двигал указатель — фразу активности</p>
+          <p className="editor-guidance">Без действий за промежуток — фраза бездействия, иначе активности.</p>
         </div>
       )}
       </>}
@@ -1540,7 +1540,7 @@ function EditorAccessManager() {
   };
 
   return <div className="editor-form flat-editor-form access-editor etab-detail">
-    <div className="access-editor-intro"><span className="eyebrow">ТОЛЬКО ДЛЯ ВЛАДЕЛЬЦА</span><h2>Аккаунты редакторов</h2><p>Укажите email человека, которому разрешено менять сайт. Затем он откроет страницу входа, создаст собственный аккаунт с этим email и войдёт со своим паролем.</p></div>
+    <div className="access-editor-intro"><span className="eyebrow">ТОЛЬКО ДЛЯ ВЛАДЕЛЬЦА</span><h2>Аккаунты редакторов</h2><p>Человек сам создаст аккаунт с этим email.</p></div>
     <div className="access-editor-add"><label className="editor-field"><span>Email нового редактора</span><input type="email" value={email} placeholder="name@example.com" onChange={(event) => setEmail(event.target.value)} /></label><button className="primary-control" type="button" disabled={!email.trim() || state === "saving"} onClick={() => void addEditor()}>ВЫДАТЬ ДОСТУП</button></div>
     {message && <div className={`access-editor-message ${state}`}>{message}</div>}
     <div className="access-editor-list">

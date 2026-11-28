@@ -475,7 +475,7 @@ test("A2 → owner 2026-11-26: «Сводка» is the TOC on the left (only whe
   const broadcasts = editorSlice('{tab === "broadcasts" && (', '{tab === "recycle" && (');
   assert.ok(broadcasts.includes("<EditorTabBody list={broadcastTocItems.length >= 5 && <EditorToc items={broadcastTocItems} onJump={(id) => { openBroadcast(id); jumpToCard(id); }} onAll={(open) => setAllOpen(broadcastTocItems.map((item) => item.id), open)} />} detail={"));
   const detail = broadcasts.slice(broadcasts.indexOf("detail={"));
-  const pieces = ['<div className="editor-form flat-editor-form editor-card-columns">', '<p className="editor-guidance">Публикуйте новости', '<BroadcastAddButtons tab={broadcastEditorTab} onAdd={addBroadcastEntry} />' /* owner 2026-11-27 (batch 14): the kind comes from its add button */, '"Новостей пока нет." : "Квестов и задач пока нет."', '<div className="broadcast-entry-list">{shownBroadcasts.map(renderBroadcastCard)}</div>'];
+  const pieces = ['<div className="editor-form flat-editor-form editor-card-columns">', '<p className="editor-guidance">Снимите «Показывать посетителям»' /* owner 2026-11-28 space audit (step 8): the hint is one phrase */, '<BroadcastAddButtons tab={broadcastEditorTab} onAdd={addBroadcastEntry} />' /* owner 2026-11-27 (batch 14): the kind comes from its add button */, '"Новостей пока нет." : "Квестов и задач пока нет."', '<div className="broadcast-entry-list">{shownBroadcasts.map(renderBroadcastCard)}</div>'];
   pieces.reduce((last, piece) => { const at = detail.indexOf(piece, last); assert.ok(at > last, `broadcast detail: ${piece}`); return at; }, 0);
   assert.match(broadcasts, /<\/div>\n\s*\} \/>\n\s*\)\}/, "the detail closes after the form");
 });

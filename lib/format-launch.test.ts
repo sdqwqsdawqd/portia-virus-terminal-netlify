@@ -134,6 +134,8 @@ test("D-57 (20-37): the template builder uses the shared launch button", () => {
 //      развёртывались сами», ответ «1»).
 //  29. PORTIA-26.2-ROUTE-UNKNOWN (26.2-04; O22-05, D-21) — новый вирус редактора получает путь «Неизвестно» вместо «Контактно-бытовой» (applyRouteUnknownHunk): замена одного
 //      значения данных в blankVirus, подсказки и тексты не тронуты. Источник одобрения: 26.2-OWNER-REQUEST, пункт 5 (владелец 2026-11-22), план 26.2-04.
+//  30. PORTIA-26.2-SPACE-HINTS (владелец 2026-11-28, аудит места, шаг 8) — шесть подсказок файла сокращены до одной фразы ≤ 8 слов (applySpaceHintsHunk;
+//      строки реестра D-56 h-44, h-45, h-47, h-49, h-53, h-66; D-58 для них снят владельцем). Меняются только тексты шести абзацев.
 // D-58 запрещает в этом файле правки подсказок и текстов: набор русских строк файла равен набору образца после одобренных правок.
 // Любая будущая одобренная правка файла обязана расширить реестр: новый коммит-образец или новая разрешённая замена здесь, иначе тест упадёт.
 const SAMPLE_COMMIT = "449c756200b3db32f9cfaf4b3ca36b47822b395b";
@@ -1756,6 +1758,19 @@ function applyBroadcastKindHunk(text: string): string {
   return next;
 }
 
+/** owner 2026-11-28 space audit (step 8): six hints of the editor file are one phrase of at most 8 words (D-56 rows h-44, h-45, h-47, h-49, h-53, h-66);
+ *  the owner lifted D-58 for these rows. Only the texts of the six paragraphs change, nothing else. */
+function applySpaceHintsHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, "<p className=\"editor-guidance\">Публикуйте новости, еженедельные квесты и задачи. Выключенные записи сохраняются как черновики: снимите «Показывать посетителям», чтобы убрать запись с сайта.</p>", "<p className=\"editor-guidance\">Снимите «Показывать посетителям» — запись станет черновиком.</p>", "SPACE-HINTS: hint 1");
+  next = replaceOnce(next, "<p className=\"editor-guidance\">Посетители могут только открыть файл. Создание, изменение и удаление доступны здесь владельцу.</p>", "<p className=\"editor-guidance\">Посетители могут только открыть файл.</p>", "SPACE-HINTS: hint 2");
+  next = replaceOnce(next, "<p className=\"editor-guidance\">Введите варианты рекомендаций по одному на строку. При каждом новом заходе сайт случайно показывает посетителю от 5 до 10 вариантов из этого списка.</p>", "<p className=\"editor-guidance\">Один вариант на строку; посетитель видит 5–10 случайных.</p>", "SPACE-HINTS: hint 3");
+  next = replaceOnce(next, "<p className=\"editor-guidance\">Каждая строка — отдельный совет. В одной строке можно совместить текст и GIF.</p>", "<p className=\"editor-guidance\">Каждая строка — отдельный совет, можно с GIF.</p>", "SPACE-HINTS: hint 4");
+  next = replaceOnce(next, "<p className=\"editor-guidance\">Если за выбранный промежуток пользователь ничего не делал, Вивьян выберет фразу бездействия. Если он нажимал, печатал, прокручивал страницу или двигал указатель — фразу активности</p>", "<p className=\"editor-guidance\">Без действий за промежуток — фраза бездействия, иначе активности.</p>", "SPACE-HINTS: hint 5");
+  next = replaceOnce(next, "<p>Укажите email человека, которому разрешено менять сайт. Затем он откроет страницу входа, создаст собственный аккаунт с этим email и войдёт со своим паролем.</p>", "<p>Человек сам создаст аккаунт с этим email.</p>", "SPACE-HINTS: hint 6");
+  return next;
+}
+
 const approvedEditorEdits: readonly { id: string; apply: (text: string) => string; normalizeActual?: (text: string) => string }[] = [
   { id: "D-57", apply: applyLaunchButtonHunk },
   { id: "D-62", apply: applyInfoAddSectionHunk },
@@ -1812,6 +1827,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-UX-REMOVED-TOAST", apply: applyRemovedToastHunk }, // owner 2026-11-27: «Удалено · Вернуть» after a removal
   { id: "PORTIA-26.2-UX-LEVELS-TOP", apply: applyLevelsTopHunk }, // owner 2026-11-27 (batch 13): every level of a tab in the bar under the tabs
   { id: "PORTIA-26.2-UX-BROADCAST-KIND", apply: applyBroadcastKindHunk }, // owner 2026-11-27 (batch 14): the kind of a «Сводка» record comes from its add button
+  { id: "PORTIA-26.2-SPACE-HINTS", apply: applySpaceHintsHunk }, // owner 2026-11-28 space audit (step 8): six editor hints ≤ 8 words
 ];
 
 function expectedEditor(sample: string): string {

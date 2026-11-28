@@ -401,11 +401,11 @@ test("editor form cards keep one fixed width set by a single variable and fill c
   const appsGroup = String.raw`(?:          <EditorGroup title=\{levelCopy\.appsGroup\}>\n[\s\S]*?          </EditorGroup>\n)?`;
   // Owner 2026-11-26: «Справочник» is the site itself; its form (and its hint «Справочник на рабочем столе…») left the editor. «Информация» followed
   // (its hint «Каждый блок становится…» and the «Приложения» group left with its form; the group stands under the contents of the window).
-  for (const lead of ["Публикуйте новости"]) {
+  for (const lead of ["Снимите «Показывать посетителям»"]) { // owner 2026-11-28 space audit (step 8): the hint is one phrase
     assert.match(editorSource, new RegExp(String.raw`<div className="editor-form flat-editor-form editor-card-columns">\n${appsGroup}          <p className="editor-guidance">${lead}`), `${lead}: form must be in columns`);
   }
   // Phase 26 (26-07, D-12/A2): the column form is the detail pane of the tab body, in the same order (form, then the hint).
-  for (const lead of ["Публикуйте новости"]) {
+  for (const lead of ["Снимите «Показывать посетителям»"]) { // owner 2026-11-28 space audit (step 8): the hint is one phrase
     assert.match(editorSource, new RegExp(String.raw`<EditorTabBody list=\{[^\n]*\} detail=\{\n        <div className="editor-form flat-editor-form editor-card-columns">\n${appsGroup}          <p className="editor-guidance">${lead}`), `${lead}: the column form is the detail of the tab body`);
   }
   assert.equal(editorSource.match(/editor-card-columns/g)?.length, 1); // never the sorted recommendation or access lists (D-15); owner 2026-11-26: «Справочник» and «Информация» have no form

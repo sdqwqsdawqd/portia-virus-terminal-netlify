@@ -33,6 +33,8 @@ const stateLimit = 12;
 // A text this long (with Cyrillic) is an explanation until the register says otherwise.
 const longTextWords = 7;
 const ownerPhrases = ["локальный черновик", "не запись архива", "не запись в архив"];
+// Owner 2026-11-28 space audit (step 8): every hint of a component is at most 8 words; the owner lifted D-58 for these editor rows, they are shortened.
+const editorShortenedByOwner = new Set(["h-44", "h-45", "h-47", "h-49", "h-53", "h-66"]);
 
 // Files whose register rows are applied: the old text must be gone and the new one present. 20-46 applied them in three steps (the builder and the
 // launch button, then the desktop, Promotion, the shared editor components and the login page, then the editor file); this list is now every file of the register.
@@ -128,7 +130,7 @@ export function validateRegistry(rows: HintRow[], env: SourceEnv, applied: strin
     if (ids.has(row.id)) errors.push(`${label}: duplicate id`);
     ids.add(row.id);
     if (!decisions.includes(row.decision)) { errors.push(`${label}: unknown decision «${row.decision}»`); continue; }
-    if (row.file === editorFile && row.decision !== editorKept) errors.push(`${label}: the editor file keeps its hints (D-58), the decision must be «${editorKept}», got «${row.decision}»`);
+    if (row.file === editorFile && row.decision !== editorKept && !(editorShortenedByOwner.has(row.id) && row.decision === shortened)) errors.push(`${label}: the editor file keeps its hints (D-58), the decision must be «${editorKept}», got «${row.decision}»`);
     if (row.file !== editorFile && row.decision === editorKept) errors.push(`${label}: «${editorKept}» is for the editor file only`);
 
     const wasWords = wordCount(row.was);
@@ -257,7 +259,7 @@ test("D-56 (20-37): every file of the register is applied and the «Итог» n
 });
 
 test("D-58: every editor row keeps its text and no hint of the editor file is shortened or removed", () => {
-  const rows = registry().filter((row) => row.file === editorFile && !retiredWithVirusForm.has(row.id));
+  const rows = registry().filter((row) => row.file === editorFile && !retiredWithVirusForm.has(row.id) && !editorShortenedByOwner.has(row.id));
   assert.ok(rows.length > 0);
   const source = norm(realEnv.read(editorFile));
   for (const row of rows) {
