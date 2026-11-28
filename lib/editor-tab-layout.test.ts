@@ -703,8 +703,9 @@ test("261117-bi1 R2 fix: in the strip the form is one compact row, centred on th
   assert.equal(declaredIn(promotionRules, form, "align-self", DESKTOP), "center", "centred on the 40px branch buttons, not dropped to the bottom");
   assert.equal(declaredIn(promotionRules, form, "align-items", DESKTOP), "center");
   assert.equal(declaredIn(promotionRules, `${form} input`, "width", DESKTOP), "180px", "the field carries its own hint, so it can be short");
-  assert.equal(declaredIn(promotionRules, `${form} input`, "min-height", DESKTOP), "40px", "same height as the branch buttons");
-  assert.equal(declaredIn(promotionRules, `${form} button`, "min-height", DESKTOP), "40px");
+  // owner 2026-11-28 space audit (step 16): a toolbar control of a PC is 32px, the height of the branch words beside it.
+  assert.equal(declaredIn(promotionRules, `${form} input`, "min-height", DESKTOP), "32px", "same height as the branch buttons");
+  assert.equal(declaredIn(promotionRules, `${form} button`, "min-height", DESKTOP), "32px");
 });
 
 // ---- 26-09 (D-12, D-11 step 4): «Пользователи» on a PC — the sections in the bar's nav slot, the rows on the left, the detail on the right ----

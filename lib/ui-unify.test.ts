@@ -309,7 +309,8 @@ const TABS = [
   ".editor-tabs button",
   ".editor-section-tabs nav button",
   ".users-sections button",
-  ".promotion-editor-branches button",
+  ".promotion-editor-branches > button",
+  ".template-view button",
   // owner 2026-11-28 space audit (step 15): «Обычные · Тесты» are filters (aria-pressed), drawn as pills like the search filters — not tabs.
   ".promotion-bank-workflow-tabs button",
 ];
@@ -317,22 +318,26 @@ const ACTIVE_TABS = [
   ".editor-tabs button.active",
   '.editor-section-tabs nav button[aria-current="true"]',
   '.users-sections button[aria-current="true"]',
-  ".promotion-editor-branches button.active",
+  ".promotion-editor-branches > button.active",
+  '.template-view button[aria-pressed="true"]',
   ".promotion-bank-workflow-tabs button.active",
 ];
 
-test("UI-03: tabs share one box and the active tab carries a 3px line at every width", () => {
+// Owner 2026-11-28 space audit (step 16): one tab style inside a window — the words of the editor's main tabs (no box, 12px / 600, 32px on a PC,
+// an underline of 2px under the open one) instead of four boxed looks of 36–40px.
+test("UI-03: tabs share one box and the active tab carries a 2px line at every width", () => {
   for (const selector of TABS) {
-    assert.equal(lastDeclaration(cascadeCss, selector, "min-height"), "40px", `${selector} min-height`);
+    assert.equal(lastDeclaration(cascadeCss, selector, "min-height"), "32px", `${selector} min-height`);
     assert.match(lastDeclaration(cascadeCss, selector, "min-height", PHONE) ?? "", /^(?:44px|var\(--tap-target\))$/u, `${selector} phone min-height`);
-    assert.equal(lastDeclaration(cascadeCss, selector, "padding"), "0 16px", `${selector} padding`);
+    assert.equal(lastDeclaration(cascadeCss, selector, "padding"), "0 2px", `${selector} padding`);
+    assert.equal(lastDeclaration(cascadeCss, selector, "border"), "0", `${selector} no box`);
     assert.equal(lastDeclaration(cascadeCss, selector, "border-radius"), "var(--radius-tab)", `${selector} radius`);
-    assert.equal(lastDeclaration(cascadeCss, selector, "font-size"), "11px", `${selector} font-size`);
-    assert.equal(lastDeclaration(cascadeCss, selector, "font-weight"), "700", `${selector} font-weight`);
+    assert.equal(lastDeclaration(cascadeCss, selector, "font-size"), "12px", `${selector} font-size`);
+    assert.equal(lastDeclaration(cascadeCss, selector, "font-weight"), "600", `${selector} font-weight`);
   }
   // No context argument: the line is declared outside any media query, so it holds on every width.
   for (const selector of ACTIVE_TABS) {
-    assert.match(lastDeclaration(cascadeCss, selector, "box-shadow") ?? "", /inset 0 -3px 0 var\(--teal\)/u, `${selector} active line`);
+    assert.match(lastDeclaration(cascadeCss, selector, "box-shadow") ?? "", /inset 0 -2px 0 var\(--teal\)/u, `${selector} active line`);
   }
   // owner 2026-11-28 space audit (step 15): the request filters are pills — 32px on a PC, the tap target on a phone, the plaque radius.
   assert.equal(lastDeclaration(cascadeCss, ".promotion-queue-filters button", "min-height"), "32px");
