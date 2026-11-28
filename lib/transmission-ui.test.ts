@@ -79,8 +79,9 @@ test("OWN-03 the shared ClassificationField draws the picker for the transmissio
   assert.match(classificationField, /<select value=\{value\}/, "the other six axes keep their select");
   assert.match(dossier, /from "@\/lib\/transmission-routes"/);
   assert.match(dossier, /from "@\/components\/portia-icons"/);
-  // The property list of ClassificationField is unchanged, so the three callers need no edit.
-  assert.match(classificationField, /export function ClassificationField\(\{ label, classificationKey, value, onChange \}: \{/);
+  // The property list of ClassificationField is unchanged but for the optional emptyLabel of «Шаблон» (owner 2026-11-29), so the other callers need no edit.
+  assert.match(classificationField, /export function ClassificationField\(\{ label, classificationKey, value, onChange, emptyLabel \}: \{/);
+  assert.match(classificationField, /emptyLabel\?: string;/);
   assert.match(builder, /<ClassificationField key=\{key\}/);
   // Owner 2026-11-26: «База вирусов» picks a value on the page; the popover of the pick is the same field.
   assert.doesNotMatch(editor, /<ClassificationField key=\{key\}/);

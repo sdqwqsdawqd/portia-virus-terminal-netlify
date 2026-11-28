@@ -34,14 +34,14 @@ const tinyPng: TemplateImage = Object.freeze({ name: "a.png", mime: "image/png",
 
 /* ---------------------------------------------------------------- the model */
 
-test("a new report is empty: the stamp «КОНФИДЕНЦИАЛЬНО», the first class of each list, no answer, no dialogue, no picture", () => {
+test("a new report is empty: the stamp «КОНФИДЕНЦИАЛЬНО», no class chosen (owner 2026-11-29), no answer, no dialogue, no picture", () => {
   const report = emptyTemplateReport();
   assert.equal(report.stamp, "confidential");
   assert.equal(reportStampLabel(report.stamp), "КОНФИДЕНЦИАЛЬНО");
-  assert.equal(report.preliminaryClass, "Гефест");
-  assert.equal(report.finalClass, "Гефест");
-  assert.equal(report.infectionThreat, "Номос");
-  assert.equal(report.escapeThreat, "Предупреждение");
+  assert.equal(report.preliminaryClass, "");
+  assert.equal(report.finalClass, "");
+  assert.equal(report.infectionThreat, "");
+  assert.equal(report.escapeThreat, "");
   assert.equal(report.bioweapon, "");
   assert.deepEqual(report.dialogue, []);
   assert.equal(report.rpImage, null);
@@ -80,9 +80,9 @@ test("normalizeTemplateReport puts any value into the report shape", () => {
   assert.equal(report.virusNames, "", "a non-string is empty");
   assert.equal(report.progress, "строка 1\nстрока 2", "a long field keeps its lines and loses control characters");
   assert.equal(report.preliminaryClass, "Апейрон");
-  assert.equal(report.finalClass, "Гефест", "a value of another axis falls back");
+  assert.equal(report.finalClass, "", "a value of another axis falls back to unchosen");
   assert.equal(report.infectionThreat, "Тезей");
-  assert.equal(report.escapeThreat, "Предупреждение");
+  assert.equal(report.escapeThreat, "");
   assert.equal(report.bioweapon, "");
   assert.equal(report.rpImage, null, "only a local data URL is a picture");
   assert.deepEqual(report.dialogue, [{ speaker: "Д-р Кейн", text: "Начинаем." }, { speaker: "", text: "" }, { speaker: "", text: "" }]);
@@ -106,7 +106,7 @@ test("edits work on a copy and return a normalised report", () => {
   assert.equal(start.subjectName, "", "the old draft is untouched");
   assert.equal(next.subjectName, "Субъект 7");
   assert.equal(next.finalClass, "Протей");
-  assert.equal(next.escapeThreat, "Предупреждение", "an invented class is refused");
+  assert.equal(next.escapeThreat, "", "an invented class is refused");
   assert.equal(hasTemplateReportContent(next), true);
   assert.equal(hasTemplateReportContent(editTemplateReport(start, (draft) => { draft.stamp = "secret"; })), true, "a changed stamp is content");
   assert.equal(hasTemplateReportContent(editTemplateReport(start, (draft) => { draft.bioweapon = "no"; })), true, "an answer is content");

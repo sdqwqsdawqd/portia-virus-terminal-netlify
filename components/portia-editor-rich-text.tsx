@@ -202,7 +202,7 @@ export function findFormatField(key: string) {
   return window.document.querySelector<HTMLElement>(`[data-format-key="${CSS.escape(key)}"]`);
 }
 
-export function FormattedTextarea({ label, area, value, document, formatKey, onChange, onActivate, tall = false, hint }: {
+export function FormattedTextarea({ label, area, value, document, formatKey, onChange, onActivate, tall = false, hint, placeholder }: {
   label: string;
   area: DisplayArea;
   value: string;
@@ -213,6 +213,8 @@ export function FormattedTextarea({ label, area, value, document, formatKey, onC
   tall?: boolean;
   // Optional line under the field; without it the editor's own hint is shown.
   hint?: string;
+  /** Owner 2026-11-29 («Шаблон»): the grey example shown while the field is empty, in place of «Введите текст…». */
+  placeholder?: string;
 }) {
   const labelId = useId();
   const activeFormat = useContext(ActiveFormatContext);
@@ -285,6 +287,9 @@ export function FormattedTextarea({ label, area, value, document, formatKey, onC
       role="textbox"
       aria-labelledby={labelId}
       aria-multiline="true"
+      data-placeholder={placeholder}
+      data-empty={placeholder !== undefined && value === "" ? "true" : undefined}
+      aria-placeholder={placeholder}
       spellCheck
       onPointerDown={(event) => {
         track({ type: "down" });

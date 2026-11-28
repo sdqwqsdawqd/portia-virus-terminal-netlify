@@ -38,6 +38,8 @@ type ReportUpdate = (current: TemplateReport) => TemplateReport;
 /* ---------------------------------------------------------------- the form */
 
 type ReportTab = "virus" | "test" | "conclusion" | "extra";
+/** Owner 2026-11-29: every field starts empty; a class is chosen by the participant, the select says so until then. */
+const reportPickEmpty = "— выберите —";
 const reportTabs: readonly [ReportTab, string][] = [["virus", "Сведения"], ["test", "Тест"], ["conclusion", "Заключение"], ["extra", "Дополнительно"]];
 
 /** A text area as tall as its text: CSS `field-sizing: content`, and the scroll height where a browser lacks it. */
@@ -75,10 +77,10 @@ export function TemplateReportForm({ report, busy, hidden, photo, onChange }: {
   const edit = (update: (next: TemplateReport) => void) => onChange((current) => editTemplateReport(current, update));
   const short = (label: string, key: "number" | "virusNames" | "subjectName" | "subjectId" | "usageDanger" | "pathogens", placeholder?: string) =>
     <Field label={label}><input value={report[key]} maxLength={reportShortTextMax} autoComplete="off" placeholder={placeholder} onChange={(event) => edit((next) => { next[key] = event.target.value; })} /></Field>;
-  const long = (label: string, key: "virusExternal" | "subjectPhysical" | "subjectMental" | "progress" | "virusDescription" | "bodyEffect" | "threats" | "summary" | "rpReport", tall = false) =>
-    <Field label={label} wide><GrowingTextarea value={report[key]} maxLength={reportLongTextMax} tall={tall} onChange={(value) => edit((next) => { next[key] = value; })} /></Field>;
+  const long = (label: string, key: "virusExternal" | "subjectPhysical" | "subjectMental" | "progress" | "virusDescription" | "bodyEffect" | "threats" | "summary" | "rpReport", placeholder: string, tall = false) =>
+    <Field label={label} wide><GrowingTextarea value={report[key]} maxLength={reportLongTextMax} tall={tall} placeholder={placeholder} onChange={(value) => edit((next) => { next[key] = value; })} /></Field>;
   const pick = (label: string, key: keyof typeof reportClassFields) =>
-    <ClassificationField label={label} classificationKey={reportClassFields[key]} value={report[key]} onChange={(value) => edit((next) => { next[key] = value; })} />;
+    <ClassificationField label={label} classificationKey={reportClassFields[key]} value={report[key]} emptyLabel={reportPickEmpty} onChange={(value) => edit((next) => { next[key] = value; })} />;
 
   return <div className="editor-form report-editor-form" hidden={hidden}>
     <nav className="editor-tabs dossier-tabs" aria-label="Разделы отчёта">
@@ -86,46 +88,46 @@ export function TemplateReportForm({ report, busy, hidden, photo, onChange }: {
     </nav>
 
     {tab === "virus" && <EditorGroup title="Документ">
-      {short("Номер отчёта", "number", "Необязательно")}
+      {short("Номер отчёта", "number", "Необязательно, например: 0451")}
       <ReportChoice label="Гриф" options={reportStamps.map((stamp) => [stamp.value, stamp.label] as const)} value={report.stamp} onSelect={(value) => { if (value !== "") edit((next) => { next.stamp = value; }); }} />
     </EditorGroup>}
     {tab === "virus" && <EditorGroup title="1.1 Информация о вирусе">
       {short("Название вируса(-ов)", "virusNames")}
       {pick("Предварительная оценка", "preliminaryClass")}
-      {long("Внешнее описание вируса(-ов)", "virusExternal")}
+      {long("Внешнее описание вируса(-ов)", "virusExternal", "Например: Серо-зелёная слизь, светится в темноте")}
     </EditorGroup>}
 
     {tab === "test" && <EditorGroup title="2.1 Информация о тесте">
       {short("Ф.И.О. субъекта", "subjectName")}
-      {short("ID номер субъекта", "subjectId", "E3405741687")}
-      {long("Физическое состояние", "subjectPhysical")}
-      {long("Психологическое состояние", "subjectMental")}
+      {short("ID номер субъекта", "subjectId", "Например: E3405741687")}
+      {long("Физическое состояние", "subjectPhysical", "Например: Удовлетворительное")}
+      {long("Психологическое состояние", "subjectMental", "Например: Спокоен, на вопросы отвечает")}
     </EditorGroup>}
     {tab === "test" && <EditorGroup title="3.1 Отчёт о тестировании">
-      {long("Ход тестирования", "progress", true)}
+      {long("Ход тестирования", "progress", "Например: 09:00 — введение образца, затем наблюдение", true)}
     </EditorGroup>}
 
     {tab === "conclusion" && <EditorGroup title="4.1 Заключение тестирования">
       {pick("Итоговая оценка вируса(-ов)", "finalClass")}
       {pick("Уровень угрозы заражения", "infectionThreat")}
       {pick("Уровень угрозы побега", "escapeThreat")}
-      {short("Опасность применения", "usageDanger")}
-      {short("Наличие патогенов", "pathogens", "Не выявлено")}
+      {short("Опасность применения", "usageDanger", "Например: Высокая")}
+      {short("Наличие патогенов", "pathogens", "Например: Не выявлено")}
       <ReportChoice<Exclude<ReportAnswer, "">> label="Можно ли как биооружие" options={[["yes", "Да"], ["no", "Нет"]]} value={report.bioweapon} clearable onSelect={(value) => edit((next) => { next.bioweapon = value; })} />
-      {long("Описание вируса", "virusDescription")}
-      {long("Влияние на организм", "bodyEffect")}
-      {long("Угрозы и свойства", "threats")}
-      {long("Итоговая сводка", "summary")}
+      {long("Описание вируса", "virusDescription", "Например: Ретровирус, поражает нервную ткань")}
+      {long("Влияние на организм", "bodyEffect", "Например: Жар, судороги, потеря речи")}
+      {long("Угрозы и свойства", "threats", "Например: Передаётся при контакте, боится холода")}
+      {long("Итоговая сводка", "summary", "Например: Опасен, хранить в контуре 3")}
     </EditorGroup>}
 
     {tab === "extra" && <EditorGroup title="РП-отчёт · необязательно">
-      {long("Текст РП-отчёта", "rpReport", true)}
+      {long("Текст РП-отчёта", "rpReport", "Например: Субъект пытался открыть шлюз", true)}
       {photo}
     </EditorGroup>}
     {tab === "extra" && <EditorGroup title="Сводка разговоров · необязательно" stack>
       {report.dialogue.map((line, index) => <div className="report-dialogue-row" key={index}>
-        <label className="editor-field"><span className="sr-only">Кто говорит, реплика {index + 1}</span><input value={line.speaker} maxLength={reportSpeakerMax} autoComplete="off" placeholder="Д-р …" onChange={(event) => edit((next) => { const item = next.dialogue[index]; if (item) item.speaker = event.target.value; })} /></label>
-        <label className="editor-field"><span className="sr-only">Текст реплики {index + 1}</span><GrowingTextarea value={line.text} maxLength={reportLineMax} placeholder="Реплика" onChange={(value) => edit((next) => { const item = next.dialogue[index]; if (item) item.text = value; })} /></label>
+        <label className="editor-field"><span className="sr-only">Кто говорит, реплика {index + 1}</span><input value={line.speaker} maxLength={reportSpeakerMax} autoComplete="off" placeholder="Например: Д-р Ли" onChange={(event) => edit((next) => { const item = next.dialogue[index]; if (item) item.speaker = event.target.value; })} /></label>
+        <label className="editor-field"><span className="sr-only">Текст реплики {index + 1}</span><GrowingTextarea value={line.text} maxLength={reportLineMax} placeholder="Например: Как вы себя чувствуете?" onChange={(value) => edit((next) => { const item = next.dialogue[index]; if (item) item.text = value; })} /></label>
         <button type="button" className="secondary-control" disabled={busy} aria-label={`Удалить реплику ${index + 1}`} onClick={() => onChange((current) => removeReportDialogueLine(current, index))}>Удалить</button>
       </div>)}
       <button type="button" className="secondary-control report-add-line" disabled={busy || report.dialogue.length >= reportDialogueMax} onClick={() => onChange(addReportDialogueLine)}>+ Добавить реплику</button>

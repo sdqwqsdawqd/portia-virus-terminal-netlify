@@ -963,6 +963,8 @@ html[data-row-drag="true"], html[data-row-drag="true"] *, .info-table-head > [da
 .formatted-rich-input:focus:not(.preview-dark), .formatted-rich-input.is-editor-active.preview-light { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(var(--desktop-glow), .12), inset 0 0 0 1px rgba(255,255,255,.45); }
 .formatted-rich-input.is-editor-active.preview-dark { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(var(--desktop-glow), .12), inset 0 0 0 1px rgba(255,255,255,.025); }
 .formatted-rich-input:empty::before { content: "Введите текст…"; color: #858b87; font: italic 13px/1.55 var(--sans); pointer-events: none; }
+/* Owner 2026-11-29: the example of a «Шаблон» field while it is empty (the field keeps a sentinel <br>, so :empty never matches). */
+.formatted-rich-input[data-placeholder][data-empty]::before { content: attr(data-placeholder); color: #858b87; font: italic 13px/1.55 var(--sans); pointer-events: none; }
 /* Each editor field shares one font rule with the site area that shows its text, so changing an area here changes its field too. */
 .lead-copy, .formatted-rich-input[data-area="lead"] { font: 16px/1.75 var(--doc); }
 .metric-grid > div > .formatted-content, .formatted-rich-input[data-area="metric"] { font: 14px/1.6 var(--doc); }

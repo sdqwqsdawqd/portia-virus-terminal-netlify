@@ -82,22 +82,22 @@ export function reportClassLevel(axis: ReportClassAxis, value: string): number |
   return (classificationOptions[axis] as readonly { value: string; level?: number }[]).find((option) => option.value === value)?.level;
 }
 
-/** A new report: the stamp «КОНФИДЕНЦИАЛЬНО» and the first value of each class list, as a new virus of the editor has. */
+/** A new report: the stamp «КОНФИДЕНЦИАЛЬНО», every text and every class empty (owner 2026-11-29: the participant fills each field). */
 export function emptyTemplateReport(): TemplateReport {
   return {
     number: "",
     stamp: "confidential",
     virusNames: "",
     virusExternal: "",
-    preliminaryClass: classValues("danger")[0],
+    preliminaryClass: "",
     subjectName: "",
     subjectId: "",
     subjectPhysical: "",
     subjectMental: "",
     progress: "",
-    finalClass: classValues("danger")[0],
-    infectionThreat: classValues("spread")[0],
-    escapeThreat: classValues("escapeRisk")[0],
+    finalClass: "",
+    infectionThreat: "",
+    escapeThreat: "",
     usageDanger: "",
     virusDescription: "",
     bodyEffect: "",
@@ -123,7 +123,7 @@ function cleanText(value: unknown, max: number, multiline: boolean): string {
 
 /**
  * Puts any value into the report shape: unknown keys are dropped, every text is a string within its limit, the stamp and the classes are
- * values of their lists (else the default), the answer is "", "yes" or "no", the picture is a validated local one, at most 80 lines of dialogue.
+ * values of their lists (else empty), the answer is "", "yes" or "no", the picture is a validated local one, at most 80 lines of dialogue.
  */
 export function normalizeTemplateReport(value: unknown): TemplateReport {
   const raw = value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};

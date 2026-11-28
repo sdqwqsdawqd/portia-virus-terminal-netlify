@@ -59,18 +59,16 @@ test("an empty template has the editor card shape with no scientist logs and no 
   assert.deepEqual(dossier.images, { infected: null, mutations: [] });
 });
 
-test("a new template classification equals the classification of a new editor virus and uses known values", () => {
-  const source = editorSource();
-  const block = /const blankVirus = \(\): Virus => \(\{[\s\S]*?classification: \{([\s\S]*?)\}/.exec(source);
+// Owner 2026-11-29: every field of a new template starts empty — the classes too (the editor's new virus keeps its defaults);
+// only the route of transmission is «Неизвестно», the editor's «nothing chosen» (O22-05).
+test("a new template classification is unchosen, the route «Неизвестно»; the axes are the editor's", () => {
+  const block = /const blankVirus = \(\): Virus => \(\{[\s\S]*?classification: \{([\s\S]*?)\}/.exec(editorSource());
   assert.ok(block, "blankVirus is found in the editor source");
   const fromEditor = Object.fromEntries([...block[1].matchAll(/(\w+):\s*"([^"]*)"/g)].map((match) => [match[1], match[2]]));
-  assert.equal(Object.keys(fromEditor).length, 7);
   const { classification } = emptyTemplateDossier().virus;
-  assert.deepEqual(classification, fromEditor);
-  for (const [axis, value] of Object.entries(classification)) {
-    const options = classificationOptions[axis as keyof typeof classificationOptions] as readonly { value: string }[];
-    assert.ok(options.some((option) => option.value === value), `${axis}=${value} is a known option`);
-  }
+  assert.deepEqual(Object.keys(classification).sort(), Object.keys(fromEditor).sort());
+  assert.deepEqual(classification, { danger: "", spread: "", transmission: "Неизвестно", escapeRisk: "", mind: "", appearance: "", behavior: "" });
+  assert.ok((classificationOptions.danger as readonly { value: string }[]).every((option) => option.value !== ""), "the empty value is no option of a list");
 });
 
 // O22-05 (owner 2026-11-22, item 5): a new virus of the editor and a new template start with the route «Неизвестно».
@@ -336,12 +334,14 @@ function threeMutations(): TemplateDossier {
   return dossier;
 }
 
-test("a new mutation equals the editor's new mutation and gets an empty image slot", () => {
+test("a new mutation has the editor's shape with an empty name (owner 2026-11-29) and gets an empty image slot", () => {
   // Owner 2026-11-26: the editor adds a mutation on the page of «База вирусов», through the live model (lib/live-edit.ts).
   const match = /virus\.mutations\.push\((\{[^}]*НОВАЯ МУТАЦИЯ[^}]*\})\)/.exec(readFileSync(new URL("./live-edit.ts", import.meta.url), "utf8"));
   assert.ok(match, "the add-mutation literal is found in the editor source");
-  const fromEditor = Object.fromEntries([...match[1].matchAll(/(\w+):\s*"([^"]*)"/g)].map((pair) => [pair[1], pair[2]]));
-  assert.deepEqual(fromEditor, { name: "НОВАЯ МУТАЦИЯ", description: "", image: "" });
+  const editorShape = Object.fromEntries([...match[1].matchAll(/(\w+):\s*"([^"]*)"/g)].map((pair) => [pair[1], pair[2]]));
+  assert.deepEqual(editorShape, { name: "НОВАЯ МУТАЦИЯ", description: "", image: "" });
+  // Owner 2026-11-29: in «Шаблон» the name starts empty; «Например: …» is only its placeholder.
+  const fromEditor = { ...editorShape, name: "" };
   const before = emptyTemplateDossier();
   const snapshot = structuredClone(before);
   const after = addTemplateMutation(before);

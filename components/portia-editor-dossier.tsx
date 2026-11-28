@@ -634,11 +634,13 @@ export function TransmissionRoutesField({ label, value, onChange }: { label: str
   </div>;
 }
 
-export function ClassificationField({ label, classificationKey, value, onChange }: {
+export function ClassificationField({ label, classificationKey, value, onChange, emptyLabel }: {
   label: string;
   classificationKey: keyof Virus["classification"];
   value: string;
   onChange: (value: string) => void;
+  /** Owner 2026-11-29 («Шаблон»): the field may stay unchosen; this is the text of the empty first option. */
+  emptyLabel?: string;
 }) {
   if (classificationKey === "transmission") return <TransmissionRoutesField label={label} value={value} onChange={onChange} />;
   const options = classificationOptions[classificationKey] as readonly { value: string; level?: number }[];
@@ -650,9 +652,10 @@ export function ClassificationField({ label, classificationKey, value, onChange 
     <div className={`classification-select-wrap${level ? ` level-${level}` : ""}`}>
       <select value={value} onChange={(event) => onChange(event.target.value)}>
         {/* Owner 2026-11-28 space audit (step 4): the level is read once — on the plate beside the select, as in the live editor; a variant is its name. */}
+        {emptyLabel !== undefined && <option value="">{emptyLabel}</option>}
         {options.map((option) => <option key={option.value} value={option.value}>{option.value}</option>)}
       </select>
-      {level ? <strong>УРОВЕНЬ {level}</strong> : <strong className="neutral">МЕТОД</strong>}
+      {level ? <strong>УРОВЕНЬ {level}</strong> : <strong className="neutral">{emptyLabel !== undefined && value === "" ? "—" : "МЕТОД"}</strong>}
     </div>
   </label>;
 }

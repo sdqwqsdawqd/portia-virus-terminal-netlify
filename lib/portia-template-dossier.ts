@@ -23,15 +23,18 @@ export type TemplateDossier = {
 
 export type TemplateRun = { text: string; style?: RichTextStyle };
 
-/** The classification of a new editor virus (`blankVirus` in components/portia-editor.tsx); a test compares it with that source. */
+/**
+ * Owner 2026-11-29: every field of a new template starts empty — the participant chooses each class (the card says «Не заполнено» until then).
+ * Only the route of transmission starts as «Неизвестно», the editor's «nothing chosen» (O22-05).
+ */
 const newVirusClassification = (): Virus["classification"] => ({
-  danger: "Гефест",
-  spread: "Номос",
+  danger: "",
+  spread: "",
   transmission: "Неизвестно",
-  escapeRisk: "Предупреждение",
-  mind: "Транзитиум",
-  appearance: "Изоморф",
-  behavior: "Стабилар",
+  escapeRisk: "",
+  mind: "",
+  appearance: "",
+  behavior: "",
 });
 
 export function emptyTemplateDossier(): TemplateDossier {
@@ -193,7 +196,7 @@ export function editTemplateVirus(dossier: TemplateDossier, update: (virus: Viru
 /** The same new mutation as the editor's «+ ДОБАВИТЬ МУТАЦИЮ» (components/portia-editor.tsx), with an empty picture slot. */
 export function addTemplateMutation(dossier: TemplateDossier): TemplateDossier {
   const next = cloneDossier(dossier);
-  next.virus.mutations.push({ name: "НОВАЯ МУТАЦИЯ", description: "", image: "" });
+  next.virus.mutations.push({ name: "", description: "", image: "" }); // owner 2026-11-29: the name starts empty, an example is its placeholder
   next.images.mutations.push(null);
   return next;
 }

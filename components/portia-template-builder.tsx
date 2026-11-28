@@ -82,6 +82,8 @@ const preparingMinimumMs = 400;
 
 // The editor says "Текст и GIF можно сочетать"; a template is self-contained, so pictures are added as files only (D-24).
 const textHint = "Изображения — только файлом.";
+// Owner 2026-11-29: every field starts empty; the grey example says how to fill it (never in the file).
+const ppuExamples = { health: "Например: 250 HP", speed: "Например: 16 studs", abilities: "Например: Рывок, кислотный плевок" } as const;
 
 type ImageSlot = "infected" | number | "report";
 const slotKey = (slot: ImageSlot) => (slot === "infected" || slot === "report" ? slot : `mutation:${slot}`);
@@ -509,19 +511,19 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
             <DossierTabs active={dossierTab} changed={[]} onSelect={selectDossierTab} tabs={["main", "text", "mutations"]} />
             {dossierTab === "main" && <EditorGroup title="Основные данные">
               <Field label="Название"><input value={virus.name} maxLength={120} autoComplete="off" onChange={(event) => updateVirus((next) => { next.name = event.target.value; })} /></Field>
-              <Field label="Код"><input value={virus.code} maxLength={40} autoComplete="off" onChange={(event) => updateVirus((next) => { next.code = event.target.value; })} /></Field>
-              <Field label="Статус"><input value={virus.status} maxLength={80} autoComplete="off" onChange={(event) => updateVirus((next) => { next.status = event.target.value; })} /></Field>
+              <Field label="Код"><input value={virus.code} maxLength={40} autoComplete="off" placeholder="Например: VX-07" onChange={(event) => updateVirus((next) => { next.code = event.target.value; })} /></Field>
+              <Field label="Статус"><input value={virus.status} maxLength={80} autoComplete="off" placeholder="Например: Изучается" onChange={(event) => updateVirus((next) => { next.status = event.target.value; })} /></Field>
               <TemplateImageField label="Фото после заражения" placement="dossier" image={dossier.images.infected} error={imageErrors.infected === true} busy={busy} onFile={(file) => { void chooseImage("infected", file); }} onRemove={() => removeImage("infected")} onFrame={(framing) => change((current) => setTemplateImageFraming(current, "infected", framing))} />
             </EditorGroup>}
 
             {dossierTab === "text" && <EditorGroup title="Описание">
-              <FormattedTextarea area="lead" label="Внешние характеристики" value={virus.external} document={dossier.formattedText[portiaTextKey.virus(templateVirusId, "external")]} formatKey={portiaTextKey.virus(templateVirusId, "external")} hint={textHint} onActivate={activateFormatter} onChange={(value, document) => changeText(portiaTextKey.virus(templateVirusId, "external"), value, document, (next, text) => { next.virus.external = text; })} />
-              <FormattedTextarea area="lead" label="Физиологические характеристики" value={virus.physiology} document={dossier.formattedText[portiaTextKey.virus(templateVirusId, "physiology")]} formatKey={portiaTextKey.virus(templateVirusId, "physiology")} hint={textHint} onActivate={activateFormatter} onChange={(value, document) => changeText(portiaTextKey.virus(templateVirusId, "physiology"), value, document, (next, text) => { next.virus.physiology = text; })} />
+              <FormattedTextarea area="lead" label="Внешние характеристики" placeholder="Например: Серо-зелёная слизь, светится в темноте" value={virus.external} document={dossier.formattedText[portiaTextKey.virus(templateVirusId, "external")]} formatKey={portiaTextKey.virus(templateVirusId, "external")} hint={textHint} onActivate={activateFormatter} onChange={(value, document) => changeText(portiaTextKey.virus(templateVirusId, "external"), value, document, (next, text) => { next.virus.external = text; })} />
+              <FormattedTextarea area="lead" label="Физиологические характеристики" placeholder="Например: Встраивается в нервную ткань носителя" value={virus.physiology} document={dossier.formattedText[portiaTextKey.virus(templateVirusId, "physiology")]} formatKey={portiaTextKey.virus(templateVirusId, "physiology")} hint={textHint} onActivate={activateFormatter} onChange={(value, document) => changeText(portiaTextKey.virus(templateVirusId, "physiology"), value, document, (next, text) => { next.virus.physiology = text; })} />
             </EditorGroup>}
 
             {dossierTab === "text" && <EditorGroup title="Характеристики PPU">
               {(["health", "speed", "abilities"] as const).map((key) => (
-                <FormattedTextarea area="metric" key={key} label={{ health: "Здоровье", speed: "Скорость", abilities: "Способности" }[key]} value={virus.ppu[key]} document={dossier.formattedText[portiaTextKey.virus(templateVirusId, `ppu-${key}`)]} formatKey={portiaTextKey.virus(templateVirusId, `ppu-${key}`)} hint={textHint} onActivate={activateFormatter} onChange={(value, document) => changeText(portiaTextKey.virus(templateVirusId, `ppu-${key}`), value, document, (next, text) => { next.virus.ppu[key] = text; })} />
+                <FormattedTextarea area="metric" key={key} label={{ health: "Здоровье", speed: "Скорость", abilities: "Способности" }[key]} placeholder={ppuExamples[key]} value={virus.ppu[key]} document={dossier.formattedText[portiaTextKey.virus(templateVirusId, `ppu-${key}`)]} formatKey={portiaTextKey.virus(templateVirusId, `ppu-${key}`)} hint={textHint} onActivate={activateFormatter} onChange={(value, document) => changeText(portiaTextKey.virus(templateVirusId, `ppu-${key}`), value, document, (next, text) => { next.virus.ppu[key] = text; })} />
               ))}
             </EditorGroup>}
 
@@ -530,7 +532,7 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
                 ["danger", "Общий уровень опасности"], ["spread", "Распространение"], ["transmission", "Способ распространения"],
                 ["escapeRisk", "Угроза и риск побега"], ["mind", "Разум"], ["appearance", "Вид / внешность"], ["behavior", "Поведение"],
               ] as [keyof Virus["classification"], string][]).map(([key, label]) => (
-                <ClassificationField key={key} label={label} classificationKey={key} value={virus.classification[key]} onChange={(value) => updateVirus((next) => { next.classification[key] = value; })} />
+                <ClassificationField key={key} label={label} classificationKey={key} value={virus.classification[key]} emptyLabel="— выберите —" onChange={(value) => updateVirus((next) => { next.classification[key] = value; })} />
               ))}
             </EditorGroup>}
 
@@ -540,8 +542,8 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
               {virus.mutations.map((mutation, index) => String(index) === cardTabs.active("template:mutations", Object.keys(virus.mutations)) && (
                 <div className="nested-editor-card" key={index}>
                   <div className="nested-editor-head"><strong>МУТАЦИЯ {String(index + 1).padStart(2, "0")}</strong><button type="button" disabled={busy} onClick={() => removeMutation(index)}>Удалить</button></div>
-                  <Field label="Название"><input value={mutation.name} maxLength={120} autoComplete="off" onChange={(event) => updateVirus((next) => { const item = next.mutations[index]; if (item) item.name = event.target.value; })} /></Field>
-                  <FormattedTextarea area="mutation" label="Описание" value={mutation.description} document={dossier.formattedText[portiaTextKey.mutation(templateVirusId, index)]} formatKey={portiaTextKey.mutation(templateVirusId, index)} hint={textHint} onActivate={activateFormatter} onChange={(value, document) => changeText(portiaTextKey.mutation(templateVirusId, index), value, document, (next, text) => { const item = next.virus.mutations[index]; if (item) item.description = text; })} />
+                  <Field label="Название"><input value={mutation.name} maxLength={120} autoComplete="off" placeholder="Например: Кислотная железа" onChange={(event) => updateVirus((next) => { const item = next.mutations[index]; if (item) item.name = event.target.value; })} /></Field>
+                  <FormattedTextarea area="mutation" label="Описание" placeholder="Например: Выделяет кислоту при угрозе" value={mutation.description} document={dossier.formattedText[portiaTextKey.mutation(templateVirusId, index)]} formatKey={portiaTextKey.mutation(templateVirusId, index)} hint={textHint} onActivate={activateFormatter} onChange={(value, document) => changeText(portiaTextKey.mutation(templateVirusId, index), value, document, (next, text) => { const item = next.virus.mutations[index]; if (item) item.description = text; })} />
                   <TemplateImageField label="Изображение мутации" placement="mutation" image={dossier.images.mutations[index] ?? null} error={imageErrors[slotKey(index)] === true} busy={busy} onFile={(file) => { void chooseImage(index, file); }} onRemove={() => removeImage(index)} onFrame={(framing) => change((current) => setTemplateImageFraming(current, index, framing))} />
                 </div>
               ))}
