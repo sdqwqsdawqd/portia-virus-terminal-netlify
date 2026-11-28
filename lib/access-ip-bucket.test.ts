@@ -11,7 +11,8 @@ import { coarseIpBucket } from "./portia-device-binding.ts";
 // canonicalises the address first and groups IPv6 by /48. Promotion buckets are not touched (lib/portia-device-binding.ts).
 
 const secret = "k".repeat(40);
-const withIp = (value: string) => new Headers({ "x-nf-client-connection-ip": value });
+// Owner 2026-11-28: Netlify → Vercel; the platform header is now x-vercel-forwarded-for (lib/client-ip.ts).
+const withIp = (value: string) => new Headers({ "x-vercel-forwarded-for": value });
 
 test("IPv6 is grouped by /48 after canonicalisation: compressed, expanded, upper case, bracketed and zoned forms are one group", () => {
   const forms = [
@@ -69,8 +70,8 @@ test("garbage and missing headers fall into the shared unknown group", () => {
   assert.equal(accessIpBucket(new Headers(), secret), accessIpBucket(withIp("garbage"), secret));
 });
 
-test("header precedence is the one of the Promotion path: Netlify header, then the first x-forwarded-for entry, then x-real-ip", () => {
-  const all = new Headers({ "x-nf-client-connection-ip": "198.51.100.7", "x-forwarded-for": "203.0.113.9, 10.0.0.1", "x-real-ip": "192.0.2.1" });
+test("header precedence is the one of the Promotion path: the Vercel header, then the first x-forwarded-for entry, then x-real-ip", () => {
+  const all = new Headers({ "x-vercel-forwarded-for": "198.51.100.7", "x-nf-client-connection-ip": "100.64.0.1", "x-forwarded-for": "203.0.113.9, 10.0.0.1", "x-real-ip": "192.0.2.1" });
   assert.equal(accessIpGroup(all), "198.51.100.0/24");
   assert.equal(accessIpGroup(new Headers({ "x-forwarded-for": "2001:db8::5, 10.0.0.1", "x-real-ip": "192.0.2.1" })), "2001:0db8:0000::/48");
   assert.equal(accessIpGroup(new Headers({ "x-real-ip": "192.0.2.1" })), "192.0.2.0/24");
@@ -90,4 +91,18 @@ test("Promotion buckets stay byte-identical: the shared helper and its IPv6 beha
   assert.equal(coarseIpBucket(withIp("2001:db8:1:2:3:4:5:6"), secret), createHmac("sha256", secret).update("ip:2001:db8:1:2::/64").digest("hex").slice(0, 32));
   const source = readFileSync(new URL("./portia-device-binding.ts", import.meta.url), "utf8");
   assert.ok(source.includes('if (value.includes(":")) return `${value.split(":").slice(0, 4).join(":")}::/64`;'));
+});
+
+// Owner 2026-11-28: Netlify → Vercel. The Netlify header is no longer read (on Vercel any client could send it), and the
+// access path and Promotion pick the address in one place, so the Vercel header wins on both and the first entry of a list counts.
+test("the Netlify client header is ignored; both paths take the Vercel header through lib/client-ip.ts", () => {
+  assert.equal(accessIpGroup(new Headers({ "x-nf-client-connection-ip": "198.51.100.7" })), "unknown");
+  const spoofOnTop = new Headers({ "x-vercel-forwarded-for": "203.0.113.9, 198.51.100.7", "x-forwarded-for": "192.0.2.1" });
+  assert.equal(accessIpGroup(spoofOnTop), "203.0.113.0/24");
+  assert.equal(coarseIpBucket(spoofOnTop, secret), coarseIpBucket(new Headers({ "x-real-ip": "203.0.113.200" }), secret));
+  for (const file of ["access-session.ts", "portia-device-binding.ts"]) {
+    const source = readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
+    assert.ok(source.includes("clientAddressHeader(headers)"), `${file} uses the shared pick`);
+    assert.ok(!source.includes("x-nf-client-connection-ip"), `${file} no longer reads the Netlify header`);
+  }
 });

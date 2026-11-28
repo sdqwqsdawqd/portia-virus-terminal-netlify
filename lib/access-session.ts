@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { isIPv4, isIPv6 } from "node:net";
 import { ACCESS_ORIGINS, type AccessOrigin } from "./access-levels.ts";
 import { isValidNickname } from "./nickname.ts";
+import { clientAddressHeader } from "./client-ip.ts";
 import { createDeviceToken, promotionDeviceSecret } from "./portia-device-binding.ts";
 
 // Opaque device token for site access (Phase 21). The browser holds the random token in an HttpOnly cookie; only the
@@ -96,10 +97,7 @@ export function readAccessToken(headers: Headers) {
 // lower case, brackets and zone id removed, IPv4-mapped read as IPv4) and IPv6 is grouped by /48, IPv4 by /24.
 // Promotion buckets must stay byte-identical, so the shared helper is not changed.
 function accessClientAddress(headers: Headers) {
-  const raw = headers.get("x-nf-client-connection-ip")
-    ?? headers.get("x-forwarded-for")?.split(",", 1)[0]
-    ?? headers.get("x-real-ip")
-    ?? "";
+  const raw = clientAddressHeader(headers) ?? "";
   return raw.trim().toLocaleLowerCase("en-US").slice(0, 128);
 }
 

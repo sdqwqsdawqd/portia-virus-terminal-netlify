@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
+import { clientAddressHeader } from "./client-ip.ts";
 
 export const deviceBindingCookie = "portia_promo_device";
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
@@ -41,10 +42,7 @@ export function readDeviceToken(headers: Headers) {
 }
 
 function coarseIp(headers: Headers) {
-  const raw = headers.get("x-nf-client-connection-ip")
-    ?? headers.get("x-forwarded-for")?.split(",", 1)[0]
-    ?? headers.get("x-real-ip")
-    ?? "unknown";
+  const raw = clientAddressHeader(headers) ?? "unknown";
   const value = raw.trim().toLocaleLowerCase("en-US").slice(0, 128);
   const ipv4 = value.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.\d{1,3}$/);
   if (ipv4 && ipv4.slice(1).every((part) => Number(part) <= 255)) return `${ipv4[1]}.${ipv4[2]}.${ipv4[3]}.0/24`;

@@ -44,7 +44,7 @@ test("device binding penalties escalate to 5, 15 and at most 60 minutes", () => 
 
 test("IP and auxiliary client signals become bounded keyed buckets without raw values", () => {
   const first = new Request("https://example.test", { headers: {
-    "x-nf-client-connection-ip": "203.0.113.42",
+    "x-vercel-forwarded-for": "203.0.113.42", // owner 2026-11-28: Netlify → Vercel
     "user-agent": "Example Browser/1.0",
     "accept-language": "ru-RU,ru;q=0.9",
     "sec-ch-ua-platform": '"Windows"',
