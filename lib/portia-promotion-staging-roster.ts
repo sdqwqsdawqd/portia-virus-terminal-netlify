@@ -12,9 +12,14 @@ const projectIds = (value: string | undefined) =>
 
 // The acceptance roster is visible only to an app bound to an isolated project (owner decision 1 of Phase 19).
 // Same rule as the e2e target guard, repeated here because production code must not import test support.
+// Owner 2026-11-28 (RLS25-43, security review of the Vercel move): on Vercel the deployment kind is an allow-list. Only
+// VERCEL_ENV "preview" may go on to the project-id checks; production, development, a missing or an unknown value stop here.
+// Off Vercel (next dev, the local Playwright server) the old rule stays: only an explicit production value stops.
 export function stagingRosterPath(env: Env): string | null {
   const path = env.PORTIA_PROMOTION_STAGING_ROSTER?.trim();
-  if (!path || env.VERCEL_ENV?.trim().toLowerCase() === "production") return null; // owner 2026-11-28: Netlify CONTEXT → Vercel VERCEL_ENV
+  if (!path) return null;
+  const kind = env.VERCEL_ENV?.trim().toLowerCase();
+  if (env.VERCEL === "1" ? kind !== "preview" : kind === "production") return null;
   const ref = /^https:\/\/([a-z0-9]{20})\.supabase\.co\/?$/u.exec((env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim().toLowerCase())?.[1];
   const production = projectIds(env.PORTIA_E2E_PRODUCTION_PROJECT_IDS);
   if (!ref || production.length === 0 || production.includes(ref)) return null;

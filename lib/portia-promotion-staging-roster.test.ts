@@ -36,6 +36,18 @@ describe("stagingRosterPath returns a path only on an isolated, non-production p
     ["url is not set", { ...base, NEXT_PUBLIC_SUPABASE_URL: undefined }, null],
     ["everything holds", base, rosterFile],
     ["everything holds, VERCEL_ENV unset", { ...base, VERCEL_ENV: undefined }, rosterFile],
+    // Owner 2026-11-28: on Vercel (VERCEL=1) only VERCEL_ENV "preview" may continue; off Vercel the old rule is unchanged.
+    ["on Vercel, VERCEL_ENV is preview", { ...base, VERCEL: "1" }, rosterFile],
+    ["on Vercel, VERCEL_ENV is Preview with spaces", { ...base, VERCEL: "1", VERCEL_ENV: "  Preview " }, rosterFile],
+    ["on Vercel, VERCEL_ENV is production", { ...base, VERCEL: "1", VERCEL_ENV: "production" }, null],
+    ["on Vercel, VERCEL_ENV is Production (case)", { ...base, VERCEL: "1", VERCEL_ENV: "Production" }, null],
+    ["on Vercel, VERCEL_ENV is missing", { ...base, VERCEL: "1", VERCEL_ENV: undefined }, null],
+    ["on Vercel, VERCEL_ENV is blank", { ...base, VERCEL: "1", VERCEL_ENV: " " }, null],
+    ["on Vercel, VERCEL_ENV is development", { ...base, VERCEL: "1", VERCEL_ENV: "development" }, null],
+    ["on Vercel, VERCEL_ENV is an unknown value", { ...base, VERCEL: "1", VERCEL_ENV: "staging" }, null],
+    ["on Vercel, preview but the ref is in the production list", { ...base, VERCEL: "1", PORTIA_E2E_PRODUCTION_PROJECT_IDS: `${prod},${iso}` }, null],
+    ["on Vercel, preview but the ref is not isolated", { ...base, VERCEL: "1", PORTIA_E2E_ISOLATED_PROJECT_IDS: "cccccccccccccccccccc" }, null],
+    ["off Vercel, VERCEL_ENV is development", { ...base, VERCEL_ENV: "development" }, rosterFile],
   ];
   for (const [name, env, expected] of cases) {
     test(name, () => assert.equal(stagingRosterPath(env), expected));
