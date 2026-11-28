@@ -15,8 +15,11 @@ export const MAX_BLOCKS = 300;
 export const MAX_SUBSECTIONS = 150;
 export const MAX_SCIENTIST_LOGS = 5;
 
-// 1 MB under Netlify's 6 MB buffered request limit (docs.netlify.com/build/functions/configuration, checked 2026-10-25) (D-23).
-export const MAX_CONTENT_BODY_BYTES = 5_000_000;
+// Owner 2026-11-28: Netlify → Vercel. Vercel Functions accept request bodies up to 4.5 MB and answer 413 FUNCTION_PAYLOAD_TOO_LARGE
+// above it; a non-streamed response is limited to 4.5 MB too (https://vercel.com/docs/functions/limitations, checked 2026-11-28).
+// 4 MB keeps half a megabyte for our own 413 «Данные слишком большие.» to come first, and for GET /api/content to answer the
+// saved copy (plus the server's notes and the tag) under the response limit (D-23). It was 5 MB under Netlify's 6 MB.
+export const MAX_CONTENT_BODY_BYTES = 4_000_000;
 
 export function utf8Bytes(text: string): number {
   return new TextEncoder().encode(text).length;

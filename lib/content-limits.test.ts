@@ -79,5 +79,16 @@ test("contentBodyBytes is an upper bound of the request body", () => {
 
 test("bodyTooLargeMessage is empty within the limit and names megabytes above it", () => {
   assert.equal(bodyTooLargeMessage(MAX_CONTENT_BODY_BYTES), "");
-  assert.equal(bodyTooLargeMessage(5_200_000), "СЛИШКОМ МНОГО ДАННЫХ: 5.2 МБ ИЗ 5.0. СОКРАТИТЕ ТЕКСТ, ЧТОБЫ СОХРАНИТЬ.");
+  // owner 2026-11-28: Netlify → Vercel, the limit is 4 MB (Vercel Functions take 4.5 MB).
+  assert.equal(bodyTooLargeMessage(4_200_000), "СЛИШКОМ МНОГО ДАННЫХ: 4.2 МБ ИЗ 4.0. СОКРАТИТЕ ТЕКСТ, ЧТОБЫ СОХРАНИТЬ.");
+});
+
+// Owner 2026-11-28: Netlify → Vercel. Vercel Functions take request bodies up to 4.5 MB and answer non-streamed responses up to
+// 4.5 MB (https://vercel.com/docs/functions/limitations). Our own refusals must come first, with our own Russian text.
+test("Vercel 4.5 MB body limit: the content save and the picture upload are refused by our code before Vercel's 413", async () => {
+  const { MAX_UPLOAD_BYTES, UPLOAD_ENVELOPE_BYTES } = await import("./image-upload.ts");
+  const vercelLimit = 4_500_000;
+  assert.equal(MAX_CONTENT_BODY_BYTES, 4_000_000);
+  assert.ok(MAX_CONTENT_BODY_BYTES <= vercelLimit - 500_000, "half a megabyte for the server's notes and the tag in GET /api/content");
+  assert.ok(MAX_UPLOAD_BYTES + UPLOAD_ENVELOPE_BYTES < vercelLimit, "the declared multipart size is refused by uploadGate first");
 });
