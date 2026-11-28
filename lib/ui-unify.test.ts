@@ -1095,6 +1095,12 @@ test("owner 2026-11-25 big screen: maximized windows fill a 1920–2560px screen
   assert.equal(lastDeclaration(portiaCss, ".etab-actions > button", "min-height", DESKTOP), "var(--control-height-compact)");
   assert.equal(lastDeclaration(portiaCss, ".etab-bar", "min-height", DESKTOP), "44px");
   assert.equal(lastDeclaration(portiaCss, ".live-remove", "width", DESKTOP), "28px");
+  // Owner 2026-11-28 space audit (step 16): every text field of a PC window is 40px (the search box was 52px), window headings 22px,
+  // «Раздел / Подраздел» take the action corner, a list row keeps one height (its meta is one line).
+  assert.equal(lastDeclaration(portiaCss, ".global-search-box", "height"), "var(--control-height)");
+  assert.equal(lastDeclaration(portiaCss, ".live-surface .info-index .live-add-bar button", "border-radius"), "var(--radius-control)");
+  for (const heading of [".personnel-index h1", ".promotion-identity h1", ".promotion-gate header h1", ".template-header h1"]) assert.match(lastDeclaration(portiaCss, heading, "font") ?? "", / 22px\//u, heading);
+  assert.equal(lastDeclaration(portiaCss, ".editor-record-list button > small", "white-space"), "nowrap");
   // «Сотрудники»: no cap. Owner 2026-11-28 space audit (step 12): the title, the rank and the scores are the head's right column (next to the name);
   // from 2000px the head only gets a bigger avatar (240 × 260px).
   assert.equal(lastDeclaration(portiaCss, at(".personnel-profile-head"), "grid-template-columns", wide), "240px minmax(0, 1fr) minmax(0, 1.4fr)");

@@ -312,9 +312,11 @@ img[src$="/portia-logo.png"] { filter: var(--mark-filter); }
 .global-search-header { max-width: 680px; }
 .global-search-header h1 { margin: 7px 0 8px; color: oklch(.964 calc(.008 * var(--accent-chroma)) var(--accent-hue)); font: 700 clamp(28px, 4vw, 42px)/1.05 var(--display); letter-spacing: -.02em; }
 .global-search-header p { margin: 0; color: oklch(.653 calc(.028 * var(--accent-chroma)) var(--accent-hue)); font-size: 14px; line-height: 1.55; }
-.global-search-box { height: 52px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 24px 0 14px; padding: 0 15px; border: 1px solid oklch(.415 calc(.039 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-field); background: oklch(.167 calc(.016 * var(--accent-chroma)) var(--accent-hue)); color: var(--teal); }
+.global-search-box { height: var(--control-height); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 24px 0 14px; padding: 0 15px; border: 1px solid oklch(.415 calc(.039 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-field); background: oklch(.167 calc(.016 * var(--accent-chroma)) var(--accent-hue)); color: var(--teal); }
+/* owner 2026-11-28 space audit (step 16): the heading is for screen readers only, so the box starts at the padding (was 24px lower). */
+.global-search-header:not(:has(> :not(.sr-only))) + .global-search-box { margin-top: 0; }
 .global-search-box:focus-within { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(var(--desktop-glow), .09); }
-.global-search-box > span:first-child { font: 24px var(--sans); }
+.global-search-box > span:first-child { font: 18px var(--sans); } /* owner 2026-11-28 space audit (step 16): every text field of a PC window is 40px (the search box was 52px) */
 .global-search-box input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: oklch(.944 calc(.011 * var(--accent-chroma)) var(--accent-hue)); font-size: 15px; }
 .global-search-box input::placeholder { color: oklch(.524 calc(.03 * var(--accent-chroma)) var(--accent-hue)); }
 .global-search-box kbd { padding: 4px 7px; border: 1px solid oklch(.386 calc(.033 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-control); color: oklch(.58 calc(.028 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--mono); }
@@ -405,7 +407,7 @@ img[src$="/portia-logo.png"] { filter: var(--mark-filter); }
 /* UI-08 (D-14): the phone sections bar; at 901px and up the index column is the navigation. */
 .info-sections-bar { display: none; }
 .info-document { overflow-y: auto; padding: clamp(28px, 5vw, 58px); color: oklch(.919 calc(.012 * var(--accent-chroma)) var(--accent-hue)); }
-.info-document h1 { margin: 8px 0 30px; color: #f1f5f4; font: 700 clamp(29px, 4vw, 46px)/1.08 var(--display); letter-spacing: -.02em; }
+.info-document h1 { margin: 8px 0 24px; color: #f1f5f4; font: 700 clamp(28px, 3vw, 36px)/1.1 var(--display); letter-spacing: -.02em; } /* owner 2026-11-28 space audit (step 16): an article title 28–36px, the scale of a card title (was up to 46px) */
 .formatted-content { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
 .embedded-rich-media { display: block; width: auto; max-width: min(480px, 100%); height: auto; max-height: 320px; margin: 10px auto; border: 1px solid oklch(.453 calc(.026 * var(--accent-chroma)) var(--accent-hue) / .32); border-radius: var(--radius-card); object-fit: contain; background: rgba(0,0,0,.1); }
 /* The «Информация» tree and guide blocks (D-11). */
@@ -460,7 +462,7 @@ img[src$="/portia-logo.png"] { filter: var(--mark-filter); }
 .personnel-app { height: calc(100% - 46px); display: grid; grid-template-columns: minmax(260px, 32%) minmax(0, 1fr); background: linear-gradient(145deg, oklch(.192 calc(.018 * var(--accent-chroma)) var(--accent-hue)), oklch(.221 calc(.02 * var(--accent-chroma)) var(--accent-hue))); }
 .personnel-index { min-width: 0; display: flex; flex-direction: column; border-right: 1px solid oklch(.383 calc(.033 * var(--accent-chroma)) var(--accent-hue)); overflow: hidden; }
 .personnel-index header { padding: 22px 20px 13px; }
-.personnel-index h1 { margin: 6px 0 0; color: oklch(.964 calc(.008 * var(--accent-chroma)) var(--accent-hue)); font: 700 25px/1.1 var(--sans); }
+.personnel-index h1 { margin: 6px 0 0; color: oklch(.964 calc(.008 * var(--accent-chroma)) var(--accent-hue)); font: 700 22px/1.15 var(--sans); } /* owner 2026-11-28 space audit (step 16): a window heading is 22px everywhere (was 25px) */
 .personnel-index .search-box { margin-bottom: 12px; }
 .personnel-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 12px; }
 .personnel-list > button { width: 100%; display: grid; grid-template-columns: 28px minmax(0,1fr); gap: 4px 8px; padding: 11px 10px; border: 1px solid transparent; border-radius: var(--radius-card); background: transparent; color: oklch(.921 calc(.013 * var(--accent-chroma)) var(--accent-hue)); text-align: left; cursor: pointer; }
@@ -727,6 +729,8 @@ html:is([data-motion="reduced"], [data-motion="off"]) .promotion-retake-toast { 
 /* OWN-04 (owner 2026-11-20, replaces D-05): a virus name in the list is read in full. It wraps by words, and a long unbroken one breaks, instead of ending in «…». */
 .editor-record-list strong, .editor-record-list small { display: block; max-width: 100%; overflow-wrap: anywhere; }
 .editor-record-list small { color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--sans); }
+/* owner 2026-11-28 space audit (step 16): a row of a list is one height — its meta line is one line cut with «…» (rows were 53 or 67px). */
+.editor-record-list button > small { width: 0; min-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor-record-list .add-record { align-items: center; margin-top: 5px; border-style: dashed; color: var(--teal); }
 /* «ВНЕ ТАБЛИЦЫ» marks manual employees (D-02). The compound selectors outrank the list/identity rules that style a bare <small>. */
 .manual-mark, small.manual-mark, .personnel-list > button > .manual-mark, .personnel-profile-identity > small.manual-mark { display: inline-block; width: fit-content; max-width: 100%; margin: 0; padding: 1px 5px; border: 1px solid var(--teal-dim); color: var(--teal); font: 700 11px/1.4 var(--sans); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
@@ -1665,7 +1669,7 @@ html[data-icon-size="large"] .desktop-icon-symbol { width: 62px; height: 62px; }
   .global-search-app { min-height: calc(100svh - 140px); padding: 24px 15px 40px; }
   .global-search-header h1 { font-size: 28px; }
   .global-search-header p { font-size: 13px; }
-  .global-search-box { height: 50px; margin-top: 18px; }
+  .global-search-box { height: var(--tap-target); margin-top: 18px; }
   .global-search-box kbd { display: none; }
   .search-recommendations { display: block; }
   .search-recommendations > span { display: block; margin-bottom: 7px; }
@@ -1694,7 +1698,7 @@ html[data-icon-size="large"] .desktop-icon-symbol { width: 62px; height: 62px; }
   .info-next { position: static; display: flex; justify-content: flex-end; margin-top: 24px; }
   .info-next button { position: static; min-height: 44px; max-width: 100%; padding: 10px 14px; border: 1px solid var(--teal-dim); border-radius: var(--radius-control); background: var(--teal-soft); color: var(--teal); font: 700 13px/1.35 var(--sans); text-align: right; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
   .info-document { padding: 27px 17px 45px; }
-  .info-document h1 { font-size: 29px; }
+  .info-document h1 { font-size: 28px; }
   .info-document-copy, .info-document-copy p, .formatted-rich-input[data-area="info"] { font-size: 15px; }
   .personnel-app { min-height: calc(100svh - 140px); height: auto; display: block; }
   .personnel-index { border-right: 0; border-bottom: 1px solid oklch(.383 calc(.033 * var(--accent-chroma)) var(--accent-hue)); }
@@ -2461,7 +2465,7 @@ html:not([data-motion="off"]) .document-app-viewport iframe { transition: opacit
 .promotion-gate, .promotion-shell { width: min(680px, 100%); min-height: 100%; box-sizing: border-box; margin: 0 auto; padding: 32px 24px 48px; }
 .promotion-gate { display: grid; align-content: center; grid-template-columns: 72px minmax(0, 1fr); gap: 24px; }
 .promotion-gate-mark { width: 70px; height: 70px; display: grid; place-items: center; border: 1px solid var(--line-bright); border-radius: var(--radius-card); background: var(--teal-soft); color: var(--teal); font: 300 38px/1 var(--mono); }
-.promotion-gate header h1 { margin: 5px 0 10px; font: 700 clamp(27px, 4vw, 42px)/1.08 var(--sans); letter-spacing: -.04em; }
+.promotion-gate header h1 { margin: 5px 0 10px; font: 700 22px/1.15 var(--sans); letter-spacing: -.02em; } /* owner 2026-11-28 space audit (step 16): a window heading is 22px (was 27–42px) */
 .promotion-gate header p { max-width: 540px; margin: 0; color: oklch(.67 calc(.025 * var(--accent-chroma)) var(--accent-hue)); font: 400 14px/1.55 var(--doc); }
 /* UAT 2026-11-16 gap 8: абзацы без колонки попадали в колонку знака 72px и рвались по слову в строку; абзац входа — на всю ширину сетки. */
 .promotion-gate > p { grid-column: 1 / -1; }
@@ -2477,7 +2481,7 @@ html:not([data-motion="off"]) .document-app-viewport iframe { transition: opacit
 .promotion-error { margin: 0; padding: 8px 16px; border: 1px solid rgba(224,125,116,.48); border-radius: var(--radius-card); background: rgba(224,125,116,.08); color: #efaaa3; font: 400 13px/1.5 var(--doc); }
 .promotion-eyebrow { color: var(--muted); font: 700 11px/1.35 var(--sans); letter-spacing: .08em; }
 .promotion-identity { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, auto); align-items: end; gap: 16px; margin: -32px -24px 24px; padding: 24px; border-bottom: 1px solid var(--line); background: oklch(.205 calc(.02 * var(--accent-chroma)) var(--accent-hue) / .96); }
-.promotion-identity h1 { max-width: 100%; margin: 4px 0 0; overflow-wrap: anywhere; outline: none; font: 700 28px/1.15 var(--sans); }
+.promotion-identity h1 { max-width: 100%; margin: 4px 0 0; overflow-wrap: anywhere; outline: none; font: 700 22px/1.15 var(--sans); } /* owner 2026-11-28 space audit (step 16): a window heading is 22px (was 28px) */
 .promotion-identity dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
 .promotion-identity dl div { min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-card); background: rgba(255,255,255,.025); }
 .promotion-identity dt { color: var(--muted); font: 700 11px/1.3 var(--sans); letter-spacing: .06em; }
@@ -3262,8 +3266,10 @@ button.photo-toggle:focus-visible { outline: 2px solid var(--teal); outline-offs
 .live-surface .info-index .live-add-bar { padding: 12px 6px 0; }
 /* Owner 2026-11-27: «Добавить: Раздел · Подраздел» heads the contents, under the search, with a hairline under it. */
 .live-surface .info-index > .live-index-search + .live-add-bar { margin: 0 0 12px; padding: 0 6px 12px; border-bottom: 1px solid var(--line); }
+/* owner 2026-11-28 space audit (step 16): «Раздел» / «Подраздел» are actions with the action corner (they took the 7px of an index row). */
+.live-surface .info-index .live-add-bar button { border-radius: var(--radius-control); }
 /* Owner 2026-11-27: the editor's search over the contents — the site's search box, compact; the × clears it. */
-.live-surface .info-index > .live-index-search { height: auto; min-height: 34px; margin: 0 6px 10px; padding: 0 4px 0 10px; }
+.live-surface .info-index > .live-index-search { height: auto; min-height: var(--control-height); margin: 0 6px 10px; padding: 0 4px 0 10px; }
 .live-surface .info-index > .live-index-search input { min-height: 0; padding: 6px 0; font-size: 13px; }
 .live-surface .info-index > .live-index-search input::-webkit-search-cancel-button { display: none; }
 .live-surface .info-index button.live-index-search-clear { display: grid; flex: none; place-items: center; grid-template-columns: none; width: 24px; height: 24px; padding: 0; border: 0; background: transparent; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); }
