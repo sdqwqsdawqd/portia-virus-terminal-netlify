@@ -1086,6 +1086,10 @@ test("owner 2026-11-25 big screen: maximized windows fill a 1920–2560px screen
   assert.ok(portiaCss.includes(":is(.assistant-editor, .etab-detail:has(> .recommendation-preview)) .formatted-rich-input.tall { min-height: calc(4lh + 28px); }"), "a field starts at four lines and grows");
   assert.ok(portiaCss.includes(".flat-editor-form:is(.assistant-editor, :has(> .recommendation-preview)) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 620px), 1fr));"), "two fields side by side on a form of 1264px+");
   assert.equal(lastDeclaration(portiaCss, ".assistant-editor .editor-field > input", "max-width"), "120px");
+  // Owner 2026-11-28 space audit (step 16): toolbar controls 32px on a PC (the bar 44px), chips on a picture 28px.
+  assert.equal(lastDeclaration(portiaCss, ".etab-actions > button", "min-height", DESKTOP), "var(--control-height-compact)");
+  assert.equal(lastDeclaration(portiaCss, ".etab-bar", "min-height", DESKTOP), "44px");
+  assert.equal(lastDeclaration(portiaCss, ".live-remove", "width", DESKTOP), "28px");
   // «Сотрудники»: no cap. Owner 2026-11-28 space audit (step 12): the title, the rank and the scores are the head's right column (next to the name);
   // from 2000px the head only gets a bigger avatar (240 × 260px).
   assert.equal(lastDeclaration(portiaCss, at(".personnel-profile-head"), "grid-template-columns", wide), "240px minmax(0, 1fr) minmax(0, 1.4fr)");

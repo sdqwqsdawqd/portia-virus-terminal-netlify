@@ -3212,6 +3212,18 @@ button.photo-toggle:focus-visible { outline: 2px solid var(--teal); outline-offs
 .live-section-photo { position: relative; z-index: 2; flex: none; margin: 0 6px 0 auto; }
 .live-surface .guide-section-head.has-photo { overflow: visible; }
 .live-surface .guide-section-head .live-section-photo button.photo-toggle { min-height: 22px; padding: 0 7px; }
+/* Owner 2026-11-28 space audit (step 16): one small size for every chip on a picture — «ФОТО ▾», «ЗАМЕНИТЬ ▾», «ФОТО РАЗДЕЛА ▾» and the × of a
+   photo or a card are 28px on a PC (were 22px beside 32px «▾» buttons elsewhere), the tap target on a phone. */
+@media (width > 900px) {
+  :is(.live-surface .live-image > .live-image-tools, .image-form-thumb) button.photo-toggle, .live-surface .guide-section-head .live-section-photo button.photo-toggle { min-height: 28px; padding: 0 9px; }
+  .live-remove { width: 28px; height: 28px; }
+  .live-surface .live-block:has(> .live-remove-wrap) .live-image > .live-image-tools, .live-surface .live-panel-lead:has(> .live-remove-wrap) > .live-image > .live-image-tools { right: 38px; }
+}
+@media (max-width: 900px) {
+  :is(.live-surface .live-image > .live-image-tools, .image-form-thumb) button.photo-toggle { min-height: var(--tap-target); }
+  .live-surface :is(.live-block:has(.live-image), .live-panel-lead) > .live-remove-wrap > .live-remove { width: var(--tap-target); height: var(--tap-target); }
+  .live-surface .live-block:has(> .live-remove-wrap) .live-image > .live-image-tools, .live-surface .live-panel-lead:has(> .live-remove-wrap) > .live-image > .live-image-tools { right: 54px; }
+}
 /* a picture field of a form: the chip on the corner of its preview */
 .image-form-thumb { position: relative; display: inline-block; max-width: 100%; }
 .image-form-thumb > .editor-image-preview { margin: 0; }
@@ -4447,6 +4459,12 @@ button.info-video-thumb { cursor: pointer; }
   .content-editor > .editor-tabs { margin-top: 12px; } /* owner 2026-11-28 space audit (step 9): the tabs are the first row (was a 35px header + 8px) */
   /* Owner 2026-11-25 (UX-10): «ЖИВОЙ РЕЖИМ» stands a little apart from the undo/discard/save group. */
   .etab-actions > .live-toggle { margin-right: 8px; }
+  /* Owner 2026-11-28 space audit (step 16): a control of a toolbar is 32px on a PC — undo, redo, «СБРОСИТЬ», «СОХРАНИТЬ» (were 40px) stand at the
+     height of «ЖИВОЙ РЕЖИМ» and «ВИДЯТ ВСЕ ▾»; the bar is 44px (was 48px). «Скачать PNG / HTML» of «Шаблон» are 32px too. Phones keep 44px. */
+  .etab-bar { min-height: 44px; }
+  .etab-actions > button { min-height: var(--control-height-compact); }
+  .etab-actions .editor-undo-step { width: 32px; min-width: 32px; }
+  .template-actions .promotion-action { min-height: var(--control-height-compact); }
 }
 /* Телефон: та же липкость через overflow: clip, под системной полосой 48px (как .editor-section-addbar); две строки в одном элементе. */
 @media (max-width: 900px) {
