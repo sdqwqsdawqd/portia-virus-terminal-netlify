@@ -299,7 +299,8 @@ function ioViolations(source: string) {
 function staticSubjects() {
   const override = process.env.GSD_PROHIB_SUBJECT;
   if (override) return [path.resolve(process.cwd(), override)];
-  return ["portia-template-dossier.ts", "portia-template-export.ts"].map((file) => path.join(here, file));
+  // owner 2026-11-29: the research report of «Шаблон» is a template module too.
+  return ["portia-template-dossier.ts", "portia-template-export.ts", "portia-template-report.ts"].map((file) => path.join(here, file));
 }
 
 test("the template modules import only their allowed neighbours and name no network or storage API", () => {
@@ -511,7 +512,8 @@ test("26.2-09: the builder follows templateLayout; only the «Шаблон» win
   assert.ok(builder.includes('${wide ? " is-wide" : ""}'));
   assert.ok(builder.includes("{layout.showViewToggle && <div className=\"template-view\""), "the «Вид» switch is hidden in a wide window");
   assert.ok(builder.includes('hidden={!layout.showForm}'));
-  assert.ok(builder.includes('<div className="template-wide-pane"><TemplatePreview dossier={dossier} /></div>'), "the preview stands beside the form");
+  // owner 2026-11-29: the preview of the mode in use (the virus card or the research report) stands beside the form.
+  assert.ok(builder.includes('<div className="template-wide-pane"><ModePreview mode={mode} dossier={dossier} report={report} /></div>'), "the preview stands beside the form");
   assert.ok(desktop.includes("<PortiaTemplateBuilder standalone wide={windows.template.maximized && wideViewport}"));
   const T = ".app-window.is-maximized.template-window .template-builder.is-wide";
   // Owner 2026-11-24 (item 12): no empty area above the tabs, the form's groups one under the other, fields inside their group.
