@@ -37,9 +37,13 @@ export const VIRUS_CATALOG_NAMES: readonly string[] = Object.freeze([
  */
 export const virusNameKey = (name: string) => normalizeSearch(name).replace(/[^\p{L}\p{N}]+/gu, "");
 
+// SECURITY (Info-1): the catalog exception of the redaction (a card naming a closed record stays visible when the name is a catalog one) is
+// safe only because these keys are built from the fixed list above and nothing else. Never add the names of «База вирусов» (or any stored
+// content) here or to `isCatalogVirusName`: a closed base name would then pass as public. combinationVirusChoices merges the base names into a
+// separate list for the editor's picker only. A canary test (lib/virus-combinations.test.ts) holds this.
 const catalogKeys: ReadonlySet<string> = new Set(VIRUS_CATALOG_NAMES.map(virusNameKey));
 
-/** True when the name is one of the fixed public names of the catalog. */
+/** True when the name is one of the fixed public names of the catalog (never a name of the base, see above). */
 export function isCatalogVirusName(name: string): boolean {
   return catalogKeys.has(virusNameKey(name));
 }

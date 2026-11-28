@@ -14,6 +14,7 @@ import { buildSearchIndex } from "./search-index.ts";
 import { applyLiveFraming, applyLiveImage } from "./live-edit.ts";
 import { emptyPortiaContent, MAX_COMBINATION_CARDS, type PortiaContent, type Virus } from "./portia-content.ts";
 import { VIRUS_CATALOG_NAMES, combinationVirusChoices, isCatalogVirusName, virusNameKey } from "./virus-catalog.ts";
+import { readFileSync } from "node:fs";
 import {
   addCombination, addCombinationCard, addCombinationPhrase, combinationCount, combinationSequenceLine, combinationSlots, moveCombinationCard, phraseChoices,
   removeCombinationCard, sectionCount, sectionPlaceholders, sectionViruses, setCombinationCard, toggleCombinationPhrase,
@@ -207,7 +208,6 @@ test("security Low-1: a combination id is unique across every id of the content,
   assert.notEqual(copy.redaction!.combinations![0].slot, copy.redaction!.slots["info-1"]);
 });
 
-
 test("security Low-3: a card typed as the code or a punctuation variant of a closed record is withheld", () => {
   const content = stored();
   content.combinations![0].cards = ["C-v2", "c v2", "SECRET-STRAIN", "secret.strain", "Secret  Strain", "Omega-Red", "C-v1", "VID 91"].map((name) => ({ virus: name, count: 1 }));
@@ -241,4 +241,21 @@ test("security Low-2: the free text of an open combination naming a closed recor
   assert.equal(full.name, "Secret-Strain combo");
   assert.equal(full.pros.length, 3);
   assert.equal(stored().combinations![0].notes, "заметка", "the input is never mutated");
+});
+
+test("security Info-1 canary: the catalog exception reads only the fixed list of lib/virus-catalog.ts, never the names of the base", () => {
+  const before = VIRUS_CATALOG_NAMES.join("|");
+  const choices = combinationVirusChoices(["Kraken Prime", "Secret Strain"]);
+  assert.ok(choices.includes("Kraken Prime"));
+  assert.ok(!isCatalogVirusName("Kraken Prime") && !isCatalogVirusName("Secret Strain"), "merging base names never makes them catalog names");
+  assert.equal(VIRUS_CATALOG_NAMES.join("|"), before);
+  assert.ok(Object.isFrozen(VIRUS_CATALOG_NAMES));
+  assert.throws(() => (VIRUS_CATALOG_NAMES as string[]).push("Secret Strain"));
+  redactContentForViewer(stored(), 1, slotOf);
+  assert.ok(!isCatalogVirusName("Secret Strain"), "a redaction pass never extends the catalog");
+  const source = readFileSync(new URL("./virus-catalog.ts", import.meta.url), "utf8");
+  assert.match(source, /const catalogKeys: ReadonlySet<string> = new Set\(VIRUS_CATALOG_NAMES\.map\(virusNameKey\)\);/);
+  assert.equal(source.match(/catalogKeys/g)?.length, 2, "catalogKeys is built once and read once");
+  assert.match(source, /export function isCatalogVirusName\(name: string\): boolean \{\s*return catalogKeys\.has\(virusNameKey\(name\)\);\s*\}/);
+  assert.ok(!/^import .*portia-content/m.test(source), "the catalog never reads stored content");
 });
