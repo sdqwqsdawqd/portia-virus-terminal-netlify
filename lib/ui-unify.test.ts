@@ -1075,6 +1075,10 @@ test("owner 2026-11-25 big screen: maximized windows fill a 1920–2560px screen
   const wide = "(width > 900px) and (min-width: 2000px)";
   // «Информация»: the index column is a clamp, not 28% of the window.
   assert.equal(lastDeclaration(portiaCss, `${MAXIMIZED}.info-window .info-library`, "grid-template-columns", DESKTOP), "clamp(340px, 18%, 380px) minmax(0, 1fr)");
+  // Owner 2026-11-28 space audit (step 13): an article of 1100px+ puts a lone photo (its own size at most, ≤ min(50svh, 520px) high) beside the table or text after it.
+  assert.ok(portiaCss.includes(".info-document { container: info-article / inline-size; }\n@container info-article (min-width: 1100px) {\n  .info-blocks { display: flex; flex-wrap: wrap;"), "a wide article lays its blocks in rows");
+  assert.ok(portiaCss.includes("[data-cell=\"single\"] { --info-single-cap: min(50svh, 520px); }"), "the photo beside the facts is at most half the screen high");
+  assert.ok(portiaCss.includes(".info-figure[data-cell=\"single\"] { justify-self: start; width: min(var(--info-single-w, 640px),"), "owner 2026-11-27: a lone photo is never enlarged");
   // «Сотрудники»: no cap. Owner 2026-11-28 space audit (step 12): the title, the rank and the scores are the head's right column (next to the name);
   // from 2000px the head only gets a bigger avatar (240 × 260px).
   assert.equal(lastDeclaration(portiaCss, at(".personnel-profile-head"), "grid-template-columns", wide), "240px minmax(0, 1fr) minmax(0, 1.4fr)");

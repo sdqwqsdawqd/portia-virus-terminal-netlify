@@ -3931,6 +3931,20 @@ body { -webkit-user-select: none; user-select: none; }
 .info-figure .info-figure-frame > .portia-image:not(.guide-photo-blur), .info-figure .info-figure-frame > .portia-image.is-loaded:not(.guide-photo-blur) { width: 100%; height: 100%; max-height: none; aspect-ratio: auto !important; border: 0; }
 .info-figure .info-figure-frame[data-ratio="natural"] > .portia-image:not(.guide-photo-blur), .info-figure .info-figure-frame[data-ratio="natural"] > .portia-image.is-loaded:not(.guide-photo-blur) { width: min(100cqw, 100cqh * (var(--info-natural-ratio))); height: auto; aspect-ratio: var(--info-natural-ratio) !important; }
 .info-figure-empty { display: grid; place-items: center; width: 100%; aspect-ratio: var(--portia-image-ratio, 4 / 3); max-height: var(--info-figure-cap, none); border: 1px dashed var(--line); border-radius: var(--radius-card); background: var(--panel-2); color: var(--muted); font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; }
+/* Owner 2026-11-28 space audit (step 13): an article of 1100px or wider (a maximized window from 1600px) puts a lone photo beside the facts table or
+   the text that follows it — the photo at its own size at most (owner rule 2026-11-27: never enlarged) and at most min(50svh, 520px) high, the
+   table or text takes the rest of the row. Every other block keeps a row of its own. The editor's live article is the same (its «+» between the two
+   stands between them). A narrower article is unchanged. */
+.info-document { container: info-article / inline-size; }
+@container info-article (min-width: 1100px) {
+  .info-blocks { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 26px 28px; }
+  .info-blocks > * { flex: 1 1 100%; min-width: 0; }
+  .info-blocks > .info-figures:has(> [data-cell="single"]):is(:has(+ :is(.info-ledger, .info-document-copy)), :has(+ .live-add-slot + .live-block > :is(.live-table, .live-rich))) { flex: 0 1 auto; }
+  .info-blocks > .info-figures:has(> [data-cell="single"]):is(:has(+ :is(.info-ledger, .info-document-copy)), :has(+ .live-add-slot + .live-block > :is(.live-table, .live-rich))) [data-cell="single"] { --info-single-cap: min(50svh, 520px); }
+  .info-blocks > .info-figures:has(> [data-cell="single"]) + :is(.info-ledger, .info-document-copy),
+  .info-blocks > .info-figures:has(> [data-cell="single"]) + .live-add-slot + .live-block:has(> :is(.live-table, .live-rich)) { flex: 1 1 0; }
+  .info-blocks > .info-figures:has(> [data-cell="single"]) + .live-add-slot:has(+ .live-block > :is(.live-table, .live-rich)) { flex: 0 0 26px; align-self: center; margin: 0 -27px; } /* it stands in the 28px gap, so the editor matches the site */
+}
 /* Owner 2026-11-25 (third pass): a video of «Информация» is a low card over the whole width — YouTube's preview (at most 240px, never enlarged),
    the title and two compact actions; it plays in a dialog sized to the screen (16:9 plus its bar). The 820px .info-block-video stays for the dialog's
    shared player and «Справочник». */
