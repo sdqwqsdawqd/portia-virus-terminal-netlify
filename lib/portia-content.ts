@@ -127,7 +127,46 @@ export type Virus = {
   scientistLogs: ScientistLog[];
   // Phase 24, D-03: the access level this record needs; no field means level 1.
   level?: AccessLevel;
+  /**
+   * Owner 2026-11-29: «Патоген» — a record derived from a virus to make a bioweapon (СС). The same record, fields, dossier, levels and editor as a virus;
+   * it stands in the «Патогены» section of «База вирусов». No field is a virus. It follows the record into the recycle bin and back.
+   */
+  kind?: "pathogen";
 };
+
+export const isPathogen = (virus: Pick<Virus, "kind">) => virus.kind === "pathogen";
+
+// Owner 2026-11-29: «Комбинации» — a bioweapon combination proven over time: an ordered sequence of up to five cards, each one virus (by its name,
+// from lib/virus-catalog.ts or «База вирусов») and how many of it. The record and the card are plain objects, so a field (health, speed) can be
+// added later in one place: the type here, normalizeCombinations and the redaction (lib/level-redact.ts builds the visitor's copy by name).
+export const MAX_COMBINATION_CARDS = 5;
+export const MAX_COMBINATION_COUNT = 999;
+
+export type CombinationCard = {
+  /** The virus of the card by its name; "" is not chosen yet. */
+  virus: string;
+  /** How many of it, a whole number 1..MAX_COMBINATION_COUNT. */
+  count: number;
+  /** Set only by the server redaction when the name is that of a record closed to the visitor (the name is then ""). Never stored. */
+  withheld?: true;
+};
+
+export type VirusCombination = {
+  id: string;
+  name: string;
+  cards: CombinationCard[];
+  /** The photo of the result. */
+  image: string;
+  imageFraming?: ImageFraming;
+  /** Pros and cons as phrases (picked from combinationPhrases or added to it); the record keeps the text itself. */
+  pros: string[];
+  cons: string[];
+  notes: string;
+  level?: AccessLevel;
+};
+
+/** The editor's shared catalog of the phrases of pros and cons. The visitor's copy never carries it (each record carries its own phrases). */
+export type CombinationPhrases = { pros: string[]; cons: string[] };
 
 // Guides (03.3 D-06..D-08): a category holds ordered subcategories, each a list of blocks in any order.
 export type InfoBlock =
@@ -262,6 +301,9 @@ export type ContentRedaction = {
   // id of an open record -> its slot key, so the client can tell that a record it had became closed (D-20).
   slots: Record<string, string>;
   viruses: RedactedSlot[];
+  // Owner 2026-11-29: the closed records of «Патогены» and «Комбинации», each at its index in its own list (the same three fields as a virus).
+  pathogens?: RedactedSlot[];
+  combinations?: RedactedSlot[];
   recycle: RedactedSlot[];
   infoSections: RedactedSlot[];
   infoSubsections: Record<string, RedactedSlot[]>;
@@ -277,6 +319,9 @@ export type DocumentLinks = Partial<Record<LeveledAppId, DocumentLink>>;
 export type PortiaContent = {
   viruses: Virus[];
   recycledViruses: Virus[];
+  // Owner 2026-11-29: «Комбинации» of «База вирусов» and the editor's catalog of their pros and cons (absent in data saved before).
+  combinations?: VirusCombination[];
+  combinationPhrases?: CombinationPhrases;
   infoSections: InfoSection[];
   guideSections: GuideSection[];
   broadcasts: Broadcast[];
@@ -392,6 +437,8 @@ export const assistantDefaults = {
 export const emptyPortiaContent: PortiaContent = {
   viruses: [],
   recycledViruses: [],
+  combinations: [],
+  combinationPhrases: { pros: [], cons: [] },
   infoSections: [],
   guideSections: [],
   broadcasts: [],

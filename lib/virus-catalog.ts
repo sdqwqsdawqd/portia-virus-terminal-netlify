@@ -1,0 +1,57 @@
+// Owner 2026-11-29: the viruses a card of a «Комбинация» may name. For now a fixed list of names from the owner's document; later it may be
+// replaced by «База вирусов» itself, so every reader goes through `combinationVirusChoices` and nothing else knows the list.
+// These names are public (they are the game's own); a name that only a closed record of the base carries is withheld by the server
+// redaction (lib/level-redact.ts), never by this module.
+import { normalizeSearch } from "./search-index.ts";
+
+export const VIRUS_CATALOG_NAMES: readonly string[] = Object.freeze([
+  "Omega Red",
+  "Z-zombie",
+  "Parasite",
+  "VID-91",
+  "Plague",
+  "X virus",
+  "Gost",
+  "Chakram",
+  "Cat",
+  "Coldsnap",
+  "Crystall",
+  "Death Pact",
+  "Goo Virus",
+  "Halloween",
+  "Midnight Pulse",
+  "Overgrowth",
+  "Vendetta",
+  "Titan",
+  "Not Stable",
+  "Deleted",
+  "Shadow King",
+  "H.H.C.2164",
+  "Spirit Halloween",
+]);
+
+/** The key two names are the same by: case, ё/е and the spaces around do not matter. */
+export const virusNameKey = (name: string) => normalizeSearch(name.trim()).replace(/\s+/g, " ");
+
+const catalogKeys: ReadonlySet<string> = new Set(VIRUS_CATALOG_NAMES.map(virusNameKey));
+
+/** True when the name is one of the fixed public names of the catalog. */
+export function isCatalogVirusName(name: string): boolean {
+  return catalogKeys.has(virusNameKey(name));
+}
+
+/**
+ * The names a card may pick: the catalog first in its own order, then the names of «База вирусов» (viruses and pathogens) the catalog does
+ * not hold, in the order of the base. Merged by name: a base virus called like a catalog one is that one; empty names are left out.
+ */
+export function combinationVirusChoices(baseNames: readonly string[] = []): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const name of [...VIRUS_CATALOG_NAMES, ...baseNames]) {
+    const key = virusNameKey(name);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    result.push(name.trim());
+  }
+  return result;
+}

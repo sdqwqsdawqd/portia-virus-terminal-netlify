@@ -15,7 +15,8 @@ export const sectionLabels: Record<EditorSection, string> = {
 };
 
 export function sectionOfKey(key: string): EditorSection | null {
-  if (key === "viruses") return "viruses";
+  // Owner 2026-11-29: pathogens are records of the virus list; «Комбинации» and their catalog of pros and cons are edited in «База вирусов» too.
+  if (key === "viruses" || key === "combinations" || key === "combinationPhrases") return "viruses";
   if (key === "infoSections") return "info";
   // O-2 (assumption until the owner answers): the level of «Устав» is edited in the «Информация» tab, so its right follows that tab.
   if (key === "appLevels") return "info";

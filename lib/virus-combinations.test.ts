@@ -1,0 +1,187 @@
+// Owner 2026-11-29: «База вирусов» — «Вирусы · Патогены · Комбинации». The model, the normalizer, the redaction by level, the save path and the
+// editor's rights for the new records.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { normalizePortiaContent, normalizeCombinations } from "./portia-content-normalize.ts";
+import { redactContentForViewer, withoutViewerMarkers } from "./level-redact.ts";
+import { isViewerShapedContent, normalizeContentRedaction } from "./level-placeholders.ts";
+import { prepareContentSave } from "./content-save.ts";
+import { changedSections, sectionOfKey } from "./editor-changes.ts";
+import { contentRefusal } from "./editor-tabs.ts";
+import { imageUrlsOfRecord, replaceImageInContent } from "./media-rewrite.ts";
+import { mediaKeysIn } from "./media-cleanup.ts";
+import { buildSearchIndex } from "./search-index.ts";
+import { applyLiveFraming, applyLiveImage } from "./live-edit.ts";
+import { emptyPortiaContent, MAX_COMBINATION_CARDS, type PortiaContent, type Virus } from "./portia-content.ts";
+import { VIRUS_CATALOG_NAMES, combinationVirusChoices, isCatalogVirusName } from "./virus-catalog.ts";
+import {
+  addCombination, addCombinationCard, addCombinationPhrase, combinationCount, combinationSequenceLine, combinationSlots, moveCombinationCard, phraseChoices,
+  removeCombinationCard, sectionCount, sectionPlaceholders, sectionViruses, setCombinationCard, toggleCombinationPhrase,
+} from "./virus-combinations.ts";
+
+const slotOf = (id: string) => `slot-${id.length}-${[...id].reverse().join("")}`;
+const virus = (id: string, name: string, extra: Partial<Virus> = {}): Virus => ({
+  id, code: `C-${id}`, name, status: "Изолирован", infectedImage: "", external: "", ppu: { health: "", speed: "", abilities: "" }, physiology: "", mutations: [],
+  classification: { danger: "", spread: "", transmission: "", escapeRisk: "", mind: "", appearance: "", behavior: "" }, scientistLogs: [], ...extra,
+});
+const site = "https://example.supabase.co";
+const photo = (n: number) => `${site}/storage/v1/object/public/portia-media/viruses/0000000${n}-0000-4000-8000-000000000000.png`;
+
+function stored(): PortiaContent {
+  return normalizePortiaContent({
+    ...emptyPortiaContent,
+    viruses: [virus("v1", "Omega Red"), virus("p1", "Kraken", { kind: "pathogen" }), virus("v2", "Secret Strain", { level: 4 }), virus("p2", "Deep Pathogen", { kind: "pathogen", level: 5 })],
+    combinations: [
+      { id: "c1", name: "Open combo", cards: [{ virus: "Omega Red", count: 2 }, { virus: "Secret Strain", count: 1 }, { virus: "Deleted", count: 3 }], image: photo(1), pros: ["Быстро"], cons: ["Дорого"], notes: "заметка" },
+      { id: "c2", name: "Closed combo", level: 3, cards: [{ virus: "Plague", count: 1 }], image: photo(2), pros: ["Тайный плюс"], cons: [], notes: "тайна" },
+    ],
+    combinationPhrases: { pros: ["Быстро", "Тайный плюс"], cons: ["Дорого"] },
+  })!;
+}
+
+test("the catalog: the owner's names with «Spirit Halloween», merged with the base by name, no repeats", () => {
+  assert.equal(VIRUS_CATALOG_NAMES.length, 23);
+  assert.ok(VIRUS_CATALOG_NAMES.includes("Spirit Halloween") && VIRUS_CATALOG_NAMES.includes("H.H.C.2164"));
+  const choices = combinationVirusChoices(["omega red", " Kraken ", "", "Kraken", "VID-91"]);
+  assert.equal(choices.length, 24, "only Kraken is new");
+  assert.equal(choices.at(-1), "Kraken");
+  assert.ok(isCatalogVirusName("  plague ") && !isCatalogVirusName("Kraken"));
+});
+
+test("normalize: a pathogen keeps its marker, anything else is a virus; a combination is a strict shape", () => {
+  const content = normalizePortiaContent({ ...emptyPortiaContent, viruses: [virus("a", "A", { kind: "pathogen" }), { ...virus("b", "B"), kind: "weird" }], combinations: [
+    { id: "a", name: 5, level: 9, note: "editor note", extra: { x: 1 }, cards: [{ virus: " Plague ", count: 2.6, hp: 4 }, { virus: "Cat", count: -3 }, { virus: "Cat", count: "x" }, {}, { virus: "Gost", count: 5000 }, { virus: "Titan", count: 1 }], image: "javascript:alert(1)", imageFraming: { x: 1 }, pros: ["  a ", "a", "", 3], cons: "no", notes: null },
+    { id: "a", name: "twin" },
+    "junk",
+  ] })!;
+  assert.equal(content.viruses[0].kind, "pathogen");
+  assert.ok(!("kind" in content.viruses[1]), "an unknown kind is a virus");
+  const [first, twin] = content.combinations!;
+  assert.deepEqual(Object.keys(first).sort(), ["cards", "cons", "id", "image", "level", "name", "notes", "pros"]);
+  assert.equal(first.id, "a-dup-1", "a combination id never repeats a virus id (RLS25-31)");
+  assert.equal(twin.id, "a-dup-2");
+  assert.equal(first.level, 5, "a damaged level is the highest");
+  assert.equal(first.name, "5");
+  assert.equal(first.cards.length, MAX_COMBINATION_CARDS);
+  assert.deepEqual(first.cards.map((card) => [card.virus, card.count]), [["Plague", 3], ["Cat", 1], ["Cat", 1], ["", 1], ["Gost", 999]]);
+  assert.ok(first.cards.every((card) => Object.keys(card).sort().join() === "count,virus"), "no unknown key of a card");
+  assert.equal(first.image, "", "only an allowed picture address");
+  assert.deepEqual(first.pros, ["a"]);
+  assert.deepEqual(first.cons, []);
+  assert.equal(content.combinations!.length, 2);
+  assert.deepEqual(normalizePortiaContent(content), content, "idempotent");
+  const old = normalizePortiaContent({ viruses: [], infoSections: [], broadcasts: [], searchRecommendations: [] })!;
+  assert.deepEqual(old.combinations, [], "data saved before has none");
+  assert.deepEqual(old.combinationPhrases, { pros: [], cons: [] });
+  assert.equal(normalizeCombinations([{ cards: [{ virus: "X virus", count: 1, withheld: false }] }])[0].cards[0].withheld, true, "a forged marker fails closed");
+});
+
+test("redaction: a closed pathogen and a closed combination are slots of their own lists, with the three fields of a closed virus", () => {
+  const content = stored();
+  const level1 = redactContentForViewer(content, 1, slotOf);
+  assert.deepEqual(level1.viruses.map((item) => item.id), ["v1", "p1"]);
+  assert.deepEqual(level1.redaction?.viruses, [{ slot: slotOf("v2"), requiredLevel: 4, at: 1 }], "the index among the viruses");
+  assert.deepEqual(level1.redaction?.pathogens, [{ slot: slotOf("p2"), requiredLevel: 5, at: 1 }], "the index among the pathogens");
+  assert.deepEqual(level1.redaction?.combinations, [{ slot: slotOf("c2"), requiredLevel: 3, at: 1 }]);
+  for (const slot of [...level1.redaction!.pathogens!, ...level1.redaction!.combinations!]) assert.deepEqual(Object.keys(slot).sort(), ["at", "requiredLevel", "slot"]);
+  const text = JSON.stringify(level1);
+  for (const secret of ["Closed combo", "Тайный плюс", "тайна", "Deep Pathogen", "Secret Strain", photo(2)]) assert.ok(!text.includes(secret), `a level-1 copy never names ${secret}`);
+  assert.deepEqual(level1.combinationPhrases, { pros: [], cons: [] }, "the editor's catalog is never sent");
+  const open = level1.combinations![0];
+  assert.deepEqual(open.cards, [{ virus: "Omega Red", count: 2 }, { virus: "", count: 1, withheld: true }, { virus: "Deleted", count: 3 }], "a card naming a closed record keeps only its count");
+  assert.equal(level1.redaction?.slots.c1, slotOf("c1"));
+  assert.equal(isViewerShapedContent(level1), true);
+
+  const level5 = redactContentForViewer(content, 5, slotOf);
+  assert.deepEqual(level5.redaction?.pathogens, []);
+  assert.deepEqual(level5.redaction?.combinations, []);
+  assert.deepEqual(level5.combinations!.map((item) => item.name), ["Open combo", "Closed combo"]);
+  assert.deepEqual(level5.combinations![0].cards[1], { virus: "Secret Strain", count: 1 });
+  assert.deepEqual(normalizeContentRedaction(level1.redaction), level1.redaction, "the marker survives the client's normalizer");
+});
+
+test("redaction: a field added to a combination later does not reach a visitor until it is placed on purpose (D-04)", () => {
+  const content = stored();
+  (content.combinations![0] as unknown as Record<string, unknown>).secretField = "hidden";
+  (content.combinations![0].cards[0] as unknown as Record<string, unknown>).hp = 9;
+  const copy = redactContentForViewer(content, 5, slotOf);
+  assert.ok(!JSON.stringify(copy.combinations).includes("hidden"));
+  assert.ok(!("hp" in copy.combinations![0].cards[0]));
+});
+
+test("the save path: a visitor's copy with a withheld card is refused; the editor's copy carries no marker", () => {
+  const viewer = redactContentForViewer(stored(), 1, slotOf);
+  const withoutMarker = { ...viewer, redaction: undefined };
+  delete withoutMarker.redaction;
+  const plan = prepareContentSave(normalizePortiaContent(withoutMarker)!, withoutMarker);
+  assert.equal(plan.kind, "refuse", "a withheld card marks a copy built for a visitor");
+  assert.equal(prepareContentSave(stored(), stored()).kind, "save");
+  const cleaned = withoutViewerMarkers(normalizePortiaContent(withoutMarker)!);
+  assert.ok(cleaned.combinations!.every((item) => item.cards.every((card) => !("withheld" in card))));
+});
+
+test("rights: «Комбинации» and their catalog are the «База вирусов» tab; a restricted editor without it cannot change them", () => {
+  assert.equal(sectionOfKey("combinations"), "viruses");
+  assert.equal(sectionOfKey("combinationPhrases"), "viruses");
+  const baseline = stored();
+  const draft = structuredClone(baseline);
+  draft.combinations![0].pros.push("Новый");
+  assert.deepEqual(changedSections(baseline, draft), ["viruses"]);
+  const catalog = structuredClone(baseline);
+  catalog.combinationPhrases!.cons.push("Ещё минус");
+  assert.deepEqual(changedSections(baseline, catalog), ["viruses"]);
+  assert.equal(contentRefusal(baseline, draft, ["info", "guide", "broadcasts", "recycle", "search", "assistant"])?.code, "section-closed");
+  assert.equal(contentRefusal(baseline, draft, ["viruses", "info"]), null);
+});
+
+test("media: the photo of a combination is rewritten by its id, and a stored photo counts as used", () => {
+  const draft = stored();
+  assert.deepEqual(imageUrlsOfRecord("combination", draft.combinations![0]), [photo(1)]);
+  replaceImageInContent(draft, "combination", "c1", photo(1), photo(3));
+  assert.equal(draft.combinations![0].image, photo(3));
+  assert.equal(draft.combinations![1].image, photo(2));
+  assert.ok(mediaKeysIn(JSON.stringify(draft), site).has("viruses/00000002-0000-4000-8000-000000000000.png"));
+  assert.ok(applyLiveImage(draft, { kind: "combination-image", combinationId: "c2" }, ""));
+  assert.equal(draft.combinations![1].image, "");
+  assert.ok(applyLiveFraming(draft, { kind: "combination-image", combinationId: "c1" }, undefined));
+  assert.equal(applyLiveImage(draft, { kind: "combination-image", combinationId: "gone" }, photo(1)), false);
+});
+
+test("sections: viruses and pathogens split the one list, each counts its own closed slots", () => {
+  const viewer = redactContentForViewer(stored(), 1, slotOf);
+  assert.deepEqual(sectionViruses(viewer.viruses, "viruses").map((item) => item.id), ["v1"]);
+  assert.deepEqual(sectionViruses(viewer.viruses, "pathogens").map((item) => item.id), ["p1"]);
+  assert.equal(sectionCount(viewer, "viruses"), 2);
+  assert.equal(sectionCount(viewer, "pathogens"), 2);
+  assert.equal(sectionCount(viewer, "combinations"), 2);
+  assert.deepEqual(sectionPlaceholders(undefined, "pathogens"), undefined);
+  const search = buildSearchIndex({ apps: [], viruses: viewer.viruses, employees: [], infoSections: [], guideSections: [], broadcasts: [], recycleFiles: [], recycledViruses: [] });
+  assert.equal(search.find((item) => item.id === "p1")?.meta, "ПАТОГЕН · C-p1", "a pathogen is found and says so");
+});
+
+test("editing a combination: up to five ordered cards, a count 1..999, pros and cons from the shared catalog", () => {
+  const draft = structuredClone(emptyPortiaContent);
+  addCombination(draft, "n1");
+  const combination = draft.combinations![0];
+  assert.deepEqual(combination.cards, [{ virus: "", count: 1 }]);
+  setCombinationCard(combination, 0, { virus: " Plague ", count: 3 });
+  for (const name of ["Cat", "Titan", "Gost", "Deleted"]) addCombinationCard(combination, name);
+  assert.equal(addCombinationCard(combination, "Too many"), false);
+  assert.deepEqual(combinationSlots(combination).map((card) => card?.virus), ["Plague", "Cat", "Titan", "Gost", "Deleted"]);
+  assert.ok(moveCombinationCard(combination, 0, 2));
+  assert.equal(combinationSequenceLine(combination), "Cat ×1 → Titan ×1 → Plague ×3 → Gost ×1 → Deleted ×1");
+  assert.ok(removeCombinationCard(combination, 4));
+  assert.deepEqual(combinationSlots(combination).at(-1), null, "an empty place stays a place");
+  assert.equal(combinationCount("12"), 12);
+  assert.equal(combinationCount("0"), 1);
+  assert.equal(combinationCount(10_000), 999);
+  assert.ok(addCombinationPhrase(draft, "n1", "cons", "  Долго заряжается "));
+  assert.ok(addCombinationPhrase(draft, "n1", "cons", "Долго заряжается"));
+  assert.deepEqual(draft.combinationPhrases?.cons, ["Долго заряжается"], "a phrase enters the catalog once");
+  assert.deepEqual(combination.cons, ["Долго заряжается"]);
+  toggleCombinationPhrase(combination, "cons", "Долго заряжается");
+  assert.deepEqual(combination.cons, []);
+  assert.deepEqual(draft.combinationPhrases?.cons, ["Долго заряжается"], "dropping it from the record keeps it in the catalog");
+  assert.deepEqual(phraseChoices({ pros: ["A"], cons: [] }, { pros: ["B", "A"], cons: [] }, "pros"), ["A", "B"]);
+  assert.equal(addCombinationPhrase(draft, "missing", "pros", "x"), false);
+});

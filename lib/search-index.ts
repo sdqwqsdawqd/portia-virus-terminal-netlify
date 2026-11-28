@@ -26,6 +26,8 @@ export type SearchVirus = {
   physiology: string;
   classification: Record<string, string>;
   mutations: { name: string; description: string }[];
+  /** Owner 2026-11-29: a pathogen of «База вирусов» is found like a virus and says so under its name. */
+  kind?: string;
 };
 export type SearchEmployee = { id: string; nickname: string; callsign: string; title: string; rank: string; biography: string };
 export type SearchInfoSection = {
@@ -94,7 +96,7 @@ export function buildSearchIndex(input: SearchIndexInput): SearchItem[] {
   const items: SearchItem[] = [
     // An app shows its PORTIA:// path under the name, never the repeated internal id (owner, 20-33).
     ...input.apps.map((app) => item("app", app.id, app.label, "ПРИЛОЖЕНИЕ", app.path)),
-    ...input.viruses.map((virus) => item("virus", virus.id, virus.name, virus.code, virusBody(virus))),
+    ...input.viruses.map((virus) => item("virus", virus.id, virus.name, virus.kind === "pathogen" ? `ПАТОГЕН · ${virus.code}` : virus.code, virusBody(virus))),
     ...input.employees.map((employee) => item("employee", employee.id, employee.nickname, "СОТРУДНИКИ", `${employee.callsign} ${employee.title} ${employee.rank} ${employee.biography}`)),
     ...input.infoSections.flatMap((section) => [
       item("info", section.id, section.title, "ИНФОРМАЦИЯ", [section.body, infoBlocksText(section.blocks ?? [])].filter(Boolean).join(" ")),

@@ -1,0 +1,143 @@
+// Owner 2026-11-29: «База вирусов» has three sections — «Вирусы», «Патогены» (records of the same list with kind "pathogen") and «Комбинации».
+// Pure helpers of the sections and of the editing of a combination; the editor's page calls them inside its draft change, so one edit is one undo step.
+import { isPathogen, MAX_COMBINATION_CARDS, MAX_COMBINATION_COUNT, type CombinationCard, type PortiaContent, type RedactedSlot, type Virus, type VirusCombination } from "./portia-content.ts";
+import { combinationVirusChoices } from "./virus-catalog.ts";
+
+export type ArchiveSection = "viruses" | "pathogens" | "combinations";
+export const ARCHIVE_SECTIONS: readonly ArchiveSection[] = ["viruses", "pathogens", "combinations"];
+export const archiveSectionLabels: Record<ArchiveSection, string> = { viruses: "Вирусы", pathogens: "Патогены", combinations: "Комбинации" };
+
+/** The records of a virus section in the order of the list (viruses without the pathogens, or the pathogens alone). */
+export function sectionViruses<T extends Pick<Virus, "kind">>(viruses: readonly T[], section: Exclude<ArchiveSection, "combinations">): T[] {
+  return viruses.filter((virus) => (section === "pathogens") === isPathogen(virus));
+}
+
+/** The closed slots the server sent for a section (a copy built before the sections has none for pathogens and combinations). */
+export function sectionPlaceholders(redaction: PortiaContent["redaction"], section: ArchiveSection): RedactedSlot[] | undefined {
+  if (!redaction) return undefined;
+  return section === "viruses" ? redaction.viruses : section === "pathogens" ? redaction.pathogens ?? [] : redaction.combinations ?? [];
+}
+
+/** How many records a section has for this viewer, the closed ones included (they stand in the list as placeholders). */
+export function sectionCount(content: Pick<PortiaContent, "viruses" | "combinations" | "redaction">, section: ArchiveSection): number {
+  const closed = sectionPlaceholders(content.redaction, section)?.length ?? 0;
+  if (section === "combinations") return (content.combinations ?? []).length + closed;
+  return sectionViruses(content.viruses, section).length + closed;
+}
+
+/** The section a virus record of the list stands in. */
+export const sectionOfVirus = (virus: Pick<Virus, "kind">): ArchiveSection => (isPathogen(virus) ? "pathogens" : "viruses");
+
+/** The five places of the sequence: the cards in their order, then empty places. */
+export function combinationSlots(combination: Pick<VirusCombination, "cards">): (CombinationCard | null)[] {
+  return Array.from({ length: MAX_COMBINATION_CARDS }, (_, index) => combination.cards[index] ?? null);
+}
+
+/** A short line of the sequence for the list: «Omega Red ×2 → Plague ×1». A withheld card is «███». */
+export function combinationSequenceLine(combination: Pick<VirusCombination, "cards">): string {
+  return combination.cards.map((card) => `${card.withheld ? "███" : card.virus || "—"} ×${card.count}`).join(" → ");
+}
+
+/** The names a card may pick: the catalog and the names of «База вирусов» (viruses and pathogens, the live list), merged by name. */
+export function combinationChoicesOf(content: Pick<PortiaContent, "viruses">): string[] {
+  return combinationVirusChoices(content.viruses.map((virus) => virus.name));
+}
+
+export function blankCombination(id: string): VirusCombination {
+  return { id, name: "НОВАЯ КОМБИНАЦИЯ", cards: [{ virus: "", count: 1 }], image: "", pros: [], cons: [], notes: "" };
+}
+
+export function findCombination(content: Pick<PortiaContent, "combinations">, id: string): VirusCombination | undefined {
+  return (content.combinations ?? []).find((item) => item.id === id);
+}
+
+/** Adds a new combination at the end of the list; returns its id. */
+export function addCombination(draft: PortiaContent, id: string): string {
+  (draft.combinations ??= []).push(blankCombination(id));
+  return id;
+}
+
+export function removeCombination(draft: PortiaContent, id: string): boolean {
+  const list = draft.combinations ?? [];
+  const index = list.findIndex((item) => item.id === id);
+  if (index < 0) return false;
+  list.splice(index, 1);
+  return true;
+}
+
+export function moveCombination(draft: PortiaContent, from: number, to: number): boolean {
+  const list = draft.combinations ?? [];
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= list.length || to >= list.length || from === to) return false;
+  const [item] = list.splice(from, 1);
+  list.splice(to, 0, item);
+  return true;
+}
+
+/** A count as typed: a whole number 1..MAX_COMBINATION_COUNT, anything else 1. */
+export function combinationCount(value: unknown): number {
+  const number = typeof value === "number" ? value : typeof value === "string" ? Number(value.trim()) : Number.NaN;
+  return Number.isFinite(number) ? Math.min(MAX_COMBINATION_COUNT, Math.max(1, Math.round(number))) : 1;
+}
+
+type CardPatch = Partial<Pick<CombinationCard, "virus" | "count">>;
+
+/** Changes one card; a card past the end is not made. */
+export function setCombinationCard(combination: VirusCombination, index: number, patch: CardPatch): boolean {
+  const card = combination.cards[index];
+  if (!card) return false;
+  if (patch.virus !== undefined) card.virus = patch.virus.trim();
+  if (patch.count !== undefined) card.count = combinationCount(patch.count);
+  delete card.withheld;
+  return true;
+}
+
+/** A new card at the end (the next empty place); false when all five places are taken. */
+export function addCombinationCard(combination: VirusCombination, virus = ""): boolean {
+  if (combination.cards.length >= MAX_COMBINATION_CARDS) return false;
+  combination.cards.push({ virus: virus.trim(), count: 1 });
+  return true;
+}
+
+export function removeCombinationCard(combination: VirusCombination, index: number): boolean {
+  if (index < 0 || index >= combination.cards.length) return false;
+  combination.cards.splice(index, 1);
+  return true;
+}
+
+/** Moves a card to another place of the sequence (the order matters: 1→5). */
+export function moveCombinationCard(combination: VirusCombination, from: number, to: number): boolean {
+  const length = combination.cards.length;
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= length || to >= length || from === to) return false;
+  const [card] = combination.cards.splice(from, 1);
+  combination.cards.splice(to, 0, card);
+  return true;
+}
+
+export type PhraseSide = "pros" | "cons";
+
+/** Picks or drops a phrase of the record (its own text is kept in the record). */
+export function toggleCombinationPhrase(combination: VirusCombination, side: PhraseSide, phrase: string): boolean {
+  const text = phrase.trim();
+  if (!text) return false;
+  const list = combination[side];
+  const at = list.indexOf(text);
+  if (at >= 0) list.splice(at, 1);
+  else list.push(text);
+  return true;
+}
+
+/** A new phrase goes into the shared catalog (once) and is picked for the record. */
+export function addCombinationPhrase(draft: PortiaContent, combinationId: string, side: PhraseSide, phrase: string): boolean {
+  const text = phrase.trim();
+  const combination = findCombination(draft, combinationId);
+  if (!text || !combination) return false;
+  const catalog = (draft.combinationPhrases ??= { pros: [], cons: [] });
+  if (!catalog[side].includes(text)) catalog[side].push(text);
+  if (!combination[side].includes(text)) combination[side].push(text);
+  return true;
+}
+
+/** The phrases the editor offers for a side: the catalog, then the record's own phrases the catalog does not hold (each once). */
+export function phraseChoices(catalog: PortiaContent["combinationPhrases"], combination: Pick<VirusCombination, PhraseSide>, side: PhraseSide): string[] {
+  return [...new Set([...(catalog?.[side] ?? []), ...combination[side]])];
+}

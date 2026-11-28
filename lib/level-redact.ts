@@ -12,9 +12,14 @@
 //   virus that was closed and deleted, so it fails closed to the top level (review round 1, M-1).
 // - Free text of published broadcasts and assistant phrases is not leveled: if an editor names a closed record there, the
 //   server does not cut it. This is a known limit written in .planning/PROJECT.md, not hidden. A draft broadcast is not sent.
+// - Owner 2026-11-29: a closed pathogen or combination is a slot of its own list (`redaction.pathogens`, `redaction.combinations`) with the same
+//   three fields as a closed virus, at its index in that list. An open combination is copied by name; a card naming a record closed to the
+//   viewer (and not a public catalog name, lib/virus-catalog.ts) keeps only its count and `withheld: true`. The editor's catalog of pros and
+//   cons (`combinationPhrases`) is never sent: an open record carries its own phrases.
 import { MAX_ACCESS_LEVEL, requiredLevelOf, type AccessLevel } from "./access-levels.ts";
 import { effectiveLevel } from "./level-hierarchy.ts";
-import { portiaTextKey, type ContentRedaction, type PortiaContent, type RedactedSlot, type ScientistLog, type Virus } from "./portia-content.ts";
+import { isPathogen, portiaTextKey, type CombinationCard, type ContentRedaction, type PortiaContent, type RedactedSlot, type ScientistLog, type Virus, type VirusCombination } from "./portia-content.ts";
+import { isCatalogVirusName, virusNameKey } from "./virus-catalog.ts";
 import { normalizeSearch } from "./search-index.ts";
 import { withoutLinks } from "./rich-link.ts";
 
@@ -46,6 +51,7 @@ export function withoutViewerMarkers(content: PortiaContent): PortiaContent {
     ...rest,
     viruses: rest.viruses.map(withoutWithheld),
     recycledViruses: rest.recycledViruses.map(withoutWithheld),
+    ...(rest.combinations ? { combinations: rest.combinations.map((combination) => combination.cards.some((card) => card.withheld !== undefined) ? { ...combination, cards: combination.cards.map(({ virus, count }) => ({ virus, count })) } : combination) } : {}),
   };
 }
 
@@ -143,10 +149,16 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
   const openRecycled = content.recycledViruses.filter(isVirusOpen);
   const closedViruses = [...content.viruses, ...content.recycledViruses].filter((virus) => !isVirusOpen(virus));
   for (const virus of closedViruses) terms.push(virus.name, virus.code);
+  // Owner 2026-11-29: viruses and pathogens share the list; each closed one is a slot at its index in its own section.
   const virusRows: RedactedSlot[] = [];
-  content.viruses.forEach((virus, index) => {
-    if (!isVirusOpen(virus)) virusRows.push({ slot: slotOf(virus.id), requiredLevel: requiredLevelOf(virus.level), at: index });
-  });
+  const pathogenRows: RedactedSlot[] = [];
+  let virusIndex = 0;
+  let pathogenIndex = 0;
+  for (const virus of content.viruses) {
+    const rows = isPathogen(virus) ? pathogenRows : virusRows;
+    const at = isPathogen(virus) ? pathogenIndex++ : virusIndex++;
+    if (!isVirusOpen(virus)) rows.push({ slot: slotOf(virus.id), requiredLevel: requiredLevelOf(virus.level), at });
+  }
   for (const virus of [...openViruses, ...openRecycled]) slots[virus.id] = slotOf(virus.id);
 
   // The recycle bin. A text or image file is level 1; a virus file follows its virus (not found = the top level, fail closed).
@@ -175,6 +187,37 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
     } else return;
     if (required <= level) recycleOrder.push(key);
     else recycleRows.push({ slot: slotOf(id), requiredLevel: required, at: index });
+  });
+
+  // Owner 2026-11-29: «Комбинации». A closed one is a slot; an open one is built field by field (D-04).
+  const closedVirusNames = new Set(closedViruses.map((virus) => virusNameKey(virus.name)).filter(Boolean));
+  const openVirusNames = new Set([...openViruses, ...openRecycled].map((virus) => virusNameKey(virus.name)));
+  const cardFor = (card: CombinationCard): CombinationCard => {
+    const key = virusNameKey(card.virus);
+    const closedName = key !== "" && closedVirusNames.has(key) && !openVirusNames.has(key) && !isCatalogVirusName(card.virus);
+    return closedName ? { virus: "", count: card.count, withheld: true } : { virus: card.virus, count: card.count };
+  };
+  const combinationRows: RedactedSlot[] = [];
+  const openCombinations: VirusCombination[] = [];
+  (content.combinations ?? []).forEach((combination, index) => {
+    const required = requiredLevelOf(combination.level);
+    if (required > level) {
+      combinationRows.push({ slot: slotOf(combination.id), requiredLevel: required, at: index });
+      terms.push(combination.name);
+      return;
+    }
+    slots[combination.id] = slotOf(combination.id);
+    openCombinations.push({
+      id: combination.id,
+      name: combination.name,
+      ...(combination.level !== undefined ? { level: combination.level } : {}),
+      cards: combination.cards.map(cardFor),
+      image: combination.image,
+      ...(combination.imageFraming ? { imageFraming: combination.imageFraming } : {}),
+      pros: [...combination.pros],
+      cons: [...combination.cons],
+      notes: combination.notes,
+    });
   });
 
   // «Информация» and «Справочник».
@@ -230,6 +273,8 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
     level,
     slots,
     viruses: virusRows,
+    pathogens: pathogenRows,
+    combinations: combinationRows,
     recycle: recycleRows,
     infoSections: info.closed,
     infoSubsections: info.closedChildren,
@@ -241,6 +286,8 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
   return {
     viruses: openViruses.map((virus) => logLinks(redactScientistLogs(virus, level))),
     recycledViruses: openRecycled.map((virus) => logLinks(redactScientistLogs(virus, level))),
+    combinations: openCombinations,
+    combinationPhrases: { pros: [], cons: [] },
     infoSections: info.open,
     guideSections: guide.open,
     broadcasts: publishedBroadcasts,

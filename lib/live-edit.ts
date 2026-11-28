@@ -360,7 +360,9 @@ export type LiveImageTarget =
   | { kind: "virus-infected"; virusId: string }
   | { kind: "mutation-image"; virusId: string; index: number }
   /** The picture of a file of the bin (26.1-12). */
-  | { kind: "recycle-file-image"; fileId: string };
+  | { kind: "recycle-file-image"; fileId: string }
+  /** Owner 2026-11-29: the photo of the result of a combination of «База вирусов». */
+  | { kind: "combination-image"; combinationId: string };
 
 /** The block «Карточки»: the ids of the cards it shows. */
 export type LiveCardsTarget = { kind: "guide-cards-block"; cardId: string; blockId: string };
@@ -539,6 +541,11 @@ function pictureOf(draft: PortiaContent, target: LiveImageTarget): { address: st
     const file = draft.recycleFiles.find((item) => item.id === target.fileId);
     if (!file) return null;
     return { address: file.image, set: (url) => { file.image = url; }, frame: (frame) => { if (frame) file.imageFraming = frame; else delete file.imageFraming; } };
+  }
+  if (target.kind === "combination-image") {
+    const combination = (draft.combinations ?? []).find((item) => item.id === target.combinationId);
+    if (!combination) return null;
+    return { address: combination.image, set: (url) => { combination.image = url; }, frame: (frame) => { if (frame) combination.imageFraming = frame; else delete combination.imageFraming; } };
   }
   if (target.kind === "mutation-image") {
     const mutation = findLiveVirus(draft, target.virusId)?.mutations[target.index];

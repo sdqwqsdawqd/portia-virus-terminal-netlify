@@ -40,7 +40,8 @@ export function parsePortiaMediaUrl(url: string, supabaseUrl: string): ParsedMed
   return { path, ext: match[1] as ParsedMediaUrl["ext"] };
 }
 
-export type RewriteKind = "virus" | "info-section" | "info-subsection" | "guide-section" | "guide-card";
+// Owner 2026-11-29: a pathogen is a "virus" (the same record in the same list); a combination of «База вирусов» shows the photo of its result.
+export type RewriteKind = "virus" | "combination" | "info-section" | "info-subsection" | "guide-section" | "guide-card";
 
 type Loose = Record<string, unknown>;
 const asList = (value: unknown): Loose[] => (Array.isArray(value) ? value.filter((item): item is Loose => !!item && typeof item === "object") : []);
@@ -55,6 +56,9 @@ export function imageUrlsOfRecord(kind: RewriteKind, record: unknown): string[] 
   switch (kind) {
     case "virus":
       found = [textOf(item.infectedImage), ...asList(item.mutations).map((mutation) => textOf(mutation.image))];
+      break;
+    case "combination":
+      found = [textOf(item.image)];
       break;
     case "info-subsection":
       found = photoBlocks(item.blocks);
@@ -97,6 +101,7 @@ export function replaceImageInContent(next: PortiaContent, kind: RewriteKind, id
     if (index >= 0) list[index] = replaceImageUrl(list[index], from, to);
   };
   if (kind === "virus") swap(next.viruses);
+  else if (kind === "combination") swap(next.combinations ?? []);
   else if (kind === "info-section") swap(next.infoSections);
   else if (kind === "guide-section") swap(next.guideSections);
   else if (kind === "info-subsection") for (const section of next.infoSections) swap(section.subsections);

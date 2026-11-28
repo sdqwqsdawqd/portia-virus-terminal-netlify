@@ -16,6 +16,10 @@ import {
   type RichTextDocument,
   type RichTextStyle,
   type Virus,
+  type VirusCombination,
+  type CombinationPhrases,
+  MAX_COMBINATION_CARDS,
+  MAX_COMBINATION_COUNT,
 } from "./portia-content.ts";
 import { MAX_SCIENTIST_LOGS } from "./content-limits.ts";
 import { normalizeOutlineSections, normalizeRecommendationSections } from "./editor-outline.ts";
@@ -400,6 +404,60 @@ function uniqueContentIds(infoSections: InfoSection[], guideSections: GuideSecti
   }
 }
 
+// Owner 2026-11-29: a phrase list (the pros or cons of a combination, a list of the catalog): text only, trimmed, no empty line, each once.
+function normalizePhraseList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  return value.flatMap((item) => {
+    const text = typeof item === "string" ? item.trim() : "";
+    if (!text || seen.has(text)) return [];
+    seen.add(text);
+    return [text];
+  });
+}
+
+export function normalizeCombinationPhrases(value: unknown): CombinationPhrases {
+  const raw = isRecord(value) ? value : {};
+  return { pros: normalizePhraseList(raw.pros), cons: normalizePhraseList(raw.cons) };
+}
+
+// Owner 2026-11-29: «Комбинации». Strict shapes: every field is built by name (an unknown key, a note, a forged marker of the server do not
+// pass), at most MAX_COMBINATION_CARDS cards in their order, a count is a whole number 1..MAX_COMBINATION_COUNT. RLS25-31: a combination id is
+// unique across the records of «База вирусов» (the slots of the visitor's copy and the media rewrite name a record by its id alone): an id a virus
+// or an earlier combination holds becomes `<id>-dup-<n>`.
+export function normalizeCombinations(value: unknown, taken: ReadonlySet<string> = new Set()): VirusCombination[] {
+  if (!Array.isArray(value)) return [];
+  const items = value.filter(isRecord);
+  const used = new Set(taken);
+  const ids = items.map((item, index) => {
+    const own = realId(item.id) || `combination-${index}`;
+    if (!used.has(own)) { used.add(own); return own; }
+    let n = 1;
+    while (used.has(`${own}-dup-${n}`)) n += 1;
+    used.add(`${own}-dup-${n}`);
+    return `${own}-dup-${n}`;
+  });
+  return items.map((item, index) => {
+    const image = normalizeMediaUrl(item.image);
+    const cards = (Array.isArray(item.cards) ? item.cards : []).filter(isRecord).slice(0, MAX_COMBINATION_CARDS).map((card) => {
+      const count = typeof card.count === "number" && Number.isFinite(card.count) ? Math.min(MAX_COMBINATION_COUNT, Math.max(1, Math.round(card.count))) : 1;
+      // A withheld marker is kept as true whatever its value: a forged or damaged one fails closed (the save refuses a copy that carries it).
+      return { virus: textOf(card.virus).trim(), count, ...("withheld" in card ? { withheld: true as const } : {}) };
+    });
+    return {
+      id: ids[index],
+      name: textOf(item.name),
+      ...levelEntry(item.level),
+      cards,
+      image,
+      ...framingEntry("imageFraming", image, item.imageFraming),
+      pros: normalizePhraseList(item.pros),
+      cons: normalizePhraseList(item.cons),
+      notes: textOf(item.notes),
+    };
+  });
+}
+
 // D-03: only the apps this phase levels keep an entry; a damaged level is the highest one, an empty result is no field at all.
 function normalizeAppLevels(value: unknown): Partial<Record<(typeof LEVELED_APP_IDS)[number], AccessLevel>> | undefined {
   if (!isRecord(value) || Array.isArray(value)) return undefined;
@@ -422,7 +480,7 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
     const classification = isRecord(virus.classification) ? virus.classification : {};
     const infectedImage = normalizeMediaUrl(virus.infectedImage);
     return {
-      ...withoutKeys(virus, ["infectedImageFraming", "level"]),
+      ...withoutKeys(virus, ["infectedImageFraming", "level", "kind"]),
       id,
       code: textOf(virus.code),
       name: textOf(virus.name),
@@ -437,6 +495,8 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
       infectedImage,
       ...framingEntry("infectedImageFraming", infectedImage, virus.infectedImageFraming),
       ...levelEntry(virus.level),
+      // Owner 2026-11-29: a pathogen keeps its marker; any other value is a virus (no field).
+      ...(virus.kind === "pathogen" ? { kind: "pathogen" as const } : {}),
       mutations: Array.isArray(virus.mutations)
         ? virus.mutations.map((item) => {
             const mutation = isRecord(item) ? item : {};
@@ -474,6 +534,8 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
   const viruses = rawViruses.map((virus, index) => normalizeVirus(virus, virusIds[index]));
   const recycledViruses = rawRecycled.map((virus, index) => normalizeVirus(virus, recycledIds[index]));
   const recycleFiles = normalizeRecycleFiles(candidate.recycleFiles, viruses);
+  const combinations = normalizeCombinations(candidate.combinations, new Set([...virusIds, ...recycledIds]));
+  const combinationPhrases = normalizeCombinationPhrases(candidate.combinationPhrases);
   const validRecycleKeys = new Set([
     ...recycleFiles.map((file) => `file:${file.id}`),
     ...recycledViruses.map((virus) => `virus:${virus.id}`),
@@ -535,6 +597,8 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
   return {
     viruses,
     recycledViruses,
+    combinations,
+    combinationPhrases,
     infoSections,
     guideSections,
     broadcasts: normalizeBroadcasts(candidate.broadcasts),
