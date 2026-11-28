@@ -743,7 +743,7 @@ test("26.2-02 owner item 7: on a phone the colour and wallpaper buttons stand 2-
 
   const media = styles.match(/\n@media \(max-width: 900px\) \{\n {2}\.color-options, \.wallpaper-options \{[\s\S]*?\n\}\n/)?.[0] ?? "";
   assert.ok(media, "one phone block for the two rows");
-  assert.match(media, /\n {2}\.color-options, \.wallpaper-options \{ display: grid; grid-template-columns: repeat\(auto-fill, minmax\(118px, 1fr\)\); gap: 6px; \}/);
+  assert.match(media, /\n {2}\.color-options, \.wallpaper-options \{ display: grid; grid-template-columns: repeat\(auto-fill, minmax\(96px, 1fr\)\); gap: 6px; \}/); // owner 2026-11-28 space audit: 3 a row on a phone
   assert.match(media, /\n {2}\.color-options > button, \.wallpaper-options > button \{ min-width: 0; justify-content: flex-start; \}/);
   assert.match(media, /\n {2}\.color-options > button > span, \.wallpaper-options > button > span \{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; \}/);
   assert.match(media, /\n {2}\.color-options > :not\(button\), \.wallpaper-options > :not\(button\) \{ grid-column: 1 \/ -1; \}/, "the picker and the hint keep the whole row");

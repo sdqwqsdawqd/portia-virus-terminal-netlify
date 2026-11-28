@@ -673,6 +673,9 @@ test("owner 2026-11-24 item 11: a button label breaks only between words, and no
     }
   }
   assert.equal(lastDeclaration(portiaCss, ".setting-options > button", "flex"), "1 1 auto", "a button is as wide as its label wants");
+  // owner 2026-11-28 space audit (step 1): on a PC the button does not grow (normal window too), at least 88px.
+  assert.equal(lastDeclaration(portiaCss, ".setting-options > button", "flex", DESKTOP), "0 1 auto");
+  assert.equal(lastDeclaration(portiaCss, ".setting-options > button", "min-width", DESKTOP), "88px");
 });
 
 test("UI-06 / D-02 (R2): the search box and the header of a maximized search window stop at 640px", () => {
@@ -1082,8 +1085,8 @@ test("owner 2026-11-25 big screen: maximized windows fill a 1920–2560px screen
   assert.equal(lastDeclaration(portiaCss, pane, "zoom", "(width > 900px) and (min-width: 2300px)"), "1.3");
   assert.equal(lastDeclaration(portiaCss, ".template-export-frame", "width"), "1060px");
   assert.ok(rulesOf(portiaCss).every((rule) => !declarations(rule.body).some(([name]) => name === "zoom") || rule.selectors.every((selector) => selector === pane)), "nothing else is zoomed");
-  // «Настройки»: a button is as wide as its label (compact), group headings 12px; a normal window keeps 1 1 auto.
-  assert.equal(lastDeclaration(portiaCss, at(".settings-app .setting-options > button"), "flex", DESKTOP), "0 1 auto");
+  // «Настройки»: group headings 12px. owner 2026-11-28 space audit (step 1): the button width rule moved to every PC window.
+  assert.equal(lastDeclaration(portiaCss, at(".settings-app .setting-options > button"), "flex", DESKTOP), undefined);
   assert.equal(lastDeclaration(portiaCss, at(".settings-app .settings-section h2"), "font-size", DESKTOP), "12px");
   // «Корзина»: the columns sit near the name and the frame ends after the last row (not while a file is open).
   assert.equal(lastDeclaration(portiaCss, at(".trash-file-row"), "grid-template-columns", DESKTOP), "minmax(320px, 2fr) minmax(260px, 1.4fr) 150px minmax(0, 1fr)");

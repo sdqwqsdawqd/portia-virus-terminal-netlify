@@ -367,6 +367,9 @@ img[src$="/portia-logo.png"] { filter: var(--mark-filter); }
 .setting-options > button.selected { border-color: var(--teal); background: var(--teal-soft); color: #fff; }
 @media (hover: hover) { .setting-options > button:hover { border-color: var(--teal-dim); background: rgba(var(--desktop-glow), .06); color: #fff; } }
 .setting-options > button.selected { box-shadow: inset 0 -2px 0 var(--teal); }
+/* Owner 2026-11-28 space audit (step 1): on a PC a button is as wide as its label (≥ 88px), in a normal window too — «Скрыть» was 424px.
+   A phone keeps 1 1 auto: its buttons share the line (tap targets). */
+@media (width > 900px) { .setting-options > button { flex: 0 1 auto; min-width: 88px; } }
 /* Owner 2026-11-24 (item 11): a label never breaks inside a word («Холодн/ый», «Лаборат/орные»). `min(100%, max-content)` was invalid CSS (an
    intrinsic size cannot stand inside min()), so the button fell back to its min-content, which `overflow-wrap: anywhere` made one letter wide.
    Now a button is as wide as its label wants (flex-basis auto) and never narrower than its longest word; a row that does not fit moves whole
@@ -3403,7 +3406,7 @@ button.photo-toggle:focus-visible { outline: 2px solid var(--teal); outline-offs
 /* Owner 2026-11-22 item 7 (26.2-02): on a phone the rows «Цвет интерфейса» and «Фон рабочего стола» were 5-6 buttons a row with the label letter by letter.
    Now 2-3 a row, the swatch first, the label on one line (cut with an ellipsis, the full name is in the title); the height and the font sizes stay. The PC is not touched. */
 @media (max-width: 900px) {
-  .color-options, .wallpaper-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+  .color-options, .wallpaper-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
   .color-options > button, .wallpaper-options > button { min-width: 0; justify-content: flex-start; }
   .color-options > button > span, .wallpaper-options > button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
   .color-options > :not(button), .wallpaper-options > :not(button) { grid-column: 1 / -1; }
@@ -4271,7 +4274,6 @@ button.info-video-thumb { cursor: pointer; }
 @media (width > 900px) {
   .app-window.is-maximized.info-window .info-library { grid-template-columns: clamp(340px, 18%, 380px) minmax(0, 1fr); }
   .app-window.is-maximized.template-window .template-builder.is-wide .template-wide-pane .record-header { padding-inline: calc(max(0px, (100% - 1060px) / 2) + clamp(22px, 4vw, 50px)); }
-  .app-window.is-maximized .settings-app .setting-options > button { flex: 0 1 auto; min-width: 120px; }
   .app-window.is-maximized .settings-app .settings-section h2 { font-size: 12px; }
   .app-window.is-maximized .trash-list-head, .app-window.is-maximized .trash-file-row { grid-template-columns: minmax(320px, 2fr) minmax(260px, 1.4fr) 150px minmax(0, 1fr); }
   .app-window.is-maximized .trash-app:not(.is-viewing) .trash-layout { flex: 0 1 auto; }
