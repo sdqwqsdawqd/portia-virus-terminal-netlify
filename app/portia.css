@@ -1208,9 +1208,12 @@ html[data-motion="full"] .boot-lines p { clip-path: inset(0 100% 0 0); animation
 .trash-app.is-viewing .trash-layout { border: 0; }
 .trash-layout { position: relative; flex: 1 1 370px; min-height: 0; max-height: 100%; overflow: hidden; border: 1px solid oklch(.383 calc(.033 * var(--accent-chroma)) var(--accent-hue)); background: oklch(.176 calc(.016 * var(--accent-chroma)) var(--accent-hue)); }
 .trash-files { min-width: 0; height: 100%; overflow: auto; }
+/* Owner 2026-11-28 space audit (step 2): rows 44px (were 58px) and, on a PC, the frame of the list ends after its last row in every window
+   (it was the maximized window only); a long list still scrolls inside the frame (max-height: 100%). */
+@media (width > 900px) { .trash-app:not(.is-viewing) .trash-layout { flex: 0 1 auto; } }
 .trash-list-head, .trash-file-row { min-width: 650px; display: grid; grid-template-columns: minmax(250px, 1.2fr) minmax(220px, 1fr) 150px; align-items: center; gap: 15px; }
 .trash-list-head { padding: 9px 13px; border-bottom: 1px solid oklch(.383 calc(.033 * var(--accent-chroma)) var(--accent-hue)); color: oklch(.61 calc(.031 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--sans); letter-spacing: .06em; }
-.trash-file-row { width: 100%; min-height: 58px; padding: 9px 13px; border: 0; border-bottom: 1px solid oklch(.304 calc(.03 * var(--accent-chroma)) var(--accent-hue)); background: transparent; color: oklch(.736 calc(.025 * var(--accent-chroma)) var(--accent-hue)); text-align: left; cursor: pointer; }
+.trash-file-row { width: 100%; min-height: 44px; padding: 6px 13px; border: 0; border-bottom: 1px solid oklch(.304 calc(.03 * var(--accent-chroma)) var(--accent-hue)); background: transparent; color: oklch(.736 calc(.025 * var(--accent-chroma)) var(--accent-hue)); text-align: left; cursor: pointer; }
 .trash-file-row.active { background: var(--teal-soft); }
 @media (hover: hover) { .trash-file-row:hover { background: rgba(var(--desktop-glow), .06); } }
 .trash-file-row > span { min-width: 0; overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
@@ -1714,13 +1717,15 @@ html[data-icon-size="large"] .desktop-icon-symbol { width: 62px; height: 62px; }
   /* The list grows with its rows and the page scrolls, like the virus archive: iOS did not scroll the nested list (owner UAT 19-14).
      flex: 0 0 auto matters — with the base `flex: 1 1 370px` the box stayed 370px tall and rows spilled over its border. */
   .trash-app:not(.is-viewing) { height: auto; max-height: none; overflow: visible; }
-  .trash-app:not(.is-viewing) .trash-layout { flex: 0 0 auto; max-height: none; overflow: visible; }
+  .trash-app:not(.is-viewing) .trash-layout { flex: 0 0 auto; max-height: none; overflow: visible; min-height: 0; }
   .trash-app:not(.is-viewing) .trash-files { height: auto; overflow: visible; }
   .trash-app.is-viewing .trash-layout { min-height: calc(100svh - 140px); }
   .trash-list-head { display: none; }
-  .trash-file-row { min-width: 0; grid-template-columns: 1fr; gap: 5px; padding: 13px; }
-  .trash-file-row > span { white-space: normal; }
-  .trash-file-row > span:nth-child(2), .trash-file-row > span:nth-child(3) { padding-left: 37px; color: oklch(.7 calc(.028 * var(--accent-chroma)) var(--accent-hue)); font-size: 11px; }
+  /* Owner 2026-11-28 space audit (step 2): the path and the type share one line under the name (a row 98 → ~68px); the path is cut with an ellipsis. */
+  .trash-file-row { min-width: 0; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 10px 13px; }
+  .trash-file-row > .trash-file-name { grid-column: 1 / -1; white-space: normal; }
+  .trash-file-row > span:nth-child(2) { padding-left: 37px; }
+  .trash-file-row > span:nth-child(2), .trash-file-row > span:nth-child(3) { color: oklch(.7 calc(.028 * var(--accent-chroma)) var(--accent-hue)); font-size: 11px; }
   .trash-viewer-body { padding: 10px; }
   .trash-text-document { padding: 20px 16px; }
   .trash-text-document pre, .trash-formatted-text, .formatted-rich-input[data-area="trash"] { font-size: 12px; line-height: 1.65; }
@@ -4276,7 +4281,6 @@ button.info-video-thumb { cursor: pointer; }
   .app-window.is-maximized.template-window .template-builder.is-wide .template-wide-pane .record-header { padding-inline: calc(max(0px, (100% - 1060px) / 2) + clamp(22px, 4vw, 50px)); }
   .app-window.is-maximized .settings-app .settings-section h2 { font-size: 12px; }
   .app-window.is-maximized .trash-list-head, .app-window.is-maximized .trash-file-row { grid-template-columns: minmax(320px, 2fr) minmax(260px, 1.4fr) 150px minmax(0, 1fr); }
-  .app-window.is-maximized .trash-app:not(.is-viewing) .trash-layout { flex: 0 1 auto; }
   .app-window.is-maximized .archive-grid .mutation-copy { align-self: start; }
   .app-window.is-maximized .promotion-gate > .promotion-error { justify-self: start; }
 }

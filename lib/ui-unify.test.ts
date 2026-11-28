@@ -1090,7 +1090,9 @@ test("owner 2026-11-25 big screen: maximized windows fill a 1920–2560px screen
   assert.equal(lastDeclaration(portiaCss, at(".settings-app .settings-section h2"), "font-size", DESKTOP), "12px");
   // «Корзина»: the columns sit near the name and the frame ends after the last row (not while a file is open).
   assert.equal(lastDeclaration(portiaCss, at(".trash-file-row"), "grid-template-columns", DESKTOP), "minmax(320px, 2fr) minmax(260px, 1.4fr) 150px minmax(0, 1fr)");
-  assert.equal(lastDeclaration(portiaCss, at(".trash-app:not(.is-viewing) .trash-layout"), "flex", DESKTOP), "0 1 auto");
+  // owner 2026-11-28 space audit (step 2): the frame ends after the last row in every PC window, not only a maximized one.
+  assert.equal(lastDeclaration(portiaCss, ".trash-app:not(.is-viewing) .trash-layout", "flex", DESKTOP), "0 1 auto");
+  assert.equal(lastDeclaration(portiaCss, ".trash-file-row", "min-height"), "44px");
   // Small items: the mutation text starts at the top, the promotion error is as wide as its text, «FILE» fits its mark.
   assert.equal(lastDeclaration(portiaCss, at(".archive-grid .mutation-copy"), "align-self", DESKTOP), "start");
   assert.equal(lastDeclaration(portiaCss, at(".promotion-gate > .promotion-error"), "justify-self", DESKTOP), "start");
