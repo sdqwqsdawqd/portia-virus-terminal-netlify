@@ -102,7 +102,39 @@ test("the Netlify client header is ignored; both paths take the Vercel header th
   assert.equal(coarseIpBucket(spoofOnTop, secret), coarseIpBucket(new Headers({ "x-real-ip": "203.0.113.200" }), secret));
   for (const file of ["access-session.ts", "portia-device-binding.ts"]) {
     const source = readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
-    assert.ok(source.includes("clientAddressHeader(headers)"), `${file} uses the shared pick`);
+    // owner 2026-11-28 (RLS25-45): the access path passes its injectable variables on, `clientAddressHeader(headers, env)`.
+    assert.match(source, /clientAddressHeader\(headers(, env)?\)/, `${file} uses the shared pick`);
     assert.ok(!source.includes("x-nf-client-connection-ip"), `${file} no longer reads the Netlify header`);
+  }
+});
+
+// RLS25-45 (owner 2026-11-28, security review of the Vercel move): the access path takes the validated pick of
+// lib/client-ip.ts. On Vercel only a valid x-vercel-forwarded-for counts; every other string is the shared unknown group.
+const onVercel = { VERCEL: "1" } as const;
+
+test("on Vercel a non-IP value never mints its own access bucket", () => {
+  const unknown = accessIpBucket(new Headers(), secret, onVercel);
+  for (const value of ["garbage", "garbage:with:colons", "203.0.113.9, 198.51.100.7", "[2001:db8::5", "x".repeat(300), ""]) {
+    assert.equal(accessIpGroup(withIp(value), onVercel), "unknown", JSON.stringify(value));
+    assert.equal(accessIpBucket(withIp(value), secret, onVercel), unknown, JSON.stringify(value));
+  }
+  const spoof = new Headers({ "x-forwarded-for": "198.51.100.7", "x-real-ip": "192.0.2.1" });
+  assert.equal(accessIpGroup(spoof, onVercel), "unknown", "x-forwarded-for and x-real-ip are not read on Vercel");
+  assert.equal(accessIpBucket(spoof, secret, onVercel), unknown);
+});
+
+test("on Vercel a valid address keeps the byte-identical group and bucket", () => {
+  for (const [value, group] of [["203.0.113.9", "203.0.113.0/24"], ["2001:db8::5", "2001:0db8:0000::/48"], ["::ffff:203.0.113.9", "203.0.113.0/24"], [" 2001:DB8::6 ", "2001:0db8:0000::/48"]]) {
+    assert.equal(accessIpGroup(withIp(value), onVercel), group, value);
+    assert.equal(accessIpBucket(withIp(value), secret, onVercel), createHmac("sha256", secret).update(`access-ip:${group}`).digest("hex").slice(0, 32));
+    assert.equal(accessIpBucket(withIp(value), secret, onVercel), accessIpBucket(withIp(value), secret, {}));
+  }
+});
+
+test("off Vercel a non-IP string is still the shared unknown group, whatever header carries it", () => {
+  const unknown = accessIpBucket(new Headers(), secret, {});
+  for (const headers of [withIp("garbage:with:colons"), new Headers({ "x-forwarded-for": "not-an-ip, 1.1.1.1" }), new Headers({ "x-real-ip": "zzz" })]) {
+    assert.equal(accessIpGroup(headers, {}), "unknown");
+    assert.equal(accessIpBucket(headers, secret, {}), unknown);
   }
 });

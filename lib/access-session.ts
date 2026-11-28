@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { isIPv4, isIPv6 } from "node:net";
+import { isIP, isIPv4, isIPv6 } from "node:net";
 import { ACCESS_ORIGINS, type AccessOrigin } from "./access-levels.ts";
 import { isValidNickname } from "./nickname.ts";
 import { clientAddressHeader } from "./client-ip.ts";
@@ -96,9 +96,15 @@ export function readAccessToken(headers: Headers) {
 // different buckets and a free /48 bought 65536 of them. Here the address is canonicalised first (every group expanded,
 // lower case, brackets and zone id removed, IPv4-mapped read as IPv4) and IPv6 is grouped by /48, IPv4 by /24.
 // Promotion buckets must stay byte-identical, so the shared helper is not changed.
-function accessClientAddress(headers: Headers) {
-  const raw = clientAddressHeader(headers) ?? "";
-  return raw.trim().toLocaleLowerCase("en-US").slice(0, 128);
+// RLS25-45 (owner 2026-11-28): the address is the validated pick of lib/client-ip.ts (on Vercel only a valid
+// x-vercel-forwarded-for), normalised here and checked once more with net.isIP. A value that is not an address is null and
+// falls into the shared "unknown" group, as in lib/portia-device-binding.ts: no string mints a bucket of its own.
+type Env = Readonly<Record<string, string | undefined>>;
+
+function accessClientAddress(headers: Headers, env?: Env) {
+  let value = (clientAddressHeader(headers, env) ?? "").trim().toLocaleLowerCase("en-US").slice(0, 128);
+  if (value.startsWith("[") && value.endsWith("]")) value = value.slice(1, -1);
+  return isIP(value) !== 0 ? value : null;
 }
 
 // Eight 16-bit groups of a valid IPv6 address, or null. net.isIPv6 validates; the expansion below is the only parsing.
@@ -122,9 +128,9 @@ function ipv6Groups(address: string) {
   return numbers.every((value) => Number.isInteger(value) && value >= 0 && value <= 0xffff) ? numbers : null;
 }
 
-export function accessIpGroup(headers: Headers) {
-  let value = accessClientAddress(headers);
-  if (value.startsWith("[") && value.endsWith("]")) value = value.slice(1, -1);
+export function accessIpGroup(headers: Headers, env?: Env) {
+  const value = accessClientAddress(headers, env);
+  if (value === null) return "unknown";
   if (isIPv4(value)) return ipv4Group(value.split(".").map(Number));
   const groups = ipv6Groups(value);
   if (!groups) return "unknown";
@@ -137,7 +143,7 @@ function ipv4Group(octets: number[]) {
   return `${octets[0]}.${octets[1]}.${octets[2]}.0/24`;
 }
 
-export function accessIpBucket(headers: Headers, secret: string) {
+export function accessIpBucket(headers: Headers, secret: string, env?: Env) {
   if (secret.length < 32) throw new Error("Access session secret must contain at least 32 characters.");
-  return createHmac("sha256", secret).update(`access-ip:${accessIpGroup(headers)}`).digest("hex").slice(0, 32);
+  return createHmac("sha256", secret).update(`access-ip:${accessIpGroup(headers, env)}`).digest("hex").slice(0, 32);
 }
