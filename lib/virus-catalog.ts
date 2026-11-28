@@ -30,8 +30,12 @@ export const VIRUS_CATALOG_NAMES: readonly string[] = Object.freeze([
   "Spirit Halloween",
 ]);
 
-/** The key two names are the same by: case, ё/е and the spaces around do not matter. */
-export const virusNameKey = (name: string) => normalizeSearch(name.trim()).replace(/\s+/g, " ");
+/**
+ * The key two names are the same by: only letters and digits count — case, ё/е, spaces, hyphens, dots and any other punctuation do not
+ * («Omega-Red» = «omega red» = «OmegaRed», «H.H.C.2164» = «HHC 2164»). Security review 2026-11-29 (Low-3): the redaction withholds a card
+ * typed as any such variant of a closed name or code.
+ */
+export const virusNameKey = (name: string) => normalizeSearch(name).replace(/[^\p{L}\p{N}]+/gu, "");
 
 const catalogKeys: ReadonlySet<string> = new Set(VIRUS_CATALOG_NAMES.map(virusNameKey));
 

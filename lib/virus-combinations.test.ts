@@ -13,7 +13,7 @@ import { mediaKeysIn } from "./media-cleanup.ts";
 import { buildSearchIndex } from "./search-index.ts";
 import { applyLiveFraming, applyLiveImage } from "./live-edit.ts";
 import { emptyPortiaContent, MAX_COMBINATION_CARDS, type PortiaContent, type Virus } from "./portia-content.ts";
-import { VIRUS_CATALOG_NAMES, combinationVirusChoices, isCatalogVirusName } from "./virus-catalog.ts";
+import { VIRUS_CATALOG_NAMES, combinationVirusChoices, isCatalogVirusName, virusNameKey } from "./virus-catalog.ts";
 import {
   addCombination, addCombinationCard, addCombinationPhrase, combinationCount, combinationSequenceLine, combinationSlots, moveCombinationCard, phraseChoices,
   removeCombinationCard, sectionCount, sectionPlaceholders, sectionViruses, setCombinationCard, toggleCombinationPhrase,
@@ -207,3 +207,13 @@ test("security Low-1: a combination id is unique across every id of the content,
   assert.notEqual(copy.redaction!.combinations![0].slot, copy.redaction!.slots["info-1"]);
 });
 
+
+test("security Low-3: a card typed as the code or a punctuation variant of a closed record is withheld", () => {
+  const content = stored();
+  content.combinations![0].cards = ["C-v2", "c v2", "SECRET-STRAIN", "secret.strain", "Secret  Strain", "Omega-Red", "C-v1", "VID 91"].map((name) => ({ virus: name, count: 1 }));
+  const cards = redactContentForViewer(content, 1, slotOf).combinations![0].cards;
+  assert.deepEqual(cards.map((card) => card.withheld === true), [true, true, true, true, true, false, false, false]);
+  assert.equal(virusNameKey("Omega-Red"), virusNameKey("omega red"));
+  assert.equal(virusNameKey("H.H.C.2164"), virusNameKey("hhc 2164"));
+  assert.deepEqual(redactContentForViewer(content, 5, slotOf).combinations![0].cards.map((card) => card.virus), ["C-v2", "c v2", "SECRET-STRAIN", "secret.strain", "Secret  Strain", "Omega-Red", "C-v1", "VID 91"]);
+});

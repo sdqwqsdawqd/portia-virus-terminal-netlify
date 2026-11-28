@@ -14,7 +14,8 @@
 //   server does not cut it. This is a known limit written in .planning/PROJECT.md, not hidden. A draft broadcast is not sent.
 // - Owner 2026-11-29: a closed pathogen or combination is a slot of its own list (`redaction.pathogens`, `redaction.combinations`) with the same
 //   three fields as a closed virus, at its index in that list; its slot is taken in its own namespace (combinationSlotId, Low-1). An open combination is copied by name; a card naming a record closed to the
-//   viewer (and not a public catalog name, lib/virus-catalog.ts) keeps only its count and `withheld: true`. The editor's catalog of pros and
+//   viewer by its name or code (case, spaces, hyphens and dots do not matter, Low-3), and not carried by an open record or the public catalog
+//   (lib/virus-catalog.ts), keeps only its count and `withheld: true`. The editor's catalog of pros and
 //   cons (`combinationPhrases`) is never sent: an open record carries its own phrases.
 import { MAX_ACCESS_LEVEL, requiredLevelOf, type AccessLevel } from "./access-levels.ts";
 import { effectiveLevel } from "./level-hierarchy.ts";
@@ -193,8 +194,10 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
   });
 
   // Owner 2026-11-29: «Комбинации». A closed one is a slot; an open one is built field by field (D-04).
-  const closedVirusNames = new Set(closedViruses.map((virus) => virusNameKey(virus.name)).filter(Boolean));
-  const openVirusNames = new Set([...openViruses, ...openRecycled].map((virus) => virusNameKey(virus.name)));
+  // Low-3: a card names a record by its name or its code, whatever the case, the spaces, the hyphens and the dots (virusNameKey).
+  const recordKeys = (viruses: readonly Virus[]) => viruses.flatMap((virus) => [virusNameKey(virus.name), virusNameKey(virus.code)]).filter(Boolean);
+  const closedVirusNames = new Set(recordKeys(closedViruses));
+  const openVirusNames = new Set(recordKeys([...openViruses, ...openRecycled]));
   const cardFor = (card: CombinationCard): CombinationCard => {
     const key = virusNameKey(card.virus);
     const closedName = key !== "" && closedVirusNames.has(key) && !openVirusNames.has(key) && !isCatalogVirusName(card.virus);
