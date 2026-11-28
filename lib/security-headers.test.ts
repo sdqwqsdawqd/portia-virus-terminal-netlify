@@ -17,7 +17,9 @@ test("every response receives baseline browser hardening without blocking approv
   assert.match(source, /upgradeInsecureRequests \? \["upgrade-insecure-requests"\] : \[\]/);
 });
 
-const ENV_KEYS = ["NODE_ENV", "PORTIA_E2E_ALLOW_HTTP", "NETLIFY", "CONTEXT"] as const;
+// Owner 2026-11-28: Netlify → Vercel; the hosting guard reads VERCEL and VERCEL_ENV (NETLIFY and CONTEXT stay in the list only so a value
+// left in the shell cannot leak into a case).
+const ENV_KEYS = ["NODE_ENV", "PORTIA_E2E_ALLOW_HTTP", "VERCEL", "VERCEL_ENV", "NETLIFY", "CONTEXT"] as const;
 type Env = Partial<Record<(typeof ENV_KEYS)[number], string>>;
 
 // Imports the real next.config.ts under the given environment; a unique query forces re-evaluation.
@@ -48,13 +50,14 @@ const UPGRADE = "upgrade-insecure-requests";
 const FRAME_HOSTS = "frame-src https://docs.google.com https://sdqwqsdawqd.github.io https://www.youtube.com https://www.youtube-nocookie.com";
 const directives = (policy: string) => new Map(policy.split("; ").map((part) => [part.split(" ")[0], part] as const));
 
-test("CSP keeps upgrade-insecure-requests in production, including every Netlify build, unless only the local E2E server sets the flag", async () => {
+test("CSP keeps upgrade-insecure-requests in production, including every Vercel build, unless only the local E2E server sets the flag", async () => {
   const prod = { NODE_ENV: "production" };
   assert.ok((await cspFor("prod", prod)).includes(UPGRADE), "production without flag");
   assert.ok(!(await cspFor("flag", { ...prod, PORTIA_E2E_ALLOW_HTTP: "1" })).includes(UPGRADE), "local E2E server");
-  assert.ok((await cspFor("netlify", { ...prod, PORTIA_E2E_ALLOW_HTTP: "1", NETLIFY: "true" })).includes(UPGRADE), "NETLIFY=true");
-  assert.ok((await cspFor("ctx-prod", { ...prod, PORTIA_E2E_ALLOW_HTTP: "1", CONTEXT: "production" })).includes(UPGRADE), "CONTEXT=production");
-  assert.ok((await cspFor("ctx-preview", { ...prod, PORTIA_E2E_ALLOW_HTTP: "1", CONTEXT: "deploy-preview" })).includes(UPGRADE), "CONTEXT=deploy-preview");
+  assert.ok((await cspFor("vercel", { ...prod, PORTIA_E2E_ALLOW_HTTP: "1", VERCEL: "1" })).includes(UPGRADE), "VERCEL=1");
+  assert.ok((await cspFor("env-prod", { ...prod, PORTIA_E2E_ALLOW_HTTP: "1", VERCEL_ENV: "production" })).includes(UPGRADE), "VERCEL_ENV=production");
+  assert.ok((await cspFor("env-preview", { ...prod, PORTIA_E2E_ALLOW_HTTP: "1", VERCEL_ENV: "preview" })).includes(UPGRADE), "VERCEL_ENV=preview");
+  assert.ok((await cspFor("env-development", { ...prod, PORTIA_E2E_ALLOW_HTTP: "1", VERCEL_ENV: "development" })).includes(UPGRADE), "VERCEL_ENV=development (vercel CLI)");
   assert.ok((await cspFor("flag-true", { ...prod, PORTIA_E2E_ALLOW_HTTP: "true" })).includes(UPGRADE), "flag must be exactly 1");
   const dev = await cspFor("dev", { NODE_ENV: "development" });
   assert.ok(!dev.includes(UPGRADE), "development");
@@ -111,7 +114,7 @@ test("20-08 (D-08/D-14): the local HTTP E2E server drops only the upgrade; HSTS 
   // LIMITATION: this proves the configuration, not browser behaviour. A browser ignores HSTS on plain HTTP, so a LAN or
   // 127.0.0.1 run is not evidence of published-HTTPS HSTS/upgrade properties (D-14: no published-site probe).
   const local = await headersFor("local-http", { NODE_ENV: "production", PORTIA_E2E_ALLOW_HTTP: "1" });
-  const published = await headersFor("published-https", { NODE_ENV: "production", NETLIFY: "true", PORTIA_E2E_ALLOW_HTTP: "1" });
+  const published = await headersFor("published-https", { NODE_ENV: "production", VERCEL: "1", PORTIA_E2E_ALLOW_HTTP: "1" });
   assert.ok(!local.get("Content-Security-Policy")!.includes(UPGRADE));
   assert.ok(published.get("Content-Security-Policy")!.includes(UPGRADE));
   for (const headers of [local, published]) {

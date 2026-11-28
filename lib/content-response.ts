@@ -59,8 +59,8 @@ export function contentBodyFor(viewer: Viewer, row: ContentRow, options: { slotO
 // another level, another revision, another document address or another deploy has another tag, and the tag says nothing about the
 // content (it cannot be turned back, and without the secret it cannot be made for a guessed revision).
 // RLS25-32: a deploy that changes the redaction code or a document address without a new revision must not leave a tab on the old
-// copy, so the build is part of the tag. PORTIA_BUILD_ID is set by next.config.ts at build time from Netlify's DEPLOY_ID and
-// COMMIT_REF; where neither exists (a local server) it is a value made once per server start, so a restart sends every tab the
+// copy, so the build is part of the tag. PORTIA_BUILD_ID is set by next.config.ts at build time from Vercel's VERCEL_DEPLOYMENT_ID
+// and VERCEL_GIT_COMMIT_SHA (owner 2026-11-28: Netlify → Vercel); where neither exists (a local server) it is a value made once per server start, so a restart sends every tab the
 // whole copy once. The bump of CONTENT_TAG_VERSION invalidates every tag when the shape of the answer changes.
 export const CONTENT_TAG_HEADER = "x-portia-content-tag";
 const CONTENT_TAG_VERSION = "v2";

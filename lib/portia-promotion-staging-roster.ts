@@ -14,7 +14,7 @@ const projectIds = (value: string | undefined) =>
 // Same rule as the e2e target guard, repeated here because production code must not import test support.
 export function stagingRosterPath(env: Env): string | null {
   const path = env.PORTIA_PROMOTION_STAGING_ROSTER?.trim();
-  if (!path || env.CONTEXT?.trim().toLowerCase() === "production") return null;
+  if (!path || env.VERCEL_ENV?.trim().toLowerCase() === "production") return null; // owner 2026-11-28: Netlify CONTEXT → Vercel VERCEL_ENV
   const ref = /^https:\/\/([a-z0-9]{20})\.supabase\.co\/?$/u.exec((env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim().toLowerCase())?.[1];
   const production = projectIds(env.PORTIA_E2E_PRODUCTION_PROJECT_IDS);
   if (!ref || production.length === 0 || production.includes(ref)) return null;

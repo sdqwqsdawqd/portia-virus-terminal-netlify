@@ -1,9 +1,10 @@
 import type { NextConfig } from "next";
 
 const development = process.env.NODE_ENV !== "production";
-// The local Playwright server (itself a production build) runs over plain HTTP; any Netlify build
-// (NETLIFY=true or any deploy CONTEXT, CLI included) keeps the upgrade, so NODE_ENV cannot be the guard.
-const allowHttpForE2E = process.env.PORTIA_E2E_ALLOW_HTTP === "1" && process.env.NETLIFY !== "true" && !process.env.CONTEXT;
+// The local Playwright server (itself a production build) runs over plain HTTP; any Vercel build keeps the upgrade, so NODE_ENV
+// cannot be the guard. Owner 2026-11-28 (Netlify → Vercel): Vercel sets VERCEL=1 and VERCEL_ENV (production, preview or development,
+// the CLI included) at build time (https://vercel.com/docs/environment-variables/system-environment-variables); either one keeps it.
+const allowHttpForE2E = process.env.PORTIA_E2E_ALLOW_HTTP === "1" && !process.env.VERCEL && !process.env.VERCEL_ENV;
 const upgradeInsecureRequests = !development && !allowHttpForE2E;
 const contentSecurityPolicy = [
   "default-src 'self'",
@@ -45,9 +46,10 @@ const contentSecurityPolicyCandidate = [
 
 // RLS25-32: the build of this deploy, inlined at build time into the server code that tags a viewer's copy of the content
 // (lib/content-response.ts), so a deploy that changes the redaction or a document address without a new revision sends every tab
-// the whole copy once. DEPLOY_ID and COMMIT_REF are Netlify build variables and say nothing secret; outside Netlify it is empty and
-// the server makes its own value at start.
-const portiaBuildId = [process.env.DEPLOY_ID, process.env.COMMIT_REF].filter((part) => part && /^[A-Za-z0-9._-]{1,80}$/.test(part)).join(":");
+// the whole copy once. Owner 2026-11-28 (Netlify → Vercel): VERCEL_DEPLOYMENT_ID and VERCEL_GIT_COMMIT_SHA are Vercel system
+// variables, set at build time (https://vercel.com/docs/environment-variables/system-environment-variables) and say nothing secret;
+// outside Vercel (or with system variables switched off) it is empty and the server makes its own value at start.
+const portiaBuildId = [process.env.VERCEL_DEPLOYMENT_ID, process.env.VERCEL_GIT_COMMIT_SHA].filter((part) => part && /^[A-Za-z0-9._-]{1,80}$/.test(part)).join(":");
 
 const nextConfig: NextConfig = {
   agentRules: false,

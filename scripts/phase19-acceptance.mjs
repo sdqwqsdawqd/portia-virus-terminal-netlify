@@ -204,7 +204,7 @@ export async function acceptanceServe(target, runId, options = {}, deps = {}) {
     PORTIA_PROMOTION_DEVICE_SECRET: deviceSecret,
     PORTIA_PROMO_LIVE_SERVICE_ROLE_KEY: "",
     PORTIA_STAGING_DB_URL: "",
-    CONTEXT: "",
+    VERCEL_ENV: "", // owner 2026-11-28: Netlify CONTEXT → Vercel VERCEL_ENV (lib/portia-promotion-staging-roster.ts)
   };
   const args = [path.join(deps.root ?? REPO_ROOT, "node_modules", "next", "dist", "bin", "next"), "dev", "--hostname", "0.0.0.0", "--port", "3000"];
   if (options.https) args.push("--experimental-https");

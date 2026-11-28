@@ -92,16 +92,19 @@ test("RLS25-32: the content tag changes with the build and with a document addre
   assert.ok(lib.includes("process.env.PORTIA_BUILD_ID || `start-${randomUUID()}`"), "a server without a build id makes one at start");
 });
 
-test("RLS25-32: next.config.ts inlines the Netlify deploy and commit as PORTIA_BUILD_ID, and nothing else", async () => {
+// Owner 2026-11-28: Netlify → Vercel. The build id comes from the Vercel system variables; the Netlify ones are ignored.
+test("RLS25-32: next.config.ts inlines the Vercel deployment and commit as PORTIA_BUILD_ID, and nothing else", async () => {
   const proc = process.env as Record<string, string | undefined>;
-  const saved = { DEPLOY_ID: proc.DEPLOY_ID, COMMIT_REF: proc.COMMIT_REF };
+  const keys = ["VERCEL_DEPLOYMENT_ID", "VERCEL_GIT_COMMIT_SHA", "DEPLOY_ID", "COMMIT_REF"];
+  const saved = Object.fromEntries(keys.map((key) => [key, proc[key]]));
   try {
-    proc.DEPLOY_ID = "6747a1b2c3d4e5f6a7b8c9d0";
-    proc.COMMIT_REF = "457ddba4";
-    const netlify = (await import(new URL("../next.config.ts?case=rls25-32-netlify", import.meta.url).href)) as { default: { env?: Record<string, string> } };
-    assert.deepEqual(netlify.default.env, { PORTIA_BUILD_ID: "6747a1b2c3d4e5f6a7b8c9d0:457ddba4" });
-    delete proc.DEPLOY_ID;
-    delete proc.COMMIT_REF;
+    proc.VERCEL_DEPLOYMENT_ID = "dpl_6747a1b2c3d4e5f6a7b8c9d0";
+    proc.VERCEL_GIT_COMMIT_SHA = "457ddba4c0ffee457ddba4c0ffee457ddba4c0ff";
+    proc.DEPLOY_ID = "netlify-deploy";
+    proc.COMMIT_REF = "netlify-commit";
+    const vercel = (await import(new URL("../next.config.ts?case=rls25-32-vercel", import.meta.url).href)) as { default: { env?: Record<string, string> } };
+    assert.deepEqual(vercel.default.env, { PORTIA_BUILD_ID: "dpl_6747a1b2c3d4e5f6a7b8c9d0:457ddba4c0ffee457ddba4c0ffee457ddba4c0ff" });
+    for (const key of keys) delete proc[key];
     const local = (await import(new URL("../next.config.ts?case=rls25-32-local", import.meta.url).href)) as { default: { env?: Record<string, string> } };
     assert.deepEqual(local.default.env, { PORTIA_BUILD_ID: "" });
   } finally {

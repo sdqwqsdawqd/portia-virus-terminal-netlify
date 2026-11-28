@@ -18,15 +18,15 @@ const base: Record<string, string | undefined> = {
   NEXT_PUBLIC_SUPABASE_URL: `https://${iso}.supabase.co`,
   PORTIA_E2E_ISOLATED_PROJECT_IDS: iso,
   PORTIA_E2E_PRODUCTION_PROJECT_IDS: prod,
-  CONTEXT: "deploy-preview",
+  VERCEL_ENV: "preview", // owner 2026-11-28: Netlify → Vercel
 };
 
 describe("stagingRosterPath returns a path only on an isolated, non-production project", () => {
   const cases: [string, Record<string, string | undefined>, string | null][] = [
     ["variable is not set", { ...base, PORTIA_PROMOTION_STAGING_ROSTER: undefined }, null],
     ["variable is blank", { ...base, PORTIA_PROMOTION_STAGING_ROSTER: "  " }, null],
-    ["CONTEXT is production", { ...base, CONTEXT: "production" }, null],
-    ["CONTEXT is Production (case)", { ...base, CONTEXT: "Production" }, null],
+    ["VERCEL_ENV is production", { ...base, VERCEL_ENV: "production" }, null],
+    ["VERCEL_ENV is Production (case)", { ...base, VERCEL_ENV: "Production" }, null],
     ["production list is empty", { ...base, PORTIA_E2E_PRODUCTION_PROJECT_IDS: "" }, null],
     ["production list is absent", { ...base, PORTIA_E2E_PRODUCTION_PROJECT_IDS: undefined }, null],
     ["ref is in the production list", { ...base, PORTIA_E2E_PRODUCTION_PROJECT_IDS: `${prod},${iso}` }, null],
@@ -35,7 +35,7 @@ describe("stagingRosterPath returns a path only on an isolated, non-production p
     ["host is not *.supabase.co", { ...base, NEXT_PUBLIC_SUPABASE_URL: `https://${iso}.example.com` }, null],
     ["url is not set", { ...base, NEXT_PUBLIC_SUPABASE_URL: undefined }, null],
     ["everything holds", base, rosterFile],
-    ["everything holds, CONTEXT unset", { ...base, CONTEXT: undefined }, rosterFile],
+    ["everything holds, VERCEL_ENV unset", { ...base, VERCEL_ENV: undefined }, rosterFile],
   ];
   for (const [name, env, expected] of cases) {
     test(name, () => assert.equal(stagingRosterPath(env), expected));
@@ -106,7 +106,7 @@ describe("loadPromotionRoster and loadPromotionAccessRoster read only the stagin
   });
 
   test("without the guard the live table is read (fetch is called)", async () => {
-    apply({ ...base, CONTEXT: "production" });
+    apply({ ...base, VERCEL_ENV: "production" });
     const { calls, fetchImpl } = spy();
     assert.deepEqual(await loadPromotionRoster(fetchImpl), { status: "unavailable", reason: "network" });
     assert.equal(calls.fetch, 1);
