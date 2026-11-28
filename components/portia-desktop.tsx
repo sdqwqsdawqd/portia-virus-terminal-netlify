@@ -2263,7 +2263,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
 
           <AppWindow app="search" state={windows.search} active={activeApp === "search"} onFocus={focusApp} onMinimize={minimizeApp} onMaximize={toggleMaximize} onClose={closeApp} onGeometry={updateWindowGeometry} className="global-search-window" meta="ГЛОБАЛЬНЫЙ ПОИСК">
             <div className={`global-search-app${searchWide ? " is-wide" : ""}`} onKeyDown={onSearchKeyDown}>
-              <header className="global-search-header"><h1>Глобальный поиск</h1></header>
+              <header className="global-search-header"><h1 className="sr-only">Глобальный поиск</h1></header>
               <label className="global-search-box"><span aria-hidden="true">⌕</span><span className="sr-only">Глобальный поиск</span><input ref={searchInputRef} value={globalQuery} onChange={(event) => { setGlobalQuery(event.target.value); setSearchExpanded(false); setUnavailableResults([]); setSearchFocusIndex(0); }} type="search" placeholder="Введите название, код или тему" /><kbd>Ctrl K</kbd></label>
               {shownRecommendations.length > 0 && <div className="search-recommendations" aria-label="Рекомендации поиска"><span>РЕКОМЕНДАЦИИ</span><div>{shownRecommendations.map((index) => { const item = content.searchRecommendations[index]; return <button key={`${item}-${index}`} type="button" onClick={() => { setGlobalQuery(item); setSearchExpanded(false); setUnavailableResults([]); setSearchFocusIndex(0); }}><FormattedText text={item} document={richTextLine(content.formattedText[portiaTextKey.searchRecommendations], content.searchRecommendations, index)} /></button>; })}</div></div>}
               {searchWide && contentReady && <div className="search-type-filters" role="group" aria-label="Фильтр результатов">{searchFilters.map((filter) => <button key={filter.type} type="button" aria-pressed={filter.type === activeSearchType} onClick={() => { setSearchType(filter.type); setSearchExpanded(false); setUnavailableResults([]); setSearchFocusIndex(0); }}>{filter.label} · {filter.count}</button>)}</div>}
@@ -2399,7 +2399,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
 
           <AppWindow app="settings" state={windows.settings} active={activeApp === "settings"} onFocus={focusApp} onMinimize={minimizeApp} onMaximize={toggleMaximize} onClose={closeApp} onGeometry={updateWindowGeometry} className="utility-window settings-window" meta="НАСТРОЙКИ">
             <div className="settings-app">
-              <header><h1>Настройки рабочего стола</h1></header>
+              <header><h1 className="sr-only">Настройки рабочего стола</h1></header>
               <SettingGroup title="Цвет интерфейса" values={[['teal','Portia'],['ice','Холодный'],['amber','Янтарный'],['red','Тревога']]} current={desktopSettings.accent} onSelect={(value) => { closeAccentPicker(); updateDesktopSetting("accent", value); }}>
                 <button type="button" ref={customAccentButton} title="Свой" className={desktopSettings.accent === "custom" ? "selected" : ""} aria-pressed={desktopSettings.accent === "custom"} onClick={chooseCustomAccent} onKeyDown={(event) => {
                   // The picker opens without taking the focus, so Escape is also heard on the button that opened it; the focus is already there.

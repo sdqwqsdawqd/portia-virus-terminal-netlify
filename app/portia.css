@@ -1595,8 +1595,10 @@ html[data-icon-size="large"] .desktop-icon-symbol { width: 62px; height: 62px; }
   .window-controls button[data-window-action="maximize"] { display: none; }
   .archive-grid { height: auto; display: block; }
   .archive-browser { border-right: 0; border-bottom: 1px solid var(--line); }
-  .browser-heading { padding: 18px 15px 12px; }
-  .browser-heading h1 { font-size: 20px; }
+  /* Owner 2026-11-28 space audit (step 7): on a phone the window title already says «База вирусов»; the heading is read by screen readers only
+     and the counter keeps a short line (59 → 38px). */
+  .browser-heading { justify-content: flex-end; padding: 10px 15px 0; }
+  .browser-heading h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
   .search-box { margin: 0 15px 13px; }
   .browser-labels, .browser-footer { display: none; }
   .virus-list { display: flex; gap: 8px; padding: 0 15px 15px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; }

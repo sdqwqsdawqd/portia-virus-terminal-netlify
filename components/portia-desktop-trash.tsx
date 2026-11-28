@@ -12,7 +12,7 @@ import { useLiveEdit } from "@/components/portia-live-edit";
 
 /** The heading of the window, the same for the window and the live mode. */
 export function TrashHeader() {
-  return <header><h1>Корзина</h1><p>Бесполезный хлам — кому вообще придет в голову его перебирать?</p></header>;
+  return <header><h1 className="sr-only">Корзина</h1><p>Бесполезный хлам — кому вообще придет в голову его перебирать?</p></header>;
 }
 
 /** The names of the columns of the list. */

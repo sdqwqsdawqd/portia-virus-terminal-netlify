@@ -229,7 +229,7 @@ function InfoVideoViewer({ videoId, title, onClose }: { videoId: string; title: 
 
 /** The header of «Сводки», the same for the window and the live mode. */
 export function BroadcastsHeader() {
-  return <header><h1>Объявления</h1><p>Еженедельные квесты, задачи и новости.</p></header>;
+  return <header><h1 className="sr-only">Объявления</h1><p>Еженедельные квесты, задачи и новости.</p></header>;
 }
 
 /** The two tabs of the feed: the id the window keeps and the visitor's word for it. */
