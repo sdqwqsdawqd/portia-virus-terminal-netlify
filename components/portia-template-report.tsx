@@ -21,7 +21,6 @@ import {
   reportStampLabel,
   reportStamps,
   templateReportOptional,
-  templateReportSections,
   type ReportAnswer,
   type ReportClassAxis,
   type TemplateReport,
@@ -161,7 +160,6 @@ function ReportText({ label, value }: { label: string; value: string }) {
 
 export function TemplateReportDocument({ report, label, exporting = false }: { report: TemplateReport; label?: string; exporting?: boolean }) {
   const optional = templateReportOptional(report);
-  const sections = templateReportSections(report);
   const dialogue = reportDialogueShown(report);
   const number = report.number.trim();
   const stamp = reportStampLabel(report.stamp);
@@ -174,8 +172,6 @@ export function TemplateReportDocument({ report, label, exporting = false }: { r
         <div className={`report-stamp is-${report.stamp}`}>{stamp}</div>
       </header>
       <div className="record-document">
-        <div className="report-contents"><span className="report-contents-title">СОДЕРЖАНИЕ</span>{sections.map((section) => <span className="report-contents-item" key={section.index}><strong>{section.index}</strong>{section.title}</span>)}</div>
-
         <ReportSection index="1.1" title="ИНФОРМАЦИЯ О ВИРУСЕ">
           <div className="report-fields">
             <ReportCell label="Название вируса(-ов)" value={report.virusNames} wide />

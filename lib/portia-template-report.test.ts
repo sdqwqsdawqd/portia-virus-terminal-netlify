@@ -21,7 +21,6 @@ import {
   setReportImage,
   setReportImageFraming,
   templateReportOptional,
-  templateReportSections,
   templateReportSnapshotKey,
   templateReportTitle,
 } from "./portia-template-report.ts";
@@ -157,15 +156,11 @@ test("the snapshot key changes with every text, choice, line and picture", () =>
 test("the four sections are always there; the number, «РП-отчёт» and «Сводка разговоров» only when filled", () => {
   const empty = emptyTemplateReport();
   assert.deepEqual(templateReportOptional(empty), { number: false, rp: false, dialogue: false });
-  assert.deepEqual(templateReportSections(empty).map((section) => `${section.index} ${section.title}`), [
-    "1.1 Информация о вирусе", "2.1 Информация о тесте", "3.1 Отчёт о тестировании", "4.1 Заключение тестирования",
-  ]);
   const blankLines = editTemplateReport(addReportDialogueLine(empty), (draft) => { draft.dialogue[0] = { speaker: "  ", text: "\n" }; draft.rpReport = "   "; draft.number = " "; });
   assert.deepEqual(templateReportOptional(blankLines), { number: false, rp: false, dialogue: false }, "blank optional parts are left out");
   assert.deepEqual(reportDialogueShown(blankLines), []);
   const full = editTemplateReport(addReportDialogueLine(empty), (draft) => { draft.number = "17"; draft.rpReport = "Ход РП"; draft.dialogue[0] = { speaker: " Д-р Ли ", text: "Начнём. " }; });
   assert.deepEqual(templateReportOptional(full), { number: true, rp: true, dialogue: true });
-  assert.deepEqual(templateReportSections(full).slice(4).map((section) => section.index), ["4.2", "4.3"]);
   assert.deepEqual(reportDialogueShown(full), [{ speaker: "Д-р Ли", text: "Начнём." }]);
   assert.equal(templateReportOptional(setReportImage(empty, tinyPng)).rp, true, "a picture alone makes the РП part");
 });
@@ -195,10 +190,12 @@ function reportRules(): TemplateCssRule[] {
 test("every rule of the report's document reaches the file; the form's rules do not", () => {
   const rules = reportRules();
   const css = templateCardCss(rules, {});
-  for (const selector of [".report-stamp", ".report-stamp.is-secret", ".report-contents", ".report-fields", ".report-cell.is-wide", ".report-cell span,.report-label", ".report-pair", ".report-summary", ".report-rp.has-photo", ".report-dialogue", ".report-line strong", ".template-report .record-header h2"]) {
+  for (const selector of [".report-stamp", ".report-stamp.is-secret", ".report-fields", ".report-cell.is-wide", ".report-cell span,.report-label", ".report-pair", ".report-summary", ".report-rp.has-photo", ".report-dialogue", ".report-line strong", ".template-report .record-header h2"]) {
     assert.ok(css.includes(`${selector}{`), `${selector} is in the file`);
   }
   assert.ok(css.includes("@container (max-width: 640px){.report-fields,.report-pair,.report-rp.has-photo{grid-template-columns:minmax(0, 1fr)}}"));
+  // Owner 2026-11-29: the document has no contents plate any more.
+  assert.ok(!read("app/portia.css").includes(".report-contents"), "no contents plate");
   for (const formOnly of [".report-choice", ".report-dialogue-row", ".report-add-line", ".report-textarea"]) assert.ok(!css.includes(formOnly), `${formOnly} stays on the site`);
 });
 

@@ -199,19 +199,6 @@ export function templateReportOptional(report: TemplateReport): { number: boolea
   };
 }
 
-/** The sections of the document and their contents line, in order; the two optional ones only when filled. */
-export function templateReportSections(report: TemplateReport): { index: string; title: string }[] {
-  const optional = templateReportOptional(report);
-  return [
-    { index: "1.1", title: "Информация о вирусе" },
-    { index: "2.1", title: "Информация о тесте" },
-    { index: "3.1", title: "Отчёт о тестировании" },
-    { index: "4.1", title: "Заключение тестирования" },
-    ...(optional.rp ? [{ index: "4.2", title: "РП-отчёт" }] : []),
-    ...(optional.dialogue ? [{ index: "4.3", title: "Сводка разговоров" }] : []),
-  ];
-}
-
 export const reportStampLabel = (stamp: ReportStamp) => reportStamps.find((item) => item.value === stamp)?.label ?? reportStamps[1].label;
 export const reportAnswerLabel = (answer: ReportAnswer) => (answer === "yes" ? "Да" : answer === "no" ? "Нет" : "");
 
