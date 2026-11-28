@@ -471,10 +471,10 @@ img[src$="/portia-logo.png"] { filter: var(--mark-filter); }
 .personnel-list > button > small { overflow: hidden; color: oklch(.604 calc(.027 * var(--accent-chroma)) var(--accent-hue)); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .personnel-index footer { padding: 11px 15px; border-top: 1px solid oklch(.383 calc(.033 * var(--accent-chroma)) var(--accent-hue)); color: oklch(.546 calc(.028 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--sans); }
 .personnel-profile { min-width: 0; overflow-y: auto; padding: clamp(22px, 4vw, 42px); color: oklch(.919 calc(.012 * var(--accent-chroma)) var(--accent-hue)); container-type: inline-size; }
-.personnel-profile-head { display: grid; grid-template-columns: minmax(190px, 238px) minmax(0,1fr); align-items: center; gap: clamp(26px, 5vw, 54px); padding: clamp(16px, 3vw, 28px); border: 1px solid oklch(.383 calc(.033 * var(--accent-chroma)) var(--accent-hue)); background: linear-gradient(130deg, rgba(var(--desktop-glow), .055), transparent 48%), oklch(.148 calc(.016 * var(--accent-chroma)) var(--accent-hue) / .42); }
+.personnel-profile-head { display: grid; grid-template-columns: 200px minmax(0,1fr); align-items: center; gap: 12px 28px; padding: clamp(14px, 2vw, 22px); border: 1px solid oklch(.383 calc(.033 * var(--accent-chroma)) var(--accent-hue)); background: linear-gradient(130deg, rgba(var(--desktop-glow), .055), transparent 48%), oklch(.148 calc(.016 * var(--accent-chroma)) var(--accent-hue) / .42); }
 .personnel-profile-head figure { margin: 0; overflow: hidden; border: 1px solid oklch(.443 calc(.041 * var(--accent-chroma)) var(--accent-hue)); background: oklch(.167 calc(.016 * var(--accent-chroma)) var(--accent-hue)); }
 .personnel-profile-head img { width: 100%; height: 100%; object-fit: cover; }
-.personnel-avatar-stage { position: relative; min-width: 0; height: clamp(218px, 31vh, 278px); }
+.personnel-avatar-stage { position: relative; min-width: 0; height: 220px; }
 .personnel-avatar-stage::before { content: none; position: absolute; z-index: 3; top: 10px; left: 12px; color: oklch(.475 calc(.036 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--sans); letter-spacing: .1em; pointer-events: none; }
 .personnel-profile-head .personnel-full-avatar { width: 100%; height: 100%; border-radius: var(--radius-card); background: radial-gradient(circle at 50% 40%, rgba(var(--desktop-glow), .11), transparent 62%), repeating-linear-gradient(90deg, transparent 0 31px, oklch(.476 calc(.05 * var(--accent-chroma)) var(--accent-hue) / .08) 32px), oklch(.167 calc(.016 * var(--accent-chroma)) var(--accent-hue)); }
 .personnel-full-avatar { position: relative; }
@@ -522,12 +522,6 @@ html[data-motion="full"] .portia-image-skeleton { background: linear-gradient(10
 /* Sized from the name column, not the viewport: 8cqi fits about 20 mono characters on one line. */
 .personnel-profile-head h2 { margin: 10px 0 9px; color: oklch(.968 calc(.007 * var(--accent-chroma)) var(--accent-hue)); font: 700 clamp(24px, 8cqi, 44px)/1.02 var(--display); overflow-wrap: break-word; }
 .personnel-profile-identity > small { display: block; margin-top: 27px; color: oklch(.503 calc(.031 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--sans); letter-spacing: .12em; }
-/* Stack by the window's width, so a narrow desktop window stacks like a phone. */
-@container (max-width: 680px) {
-  .personnel-profile-head { grid-template-columns: 1fr; gap: 28px; padding: 18px; }
-  .personnel-avatar-stage { width: min(100%, 280px); height: 260px; justify-self: center; }
-  .personnel-profile-head .personnel-portrait { right: 10px; bottom: -13px; width: 72px; }
-}
 .personnel-stats { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); margin: 28px 0 0; border-top: 1px solid oklch(.407 calc(.035 * var(--accent-chroma)) var(--accent-hue)); border-left: 1px solid oklch(.407 calc(.035 * var(--accent-chroma)) var(--accent-hue)); }
 .personnel-stats div { min-width: 0; padding: 15px; border-right: 1px solid oklch(.407 calc(.035 * var(--accent-chroma)) var(--accent-hue)); border-bottom: 1px solid oklch(.407 calc(.035 * var(--accent-chroma)) var(--accent-hue)); }
 .personnel-stats dt { margin-bottom: 8px; color: oklch(.596 calc(.029 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--sans); letter-spacing: .08em; }
@@ -538,6 +532,27 @@ html[data-motion="full"] .portia-image-skeleton { background: linear-gradient(10
 .personnel-ratings dd { font-size: 20px; }
 @container (max-width: 460px) {
   .personnel-stats.personnel-ratings { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+/* Owner 2026-11-28 space audit (step 12): the title, the rank and the scores live in the head. The avatar (200px) stands beside the name; a profile of
+   900px or wider puts the title/rank and the scores in a right column next to the name (no empty band at the right of the name, the head 336 → ~260px);
+   a narrower profile shows them under the avatar row; a phone has a small avatar (112px) in one row with the name. Sized by the profile's own width. */
+.personnel-profile-head > .personnel-stats { grid-column: 1 / -1; margin: 0; }
+.personnel-profile-head .personnel-stats div { padding: 10px 12px; }
+.personnel-profile-head .personnel-stats dt { margin-bottom: 6px; }
+.personnel-profile-head h2 { font-size: clamp(24px, 11cqi, 44px); }
+@container (min-width: 900px) {
+  .personnel-profile-head { grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1.3fr); }
+  .personnel-profile-head > :is(.personnel-avatar-stage, .personnel-profile-identity) { grid-row: 1 / span 2; }
+  .personnel-profile-head > .personnel-stats { grid-column: 3; align-self: end; }
+  .personnel-profile-head > .personnel-stats.personnel-ratings { align-self: start; }
+}
+@container (max-width: 460px) {
+  .personnel-profile-head { grid-template-columns: 112px minmax(0, 1fr); gap: 12px 16px; padding: 12px; }
+  .personnel-avatar-stage { height: 120px; }
+  .personnel-profile-head .personnel-portrait { right: -6px; bottom: -6px; width: 44px; border-width: 2px; }
+  .personnel-profile-head h2 { margin: 0 0 6px; }
+  .personnel-profile-head .personnel-full-avatar-empty { align-content: start; padding: 12px 8px; }
+  .personnel-profile-head .personnel-stats:not(.personnel-ratings) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .personnel-biography { margin-top: 26px; padding: 19px; border: 1px solid oklch(.383 calc(.033 * var(--accent-chroma)) var(--accent-hue)); background: rgba(255,255,255,.016); }
 .personnel-biography > span { color: var(--teal); font: 11px var(--sans); letter-spacing: .09em; }
@@ -4333,11 +4348,9 @@ button.info-video-thumb { cursor: pointer; }
   .app-window.is-maximized.template-window .template-builder.is-wide .template-wide-pane { zoom: 1.15; }
 }
 @media (width > 900px) and (min-width: 2000px) {
-  .app-window.is-maximized .personnel-profile-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr); }
-  .app-window.is-maximized .personnel-profile-body > .personnel-stats:only-of-type { grid-column: 1 / 3; }
-  .app-window.is-maximized .personnel-profile-body > .personnel-biography { grid-column: auto / -1; }
-  .app-window.is-maximized .personnel-profile-head { grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); }
-  .app-window.is-maximized .personnel-avatar-stage { height: clamp(278px, 30svh, 380px); }
+  /* Owner 2026-11-28 space audit (step 12): the title, the rank and the scores are in the head's right column; a 2000px+ screen only gets a bigger avatar. */
+  .app-window.is-maximized .personnel-profile-head { grid-template-columns: 240px minmax(0, 1fr) minmax(0, 1.4fr); }
+  .app-window.is-maximized .personnel-avatar-stage { height: 260px; }
 }
 @media (width > 900px) and (min-width: 2300px) {
   .app-window.is-maximized.template-window .template-builder.is-wide .template-wide-pane { zoom: 1.3; }

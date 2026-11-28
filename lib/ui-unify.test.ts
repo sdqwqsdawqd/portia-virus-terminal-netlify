@@ -1075,10 +1075,11 @@ test("owner 2026-11-25 big screen: maximized windows fill a 1920–2560px screen
   const wide = "(width > 900px) and (min-width: 2000px)";
   // «Информация»: the index column is a clamp, not 28% of the window.
   assert.equal(lastDeclaration(portiaCss, `${MAXIMIZED}.info-window .info-library`, "grid-template-columns", DESKTOP), "clamp(340px, 18%, 380px) minmax(0, 1fr)");
-  // «Сотрудники»: no cap; from 2000px rank · ratings · biography in three columns, a taller avatar.
-  assert.equal(lastDeclaration(portiaCss, at(".personnel-profile-body"), "grid-template-columns", wide), "minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr)");
-  assert.equal(lastDeclaration(portiaCss, at(".personnel-profile-body > .personnel-biography"), "grid-column", wide), "auto / -1");
-  assert.equal(lastDeclaration(portiaCss, at(".personnel-avatar-stage"), "height", wide), "clamp(278px, 30svh, 380px)");
+  // «Сотрудники»: no cap. Owner 2026-11-28 space audit (step 12): the title, the rank and the scores are the head's right column (next to the name);
+  // from 2000px the head only gets a bigger avatar (240 × 260px).
+  assert.equal(lastDeclaration(portiaCss, at(".personnel-profile-head"), "grid-template-columns", wide), "240px minmax(0, 1fr) minmax(0, 1.4fr)");
+  assert.equal(lastDeclaration(portiaCss, at(".personnel-avatar-stage"), "height", wide), "260px");
+  assert.ok(portiaCss.includes("@container (min-width: 900px) {\n  .personnel-profile-head { grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1.3fr); }"), "a wide profile: avatar · name · title, rank and scores");
   // «Шаблон»: the header starts at the left edge of the 1060px sheet; only the preview pane is zoomed, the export frame (D-55) is outside it.
   const pane = `${MAXIMIZED}.template-window .template-builder.is-wide .template-wide-pane`;
   assert.equal(lastDeclaration(portiaCss, `${pane} .record-header`, "padding-inline", DESKTOP), "calc(max(0px, (100% - 1060px) / 2) + clamp(22px, 4vw, 50px))");
