@@ -1411,9 +1411,11 @@ html[data-motion="full"] .boot-lines p { clip-path: inset(0 100% 0 0); animation
 .classification-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid #c8c2b5; border-left: 1px solid #c8c2b5; }
 .class-cell { min-width: 0; min-height: 74px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 11px 12px; border-right: 1px solid #c8c2b5; border-bottom: 1px solid #c8c2b5; }
 /* Every label reserves two lines and sits on their bottom, so values line up across a row even when one label wraps. */
-.class-cell span { min-height: 2.6em; display: flex; align-items: flex-end; color: oklch(.47 calc(.014 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--sans); line-height: 1.3; text-transform: uppercase; }
+.class-cell span { min-height: 2.6em; display: flex; align-items: flex-end; color: oklch(.47 calc(.014 * var(--accent-chroma)) var(--accent-hue)); font: 11px/1.3 var(--sans); text-transform: uppercase; }
 /* Badge and name share one centre line (D-08). */
-.class-cell strong { display: flex; align-items: center; gap: 6px; color: oklch(.237 calc(.015 * var(--accent-chroma)) var(--accent-hue)); font: 700 15px var(--sans); flex-wrap: wrap; gap: 2px 6px; overflow-wrap: normal; word-break: normal; hyphens: manual; font-size: clamp(12px, calc((100cqw - 24px) / 8.6), 15px); }
+/* Owner 2026-11-29: no `font:` shorthand with var() beside a font longhand in a card rule — a browser then reports the shorthand's parts empty and the
+   «Шаблон» file lost them (labels 16px in the file, 11px on screen). Longhands here, and a test keeps it so. */
+.class-cell strong { display: flex; align-items: center; gap: 6px; color: oklch(.237 calc(.015 * var(--accent-chroma)) var(--accent-hue)); font-style: normal; font-weight: 700; line-height: normal; font-family: var(--sans); flex-wrap: wrap; gap: 2px 6px; overflow-wrap: normal; word-break: normal; hyphens: manual; font-size: clamp(12px, calc((100cqw - 24px) / 8.6), 15px); }
 .class-badge { flex: none; width: 18px; height: 18px; }
 .class-cell small { color: oklch(.577 calc(.012 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--mono); letter-spacing: .06em; }
 .class-cell.level-1 strong, .class-cell.level-1 small { color: #167a4d; }
@@ -2903,6 +2905,8 @@ html[data-motion="full"] .search-hit { animation: search-hit-fade 2400ms linear 
 .template-card-preview { min-width: 0; overflow: visible; border: 1px solid var(--paper-2); border-radius: var(--radius-card); }
 .template-card-preview .subject-media .portia-image.is-fill { position: relative; inset: auto; width: 100%; aspect-ratio: 4 / 3; }
 .template-card-preview .subject-media .portia-image.is-fill img { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
+/* Owner 2026-11-29: a picture without a chosen part is whole, never enlarged (the :not([data-framing]) rule below as classes, so the file keeps it). */
+.template-card-preview .subject-media .portia-image.is-whole img { object-fit: scale-down; }
 .template-card-preview .record-header { position: relative; }
 /* Owner 2026-11-29: the template's header is compact (as the record header of «База вирусов», 1c70fe49) and the name stands in its middle: the code
    and the name are centred on one line (not on the baseline, which put the big name low), the first block starts closer under the header. */
@@ -4118,6 +4122,8 @@ button.info-video-thumb { cursor: pointer; }
 .subject-media.has-blur > .portia-image { position: relative; z-index: 1; background: transparent; }
 .subject-media.has-blur .portia-image img { background: transparent; }
 .subject-media.has-blur > figcaption { position: relative; z-index: 1; background: #ddd9ce; }
+/* Owner 2026-11-29: «Шаблон» draws the blurred copy as a picture of its own (an inline url() would break the file's closed policy and stop the download). */
+.template-card-preview .template-media-blur { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; filter: blur(18px) brightness(.62) saturate(1.15); transform: scale(1.2); pointer-events: none; }
 .template-card-preview .subject-media .portia-image.is-fill:not([data-framing]) img { object-fit: scale-down; }
 /* Alone in its column (a narrow dossier) the picture takes the whole width in a 4:3 box, not a 540px portrait frame. */
 .subject-media .portia-image { --portia-image-ratio: 4 / 3; }

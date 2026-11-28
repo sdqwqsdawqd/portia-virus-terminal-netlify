@@ -17,6 +17,7 @@ import {
   sniffImageMime,
   templateCardCss,
   templateCardDocument,
+  templateCardSelectorAllowed,
   templateCardSvg,
   templateCardVariableNames,
   templateCardWidth,
@@ -443,4 +444,37 @@ test("templateDownloadName cuts a long name to 80 characters without splitting a
   assert.equal(emoji, `${"\u{1F9A0}".repeat(80)}.png`);
   assert.doesNotMatch(emoji, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/, "no lone surrogate");
   assert.equal(templateDownloadName(`${"Я".repeat(79)}. хвост`, "html"), `${"Я".repeat(79)}.html`, "a dot or space left at the cut is trimmed");
+});
+
+/* ---------------------------------------------------------------- owner 2026-11-29: two export bugs of the virus mode */
+
+test("no card rule mixes a var() shorthand with a later longhand of it (the browser reports the shorthand's parts empty and the file lost them)", () => {
+  const css = readFileSync(path.resolve(process.cwd(), "app/portia.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const families: Record<string, RegExp> = { font: /^(?:font-|line-height$)/, background: /^background-/, border: /^border-(?:top|right|bottom|left|width|style|color)/ };
+  const found: string[] = [];
+  for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selectors = match[1].trim().split(",").map((selector) => selector.trim());
+    if (!selectors.every((selector) => templateCardSelectorAllowed(selector))) continue;
+    const declarations = match[2].split(";").map((part) => part.trim()).filter(Boolean).map((part) => [part.slice(0, part.indexOf(":")).trim(), part.slice(part.indexOf(":") + 1)] as const);
+    declarations.forEach(([property, value], index) => {
+      const family = families[property];
+      if (!family || !value.includes("var(")) return;
+      const later = declarations.slice(index + 1).find(([name]) => family.test(name));
+      if (later) found.push(`${match[1].trim()}: ${property} with var() then ${later[0]}`);
+    });
+  }
+  assert.deepEqual(found, []);
+});
+
+test("a template photo travels as a picture: its blurred copy is an <img>, never an inline url() the closed policy refuses", () => {
+  const builder = readFileSync(path.resolve(process.cwd(), "components/portia-template-builder.tsx"), "utf8");
+  assert.doesNotMatch(builder, /subjectBlurStyle/, "no --subject-blur: url(...) on the template's figure");
+  assert.match(builder, /<img className="template-media-blur" src=\{image\.dataUrl\} alt="" aria-hidden="true" \/>/);
+  for (const selector of [".subject-media.has-blur > .portia-image", ".template-card-preview .template-media-blur", ".template-card-preview .subject-media .portia-image.is-whole img"]) {
+    assert.equal(templateCardSelectorAllowed(selector), true, selector);
+  }
+  const src = "data:image/png;base64,iVBORw0KGgo=";
+  const markup = `<article class="record-view template-card-preview"><figure class="subject-media has-blur"><img class="template-media-blur" src="${src}" alt="" aria-hidden="true"><span class="portia-image is-loaded is-fill is-whole"><img src="${src}" alt="Фото" width="4" height="3"></span><figcaption>Фото после заражения</figcaption></figure></article>`;
+  assert.deepEqual(templateExportViolations(templateCardDocument(markup, "", "Т"), "html"), []);
+  assert.ok(templateExportViolations(markup.replace('class="subject-media has-blur"', `class="subject-media has-blur" style="--subject-blur: url(&quot;${src}&quot;)"`), "html").includes("css url"), "the old inline blur was refused");
 });

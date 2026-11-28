@@ -240,7 +240,7 @@ const cardClasses: ReadonlySet<string> = new Set([
   "route-list", "route-item", "route-description", "is-still",
   "danger", "spread", "escape", "transmission", "mind", "appearance", "behavior", "level-1", "level-2", "level-3",
   "section-kicker", "dossier-section", "lead-copy", "metric-grid", "mutation-grid", "mutation-card", "mutation-index", "mutation-copy",
-  "subject-media", "media-empty", "portia-image", "is-loaded", "is-fill", "formatted-content", "formatted-empty", "rich-list-item",
+  "subject-media", "has-blur", "template-media-blur", "is-whole", "media-empty", "portia-image", "is-loaded", "is-fill", "formatted-content", "formatted-empty", "rich-list-item",
   "template-card-preview", "template-export-card", "template-export",
   // Owner 2026-11-29: the research report of «Шаблон» (components/portia-template-report.tsx) is the same paper card with these parts of its own.
   "template-report", "report-header", "report-kind", "report-dot", "report-number", "report-stamp", "is-public", "is-confidential", "is-secret",
@@ -251,6 +251,11 @@ const cardClasses: ReadonlySet<string> = new Set([
 const cardTags: ReadonlySet<string> = new Set([
   "div", "span", "strong", "small", "em", "p", "h2", "h3", "h4", "section", "header", "footer", "article", "figure", "figcaption", "img", "svg", "path",
 ]);
+
+/** True for a selector the file keeps: only the card's classes and tags (exported for the guard on the card's style rules). */
+export function templateCardSelectorAllowed(selector: string) {
+  return selectorAllowed(selector);
+}
 
 function selectorAllowed(selector: string) {
   if (selector === "" || /[#[\]*\\@{}();"'`<&|=^$!%?,]/.test(selector)) return false;

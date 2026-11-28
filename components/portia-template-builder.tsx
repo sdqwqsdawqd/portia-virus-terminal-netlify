@@ -18,7 +18,6 @@ import { portiaTextKey, type PortiaContent, type RichTextDocument, type Virus } 
 import { VirusCardBody, type VirusCardSlot } from "@/components/portia-virus-card";
 import { ImageFramingEditor } from "@/components/portia-image-framing";
 import { imageFramingStyles, type ImageFraming } from "@/lib/image-framing";
-import { subjectBlurStyle } from "@/lib/media-box";
 import {
   addTemplateMutation,
   editTemplateText,
@@ -154,8 +153,12 @@ function templateMedia(images: TemplateDossier["images"], slot: VirusCardSlot): 
   const alt = slot.kind === "infected" ? photoCaption : slot.alt.trim() === "" ? mutationCaption : slot.alt;
   const styles = imageFramingStyles(image.framing);
   // Owner 2026-11-25: the archive's picture rule — the whole picture, never enlarged, over its own blurred copy; a chosen part covers the box.
-  return <figure className="subject-media has-blur" style={subjectBlurStyle(image.dataUrl)}>
-    <span className="portia-image is-loaded is-fill" data-framing={styles.frame ? "true" : undefined} style={styles.frame}>
+  // Owner 2026-11-29: the blurred copy is an <img> of its own, not the archive's `--subject-blur: url(…)` — a url() in the markup is refused by
+  // the file's closed policy, so a template with a photo could not be downloaded.
+  return <figure className="subject-media has-blur">
+    {/* eslint-disable-next-line @next/next/no-img-element -- a local data URL; next/image cannot optimise it */}
+    <img className="template-media-blur" src={image.dataUrl} alt="" aria-hidden="true" />
+    <span className={styles.frame ? "portia-image is-loaded is-fill" : "portia-image is-loaded is-fill is-whole"} data-framing={styles.frame ? "true" : undefined} style={styles.frame}>
       {/* eslint-disable-next-line @next/next/no-img-element -- a local data URL; next/image cannot optimise it */}
       <img src={image.dataUrl} alt={alt} width={image.width} height={image.height} style={styles.image} />
     </span>
