@@ -2889,6 +2889,13 @@ html[data-motion="full"] .search-hit { animation: search-hit-fade 2400ms linear 
 .template-builder .editor-group.stack .editor-field-grid { grid-template-columns: 1fr; }
 .template-builder .editor-field-grid:has(> .classification-editor-field) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); } /* OWN-04: after the builder's narrower columns above */
 .template-builder .editor-dropzone { min-height: 64px; padding: 10px; }
+/* Owner 2026-11-29: every picker of «Шаблон» (classes, the method of spread, both modes) is one field of the form — the full width of its column and the
+   field height of 40px (44px on a phone, below), like the text fields beside it; a class select and its level plate share that one box. */
+.template-builder .classification-editor-field { justify-self: stretch; min-width: 0; }
+.template-builder .classification-select-wrap { box-sizing: border-box; width: 100%; max-width: none; height: var(--control-height); }
+.template-builder .classification-editor-field .classification-select-wrap select { width: 100%; height: 100%; min-height: 0; }
+.template-builder .route-dropdown { min-width: 0; }
+.template-builder .route-dropdown-toggle { min-height: var(--control-height); padding: 4px 16px; }
 /* D-55: the preview is the archive's own card (VirusCardBody). An empty field is said in words, never invented. */
 .formatted-empty { color: var(--ink-soft); font-style: italic; }
 .template-card-preview { min-width: 0; overflow: visible; border: 1px solid var(--paper-2); border-radius: var(--radius-card); }
@@ -2975,6 +2982,8 @@ html[data-motion="full"] .search-hit { animation: search-hit-fade 2400ms linear 
   .template-view button, .template-actions .promotion-action, .template-back, .template-confirm-actions .promotion-action { min-height: 44px; min-width: 44px; }
   .template-builder .editor-tabs button, .template-builder .nested-editor-head button, .template-builder .secondary-control { min-height: 44px; min-width: 44px; }
   .template-builder .editor-field input, .template-builder .editor-field select { min-height: 44px; }
+  .template-builder .classification-select-wrap { height: var(--tap-target); }
+  .template-builder .route-dropdown-toggle { min-height: var(--tap-target); }
   .template-builder .editor-dropzone { min-height: 88px; }
   .template-builder .global-format-launch { height: 44px; }
   .template-builder .global-format-launch > button { min-height: 44px; min-width: 44px; }
