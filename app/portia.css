@@ -2932,7 +2932,7 @@ html[data-motion="full"] .search-hit { animation: search-hit-fade 2400ms linear 
 /* Owner 2026-11-29: the header is one compact line (~48px): the title with its kind in a lighter face, the optional number, the stamp on the right;
    the first section starts right under it. */
 .template-report .record-header { padding-block: 10px; }
-.template-report .record-header h2 { font-size: clamp(19px, 1.8vw, 22px); line-height: 1.2; }
+.template-report .record-header h2 { font-size: clamp(20px, 1.8vw, 22px); line-height: 1.2; }
 .report-kind { color: oklch(.47 calc(.014 * var(--accent-chroma)) var(--accent-hue)); font-family: var(--sans); font-size: .72em; font-weight: 400; letter-spacing: 0; }
 .report-number { font-size: 12px; }
 @media (max-width: 900px) {
@@ -2942,7 +2942,7 @@ html[data-motion="full"] .search-hit { animation: search-hit-fade 2400ms linear 
   .report-kind { display: block; margin-top: 2px; font-size: 12px; }
   .report-dot { display: none; }
   .report-number { font-size: 11px; }
-  .template-report .report-stamp { padding: 3px 6px; font-size: 9px; letter-spacing: .04em; }
+  .template-report .report-stamp { padding: 3px 5px; font-size: 11px; letter-spacing: .02em; }
 }
 .template-report .record-document { padding-top: clamp(16px, 2.4vw, 26px); }
 .template-report .record-document > .report-section:first-child { margin-top: 0; }
