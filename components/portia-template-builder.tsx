@@ -408,6 +408,8 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
     } else onClose();
   };
 
+  // Owner 2026-11-28 space audit (step 11): an empty draft's reason is told on the disabled download buttons (their title), not by a line of its own.
+  const emptyHint = "Чтобы скачать, введите текст или добавьте изображение.";
   const status = busy
     ? "Готовим файл…"
     : phase === "done" ? "Файл скачан на устройство." : "";
@@ -445,12 +447,12 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
             <button type="button" aria-pressed={view === "preview"} onClick={() => selectView("preview")}>Предпросмотр</button>
           </div>}
           <div className="template-actions">
-            <button type="button" className="promotion-action" disabled={!hasContent || busy} aria-describedby={`${idPrefix}-hint`} onClick={() => { void runExport("png"); }}>Скачать PNG</button>
-            <button type="button" className="promotion-action" disabled={!hasContent || busy} aria-describedby={`${idPrefix}-hint`} onClick={() => { void runExport("html"); }}>Скачать HTML</button>
+            <button type="button" className="promotion-action" disabled={!hasContent || busy} title={hasContent ? undefined : emptyHint} aria-describedby={`${idPrefix}-hint`} onClick={() => { void runExport("png"); }}>Скачать PNG</button>
+            <button type="button" className="promotion-action" disabled={!hasContent || busy} title={hasContent ? undefined : emptyHint} aria-describedby={`${idPrefix}-hint`} onClick={() => { void runExport("html"); }}>Скачать HTML</button>
             {phase === "error" && <button type="button" className="promotion-action" disabled={busy} onClick={() => { void runExport(lastFormat); }}>Повторить скачивание</button>}
           </div>
-          <p id={`${idPrefix}-hint`} className="template-hint">
-            {hasContent ? (dirty ? "Текущий черновик ещё не скачан." : "Текущий черновик уже скачан.") : "Чтобы скачать, введите текст или добавьте изображение."}
+          <p id={`${idPrefix}-hint`} className={hasContent ? "template-hint" : "template-hint sr-only"}>
+            {hasContent ? (dirty ? "Текущий черновик ещё не скачан." : "Текущий черновик уже скачан.") : emptyHint}
           </p>
           <p className="template-status" role="status" aria-live="polite">{status}</p>
           {phase === "error" && <p className="promotion-error" role="alert">{templateExportError}</p>}

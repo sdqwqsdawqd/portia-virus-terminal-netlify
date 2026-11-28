@@ -2810,6 +2810,13 @@ html[data-motion="full"] .search-hit { animation: search-hit-fade 2400ms linear 
 @media (hover: hover) { .template-view button:hover { border-color: var(--teal-dim); background: rgba(var(--desktop-glow), .06); color: oklch(.967 calc(.008 * var(--accent-chroma)) var(--accent-hue)); } }
 .template-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .template-hint, .template-status, .template-toolbar .promotion-error { flex: 1 1 100%; margin: 0; color: var(--muted); font: 400 13px/1.45 var(--doc); }
+/* Owner 2026-11-28 space audit (step 11): one row «Вид Поля | Предпросмотр · Скачать PNG | Скачать HTML» (was 71px, three lines). The draft's note
+   stands in that row just before the buttons; an empty draft's reason is the buttons' title (the line is kept for screen readers only). */
+.template-toolbar { row-gap: 0; }
+.template-toolbar > .template-hint { order: 1; flex: 1 1 0; min-width: 0; font-size: 12px; text-align: right; }
+.template-toolbar > .template-actions { order: 2; }
+.template-toolbar > :is(.template-status, .promotion-error) { order: 3; }
+.template-toolbar > :is(.template-status:not(:empty), .promotion-error) { margin-top: 6px; }
 .template-status { color: var(--teal); }
 .template-status:empty { display: block; min-height: 0; }
 .template-form { display: grid; gap: 10px; min-width: 0; }
@@ -2855,6 +2862,9 @@ html[data-motion="full"] .search-hit { animation: search-hit-fade 2400ms linear 
   .template-shell { padding: 12px 14px 18px; }
   .template-view { display: grid; grid-template-columns: auto 1fr 1fr; width: 100%; }
   .template-actions { margin-left: 0; }
+  .template-toolbar { row-gap: 6px; }
+  .template-toolbar > .template-hint { order: 3; flex-basis: 100%; text-align: left; }
+  .template-toolbar > .template-status:empty { position: absolute; } /* an empty live line takes no row (and no row gap) */
   .template-view button, .template-actions .promotion-action, .template-back, .template-confirm-actions .promotion-action { min-height: 44px; min-width: 44px; }
   .template-builder .editor-tabs button, .template-builder .nested-editor-head button, .template-builder .secondary-control { min-height: 44px; min-width: 44px; }
   .template-builder .editor-field input, .template-builder .editor-field select { min-height: 44px; }
