@@ -167,8 +167,9 @@ export function TemplateReportDocument({ report, label, exporting = false }: { r
   const styles = imageFramingStyles(image?.framing);
   return <article className={`record-view template-card-preview template-report${exporting ? " template-export-card" : ""}`} aria-label={label}>
     <div className="record-body">
-      <header className="record-header">
-        <div><span className="record-code">{optional.number ? `ОТЧЁТ ОБ ИССЛЕДОВАНИИ №${number}` : "ОТЧЁТ ОБ ИССЛЕДОВАНИИ"}</span><h2>Информационный документ</h2></div>
+      {/* Owner 2026-11-29: one compact line — the title «Отчёт об исследовании · Информационный документ», the optional number, the stamp on the right. */}
+      <header className="record-header report-header">
+        <div><h2>Отчёт об исследовании<span className="report-kind"><span className="report-dot"> · </span>Информационный документ</span></h2>{optional.number && <span className="record-code report-number">№{number}</span>}</div>
         <div className={`report-stamp is-${report.stamp}`}>{stamp}</div>
       </header>
       <div className="record-document">

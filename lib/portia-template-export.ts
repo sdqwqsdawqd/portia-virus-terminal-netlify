@@ -243,7 +243,7 @@ const cardClasses: ReadonlySet<string> = new Set([
   "subject-media", "media-empty", "portia-image", "is-loaded", "is-fill", "formatted-content", "formatted-empty", "rich-list-item",
   "template-card-preview", "template-export-card", "template-export",
   // Owner 2026-11-29: the research report of «Шаблон» (components/portia-template-report.tsx) is the same paper card with these parts of its own.
-  "template-report", "report-stamp", "is-public", "is-confidential", "is-secret",
+  "template-report", "report-header", "report-kind", "report-dot", "report-number", "report-stamp", "is-public", "is-confidential", "is-secret",
   "report-section", "report-fields", "report-cell", "is-wide", "report-label", "report-answer", "is-yes", "is-no", "report-text", "report-copy",
   "report-pair", "report-summary", "report-rp", "has-photo", "report-photo", "report-dialogue", "report-line",
 ]);

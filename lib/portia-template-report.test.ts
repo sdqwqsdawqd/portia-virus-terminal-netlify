@@ -215,7 +215,8 @@ test("the report component draws the optional parts only when filled, uses the e
   assert.match(source, /import \{ classificationIconFor, PortiaIcon \} from "@\/components\/portia-icons";/);
   assert.match(source, /\{optional\.rp && <ReportSection index="4\.2"/);
   assert.match(source, /\{optional\.dialogue && <ReportSection index="4\.3"/);
-  assert.match(source, /optional\.number \? `ОТЧЁТ ОБ ИССЛЕДОВАНИИ №\$\{number\}`/);
+  // Owner 2026-11-29: the compact header — the title and its kind in one line, the number only when given.
+  assert.match(source, /<h2>Отчёт об исследовании<span className="report-kind"><span className="report-dot"> · <\/span>Информационный документ<\/span><\/h2>\{optional\.number && <span className="record-code report-number">№\{number\}<\/span>\}/);
   for (const index of ["1.1", "2.1", "3.1", "4.1"]) assert.ok(source.includes(`<ReportSection index="${index}"`), index);
   assert.match(source, /className=\{`class-cell \$\{tone\}\$\{level \? ` level-\$\{level\}` : ""\}`\}/, "the class cell of the virus card");
   assert.match(source, /`record-view template-card-preview template-report/, "the archive's paper card");

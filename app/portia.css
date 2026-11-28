@@ -2929,13 +2929,29 @@ html[data-motion="full"] .search-hit { animation: search-hit-fade 2400ms linear 
 /* Owner 2026-11-29: the research report of «Шаблон» — the archive's paper card (record header, numbered section kickers, the class cells of the
    virus card with their icons and level colours) holding the sections 1.1–4.1 of the owner's document. Class-only selectors on the export list
    (lib/portia-template-export.ts), so the report's file carries them as the virus card's does. */
-.template-report .record-header h2 { font-size: clamp(20px, 2vw, 26px); }
-.report-stamp { flex: none; padding: 6px 10px; border: 2px solid currentColor; color: #805800; font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .12em; transform: rotate(-2deg); }
+/* Owner 2026-11-29: the header is one compact line (~48px): the title with its kind in a lighter face, the optional number, the stamp on the right;
+   the first section starts right under it. */
+.template-report .record-header { padding-block: 10px; }
+.template-report .record-header h2 { font-size: clamp(19px, 1.8vw, 22px); line-height: 1.2; }
+.report-kind { color: oklch(.47 calc(.014 * var(--accent-chroma)) var(--accent-hue)); font-family: var(--sans); font-size: .72em; font-weight: 400; letter-spacing: 0; }
+.report-number { font-size: 12px; }
+@media (max-width: 900px) {
+  /* A phone: the kind goes under the title (no dot), the stamp stays on the same row at the right. */
+  .template-report .record-header { flex-wrap: nowrap; }
+  .template-report .record-header h2 { font-size: 16px; }
+  .report-kind { display: block; margin-top: 2px; font-size: 12px; }
+  .report-dot { display: none; }
+  .report-number { font-size: 11px; }
+  .template-report .report-stamp { padding: 3px 6px; font-size: 9px; letter-spacing: .04em; }
+}
+.template-report .record-document { padding-top: clamp(16px, 2.4vw, 26px); }
+.template-report .record-document > .report-section:first-child { margin-top: 0; }
+.report-stamp { flex: none; padding: 4px 8px; border: 2px solid currentColor; color: #805800; font-family: var(--mono); font-size: 11px; font-weight: 700; line-height: 1.2; letter-spacing: .12em; }
 .report-stamp.is-public { color: #167a4d; }
 .report-stamp.is-secret { color: #b43632; }
 .report-section { margin-top: clamp(26px, 4vw, 40px); }
 .report-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid #c8c2b5; border-left: 1px solid #c8c2b5; }
-.report-cell { min-width: 0; min-height: 74px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 11px 12px; border-right: 1px solid #c8c2b5; border-bottom: 1px solid #c8c2b5; }
+.report-cell { min-width: 0; min-height: 74px; display: flex; flex-direction: column; justify-content: flex-start; gap: 8px; padding: 11px 12px; border-right: 1px solid #c8c2b5; border-bottom: 1px solid #c8c2b5; }
 .report-cell.is-wide { grid-column: span 2; }
 .report-cell span, .report-label { color: oklch(.47 calc(.014 * var(--accent-chroma)) var(--accent-hue)); font-family: var(--sans); font-size: 11px; font-weight: 400; line-height: 1.3; letter-spacing: .04em; text-transform: uppercase; }
 .report-cell span { min-height: 2.6em; display: flex; align-items: flex-end; }
