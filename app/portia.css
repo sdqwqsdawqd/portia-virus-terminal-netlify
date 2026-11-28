@@ -2773,8 +2773,20 @@ html:is([data-motion="reduced"], [data-motion="off"]) :is(.promotion-card, .prom
 html[data-motion="full"] .search-hit { animation: search-hit-fade 2400ms linear forwards; }
 
 /* 20-01: "Создать шаблон" (D-23/D-24). A separate local builder inside Promotion; fonts 11/13/15/18px, targets >= 44px, no hover-only controls. */
-.promotion-template-entry { display: grid; justify-items: start; gap: 8px; margin: 8px 0 18px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel-2); }
-.promotion-template-entry > p { font: 400 13px/1.5 var(--doc); color: var(--muted); }
+/* Owner 2026-11-28 space audit (step 6): «Открыть «Шаблон»» stands at the right of the participant's header (was a card of its own, 98px);
+   a qualification that is not open yet is one line: its name, the reason, the plate. */
+.promotion-identity:has(> .promotion-template-open) { display: flex; flex-wrap: wrap; align-items: flex-end; }
+.promotion-identity:has(> .promotion-template-open) > div { flex: 1 1 auto; min-width: 0; }
+.promotion-identity:has(> .promotion-template-open) > dl { flex: 1 0 240px; max-width: 300px; }
+.promotion-identity > .promotion-template-open { flex: none; margin-left: auto; }
+.promotion-card.is-collapsed { display: flex; flex-wrap: wrap; align-self: start; align-items: center; gap: 8px 16px; padding-block: 12px; }
+.promotion-card.is-collapsed > header { display: contents; }
+.promotion-card.is-collapsed > header > div { flex: 0 1 auto; }
+.promotion-card.is-collapsed > .promotion-status-copy { flex: 1 1 200px; margin: 0; }
+.promotion-card.is-collapsed .promotion-step-badge { order: 1; }
+@media (max-width: 900px) {
+  .promotion-identity:has(> .promotion-template-open) > dl { flex: 1 1 100%; max-width: none; order: 1; }
+}
 .template-shell { width: min(1240px, 100%); box-sizing: border-box; margin: 0 auto; padding: 14px 20px 20px; display: grid; gap: 10px; }
 .template-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .template-header h1 { margin: 2px 0 0; font: 700 22px/1.15 var(--sans); outline: none; overflow-wrap: anywhere; }

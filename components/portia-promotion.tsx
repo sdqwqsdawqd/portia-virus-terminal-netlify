@@ -394,9 +394,11 @@ function PromotionStatusCard({ kind, active, eligibility, busy, stale, next, fee
   const tasks = active?.tasks?.slice().sort((a, b) => a.sortOrder - b.sortOrder) ?? [];
   // The state is always written out, never carried by colour alone (D-17/D-20).
   const step = active ? { tone: "running", label: "В ПРОЦЕССЕ" } : canRequest ? { tone: "available", label: "ДОСТУПНО СЕЙЧАС" } : { tone: "waiting", label: "ПОКА НЕДОСТУПНО" };
-  return <section className={`promotion-card ${ordinary ? "promotion-ordinary-card" : "promotion-qualification-card"}`} data-next={next ? "true" : undefined}>
+  // Owner 2026-11-28 space audit (step 6): a qualification that is not open yet is one line — its name, the reason and the plate.
+  const collapsed = !ordinary && !active && !canRequest && feedback.phase === "idle";
+  return <section className={`promotion-card ${ordinary ? "promotion-ordinary-card" : "promotion-qualification-card"}${collapsed ? " is-collapsed" : ""}`} data-next={next ? "true" : undefined}>
     <CandidateCardHeader kind={kind} step={step} />
-    {!active && !canRequest && <span className="promotion-reason-label">Почему сейчас нельзя</span>}
+    {!active && !canRequest && !collapsed && <span className="promotion-reason-label">Почему сейчас нельзя</span>}
     <p className="promotion-status-copy">{active ? activeCopy(kind, active) : eligibilityCopy(kind, eligibility)}</p>
     {feedback.phase !== "idle" && <p ref={feedbackRef} tabIndex={-1} role={feedback.phase === "error" ? "alert" : "status"} className={`promotion-submit-feedback ${feedback.phase}`}>{feedback.message}</p>}
     {!ordinary && active && !active.attemptId && (active.status === "claimed" || active.status === "approved") && <div className="promotion-test-warning"><strong>15 МИНУТ ПОСЛЕ НАЧАЛА</strong><p>Когда проверяющий подтвердит набор вопросов, здесь появятся правила и кнопка «НАЧАТЬ ПРОВЕРКУ». 15 минут пойдут только после её нажатия.</p><p className="promotion-mode-warning">ПК. {desktopModeWarning}</p><p className="promotion-mode-warning">Телефон. {phoneModeWarning}</p></div>}
@@ -570,14 +572,12 @@ export function PortiaPromotion({ visible, onRetakeReady, onQualificationLockCha
       <header className="promotion-identity">
         <div><span className="promotion-eyebrow">УЧАСТНИК</span><h1 ref={headingRef} tabIndex={-1}>{status.nickname}</h1></div>
         <dl><div><dt>ТЕКУЩЕЕ ЗВАНИЕ</dt><dd>{status.currentTitle.label}</dd></div><div><dt>СЛЕДУЮЩЕЕ</dt><dd>{status.nextTitle?.label ?? "Высшее звание"}</dd></div></dl>
+        {/* Owner 2026-11-18: the builder is its own app «Шаблон» now (open to everyone, also without access to «Повышение»); this only opens it.
+            Owner 2026-11-28 space audit (step 6): the button stands in the header (it was a card of its own); its note is the button's title. */}
+        <button className="promotion-action promotion-template-open" type="button" title="Шаблон не засчитывает задание сам по себе." onClick={() => onOpenTemplate?.()}>Открыть «Шаблон»</button>
       </header>
       {stale && <div className="promotion-stale"><strong>Состояние временно не обновляется</strong><span>Показаны последние данные. Действия отключены.</span></div>}
       {error && <p className="promotion-error" role="alert">{error}</p>}
-      <section className="promotion-template-entry" aria-label="Конструктор шаблона">
-        {/* Owner 2026-11-18: the builder is its own app «Шаблон» now (open to everyone, also without access to «Повышение»); this only opens it. */}
-        <button className="promotion-action" type="button" onClick={() => onOpenTemplate?.()}>Открыть «Шаблон»</button>
-        <p>Шаблон не засчитывает задание сам по себе.</p>
-      </section>
       <div className="promotion-flow-list">
         {status.ordinary.eligibility.status === "qualification-required" && <PromotionStatusCard kind="qualification" active={status.qualification.active} eligibility={status.qualification.eligibility} busy={submitState.qualification.phase === "submitting"} stale={stale} next={nextKind === "qualification"} feedback={submitState.qualification} feedbackRef={(node) => { submitFeedbackRefs.current.qualification = node; }} onRequest={requestPromotion} visible={visible} onQualificationLockChange={onQualificationLockChange} onQualificationFinished={refreshAfterQualification} />}
         <PromotionStatusCard kind="ordinary" active={status.ordinary.active} eligibility={status.ordinary.eligibility} busy={submitState.ordinary.phase === "submitting"} stale={stale} next={nextKind === "ordinary"} feedback={submitState.ordinary} feedbackRef={(node) => { submitFeedbackRefs.current.ordinary = node; }} onRequest={requestPromotion} />
