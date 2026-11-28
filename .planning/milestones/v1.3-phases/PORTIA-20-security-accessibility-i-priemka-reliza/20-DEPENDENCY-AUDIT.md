@@ -1,6 +1,6 @@
 # 20 — Dependency audit и реестр переносимых рисков
 
-Commit: 8edd3d6c552ce509ae6c6577bd57c798b99d5e47
+Commit: 8b782f579cfe840c9c178c86468fe1bfc84ef138
 
 Данные: `20-DEPENDENCY-AUDIT.json` (нормализованный результат обеих команд на этом commit). Проверка: `node scripts/phase20-audit-check.mjs --verify`. Отчёт признаётся устаревшим, если commit не предок HEAD или изменились `package.json` / `package-lock.json` (сверка по sha256), если команды не те, если у dev-находки нет единственного disposition или в production есть находка.
 
@@ -55,3 +55,4 @@ Disposition: `accepted` (dev-only, D-09, в релизный отчёт без �
 | 7 dev-находок moderate | accepted dev-only | Production audit чист; dev-цепочка ESLint, безопасного обновления нет. | SEC20-13 |
 | HSTS и `upgrade-insecure-requests` на опубликованном HTTPS | LIMITATION (D-14) | Не проверялось; HTTP/LAN этого не доказывает. | SEC20-14 |
 | Оракул одобрения email редактора | accepted (Phase 16) | Анонимная RPC подтверждает, одобрен ли email. | SEC20-01 |
+- 26.2 переезд на Vercel (2026-11-28): из `package.json` и lockfile убраны `@netlify/functions` и `@netlify/types`, новых зависимостей нет; владелец выполнил `npm install` и `--capture` на 8b782f5 (Node 24). Production по-прежнему чист.

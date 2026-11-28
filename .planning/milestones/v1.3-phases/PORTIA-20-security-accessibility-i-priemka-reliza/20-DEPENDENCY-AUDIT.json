@@ -1,10 +1,10 @@
 {
   "schema": "phase20-dependency-audit/1",
-  "commit": "8edd3d6c552ce509ae6c6577bd57c798b99d5e47",
-  "capturedAt": "2026-11-15T22:42:58.096Z",
+  "commit": "8b782f579cfe840c9c178c86468fe1bfc84ef138",
+  "capturedAt": "2026-11-28T18:27:37.846Z",
   "node": "v24.21.0",
-  "lockfileSha256": "b255c0b350a79a6f260c0f9721b25ac5c35f8748446c3735abebe1fb1fee29fa",
-  "packageJsonSha256": "d4fd9021f565c13740274ac14b69458a9a9bb0675f755412f5021eb46d5f1691",
+  "lockfileSha256": "a59b8d15eea97618de6ab47dbd6de53d4bfcac512f5f606b22542d370a7fa946",
+  "packageJsonSha256": "2b990c258fad894ba00e01ca8c7a7da0339dbbff4eab0b90daf3968ad0951923",
   "audits": {
     "production": {
       "command": "npm.cmd audit --omit=dev --json",
