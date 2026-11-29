@@ -11,8 +11,8 @@ import { contentRefusal } from "./editor-tabs.ts";
 import { imageUrlsOfRecord, replaceImageInContent } from "./media-rewrite.ts";
 import { mediaKeysIn } from "./media-cleanup.ts";
 import { buildSearchIndex } from "./search-index.ts";
-import { applyLiveFraming, applyLiveImage } from "./live-edit.ts";
-import { emptyPortiaContent, MAX_COMBINATION_CARDS, type PortiaContent, type Virus } from "./portia-content.ts";
+import { applyLiveFraming, applyLiveImage, applyLiveText } from "./live-edit.ts";
+import { emptyPortiaContent, MAX_COMBINATION_CARDS, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type Virus } from "./portia-content.ts";
 import { VIRUS_CATALOG_NAMES, combinationVirusChoices, isCatalogVirusName, virusNameKey } from "./virus-catalog.ts";
 import { readFileSync } from "node:fs";
 import {
@@ -258,4 +258,16 @@ test("security Info-1 canary: the catalog exception reads only the fixed list of
   assert.equal(source.match(/catalogKeys/g)?.length, 2, "catalogKeys is built once and read once");
   assert.match(source, /export function isCatalogVirusName\(name: string\): boolean \{\s*return catalogKeys\.has\(virusNameKey\(name\)\);\s*\}/);
   assert.ok(!/^import .*portia-content/m.test(source), "the catalog never reads stored content");
+});
+
+test("owner 2026-11-29 (round 2): the status of a virus and of a pathogen is stored in capitals; the quick choices add «УКРЕПЛЕНИЕ», «ПАРЕГОРИЯ», «ЛИКВИДАЦИЯ»", () => {
+  const content = stored();
+  assert.deepEqual(content.viruses.map((item) => item.status), ["ИЗОЛИРОВАН", "ИЗОЛИРОВАН", "ИЗОЛИРОВАН", "ИЗОЛИРОВАН"], "a stored lowercase status is read in capitals, pathogens too");
+  assert.equal(normalizePortiaContent(content)!.viruses[0].status, "ИЗОЛИРОВАН", "idempotent");
+  const draft = structuredClone(content);
+  assert.ok(applyLiveText(draft, { kind: "virus-status", virusId: "p1" }, "наблюдение ёж"));
+  assert.equal(draft.viruses[1].status, "НАБЛЮДЕНИЕ ЁЖ", "typed lowercase becomes uppercase");
+  assert.equal(virusStatusText("Ликвидирован"), "ЛИКВИДИРОВАН");
+  assert.deepEqual([...VIRUS_STATUS_PRESETS], ["ИЗОЛИРОВАН", "НАБЛЮДЕНИЕ", "ЛИКВИДИРОВАН", "УКРЕПЛЕНИЕ", "ПАРЕГОРИЯ", "ЛИКВИДАЦИЯ"]);
+  for (const word of VIRUS_STATUS_PRESETS) assert.equal(word, virusStatusText(word), "every quick choice is in capitals");
 });

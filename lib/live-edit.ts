@@ -2,7 +2,7 @@ import type { ImageFraming } from "./image-framing.ts";
 import { broadcastFeed, questDateError, type BroadcastTab } from "./broadcasts.ts";
 import { MAX_BLOCKS, MAX_CONDITIONS, MAX_SCIENTIST_LOGS, MAX_SUBSECTIONS, MAX_TABLE_ROWS } from "./content-limits.ts";
 import { addBroadcast, blankVirus, makeId, removeBroadcast, removeGuideBlock, removeGuideCard, removeGuideSection, removeInfoBlock, removeInfoSection, removeInfoSubsection, removeMutation, removeRecycleFile, removeRecycledVirus } from "./editor-items.ts";
-import { classificationOptions, findGuide, findInfo, infoArticleBlocks, portiaTextKey, scientistLogPlainText, type Broadcast, type GuideBlock, type GuideCard, type InfoBlock, type InfoSubsection, type PortiaContent, type RichTextDocument, type RichTextStyle, type ScientistLog, type Virus } from "./portia-content.ts";
+import { classificationOptions, findGuide, findInfo, infoArticleBlocks, portiaTextKey, scientistLogPlainText, type Broadcast, type GuideBlock, type GuideCard, type InfoBlock, type InfoSubsection, type PortiaContent, type RichTextDocument, type RichTextStyle, type ScientistLog, type Virus, virusStatusText } from "./portia-content.ts";
 import { parseYoutubeId } from "./portia-content-normalize.ts";
 import { ACCESS_LEVELS } from "./access-levels.ts";
 import { splitEmbeddedMedia } from "./rich-text-media.ts";
@@ -445,7 +445,8 @@ export function applyLiveText(draft: PortiaContent, target: LiveTarget, value: s
       const virus = findLiveVirus(draft, target.virusId);
       if (!virus) return false;
       const text = value.slice(0, VIRUS_LINE_LIMIT[target.kind]);
-      if (target.kind === "virus-name") virus.name = text; else if (target.kind === "virus-code") virus.code = text; else virus.status = text;
+      // Owner 2026-11-29 (round 2): the status is in capitals as it is typed.
+      if (target.kind === "virus-name") virus.name = text; else if (target.kind === "virus-code") virus.code = text; else virus.status = virusStatusText(text);
       return true;
     }
     case "mutation-name":

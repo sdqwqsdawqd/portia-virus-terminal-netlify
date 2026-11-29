@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { dossierTabs, type DossierTab } from "@/lib/editor-changes";
 import { makeId } from "@/lib/editor-items";
 import { isSignificantRemoval } from "@/lib/live-edit";
-import { classificationOptions, scientistLogPlainText, type Virus } from "@/lib/portia-content";
+import { classificationOptions, scientistLogPlainText, virusStatusText, type Virus } from "@/lib/portia-content";
 import { LevelPicker } from "@/components/portia-level-picker";
 import { levelCopy } from "@/lib/level-copy";
 import { ImageFramingEditor, type ImageFramingBox } from "@/components/portia-image-framing";
@@ -405,7 +405,7 @@ export function ArchivedVirusEditor({ virus, uploadState, uploadMessage, onUploa
       <Field label="Название"><input value={virus.name} onChange={(event) => onChange((item) => { item.name = event.target.value; })} /></Field>
       <LevelPicker name={`level-virus-${virus.id}`} value={virus.level} onChange={(level) => onChange((item) => { item.level = level; })} />
       <Field label="Код"><input value={virus.code} onChange={(event) => onChange((item) => { item.code = event.target.value; })} /></Field>
-      <Field label="Статус"><input value={virus.status} onChange={(event) => onChange((item) => { item.status = event.target.value; })} /></Field>
+      <Field label="Статус"><input value={virus.status} onChange={(event) => onChange((item) => { item.status = virusStatusText(event.target.value); })} /></Field>
       <ImageEditorField label="Фото или GIF после заражения" value={virus.infectedImage} placement="dossier" maxHint="На странице: максимум 540 × 620 px" removeLabel="Убрать фото" uploadState={uploadState} uploadMessage={uploadMessage} framing={virus.infectedImageFraming} framingBox="natural" onFramingChange={(frame) => onChange((item) => { if (frame) item.infectedImageFraming = frame; else delete item.infectedImageFraming; })} onChange={(value) => onChange((item) => { item.infectedImage = value; })} onUpload={(file) => onUpload(file, (url) => onChange((item) => { item.infectedImage = url; }))} />
     </EditorGroup>}
     {dossierTab === "text" && <EditorGroup title="Описание" stack>

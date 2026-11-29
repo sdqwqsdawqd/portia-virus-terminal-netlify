@@ -16,6 +16,7 @@ import {
   type RichTextDocument,
   type RichTextStyle,
   type Virus,
+  virusStatusText,
   type VirusCombination,
   type CombinationPhrases,
   MAX_COMBINATION_CARDS,
@@ -511,7 +512,8 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
       id,
       code: textOf(virus.code),
       name: textOf(virus.name),
-      status: textOf(virus.status),
+      // Owner 2026-11-29 (round 2): the status is stored in capitals.
+      status: virusStatusText(textOf(virus.status)),
       external: textOf(virus.external),
       physiology: textOf(virus.physiology),
       ppu: { health: textOf(ppu.health), speed: textOf(ppu.speed), abilities: textOf(ppu.abilities) },

@@ -136,6 +136,12 @@ export type Virus = {
 
 export const isPathogen = (virus: Pick<Virus, "kind">) => virus.kind === "pathogen";
 
+/** Owner 2026-11-29 (round 2): the status of a virus or a pathogen is always in capitals — stored so, typed lowercase it becomes uppercase. */
+export const virusStatusText = (value: string) => value.toLocaleUpperCase("ru");
+
+/** Owner 2026-11-29 (round 2): the quick choices of the status («УКРЕПЛЕНИЕ», «ПАРЕГОРИЯ», «ЛИКВИДАЦИЯ» — the owner's words, kept as written). */
+export const VIRUS_STATUS_PRESETS: readonly string[] = Object.freeze(["ИЗОЛИРОВАН", "НАБЛЮДЕНИЕ", "ЛИКВИДИРОВАН", "УКРЕПЛЕНИЕ", "ПАРЕГОРИЯ", "ЛИКВИДАЦИЯ"]);
+
 // Owner 2026-11-29: «Комбинации» — a bioweapon combination proven over time: an ordered sequence of up to five cards, each one virus (by its name,
 // from lib/virus-catalog.ts or «База вирусов») and how many of it. The record and the card are plain objects, so a field (health, speed) can be
 // added later in one place: the type here, normalizeCombinations and the redaction (lib/level-redact.ts builds the visitor's copy by name).

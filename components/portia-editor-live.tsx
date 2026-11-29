@@ -28,7 +28,7 @@ import { richLinkValue } from "@/lib/rich-link";
 import { copyInfoSection, copyInfoSubsection } from "@/lib/info-copy";
 import { filterInfoIndex, infoPageLevels, levelChipText } from "@/lib/info-index-filter";
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
-import { findGuide, findInfo, type PortiaContent, type RichTextDocument, type Virus, type VirusCombination } from "@/lib/portia-content";
+import { findGuide, findInfo, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type RichTextDocument, type Virus, type VirusCombination } from "@/lib/portia-content";
 import { ArchiveSectionTabs, CombinationsBrowser, type CombinationEdit } from "@/components/portia-desktop-combinations";
 import { addCombination, addCombinationPhrase, archiveWords, combinationChoicesOf, findCombination, moveCombination, removeCombination, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
 import { TRANSMISSION_SEPARATOR, shownTransmissionRoutes } from "@/lib/transmission-routes";
@@ -62,7 +62,8 @@ export const liveCopy = {
   /** «Информация» (owner 2026-11-26, batch 11): the bar at the top of an article names the page it adds to. */
   addTo: (title: string) => `Добавить в «${title}»:`,
   // Owner 2026-11-26 (batch 9): the quick choices of a virus's status; any other word is still typed in the plate itself.
-  statusPresets: ["Изолирован", "Наблюдение", "Ликвидирован"],
+  /** Owner 2026-11-29 (round 2): the quick choices of the status, in capitals (lib/portia-content.ts). */
+  statusPresets: VIRUS_STATUS_PRESETS,
   statusPick: "Выбрать статус",
   addGroup: "Добавить элемент",
   kinds: { section: "Раздел", card: "Карточку", heading: "Заголовок", text: "Текст", table: "Таблицу", photo: "Фото", video: "Видео", callout: "Врезку", cards: "Карточки", row: "Строку", subsection: "Подраздел", news: "Новость", quest: "Квест", mutation: "Мутацию", log: "Запись учёного", file: "Файл", phrase: "Фразу", virus: "Вирус" } satisfies Record<LiveAddKind, string>,
@@ -835,7 +836,7 @@ function LiveStatusPresets({ bridge, virus }: { bridge: LiveEditorBridge; virus:
   return <span className="live-status-presets" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false); }} onKeyDown={(event) => { if (event.key === "Escape" && open) { event.stopPropagation(); setOpen(false); } }}>
     <button type="button" className="access-level-toggle live-status-toggle" aria-label={liveCopy.statusPick} title={liveCopy.statusPick} aria-expanded={open} aria-controls={listId} onClick={() => setOpen((current) => !current)}><span aria-hidden="true">{open ? "▴" : "▾"}</span></button>
     <span className="access-level-options live-status-options" id={listId} role="group" aria-label={liveCopy.statusPick} hidden={!open}>
-      {liveCopy.statusPresets.map((word) => <button key={word} type="button" className="secondary-control live-button" aria-pressed={virus.status.trim().toLocaleLowerCase("ru") === word.toLocaleLowerCase("ru")} onClick={() => { bridge.changeDraft((next) => { applyLiveText(next, { kind: "virus-status", virusId: virus.id }, word); }); setOpen(false); }}>{word}</button>)}
+      {liveCopy.statusPresets.map((word) => <button key={word} type="button" className="secondary-control live-button" aria-pressed={virusStatusText(virus.status.trim()) === word} onClick={() => { bridge.changeDraft((next) => { applyLiveText(next, { kind: "virus-status", virusId: virus.id }, word); }); setOpen(false); }}>{word}</button>)}
     </span>
   </span>;
 }
