@@ -66,7 +66,8 @@ import {
   templateReportTitle,
   type TemplateReport,
 } from "@/lib/portia-template-report";
-import { TemplateReportDocument, TemplateReportForm } from "@/components/portia-template-report";
+import { TemplateReportDocument, TemplateReportForm, type ReportTab } from "@/components/portia-template-report";
+import { templateDossierMissing, templateReportMissing, type TemplateMissingField } from "@/lib/portia-template-required";
 
 type ExportPhase = "idle" | "preparing" | "error" | "too-large" | "done";
 // The builder shows the form or the card, never both: the card takes the full width and the form stays compact (D-55).
@@ -275,6 +276,7 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
   const [dossier, setDossier] = useState<TemplateDossier>(() => emptyTemplateDossier());
   const [dossierTab, setDossierTab] = useState<DossierTab>("main");
   const cardTabs = useCardTabSelection();
+  const [reportTab, setReportTab] = useState<ReportTab>("virus");
   const [view, setView] = useState<BuilderView>("fields");
   const layout = templateLayout({ wide, view });
   const [formatTarget, setFormatTarget] = useState<FormatTarget | null>(null);
@@ -307,6 +309,9 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
   // The toolbar speaks of the draft of the mode in use; closing asks while either draft is not downloaded.
   const hasContent = mode === "virus" ? hasTemplateDossierContent(dossier) : hasTemplateReportContent(report);
   const dirty = mode === "virus" ? virusDirty : reportDirty;
+  // Owner 2026-11-29: a file leaves only with its mandatory fields filled, a photo included; the list says what is left.
+  const missing = mode === "virus" ? templateDossierMissing(dossier) : templateReportMissing(report);
+  const ready = hasContent && missing.length === 0;
   // Nothing may be downloaded, replaced, removed or left while a file is being read or built.
   const busy = phase === "preparing" || reading;
 
@@ -380,7 +385,7 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
   };
 
   const runExport = async (format: ExportFormat) => {
-    if (exportingRef.current || readingRef.current || !hasContent) return;
+    if (exportingRef.current || readingRef.current || !ready) return;
     exportingRef.current = true;
     // The file is built from this snapshot, so edits made while it is being prepared never mix versions.
     const snapshot: ExportSource = mode === "virus" ? { kind: "virus", dossier } : { kind: "report", report };
@@ -451,8 +456,21 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
     } else onClose();
   };
 
-  // Owner 2026-11-28 space audit (step 11): an empty draft's reason is told on the disabled download buttons (their title), not by a line of its own.
-  const emptyHint = "Чтобы скачать, введите текст или добавьте изображение.";
+  // Owner 2026-11-29: an item of «Нужно заполнить» opens its field — the form view, the field's tab, then the focus on the field itself.
+  const openMissing = (item: TemplateMissingField) => {
+    closeFormatter();
+    if (mode === "virus") setDossierTab(item.tab as DossierTab);
+    else setReportTab(item.tab as ReportTab);
+    if (layout.showViewToggle) setView("fields");
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const form = toolbarRef.current?.parentElement?.querySelector(mode === "virus" ? ".virus-editor-form" : ".report-editor-form");
+      const field = Array.from(form?.querySelectorAll<HTMLElement>(".editor-field") ?? []).find((element) => element.querySelector("span")?.textContent?.trim() === item.field);
+      if (!field) return;
+      field.scrollIntoView({ block: "center" });
+      field.querySelector<HTMLElement>("input, select, textarea, [contenteditable=\"true\"], button")?.focus({ preventScroll: true });
+    }));
+  };
+  const requiredHint = "Заполните обязательные поля.";
   const status = busy
     ? "Готовим файл…"
     : phase === "done" ? "Файл скачан на устройство." : "";
@@ -496,13 +514,16 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
             <button type="button" aria-pressed={view === "preview"} onClick={() => selectView("preview")}>Предпросмотр</button>
           </div>}
           <div className="template-actions">
-            <button type="button" className="promotion-action" disabled={!hasContent || busy} title={hasContent ? undefined : emptyHint} aria-describedby={`${idPrefix}-hint`} onClick={() => { void runExport("png"); }}>Скачать PNG</button>
-            <button type="button" className="promotion-action" disabled={!hasContent || busy} title={hasContent ? undefined : emptyHint} aria-describedby={`${idPrefix}-hint`} onClick={() => { void runExport("html"); }}>Скачать HTML</button>
+            <button type="button" className="promotion-action" disabled={!ready || busy} title={ready ? undefined : requiredHint} aria-describedby={`${idPrefix}-hint`} onClick={() => { void runExport("png"); }}>Скачать PNG</button>
+            <button type="button" className="promotion-action" disabled={!ready || busy} title={ready ? undefined : requiredHint} aria-describedby={`${idPrefix}-hint`} onClick={() => { void runExport("html"); }}>Скачать HTML</button>
             {phase === "error" && <button type="button" className="promotion-action" disabled={busy} onClick={() => { void runExport(lastFormat); }}>Повторить скачивание</button>}
           </div>
-          <p id={`${idPrefix}-hint`} className={hasContent ? "template-hint" : "template-hint sr-only"}>
-            {hasContent ? (dirty ? "Текущий черновик ещё не скачан." : "Текущий черновик уже скачан.") : emptyHint}
-          </p>
+          {missing.length === 0
+            ? <p id={`${idPrefix}-hint`} className="template-hint">{dirty ? "Текущий черновик ещё не скачан." : "Текущий черновик уже скачан."}</p>
+            : <p id={`${idPrefix}-hint`} className="template-required">
+              <span>Нужно заполнить:</span>{" "}
+              {missing.map((item, index) => <span key={item.id}><button type="button" className="template-required-item" onClick={() => openMissing(item)}>{item.label}</button>{index < missing.length - 1 ? ", " : ""}</span>)}
+            </p>}
           <p className="template-status" role="status" aria-live="polite">{status}</p>
           {phase === "error" && <p className="promotion-error" role="alert">{templateExportError}</p>}
           {phase === "too-large" && <p className="promotion-error" role="alert">{templatePngTooLargeError}</p>}
@@ -554,7 +575,7 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
           </div>
 
           {/* Owner 2026-11-29: the report's form stays mounted beside the virus form, so a mode change keeps its open section too. */}
-          <TemplateReportForm report={report} busy={busy} hidden={mode !== "report"} onChange={changeReport}
+          <TemplateReportForm report={report} busy={busy} hidden={mode !== "report"} tab={reportTab} onTab={setReportTab} onChange={changeReport}
             photo={<TemplateImageField label="Фото к РП-отчёту" placement="dossier" image={report.rpImage} error={imageErrors.report === true} busy={busy} onFile={(file) => { void chooseImage("report", file); }} onRemove={() => removeImage("report")} onFrame={(framing) => changeReport((current) => setReportImageFraming(current, framing))} />} />
         </div>
         {wide ? <div className="template-wide-pane"><ModePreview mode={mode} dossier={dossier} report={report} /></div> : layout.showPreview && <ModePreview mode={mode} dossier={dossier} report={report} />}

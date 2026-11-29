@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { ClassificationField, EditorGroup, Field } from "@/components/portia-editor-dossier";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import { imageFramingStyles } from "@/lib/image-framing";
@@ -37,10 +37,10 @@ type ReportUpdate = (current: TemplateReport) => TemplateReport;
 
 /* ---------------------------------------------------------------- the form */
 
-type ReportTab = "virus" | "test" | "conclusion" | "extra";
+export type ReportTab = "virus" | "test" | "conclusion" | "extra";
 /** Owner 2026-11-29: every field starts empty; a class is chosen by the participant, the select says so until then. */
 const reportPickEmpty = "— выберите —";
-const reportTabs: readonly [ReportTab, string][] = [["virus", "Сведения"], ["test", "Тест"], ["conclusion", "Заключение"], ["extra", "Дополнительно"]];
+const reportTabs: readonly [ReportTab, string][] = [["virus", "Сведения"], ["test", "Тест"], ["conclusion", "Заключение"], ["extra", "Фото и РП"]];
 
 /** A text area as tall as its text: CSS `field-sizing: content`, and the scroll height where a browser lacks it. */
 function GrowingTextarea({ value, onChange, maxLength, tall = false, ...rest }: { value: string; onChange: (value: string) => void; maxLength: number; tall?: boolean; "aria-label"?: string; placeholder?: string }) {
@@ -65,15 +65,17 @@ function ReportChoice<T extends string>({ label, options, value, onSelect, clear
   </div>;
 }
 
-export function TemplateReportForm({ report, busy, hidden, photo, onChange }: {
+export function TemplateReportForm({ report, busy, hidden, photo, tab, onTab, onChange }: {
   report: TemplateReport;
+  /** Owner 2026-11-29: the open section is the builder's, so an item of «Нужно заполнить» can open the section of its field. */
+  tab: ReportTab;
+  onTab: (tab: ReportTab) => void;
   busy: boolean;
   hidden: boolean;
   /** The picture slot of the РП-отчёт, drawn by the builder with its own local image field. */
   photo: ReactNode;
   onChange: (update: ReportUpdate) => void;
 }) {
-  const [tab, setTab] = useState<ReportTab>("virus");
   const edit = (update: (next: TemplateReport) => void) => onChange((current) => editTemplateReport(current, update));
   const short = (label: string, key: "number" | "virusNames" | "subjectName" | "subjectId" | "usageDanger" | "pathogens", placeholder?: string) =>
     <Field label={label}><input value={report[key]} maxLength={reportShortTextMax} autoComplete="off" placeholder={placeholder} onChange={(event) => edit((next) => { next[key] = event.target.value; })} /></Field>;
@@ -84,7 +86,7 @@ export function TemplateReportForm({ report, busy, hidden, photo, onChange }: {
 
   return <div className="editor-form report-editor-form" hidden={hidden}>
     <nav className="editor-tabs dossier-tabs" aria-label="Разделы отчёта">
-      {reportTabs.map(([id, label]) => <button key={id} type="button" className={tab === id ? "active" : ""} aria-current={tab === id ? "true" : undefined} onClick={() => setTab(id)}>{label}</button>)}
+      {reportTabs.map(([id, label]) => <button key={id} type="button" className={tab === id ? "active" : ""} aria-current={tab === id ? "true" : undefined} onClick={() => onTab(id)}>{label}</button>)}
     </nav>
 
     {tab === "virus" && <EditorGroup title="Документ">
@@ -120,9 +122,10 @@ export function TemplateReportForm({ report, busy, hidden, photo, onChange }: {
       {long("Итоговая сводка", "summary", "Например: Опасен, хранить в контуре 3")}
     </EditorGroup>}
 
-    {tab === "extra" && <EditorGroup title="РП-отчёт · необязательно">
-      {long("Текст РП-отчёта", "rpReport", "Например: Субъект пытался открыть шлюз", true)}
+    {/* Owner 2026-11-29: the report's photo is mandatory (lib/portia-template-required.ts); the РП text stays optional. */}
+    {tab === "extra" && <EditorGroup title="Фото и РП-отчёт">
       {photo}
+      {long("Текст РП-отчёта · необязательно", "rpReport", "Например: Субъект пытался открыть шлюз", true)}
     </EditorGroup>}
     {tab === "extra" && <EditorGroup title="Сводка разговоров · необязательно" stack>
       {report.dialogue.map((line, index) => <div className="report-dialogue-row" key={index}>

@@ -902,7 +902,9 @@ test("[STAB-TMPL-01] participant builds a text template, downloads it and opens 
   // Empty draft: labelled fields, honest preview, nothing to download yet.
   await expect(nameField(builder)).toHaveValue("");
   await expect(builder.getByRole("button", { name: "Скачать HTML" })).toBeDisabled();
-  await expect(builder.getByText("Чтобы скачать, введите текст или добавьте изображение.")).toBeVisible(); // D-56 (20-37)
+  // Owner 2026-11-29: the mandatory fields, a photo included, are listed under the buttons until they are filled.
+  await expect(builder.getByText("Нужно заполнить:")).toBeVisible();
+  await expect(builder.getByRole("button", { name: "Скачать HTML" })).toHaveAttribute("title", "Заполните обязательные поля."); // D-56 (20-37)
   await showPreview(builder);
   await expect(builder.getByLabel("Предпросмотр шаблона")).toContainText("Не заполнено");
   await showFields(builder);
