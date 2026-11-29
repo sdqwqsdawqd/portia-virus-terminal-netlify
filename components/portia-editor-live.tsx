@@ -22,7 +22,7 @@ import {
   accessPreviewStates, applyLiveAdd, applyLiveCards, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveTableSwap, applyLiveText, isSignificantRemoval, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlices, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS, LIVE_SEAM_TABS,
   type AccessPreviewId, type LiveAddKind, type LiveApp, type LivePhraseGroup, type LiveCardsTarget, type LiveChoiceTarget, type LiveContainer, type LiveDateTarget, type LiveFlagTarget, type LiveImageTarget, type LiveList, type LiveRemovable, type LiveSettingsPatch, type LiveTarget,
 } from "@/lib/live-edit";
-import { makeId, moveGuideCard } from "@/lib/editor-items";
+import { makeId, moveGuideCard, removeVirusForever } from "@/lib/editor-items";
 import { moveGuideCardAcross } from "@/lib/guide-card-move";
 import { richLinkValue } from "@/lib/rich-link";
 import { copyInfoSection, copyInfoSubsection } from "@/lib/info-copy";
@@ -196,8 +196,6 @@ export const liveCopy = {
   pathogensList: "Список патогенов",
   pathogensEmpty: "Патогенов пока нет",
   pathogenPick: "Выберите патоген в списке",
-  combinationName: "комбинацию",
-  combinationRemove: "УДАЛИТЬ",
   pathogenNew: { name: "НОВЫЙ ПАТОГЕН", code: "PTG-" },
   combinationShot: "Результат комбинации",
   /** Owner 2026-11-29 (round 2): the owner's catalog of virus names of «Комбинации». */
@@ -230,6 +228,11 @@ export const liveCopy = {
   virusesNoMatch: "Совпадений нет",
   recycle: "В КОРЗИНУ",
   recycleHint: "Переместить в корзину",
+  /** Owner 2026-11-29 (round 3): a virus, a pathogen or a combination deleted at once, never to the bin — always after this question. */
+  forever: "УДАЛИТЬ НАВСЕГДА",
+  foreverTitle: "Удалить навсегда?",
+  foreverText: (name: string) => `${name}. Это нельзя отменить после сохранения.`,
+  foreverConfirm: "УДАЛИТЬ НАВСЕГДА",
   mutationShot: "Скриншот мутации",
   virusPick: "Выберите вирус в списке",
   infectedAdd: "Изображение",
@@ -918,7 +921,8 @@ function combinationEditOf(bridge: LiveEditorBridge): CombinationEdit {
     addPhrase: (id, side, text) => bridge.changeDraft((next) => { addCombinationPhrase(next, id, side, text); }),
     text: ({ value, label, onCommit, className, multiline, placeholder }) => <LiveCommitText value={value} label={label} className={className} multiline={multiline} placeholder={placeholder} onCommit={async (raw) => { onCommit(multiline ? raw : raw.trim()); return true; }} />,
     image: (combination, picture) => <LiveImage bridge={bridge} target={{ kind: "combination-image", combinationId: combination.id }} value={combination.image} framing={combination.imageFraming}>{picture}</LiveImage>,
-    tools: (combination) => <div className="live-tools live-record-tools"><RemoveWithQuestion significant name={`${liveCopy.combinationName} «${combination.name || liveCopy.untitled}»`} label={liveCopy.combinationRemove} onRemove={() => { bridge.changeDraft((next) => { removeCombination(next, combination.id); }); announceRemoval(); }} /></div>,
+    // Owner 2026-11-29 (round 3): a combination has no bin — its delete is the permanent one, with the same question as a virus's.
+    tools: (combination) => <div className="live-tools live-record-tools"><ForeverDelete name={`Комбинация «${combination.name || liveCopy.untitled}»`} onDelete={() => { bridge.changeDraft((next) => { removeCombination(next, combination.id); }); announceRemoval(); }} /></div>,
     // Owner 2026-11-29 (round 2): a card of the sequence is held to reorder with the editor's one drag (one drop, one undo step).
     cardHandle: (combination, index, label) => <OrderDragHandle index={index} label={label} onMove={(from, to) => change(combination.id, (item) => { moveCombinationCard(item, from, to); })} />,
     row: (index, title, row, searching) => <div className="live-index-row" data-sort-index={index} data-sort-list="combinations">
@@ -936,7 +940,35 @@ function LiveRecordTools({ bridge, virus, status }: { bridge: LiveEditorBridge; 
   return <div className="live-tools live-record-tools">
     <span className="live-status-tools">{status}<LiveStatusPresets bridge={bridge} virus={virus} /></span>
     {bridge.recycleVirus && <button type="button" className="danger-control live-button" title={liveCopy.recycleHint} aria-label={`${liveCopy.recycleHint}: ${virus.name || liveCopy.untitled}`} onClick={() => bridge.recycleVirus?.(virus.id)}>{liveCopy.recycle}</button>}
+    {bridge.recycleVirus && bridge.draft.viruses.some((item) => item.id === virus.id) && <ForeverDelete name={`${virus.kind === "pathogen" ? "Патоген" : "Вирус"} «${virus.name || liveCopy.untitled}»`} onDelete={() => {
+      const pathogen = virus.kind === "pathogen";
+      const next = bridge.draft.viruses.find((item) => item.id !== virus.id && (item.kind === "pathogen") === pathogen);
+      bridge.closeFormatterFor(...liveRemovedKeys(bridge.draft, { kind: "recycled-virus", virusId: virus.id }));
+      bridge.changeDraft((draft) => { removeVirusForever(draft, virus.id); });
+      bridge.setVirusId(next?.id ?? "");
+      announceRemoval();
+    }} />}
   </div>;
+}
+
+/**
+ * Owner 2026-11-29 (round 3): «УДАЛИТЬ НАВСЕГДА» — a virus, a pathogen or a combination goes at once, not to the bin. The question always comes first
+ * («Удалить навсегда? Это нельзя отменить после сохранения.», focus on «ОТМЕНА»); ↶ / Ctrl+Z still brings it back before the save.
+ */
+function ForeverDelete({ name, onDelete }: { name: string; onDelete: () => void }) {
+  const [asked, setAsked] = useState(false);
+  return <>
+    <button type="button" className="danger-control live-button live-forever" aria-label={`${liveCopy.forever}: ${name}`} onClick={() => setAsked(true)}>{liveCopy.forever}</button>
+    {asked && createPortal(<ConfirmDialog
+      title={liveCopy.foreverTitle}
+      text={liveCopy.foreverText(name)}
+      onCancel={() => setAsked(false)}
+      actions={[
+        { label: liveCopy.foreverConfirm, tone: "danger", onClick: () => { setAsked(false); onDelete(); } },
+        { label: liveCopy.removeCancel, tone: "secondary", autoFocus: true, onClick: () => setAsked(false) },
+      ]}
+    />, document.body)}
+  </>;
 }
 
 /**

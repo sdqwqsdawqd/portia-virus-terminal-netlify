@@ -6,6 +6,7 @@ import { normalizePortiaContent, normalizeCombinations } from "./portia-content-
 import { combinationSlotId, redactContentForViewer, WITHHELD_NAME, withoutViewerMarkers } from "./level-redact.ts";
 import { isViewerShapedContent, normalizeContentRedaction } from "./level-placeholders.ts";
 import { catalogSaveRefusal, prepareContentSave } from "./content-save.ts";
+import { removeVirusForever } from "./editor-items.ts";
 import { changedSections, sectionOfKey } from "./editor-changes.ts";
 import { contentRefusal } from "./editor-tabs.ts";
 import { imageUrlsOfRecord, replaceImageInContent } from "./media-rewrite.ts";
@@ -493,4 +494,20 @@ test("owner 2026-11-29 (round 3): the catalog of pathogen names — owner-only l
   const visitor = redactContentForViewer(normalizePortiaContent({ ...base, combinations: [{ id: "cz", name: "Z", cards: [{ entries: [{ source: "pathogen", name: "ПАРЕГОРИЯ", count: 1 }] }] }] })!, 1, slotOf);
   assert.deepEqual(visitor.combinations![0].cards[0].entries[0], { source: "pathogen", name: "ПАРЕГОРИЯ", count: 1 }, "a pathogen of the catalog keeps its mark");
   assert.ok(!("pathogenCatalog" in visitor), "the visitor never gets the catalog");
+});
+
+test("owner 2026-11-29 (round 3): «УДАЛИТЬ НАВСЕГДА» — a virus or a pathogen leaves the base at once (not to the bin), with its formatting; always asked first", () => {
+  const draft = structuredClone(stored());
+  draft.formattedText["virus:p1:external"] = { runs: [{ text: "x" }] };
+  draft.formattedText["virus:p10:external"] = { runs: [{ text: "y" }] };
+  const bin = draft.recycledViruses.length;
+  assert.ok(removeVirusForever(draft, "p1"));
+  assert.ok(!draft.viruses.some((item) => item.id === "p1"));
+  assert.equal(draft.recycledViruses.length, bin, "nothing goes to the bin");
+  assert.ok(!("virus:p1:external" in draft.formattedText) && "virus:p10:external" in draft.formattedText);
+  assert.equal(removeVirusForever(draft, "p1"), false);
+  const seam = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
+  assert.match(seam, /foreverTitle: "Удалить навсегда\?"/);
+  assert.match(seam, /Это нельзя отменить после сохранения\./);
+  assert.match(seam, /tools: \(combination\) => <div className="live-tools live-record-tools"><ForeverDelete /, "a combination's delete is the permanent one, asked first");
 });

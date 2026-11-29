@@ -51,6 +51,17 @@ export function removeRecycledVirus(content: PortiaContent, id: string): void {
   for (const key of Object.keys(content.formattedText)) if (key.startsWith(`virus:${id}:`)) delete content.formattedText[key];
 }
 
+/**
+ * Owner 2026-11-29 (round 3): a virus or a pathogen of «База вирусов» deleted at once, not moved to the bin — the record and its formatting go;
+ * the editor's ↶ brings it back until the save.
+ */
+export function removeVirusForever(content: PortiaContent, id: string): boolean {
+  if (!content.viruses.some((virus) => virus.id === id)) return false;
+  content.viruses = content.viruses.filter((virus) => virus.id !== id);
+  for (const key of Object.keys(content.formattedText)) if (key.startsWith(`virus:${id}:`)) delete content.formattedText[key];
+  return true;
+}
+
 export function removeRecycleFile(content: PortiaContent, id: string): void {
   content.recycleFiles = content.recycleFiles.filter((file) => file.id !== id);
   delete content.formattedText[portiaTextKey.recycle(id)];
