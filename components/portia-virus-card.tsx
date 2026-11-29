@@ -31,6 +31,7 @@ function EmbeddedImage({ src, eager = false }: { src: string; eager?: boolean })
     decoding="async"
     referrerPolicy="no-referrer"
     draggable={false}
+    onContextMenu={(event) => event.preventDefault()}
     onError={() => setFailed(true)}
   />;
 }

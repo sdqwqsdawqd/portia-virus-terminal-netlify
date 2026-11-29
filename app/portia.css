@@ -1421,6 +1421,9 @@ html[data-motion="full"] .boot-lines p { clip-path: inset(0 100% 0 0); animation
   .record-hero > .subject-media { max-width: 540px; width: 100%; justify-self: center; }
 }
 
+/* Owner 2026-11-29 (round 3): a picture of the site is neither selected, nor dragged out, nor offered by a long press (the context menu is refused in
+   PortiaImage and EmbeddedImage); it only deters a casual save. */
+.portia-image, .portia-image img, .embedded-rich-media { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
 .subject-media { position: relative; min-width: 0; margin: 0; border: 1px solid #bdb7a9; background: #ddd9ce; overflow: hidden; }
 .subject-media .portia-image img { display: block; width: 100%; height: auto; max-height: min(64vh, 620px); object-fit: contain; background: oklch(.218 calc(.018 * var(--accent-chroma)) var(--accent-hue)); }
 .record-hero > .subject-media .portia-image img { max-width: 540px; max-height: 620px; margin: 0 auto; }

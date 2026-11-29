@@ -72,6 +72,8 @@ type PortiaImageProps = {
 };
 
 // Every record picture goes through here: link check before any request, a quiet skeleton, the PORTIA placeholder on error, block or 15 seconds.
+const preventMenu = (event: { preventDefault: () => void }) => event.preventDefault();
+
 export function PortiaImage({ src, recordId, ...rest }: PortiaImageProps) {
   const source = mediaSource(src);
   const link = source.kind === "image" ? source.src : "";
@@ -109,7 +111,9 @@ function PortiaImageFrame({ link, alt, priority, icon = "microscopeGuide", class
   const frameStyle = box ? { ...framed.frame, ...(box.ratio ? { aspectRatio: box.ratio } : {}), ...(box.height ? { height: `${box.height}px` } : {}) } : framed.frame;
   const imageStyle = box ? { ...style, ...framed.image, objectFit: box.fit } : framed.image ? { ...style, ...framed.image } : style;
   return <>
-    <span ref={frameRef} className={`portia-image is-${state}${className ? ` ${className}` : ""}`} data-media-state={state} data-media-armed={String(visible && state === "loading")} data-framing={framed.frame ? "true" : undefined} data-box={box ? "fixed" : undefined} style={frameStyle}>
+    {/* Owner 2026-11-29 (round 3): a picture of the site is not offered for saving — no context menu, no drag, no selection (portia.css); a press
+        still opens the viewer and the editor's tools around it still work. It only deters a casual save: the address is in the page. */}
+    <span ref={frameRef} onContextMenu={preventMenu} className={`portia-image is-${state}${className ? ` ${className}` : ""}`} data-media-state={state} data-media-armed={String(visible && state === "loading")} data-framing={framed.frame ? "true" : undefined} data-box={box ? "fixed" : undefined} style={frameStyle}>
       {state !== "failed" && <>
         <span className="portia-image-skeleton" aria-hidden="true" />
         <img
