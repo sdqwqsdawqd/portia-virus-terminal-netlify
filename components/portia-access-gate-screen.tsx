@@ -14,6 +14,10 @@ export type AccessGateFormState = {
   submitting: boolean;
   formError: string;
   fieldErrors: { nickname: boolean; origin: boolean };
+  /** The Roblox format reason of the nickname error (owner 2026-11-29); absent, the general rule is shown. */
+  nicknameError?: string;
+  /** The canonical name Roblox returned for the sent request; shown with the status. */
+  robloxName?: string;
 };
 
 export type AccessGateScreenProps = {
@@ -57,10 +61,11 @@ export function AccessGateScreen({ layout, checking, form, onNickname, onOrigin,
       {checking && <p className="access-loading" role="status">Проверяем доступ<span className="access-dots" aria-hidden="true"><span /><span /><span /></span></p>}
       {layout.showError && <div ref={statusRef} tabIndex={-1} role="alert"><p>Не удалось проверить доступ. Повторите проверку; содержимое сайта пока недоступно.</p><button type="button" onClick={onRetry}>ПОВТОРИТЬ ПРОВЕРКУ</button></div>}
       {statusText && <div ref={statusRef} tabIndex={-1} className="access-status" role="status">{statusText}{layout.status === "pending" && <span className="access-dots" aria-hidden="true"><span /><span /><span /></span>}</div>}
+      {statusText && form.robloxName && <p className="access-status">Найден в Roblox: {form.robloxName}</p>}
       {showForm && <form onSubmit={onSubmit} noValidate>
         <label className="access-label" htmlFor={`${prefix}-nickname`}>НИК ROBLOX</label>
         <input id={`${prefix}-nickname`} name="nickname" value={form.nickname} maxLength={20} autoComplete="nickname" aria-invalid={fieldErrors.nickname} aria-describedby={fieldErrors.nickname ? `${prefix}-nickname-error` : undefined} onChange={(event) => onNickname(event.target.value)} />
-        {fieldErrors.nickname && <p id={`${prefix}-nickname-error`} className="access-error">Введите ник: 3–20 латинских букв, цифр или подчёркиваний.</p>}
+        {fieldErrors.nickname && <p id={`${prefix}-nickname-error`} className="access-error">{form.nicknameError || "Ник Roblox: 3–20 латинских букв и цифр, одно «_» не по краям."}</p>}
         <fieldset aria-describedby={fieldErrors.origin ? `${prefix}-origin-error` : undefined}>
           <legend>КЕМ ВЫ ЯВЛЯЕТЕСЬ</legend>
           <label><input type="radio" name="origin" value="sheet" checked={form.origin === "sheet"} onChange={() => onOrigin("sheet")} /> Я из таблицы</label>

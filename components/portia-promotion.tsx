@@ -7,6 +7,7 @@ import { promotionAvailabilityText } from "@/lib/portia-promotion";
 import { QUALIFICATION_HEARTBEAT_MS } from "@/lib/portia-qualification";
 import { qualificationPreStartLines } from "@/lib/portia-qualification-rules";
 import { statusPollOutcome } from "@/lib/portia-promotion-poll";
+import { isRobloxUsername, robloxUsernameProblem } from "@/lib/roblox-username";
 
 type RequestKind = "ordinary" | "qualification";
 type SubmitPhase = "idle" | "submitting" | "error" | "success";
@@ -321,12 +322,14 @@ function QualificationRunner({ attemptId, visible, onLockChange, onFinished }: {
   </section>;
 }
 
-export function PromotionIdentityGate({ nickname, busy, error, editor, accessState, onNickname, onSubmit }: {
+export function PromotionIdentityGate({ nickname, busy, error, editor, accessState, robloxName = "", onNickname, onSubmit }: {
   nickname: string;
   busy: boolean;
   error: string;
   editor: boolean;
   accessState: string;
+  /** Owner 2026-11-29: the canonical name Roblox returned for the sent request. */
+  robloxName?: string;
   onNickname: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
@@ -339,6 +342,7 @@ export function PromotionIdentityGate({ nickname, busy, error, editor, accessSta
       <input id="promotion-nickname" value={nickname} onChange={(event) => onNickname(event.target.value)} maxLength={20} autoComplete="off" spellCheck={false} placeholder="Введите свой ник Roblox" disabled={busy} />
       <button className="promotion-action" type="submit" disabled={busy || !nickname.trim()}>{busy ? "ОТПРАВЛЯЕМ…" : "ПОДАТЬ СВОЮ ЗАЯВКУ"}</button>
     </form> : <p className="promotion-binding-note">Для участия нужна одобренная заявка с этого устройства. Подайте её на главной странице.</p>}
+    {robloxName && <p className="promotion-next-note">Найден в Roblox: {robloxName}</p>}
     {accessState === "pending" && <p className="promotion-next-note" role="status">Заявка ожидает решения. После одобрения здесь появятся карточки повышения.</p>}
     {accessState === "rejected" && <p className="promotion-next-note">Заявка отклонена. Обратитесь к проверяющему или подайте новую после окончания ограничения.</p>}
     {accessState === "revoked" && <p className="promotion-next-note">Доступ отозван. Обратитесь к проверяющему.</p>}
@@ -423,6 +427,7 @@ export function PortiaPromotion({ visible, onRetakeReady, onQualificationLockCha
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [robloxName, setRobloxName] = useState("");
   const [stale, setStale] = useState(false);
   const [submitState, setSubmitState] = useState<Record<RequestKind, SubmitFeedback>>({
     ordinary: { phase: "idle", message: "" },
@@ -509,12 +514,18 @@ export function PortiaPromotion({ visible, onRetakeReady, onQualificationLockCha
     event.preventDefault();
     const value = nickname.trim();
     if (!value) return;
+    // Owner 2026-11-29: only a real Roblox nickname; the format is checked here, the account on the server.
+    const problem = robloxUsernameProblem(value);
+    if (problem) { setError(problem); return; }
     setBusy(true);
     setError("");
+    setRobloxName("");
     void fetch("/api/access/editor-request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nickname: value }) })
       .then(async (response) => {
         const body: unknown = await response.json();
         if (!response.ok) { setError(publicError(body, "Заявку не удалось отправить.")); return; }
+        const found = body && typeof body === "object" ? (body as { robloxName?: unknown }).robloxName : undefined;
+        if (isRobloxUsername(found)) setRobloxName(found);
         await loadStatus("", true);
       })
       .catch(() => setError("Заявку не удалось отправить. Повторите позже."))
@@ -559,7 +570,7 @@ export function PortiaPromotion({ visible, onRetakeReady, onQualificationLockCha
 
   if (!status) return <div className="promotion-app">{loading
     ? <div className="promotion-gate" role="status"><p>Проверяем доступ к повышению…</p></div>
-    : <PromotionIdentityGate nickname={nickname} busy={busy} error={error} editor={editor} accessState={accessState} onNickname={setNickname} onSubmit={checkNickname} />}</div>;
+    : <PromotionIdentityGate nickname={nickname} busy={busy} error={error} editor={editor} accessState={accessState} robloxName={robloxName} onNickname={setNickname} onSubmit={checkNickname} />}</div>;
 
   if (status.promotionRecord === null) return <div className="promotion-app"><div className="promotion-shell" aria-live="polite">
     <header className="promotion-identity"><div><span className="promotion-eyebrow">УЧАСТНИК</span><h1 ref={headingRef} tabIndex={-1}>{status.nickname}</h1></div></header>

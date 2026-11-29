@@ -77,7 +77,8 @@ test("the request route reports every result and keeps its reply (G-PORTIA-23-3-
     'from "@/lib/access-request-reply"',
     "reportAccessSubmit(result);",
     "const status = accessSubmitStatus(result.code);",
-    "return Response.json(result, { status, headers });",
+    // Owner 2026-11-29: the reply also carries the canonical name Roblox returned (lib/roblox-username.ts); status and code unchanged.
+    "return Response.json({ ...result, robloxName: roblox.name }, { status, headers });",
     '["created", "pending", "approved"].includes(result.code) && !existingToken',
   ]) assert.ok(route.includes(part), part);
   assert.equal(route.split("console.").length - 1, 1);

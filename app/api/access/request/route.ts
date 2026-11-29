@@ -5,6 +5,7 @@ import { submitAccessRequest } from "@/lib/access-store";
 import { parseNicknameInput } from "@/lib/nickname";
 import { noStoreHeaders } from "@/lib/portia-cdn";
 import { parseLimitedJsonObject } from "@/lib/request-json";
+import { lookupRobloxUser, robloxRefusal, robloxUsernameProblem } from "@/lib/roblox-username";
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -14,24 +15,33 @@ export async function POST(request: Request) {
     const body = await parseLimitedJsonObject(request, 1024);
     const parsedNickname = parseNicknameInput(body?.nickname);
     const origin = body?.origin;
-    if (!parsedNickname || typeof origin !== "string" || !(ACCESS_ORIGINS as readonly string[]).includes(origin)) {
-      return Response.json({ code: "invalid", error: "Укажите ник Roblox и кем вы являетесь." }, { status: 400, headers: noStoreHeaders });
+    // Owner 2026-11-29: the nickname must be a real Roblox account. The Roblox format first, then Roblox itself (after the body
+    // limit and the format; its own per-IP-bucket and global limits, a cache per name), fail-closed; the canonical name is stored.
+    const formatProblem = robloxUsernameProblem(body?.nickname);
+    if (!parsedNickname || formatProblem || typeof origin !== "string" || !(ACCESS_ORIGINS as readonly string[]).includes(origin)) {
+      return Response.json({ code: "invalid", error: formatProblem ?? "Укажите ник Roblox и кем вы являетесь." }, { status: 400, headers: noStoreHeaders });
     }
     const secret = accessSessionSecret();
+    const ipBucket = accessIpBucket(request.headers, secret);
+    const roblox = await lookupRobloxUser(parsedNickname.nickname, ipBucket);
+    if (roblox.status !== "found") {
+      const refusal = robloxRefusal(roblox);
+      return Response.json(refusal.body, { status: refusal.status, headers: noStoreHeaders });
+    }
     const existingToken = readAccessToken(request.headers);
     const token = existingToken ?? createAccessToken();
     const result = await submitAccessRequest(createPublicSupabaseClient(), {
-      nickname: parsedNickname.nickname,
+      nickname: roblox.name,
       origin: origin as AccessOrigin,
       tokenHash: accessTokenDigest(token, secret),
-      ipBucket: accessIpBucket(request.headers, secret),
+      ipBucket,
       submitSecret: accessSubmitSecret(),
     });
     reportAccessSubmit(result);
     const headers = new Headers(noStoreHeaders);
     if (["created", "pending", "approved"].includes(result.code) && !existingToken) headers.set("Set-Cookie", buildAccessCookie(token));
     const status = accessSubmitStatus(result.code);
-    return Response.json(result, { status, headers });
+    return Response.json({ ...result, robloxName: roblox.name }, { status, headers });
   } catch (error) {
     console.error("PORTIA access request failed", error instanceof Error ? error.message : "unknown");
     return Response.json({ code: "unavailable", error: "Не удалось отправить заявку. Проверьте соединение и повторите." }, { status: 503, headers: noStoreHeaders });

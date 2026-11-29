@@ -6,6 +6,7 @@ import { getEditorAccess } from "@/lib/editor-access";
 import { parseNicknameInput } from "@/lib/nickname";
 import { noStoreHeaders } from "@/lib/portia-cdn";
 import { parseLimitedJsonObject } from "@/lib/request-json";
+import { lookupRobloxUser, robloxRefusal, robloxUsernameProblem } from "@/lib/roblox-username";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -39,20 +40,28 @@ export async function POST(request: Request) {
     if (!verified.client) return Response.json({ error: "Доступ редактора не подтверждён." }, { status: verified.status, headers: noStoreHeaders });
     const body = await parseLimitedJsonObject(request, 1024);
     const parsed = parseNicknameInput(body?.nickname);
-    if (!parsed) return Response.json({ code: "invalid", error: "Введите ник Roblox: 3–20 латинских букв, цифр или подчёркиваний." }, { status: 400, headers: noStoreHeaders });
+    const formatProblem = robloxUsernameProblem(body?.nickname);
+    if (!parsed || formatProblem) return Response.json({ code: "invalid", error: formatProblem ?? "Проверьте ник Roblox." }, { status: 400, headers: noStoreHeaders });
     const secret = accessSessionSecret();
+    const ipBucket = accessIpBucket(request.headers, secret);
+    // Owner 2026-11-29: only a real Roblox account, after the editor gate and the format; fail-closed; the canonical name is stored.
+    const roblox = await lookupRobloxUser(parsed.nickname, ipBucket);
+    if (roblox.status !== "found") {
+      const refusal = robloxRefusal(roblox);
+      return Response.json(refusal.body, { status: refusal.status, headers: noStoreHeaders });
+    }
     const existing = readAccessToken(request.headers);
     const ownStatus = existing ? await resolveEditorRequest(verified.client, accessTokenDigest(existing, secret)) : { state: "none" } as const;
     const token = editorRequestToken(existing, ownStatus);
     const result = await submitAccessRequest(verified.client, {
-      nickname: parsed.nickname, origin: "sheet", tokenHash: accessTokenDigest(token, secret),
-      ipBucket: accessIpBucket(request.headers, secret), submitSecret: accessSubmitSecret(),
+      nickname: roblox.name, origin: "sheet", tokenHash: accessTokenDigest(token, secret),
+      ipBucket, submitSecret: accessSubmitSecret(),
     });
     const headers = new Headers(noStoreHeaders);
     if (["created", "pending", "approved"].includes(result.code) && token !== existing) headers.set("Set-Cookie", buildAccessCookie(token));
     const status = ["created", "pending", "approved"].includes(result.code) ? 200
       : result.code === "invalid" ? 400 : result.code === "throttled" ? 429 : result.code === "cooldown" ? 409 : 503;
-    return Response.json(result, { status, headers });
+    return Response.json({ ...result, robloxName: roblox.name }, { status, headers });
   } catch (error) {
     console.error("PORTIA editor request failed", error instanceof Error ? error.message : "unknown");
     return Response.json({ code: "unavailable", error: "Не удалось отправить заявку. Повторите позже." }, { status: 503, headers: noStoreHeaders });

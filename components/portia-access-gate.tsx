@@ -9,8 +9,8 @@ import type { AccessOrigin } from "@/lib/access-levels";
 import { cacheIdentityOf, shouldClearDeviceCaches, viewerKey, viewerOf, viewerPersonOf } from "@/lib/access-viewer";
 import { clearDeviceContentCaches, identityChanged, purgeLegacyDeviceCaches } from "@/lib/device-cache";
 import { emptyPortiaContent } from "@/lib/portia-content";
-import { isValidNickname } from "@/lib/nickname";
 import { ACCESS_POLL_TICK_MS, accessPollDue } from "@/lib/poll-cadence";
+import { isRobloxUsername, robloxUsernameProblem } from "@/lib/roblox-username";
 
 const PortiaDesktop = dynamic(() => import("@/components/portia-desktop").then((mod) => mod.PortiaDesktop), { ssr: false });
 
@@ -37,6 +37,9 @@ export function PortiaAccessGate() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({ nickname: false, origin: false });
+  const [nicknameError, setNicknameError] = useState("");
+  // Owner 2026-11-29: the canonical name Roblox returned for the sent request, shown back as «Найден в Roblox: …».
+  const [robloxName, setRobloxName] = useState("");
   const [cardOpen, setCardOpen] = useState(true);
   const statusRef = useRef<HTMLDivElement>(null);
   const [noticeOpen, setNoticeOpen] = useState(false);
@@ -101,8 +104,10 @@ export function PortiaAccessGate() {
     event.preventDefault();
     if (submitting) return;
     const value = nickname.trim();
-    const errors = { nickname: !isValidNickname(value), origin: origin === null };
+    const problem = robloxUsernameProblem(value);
+    const errors = { nickname: problem !== null, origin: origin === null };
     setFieldErrors(errors);
+    setNicknameError(problem ?? "");
     if (errors.nickname || errors.origin) return;
     setSubmitting(true);
     setFormError("");
@@ -116,6 +121,8 @@ export function PortiaAccessGate() {
         setFormError(submitFailureText(accessSubmitFailure(body)));
         return;
       }
+      const found = body && typeof body === "object" ? (body as { robloxName?: unknown }).robloxName : undefined;
+      setRobloxName(isRobloxUsername(found) ? found : "");
       await refresh();
       window.requestAnimationFrame(() => statusRef.current?.focus());
     } catch {
@@ -141,7 +148,7 @@ export function PortiaAccessGate() {
       <AccessGateScreen
         layout={layout}
         checking={view.kind === "checking"}
-        form={{ nickname, origin, submitting, formError, fieldErrors }}
+        form={{ nickname, origin, submitting, formError, fieldErrors, nicknameError, robloxName }}
         statusRef={statusRef}
         onNickname={(value) => { setNickname(value); setFieldErrors((old) => ({ ...old, nickname: false })); }}
         onOrigin={(value) => { setOrigin(value); setFieldErrors((old) => ({ ...old, origin: false })); }}
