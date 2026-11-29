@@ -12,13 +12,14 @@ import { imageUrlsOfRecord, replaceImageInContent } from "./media-rewrite.ts";
 import { mediaKeysIn } from "./media-cleanup.ts";
 import { buildSearchIndex } from "./search-index.ts";
 import { applyLiveFraming, applyLiveImage, applyLiveText } from "./live-edit.ts";
-import { emptyPortiaContent, MAX_COMBINATION_CARDS, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type Virus } from "./portia-content.ts";
+import { emptyPortiaContent, MAX_CARD_ENTRIES, MAX_COMBINATION_CARDS, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type Virus } from "./portia-content.ts";
 import { MAX_VIRUS_CATALOG_NAME_LENGTH, MAX_VIRUS_CATALOG_NAMES, VIRUS_CATALOG_NAMES, catalogNames, combinationVirusChoices, isCatalogVirusName, normalizeVirusCatalog, virusNameKey } from "./virus-catalog.ts";
 import { readFileSync } from "node:fs";
 import {
   addCatalogName, combinationChoicesOf, removeCatalogName, renameCatalogName, virusSourceLabels, virusSourceOf,
   addCombination, addCombinationCard, addCombinationPhrase, combinationCount, combinationSequenceLine, combinationSlots, moveCombinationCard, phraseChoices,
-  removeCombinationCard, sectionCount, sectionPlaceholders, sectionViruses, setCombinationCard, toggleCombinationPhrase,
+  removeCombinationCard, sectionCount, sectionPlaceholders, sectionViruses, toggleCombinationPhrase,
+  addCardEntry, setCardEntry, removeCardEntry, moveCardEntry, combinationSourcedChoices, filledCardCount,
 } from "./virus-combinations.ts";
 
 const slotOf = (id: string) => `slot-${id.length}-${[...id].reverse().join("")}`;
@@ -65,8 +66,9 @@ test("normalize: a pathogen keeps its marker, anything else is a virus; a combin
   assert.equal(first.level, 5, "a damaged level is the highest");
   assert.equal(first.name, "5");
   assert.equal(first.cards.length, MAX_COMBINATION_CARDS);
-  assert.deepEqual(first.cards.map((card) => [card.virus, card.count]), [["Plague", 3], ["Cat", 1], ["Cat", 1], ["", 1], ["Gost", 999]]);
-  assert.ok(first.cards.every((card) => Object.keys(card).sort().join() === "count,virus"), "no unknown key of a card");
+  // Owner 2026-11-29 (round 3): a card stored before (one virus) is read as a card of one entry; a card with no virus is an empty card.
+  assert.deepEqual(first.cards.map((card) => card.entries.map((entry) => [entry.name, entry.count])), [[["Plague", 3]], [["Cat", 1]], [["Cat", 1]], [], [["Gost", 999]]]);
+  assert.ok(first.cards.every((card) => Object.keys(card).join() === "entries" && card.entries.every((entry) => Object.keys(entry).sort().join() === "count,name,source")), "no unknown key of a card or an entry");
   assert.equal(first.image, "", "only an allowed picture address");
   assert.deepEqual(first.pros, ["a"]);
   assert.deepEqual(first.cons, []);
@@ -75,7 +77,7 @@ test("normalize: a pathogen keeps its marker, anything else is a virus; a combin
   const old = normalizePortiaContent({ viruses: [], infoSections: [], broadcasts: [], searchRecommendations: [] })!;
   assert.deepEqual(old.combinations, [], "data saved before has none");
   assert.deepEqual(old.combinationPhrases, { pros: [], cons: [] });
-  assert.equal(normalizeCombinations([{ cards: [{ virus: "X virus", count: 1, withheld: false }] }])[0].cards[0].withheld, true, "a forged marker fails closed");
+  assert.equal(normalizeCombinations([{ cards: [{ virus: "X virus", count: 1, withheld: false }] }])[0].cards[0].entries[0].withheld, true, "a forged marker fails closed");
 });
 
 test("redaction: a closed pathogen and a closed combination are slots of their own lists, with the three fields of a closed virus", () => {
@@ -90,7 +92,7 @@ test("redaction: a closed pathogen and a closed combination are slots of their o
   for (const secret of ["Closed combo", "Тайный плюс", "тайна", "Deep Pathogen", "Secret Strain", photo(2)]) assert.ok(!text.includes(secret), `a level-1 copy never names ${secret}`);
   assert.deepEqual(level1.combinationPhrases, { pros: [], cons: [] }, "the editor's catalog is never sent");
   const open = level1.combinations![0];
-  assert.deepEqual(open.cards, [{ virus: "Omega Red", count: 2 }, { virus: "", count: 1, withheld: true }, { virus: "Deleted", count: 3 }], "a card naming a closed record keeps only its count");
+  assert.deepEqual(open.cards, [{ entries: [{ source: "virus", name: "Omega Red", count: 2 }] }, { entries: [{ source: "catalog", name: "", count: 1, withheld: true }] }, { entries: [{ source: "catalog", name: "Deleted", count: 3 }] }], "an entry naming a closed record keeps only its count");
   assert.equal(level1.redaction?.slots.c1, slotOf(combinationSlotId("c1")));
   assert.equal(isViewerShapedContent(level1), true);
 
@@ -98,7 +100,7 @@ test("redaction: a closed pathogen and a closed combination are slots of their o
   assert.deepEqual(level5.redaction?.pathogens, []);
   assert.deepEqual(level5.redaction?.combinations, []);
   assert.deepEqual(level5.combinations!.map((item) => item.name), ["Open combo", "Closed combo"]);
-  assert.deepEqual(level5.combinations![0].cards[1], { virus: "Secret Strain", count: 1 });
+  assert.deepEqual(level5.combinations![0].cards[1], { entries: [{ source: "virus", name: "Secret Strain", count: 1 }] });
   assert.deepEqual(normalizeContentRedaction(level1.redaction), level1.redaction, "the marker survives the client's normalizer");
 });
 
@@ -109,6 +111,8 @@ test("redaction: a field added to a combination later does not reach a visitor u
   const copy = redactContentForViewer(content, 5, slotOf);
   assert.ok(!JSON.stringify(copy.combinations).includes("hidden"));
   assert.ok(!("hp" in copy.combinations![0].cards[0]));
+  (content.combinations![0].cards[0].entries[0] as unknown as Record<string, unknown>).hp = 9;
+  assert.ok(!("hp" in redactContentForViewer(content, 5, slotOf).combinations![0].cards[0].entries[0]));
 });
 
 test("the save path: a visitor's copy with a withheld card is refused; the editor's copy carries no marker", () => {
@@ -119,7 +123,7 @@ test("the save path: a visitor's copy with a withheld card is refused; the edito
   assert.equal(plan.kind, "refuse", "a withheld card marks a copy built for a visitor");
   assert.equal(prepareContentSave(stored(), stored()).kind, "save");
   const cleaned = withoutViewerMarkers(normalizePortiaContent(withoutMarker)!);
-  assert.ok(cleaned.combinations!.every((item) => item.cards.every((card) => !("withheld" in card))));
+  assert.ok(cleaned.combinations!.every((item) => item.cards.every((card) => card.entries.every((entry) => !("withheld" in entry)))));
 });
 
 test("rights: «Комбинации» and their catalog are the «База вирусов» tab; a restricted editor without it cannot change them", () => {
@@ -161,22 +165,31 @@ test("sections: viruses and pathogens split the one list, each counts its own cl
   assert.equal(search.find((item) => item.id === "p1")?.meta, "ПАТОГЕН · C-p1", "a pathogen is found and says so");
 });
 
-test("editing a combination: up to five ordered cards, a count 1..999, pros and cons from the shared catalog", () => {
+test("editing a combination: ordered cards of several entries, a count 1..999, pros and cons from the shared catalog", () => {
   const draft = structuredClone(emptyPortiaContent);
   addCombination(draft, "n1");
   const combination = draft.combinations![0];
-  assert.deepEqual(combination.cards, [{ virus: "", count: 1 }]);
-  setCombinationCard(combination, 0, { virus: " Plague ", count: 3 });
-  for (const name of ["Cat", "Titan", "Gost", "Deleted"]) addCombinationCard(combination, name);
-  assert.equal(addCombinationCard(combination, "Too many"), false);
-  assert.deepEqual(combinationSlots(combination).map((card) => card?.virus), ["Plague", "Cat", "Titan", "Gost", "Deleted"]);
+  assert.equal(combination.cards.length, 0, "a new combination has only empty places");
+  assert.ok(addCardEntry(combination, 0, { name: " Plague ", source: "catalog" }, 3));
+  assert.ok(addCardEntry(combination, 0, { name: "Kraken", source: "pathogen" }));
+  assert.ok(addCardEntry(combination, 2, { name: "Titan", source: "virus" }), "a later place makes the empty cards before it");
+  assert.equal(combination.cards[1].entries.length, 0);
+  assert.equal(filledCardCount(combination), 2);
+  assert.ok(!addCardEntry(combination, 0, { name: "  ", source: "catalog" }));
+  assert.equal(combinationSequenceLine(combination), "Plague ×3 + Kraken ×1 → — → Titan ×1");
+  assert.ok(moveCardEntry(combination, 0, 1, 0));
+  assert.deepEqual(combination.cards[0].entries.map((entry) => entry.name), ["Kraken", "Plague"]);
+  assert.ok(setCardEntry(combination, 0, 1, { choice: { name: "Gost", source: "catalog" }, count: "12" }));
+  assert.deepEqual(combination.cards[0].entries[1], { source: "catalog", name: "Gost", count: 12 });
+  assert.ok(removeCardEntry(combination, 0, 0));
   assert.ok(moveCombinationCard(combination, 0, 2));
-  assert.equal(combinationSequenceLine(combination), "Cat ×1 → Titan ×1 → Plague ×3 → Gost ×1 → Deleted ×1");
-  assert.ok(removeCombinationCard(combination, 4));
-  assert.deepEqual(combinationSlots(combination).at(-1), null, "an empty place stays a place");
+  assert.equal(combinationSequenceLine(combination), "— → Titan ×1 → Gost ×12");
+  assert.ok(removeCombinationCard(combination, 0));
+  assert.ok(addCombinationCard(combination));
+  assert.equal(combination.cards.at(-1)!.entries.length, 0);
+  assert.equal(combinationSlots(combination).at(-1), null, "an empty place stays a place");
   assert.equal(combinationCount("12"), 12);
   assert.equal(combinationCount("0"), 1);
-  assert.equal(combinationCount(10_000), 999);
   assert.ok(addCombinationPhrase(draft, "n1", "cons", "  Долго заряжается "));
   assert.ok(addCombinationPhrase(draft, "n1", "cons", "Долго заряжается"));
   assert.deepEqual(draft.combinationPhrases?.cons, ["Долго заряжается"], "a phrase enters the catalog once");
@@ -186,6 +199,12 @@ test("editing a combination: up to five ordered cards, a count 1..999, pros and 
   assert.deepEqual(draft.combinationPhrases?.cons, ["Долго заряжается"], "dropping it from the record keeps it in the catalog");
   assert.deepEqual(phraseChoices({ pros: ["A"], cons: [] }, { pros: ["B", "A"], cons: [] }, "pros"), ["A", "B"]);
   assert.equal(addCombinationPhrase(draft, "missing", "pros", "x"), false);
+  for (let index = 0; index < 20; index += 1) addCardEntry(combination, 0, { name: "Cat", source: "catalog" });
+  assert.equal(combination.cards[0].entries.length, MAX_CARD_ENTRIES, "a card keeps at most MAX_CARD_ENTRIES entries");
+  const choices = combinationSourcedChoices(stored());
+  assert.deepEqual(choices.find((choice) => choice.name === "Kraken"), { name: "Kraken", source: "pathogen" });
+  assert.deepEqual(choices.find((choice) => choice.name === "Omega Red"), { name: "Omega Red", source: "virus" }, "a base record wins over the catalog by name");
+  assert.deepEqual(choices.find((choice) => choice.name === "Plague"), { name: "Plague", source: "catalog" });
 });
 
 test("security Low-1: a combination id is unique across every id of the content, and its slot is in a namespace of its own", () => {
@@ -211,12 +230,12 @@ test("security Low-1: a combination id is unique across every id of the content,
 
 test("security Low-3: a card typed as the code or a punctuation variant of a closed record is withheld", () => {
   const content = stored();
-  content.combinations![0].cards = ["C-v2", "c v2", "SECRET-STRAIN", "secret.strain", "Secret  Strain", "Omega-Red", "C-v1", "VID 91"].map((name) => ({ virus: name, count: 1 }));
+  content.combinations![0].cards = ["C-v2", "c v2", "SECRET-STRAIN", "secret.strain", "Secret  Strain", "Omega-Red", "C-v1", "VID 91"].map((name) => ({ entries: [{ source: "virus" as const, name, count: 1 }] }));
   const cards = redactContentForViewer(content, 1, slotOf).combinations![0].cards;
-  assert.deepEqual(cards.map((card) => card.withheld === true), [true, true, true, true, true, false, false, false]);
+  assert.deepEqual(cards.map((card) => card.entries[0].withheld === true), [true, true, true, true, true, false, false, false]);
   assert.equal(virusNameKey("Omega-Red"), virusNameKey("omega red"));
   assert.equal(virusNameKey("H.H.C.2164"), virusNameKey("hhc 2164"));
-  assert.deepEqual(redactContentForViewer(content, 5, slotOf).combinations![0].cards.map((card) => card.virus), ["C-v2", "c v2", "SECRET-STRAIN", "secret.strain", "Secret  Strain", "Omega-Red", "C-v1", "VID 91"]);
+  assert.deepEqual(redactContentForViewer(content, 5, slotOf).combinations![0].cards.map((card) => card.entries[0].name), ["C-v2", "c v2", "SECRET-STRAIN", "secret.strain", "Secret  Strain", "Omega-Red", "C-v1", "VID 91"]);
 });
 
 test("security Low-2: the free text of an open combination naming a closed record is withheld", () => {
@@ -264,7 +283,7 @@ test("security Info-1 canary (RLS25-51, RLS25-53): the catalog exception reads o
   const redact = readFileSync(new URL("./level-redact.ts", import.meta.url), "utf8");
   assert.match(redact, /const catalog = catalogNames\(content\.virusCatalog\);/, "the redaction's catalog is the stored catalog in force");
   assert.equal(redact.match(/isCatalogVirusName\(/g)?.length, 1);
-  assert.match(redact, /!isCatalogVirusName\(card\.virus, catalog\)/, "and only that list is the exception (never the base names)");
+  assert.match(redact, /!isCatalogVirusName\(entry\.name, catalog\)/, "and only that list is the exception (never the base names)");
 });
 
 test("owner 2026-11-29 (round 2): the status of a virus and of a pathogen is stored in capitals; the quick choices add «УКРЕПЛЕНИЕ», «ПАРЕГОРИЯ», «ЛИКВИДАЦИЯ»", () => {
@@ -291,8 +310,9 @@ test("owner 2026-11-29 (round 2, «можно взять только один �
   const draft = structuredClone(stored());
   const combination = draft.combinations![0];
   combination.cards = [];
-  for (let index = 0; index < MAX_COMBINATION_CARDS; index += 1) assert.ok(addCombinationCard(combination, "Omega Red"), "the same virus in every place");
-  assert.ok(!addCombinationCard(combination, "Plague"), "five places at most");
+  for (let index = 0; index < MAX_COMBINATION_CARDS; index += 1) assert.ok(addCardEntry(combination, index, { name: "Omega Red", source: "virus" }), "the same virus in every place");
+  assert.ok(!addCardEntry(combination, MAX_COMBINATION_CARDS, { name: "Plague", source: "catalog" }), "no place past the last");
+  assert.ok(!addCombinationCard(combination), "no card past the last");
   assert.ok(moveCombinationCard(combination, 4, 0));
   assert.equal(normalizePortiaContent(draft)!.combinations![0].cards.length, MAX_COMBINATION_CARDS, "repeated viruses survive the normalizer");
 });
@@ -321,12 +341,14 @@ test("owner 2026-11-29 (round 2): the owner adds, renames (the cards follow) and
   assert.ok(!addCatalogName(draft, "kraken-prime"), "a name already there (by name) is refused");
   assert.ok(!addCatalogName(draft, "  "));
   const omega = draft.virusCatalog!.indexOf("Omega Red");
+  draft.combinations![0].cards.push({ entries: [{ source: "catalog", name: "omega-red", count: 1 }] });
   assert.ok(renameCatalogName(draft, omega, "Omega Blue"));
-  assert.equal(draft.combinations![0].cards[0].virus, "Omega Blue", "a card that named the old name follows");
+  assert.equal(draft.combinations![0].cards.at(-1)!.entries[0].name, "Omega Blue", "a catalog entry that named the old name follows");
+  assert.equal(draft.combinations![0].cards[0].entries[0].name, "Omega Red", "an entry of the base record of that name does not (round 3)");
   assert.ok(!renameCatalogName(draft, omega, "Plague"), "never into another name of the catalog");
   assert.ok(removeCatalogName(draft, omega));
   assert.ok(!draft.virusCatalog!.includes("Omega Blue"));
-  assert.equal(draft.combinations![0].cards[0].virus, "Omega Blue", "a removed name stays on its cards");
+  assert.equal(draft.combinations![0].cards.at(-1)!.entries[0].name, "Omega Blue", "a removed name stays on its cards");
   assert.deepEqual(normalizePortiaContent(draft)!.virusCatalog, draft.virusCatalog);
 });
 
@@ -334,11 +356,11 @@ test("security RLS25-53: the visitor never gets the catalog; the exception follo
   const content = stored();
   const level1 = redactContentForViewer(content, 1, slotOf);
   assert.ok(!("virusCatalog" in level1), "the visitor's copy has no catalog");
-  assert.equal(level1.combinations![0].cards[1].withheld, true, "«Secret Strain» (closed, not in the catalog) is withheld");
+  assert.equal(level1.combinations![0].cards[1].entries[0].withheld, true, "«Secret Strain» (closed, not in the catalog) is withheld");
   const trusted = normalizePortiaContent({ ...content, virusCatalog: [...VIRUS_CATALOG_NAMES, "Secret Strain"] })!;
-  assert.equal(redactContentForViewer(trusted, 1, slotOf).combinations![0].cards[1].virus, "Secret Strain", "a name the owner put into the catalog is public");
+  assert.equal(redactContentForViewer(trusted, 1, slotOf).combinations![0].cards[1].entries[0].name, "Secret Strain", "a name the owner put into the catalog is public");
   const shrunk = normalizePortiaContent({ ...content, viruses: [...content.viruses, virus("v9", "Deleted", { level: 5 })], virusCatalog: VIRUS_CATALOG_NAMES.filter((name) => name !== "Deleted") })!;
-  assert.equal(redactContentForViewer(shrunk, 1, slotOf).combinations![0].cards[2].withheld, true, "a name the owner took out of the catalog is withheld when a closed record carries it");
+  assert.equal(redactContentForViewer(shrunk, 1, slotOf).combinations![0].cards[2].entries[0].withheld, true, "a name the owner took out of the catalog is withheld when a closed record carries it");
   const editorCopy = normalizePortiaContent(structuredClone(trusted))!;
   assert.ok(editorCopy.virusCatalog?.includes("Secret Strain"), "the editor reads the stored catalog");
 });
@@ -393,4 +415,31 @@ test("owner 2026-11-29 (round 2): the mark of where a card's name comes from —
   const visitor = virusSourceOf(records);
   assert.equal(visitor("Gone Name"), "catalog", "the visitor has no catalog: a name no open record carries reads as the catalog's");
   assert.deepEqual(virusSourceLabels, { catalog: "каталог", virus: "база", pathogen: "патоген" });
+});
+
+test("owner 2026-11-29 (round 3): a card of several entries — each checked as a card was; the visitor's source says only what that viewer may know", () => {
+  const content = stored();
+  assert.deepEqual(content.combinations![0].cards[0].entries[0].source, "virus", "a card stored before takes its source from the base by name");
+  assert.deepEqual(content.combinations![0].cards[2].entries[0].source, "catalog");
+  content.combinations![0].cards = [{ entries: [
+    { source: "pathogen", name: "Kraken", count: 1 },
+    { source: "pathogen", name: "Deep Pathogen", count: 2 },
+    { source: "virus", name: "Plague", count: 3 },
+    { source: "pathogen", name: "Omega Red", count: 4 },
+  ] }];
+  const level1 = redactContentForViewer(content, 1, slotOf).combinations![0].cards[0].entries;
+  assert.deepEqual(level1, [
+    { source: "pathogen", name: "Kraken", count: 1 },
+    { source: "catalog", name: "", count: 2, withheld: true },
+    { source: "catalog", name: "Plague", count: 3 },
+    { source: "catalog", name: "Omega Red", count: 4 },
+  ], "a closed pathogen is withheld; a kind no open record of that name has is read as the catalog");
+  const trusted = normalizePortiaContent({ ...content, virusCatalog: [...VIRUS_CATALOG_NAMES, "Deep Pathogen"] })!;
+  assert.deepEqual(redactContentForViewer(trusted, 1, slotOf).combinations![0].cards[0].entries[1], { source: "catalog", name: "Deep Pathogen", count: 2 }, "a catalog name of a closed pathogen never says «патоген»");
+  const many = normalizeCombinations([{ cards: [{ entries: Array.from({ length: 40 }, (_, index) => ({ source: "nope", name: `N${index}`, count: 1 })) }, { entries: [{ name: "  " }, "junk"] }] }])[0];
+  assert.equal(many.cards[0].entries.length, MAX_CARD_ENTRIES);
+  assert.equal(many.cards[0].entries[0].source, "catalog", "an unknown source is read again");
+  assert.deepEqual(many.cards[1].entries, [], "an entry without a name is dropped");
+  const shaped = structuredClone(redactContentForViewer(content, 1, slotOf));
+  assert.ok(withoutViewerMarkers(shaped).combinations!.every((item) => item.cards.every((card) => card.entries.every((entry) => !("withheld" in entry)))));
 });

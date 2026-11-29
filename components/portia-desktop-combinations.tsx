@@ -5,11 +5,10 @@ import { DossierSection } from "@/components/portia-virus-card";
 import { MediaBlock } from "@/components/portia-desktop-dossier";
 import { RedactedPlaceholder } from "@/components/portia-redacted";
 import { mergePlaceholders } from "@/lib/level-placeholders";
-import { MAX_COMBINATION_CARDS, MAX_COMBINATION_COUNT, type CombinationPhrases, type RedactedSlot, type VirusCombination } from "@/lib/portia-content";
+import { MAX_CARD_ENTRIES, MAX_COMBINATION_CARDS, MAX_COMBINATION_COUNT, type CombinationEntry, type CombinationPhrases, type RedactedSlot, type VirusCombination } from "@/lib/portia-content";
 import { normalizeSearch } from "@/lib/search-index";
 import { PortiaIllustration } from "@/components/portia-icons";
-import { ARCHIVE_SECTIONS, archiveSectionLabels, archiveWords, combinationSequenceLine, combinationSlots, phraseChoices, virusSourceLabels, virusSourceOf, type ArchiveSection, type PhraseSide, type VirusSource } from "@/lib/virus-combinations";
-import type { Virus } from "@/lib/portia-content";
+import { addCardEntry, ARCHIVE_SECTIONS, archiveSectionLabels, archiveWords, combinationNames, combinationSequenceLine, combinationSlots, filledCardCount, moveCardEntry, phraseChoices, removeCardEntry, setCardEntry, virusSourceLabels, type ArchiveSection, type CombinationChoice, type PhraseSide, type VirusSource } from "@/lib/virus-combinations";
 
 // Owner 2026-11-29: «База вирусов» — the sections «Вирусы · Патогены · Комбинации» as the one tab style of a window, and the visitor's view of
 // «Комбинации» (a list beside the record: the sequence of five places, the photo of the result, the pros and the cons). The editor draws the same
@@ -36,6 +35,13 @@ export const combinationCopy = {
   notesLabel: "Заметки",
   notesPlaceholder: "Нажмите, чтобы написать",
   virusPick: "Выбрать вирус",
+  /** Owner 2026-11-29 (round 3): a card holds several viruses and pathogens, each with its count. */
+  entryAdd: "+ ВИРУС",
+  entryAddLabel: (number: string) => `Добавить вирус или патоген в карту ${number}`,
+  entryRemove: "Убрать из карты",
+  entryUp: "Выше в карте",
+  entryDown: "Ниже в карте",
+  entries: (number: string) => `Карта ${number}: вирусы и патогены`,
   virusNone: "Вирус не выбран",
   virusSearch: "Поиск вируса",
   virusNoMatch: "Нет такого вируса",
@@ -66,10 +72,8 @@ export function ArchiveEmpty({ section, state }: { section: ArchiveSection; stat
 
 /** What the editor hands the view so it edits the draft in place. */
 export type CombinationEdit = {
-  /** The names a card may pick (lib/virus-catalog.ts and «База вирусов»). */
-  choices: readonly string[];
-  /** Owner 2026-11-29 (round 2): the catalog in force (the editor knows it; the visitor never gets it). */
-  catalogNames: readonly string[];
+  /** The names an entry of a card may pick, each with its source (lib/virus-catalog.ts and «База вирусов»). */
+  choices: readonly CombinationChoice[];
   /** The shared catalog of the phrases of pros and cons. */
   catalog: CombinationPhrases;
   /** One change of one combination of the draft (one undo step). */
@@ -90,10 +94,8 @@ export type CombinationEdit = {
 
 const two = (value: number) => String(value).padStart(2, "0");
 
-export function CombinationsBrowser({ combinations, placeholders, picked, onPick, edit, hitId, detailTop, loading, record, records, footer }: {
+export function CombinationsBrowser({ combinations, placeholders, picked, onPick, edit, hitId, detailTop, loading, record, footer }: {
   combinations: readonly VirusCombination[];
-  /** Owner 2026-11-29 (round 2): the records of «База вирусов» this viewer has (viruses and pathogens), for the colour of where a card's name comes from. */
-  records: readonly Pick<Virus, "name" | "kind">[];
   placeholders?: readonly RedactedSlot[];
   picked: string;
   onPick: (id: string) => void;
@@ -113,14 +115,13 @@ export function CombinationsBrowser({ combinations, placeholders, picked, onPick
   const [query, setQuery] = useState("");
   const needle = normalizeSearch(query.trim());
   const searching = needle !== "";
-  const matches = (combination: VirusCombination) => normalizeSearch(`${combination.name} ${combination.cards.map((card) => card.virus).join(" ")}`).includes(needle);
+  const matches = (combination: VirusCombination) => normalizeSearch(`${combination.name} ${combinationNames(combination).join(" ")}`).includes(needle);
   const filtered = searching ? combinations.filter(matches) : [...combinations];
   // Closed records stand where they were (the server's slots); a search drops them, they have no name.
   const rows = searching ? mergePlaceholders(filtered, undefined) : mergePlaceholders(combinations, placeholders);
   const total = combinations.length + (placeholders?.length ?? 0);
   const shown = combinations.find((item) => item.id === picked) ?? combinations[0] ?? null;
   const listbox = !loading && filtered.length > 0;
-  const sourceOf = virusSourceOf(records, edit?.catalogNames);
   return <div className="archive-grid combination-grid">
     <aside className="archive-browser" aria-label={words.list}>
       <div className="browser-heading"><div><h1>{words.title}</h1></div><span className="record-count">{two(total)}</span></div>
@@ -134,8 +135,8 @@ export function CombinationsBrowser({ combinations, placeholders, picked, onPick
             const hit = hitId === item.id;
             const button = <button key={item.id} type="button" role="option" aria-selected={item.id === shown?.id} className={`virus-row combination-row${item.id === shown?.id ? " active" : ""}${hit ? " search-hit" : ""}`} {...(hit ? { "data-search-hit": "true" } : {})} onClick={() => onPick(item.id)}>
               <span className="row-index">{two(row.position + 1)}</span>
-              <span className="row-main"><strong>{item.name || "Без названия"}</strong><small>{item.cards.length ? <SequenceLine combination={item} sourceOf={sourceOf} /> : combinationCopy.virusNone}</small></span>
-              <span className="row-status">{item.cards.length}/{MAX_COMBINATION_CARDS}</span>
+              <span className="row-main"><strong>{item.name || "Без названия"}</strong><small>{filledCardCount(item) ? <SequenceLine combination={item} /> : combinationCopy.virusNone}</small></span>
+              <span className="row-status">{filledCardCount(item)}/{MAX_COMBINATION_CARDS}</span>
             </button>;
             if (!edit?.row) return button;
             return <Fragment key={item.id}>{edit.row(combinations.indexOf(item), item.name, button, searching)}</Fragment>;
@@ -150,7 +151,7 @@ export function CombinationsBrowser({ combinations, placeholders, picked, onPick
       {detailTop}
       {loading ? loading.record
         : record ? record
-        : shown ? <CombinationRecord key={shown.id} combination={shown} edit={edit} sourceOf={sourceOf} />
+        : shown ? <CombinationRecord key={shown.id} combination={shown} edit={edit} />
         : <ArchiveEmpty section="combinations" state={total ? "noOpen" : "empty"} />}
     </article>
   </div>;
@@ -166,20 +167,24 @@ function SourceLegend() {
   return <span className="combo-source-legend" aria-hidden="true">{(["catalog", "virus", "pathogen"] as const).map((source) => <span key={source}><SourceMark source={source} />{virusSourceLabels[source]}</span>)}</span>;
 }
 
-/** The short line of the list, each name with its mark («A ×2 → B ×1»). */
-function SequenceLine({ combination, sourceOf }: { combination: Pick<VirusCombination, "cards">; sourceOf: (name: string) => VirusSource | undefined }) {
-  return <span className="combo-line" title={combinationSequenceLine(combination)}>{combination.cards.map((card, index) => <Fragment key={index}>{index > 0 && " → "}{!card.withheld && <SourceMark source={sourceOf(card.virus)} />}{card.withheld ? "███" : card.virus || "—"} ×{card.count}</Fragment>)}</span>;
+/** One entry as the visitor reads it: its mark, its name (or «███») and its count. */
+function EntryText({ entry }: { entry: CombinationEntry }) {
+  return <>{!entry.withheld && <SourceMark source={entry.source} />}{entry.withheld ? "███" : entry.name || "—"} ×{entry.count}</>;
 }
 
-export function CombinationRecord({ combination, edit, sourceOf }: { combination: VirusCombination; edit?: CombinationEdit; sourceOf: (name: string) => VirusSource | undefined }) {
+/** The short line of the list, each name with its mark («A ×2 + B ×1 → C ×1»; an empty card is «—»). */
+function SequenceLine({ combination }: { combination: Pick<VirusCombination, "cards"> }) {
+  return <span className="combo-line" title={combinationSequenceLine(combination)}>{combination.cards.map((card, index) => <Fragment key={index}>{index > 0 && " → "}{card.entries.length ? card.entries.map((entry, at) => <Fragment key={at}>{at > 0 && " + "}<EntryText entry={entry} /></Fragment>) : "—"}</Fragment>)}</span>;
+}
+
+export function CombinationRecord({ combination, edit }: { combination: VirusCombination; edit?: CombinationEdit }) {
   const change = (update: (item: VirusCombination) => void) => edit?.change(combination.id, update);
   const picture = <MediaBlock src={combination.image} framing={combination.imageFraming} alt={combination.name || combinationCopy.resultLabel} label={combinationCopy.resultLabel} recordId={`${combination.id}:result`} priority="hero" />;
   const slots = combinationSlots(combination);
-  const firstEmpty = combination.cards.length;
   return <div className="record-body content-fade combination-record">
     <header className="record-header">
       <div>
-        <span className="record-code">{combinationCopy.code(combination.cards.length)}</span>
+        <span className="record-code">{combinationCopy.code(filledCardCount(combination))}</span>
         <h2>{edit ? edit.text({ value: combination.name, label: combinationCopy.name, onCommit: (text) => change((item) => { item.name = text; }) }) : combination.name}</h2>
       </div>
       {edit?.tools(combination)}
@@ -187,32 +192,44 @@ export function CombinationRecord({ combination, edit, sourceOf }: { combination
     <div className="record-document">
       <DossierSection index="01" title={combinationCopy.sequence}>
         <SourceLegend />
-        {/* Owner 2026-11-29 (round 2): every one of the five places takes any virus (the same one may stand in several places); in the editor a card is
-            held to reorder (the shared drag of the editor, lib/drag-order.ts: a threshold, a thin line, Esc, a long press on a phone), the first empty
-            place is «+ КАРТА» that opens the picker at once, the others say they are empty. */}
+        {/* Owner 2026-11-29 (round 3): a card holds several viruses and pathogens in its own order, each with its count. In the editor every place takes
+            entries («+ ВИРУС» opens the picker at once; ↑ ↓ move an entry inside its card, × takes it out); a card is held to reorder (the shared drag of
+            the editor, lib/drag-order.ts). An empty place says it is empty. */}
         <ol className={`combo-sequence${edit ? " is-edit" : ""}`}>
           {slots.map((card, index) => {
             const number = two(index + 1);
-            if (!card) return <li key={`empty-${index}`} className="combo-slot is-empty">
-              <span className="combo-slot-head"><span className="combo-slot-index">{combinationCopy.slot(number)}</span></span>
-              {edit && index === firstEmpty
-                ? <VirusPicker value="" adding={`${combinationCopy.cardAdd} ${number}`} choices={edit.choices} sourceOf={sourceOf} onPick={(name) => change((item) => { if (item.cards.length < MAX_COMBINATION_CARDS) item.cards.push({ virus: name, count: 1 }); })} />
-                : <span className="combo-slot-empty">{combinationCopy.emptySlot}</span>}
-            </li>;
-            const label = card.withheld ? combinationCopy.withheld : card.virus || combinationCopy.virusNone;
-            const source = card.withheld ? undefined : sourceOf(card.virus);
-            return <li key={`card-${index}`} className={`combo-slot${card.withheld ? " is-withheld" : ""}`} {...(source ? { "data-source": source } : {})} {...(edit ? { "data-sort-index": index } : {})}>
+            const entries = card?.entries ?? [];
+            const stored = index < combination.cards.length;
+            const label = entries.length ? entries.map((entry) => (entry.withheld ? combinationCopy.withheld : entry.name)).join(", ") : combinationCopy.emptySlot;
+            const lone = entries.length === 1 && !entries[0].withheld ? entries[0].source : undefined;
+            const adder = edit && entries.length < MAX_CARD_ENTRIES
+              ? <VirusPicker value="" adding={combinationCopy.entryAdd} addingLabel={combinationCopy.entryAddLabel(number)} choices={edit.choices} onPick={(choice) => change((item) => { addCardEntry(item, index, choice); })} />
+              : null;
+            return <li key={`card-${index}`} className={`combo-slot${entries.length ? "" : " is-empty"}${entries.some((entry) => entry.withheld) ? " is-withheld" : ""}`} {...(lone ? { "data-source": lone } : {})} {...(edit && stored ? { "data-sort-index": index } : {})}>
               <span className="combo-slot-head">
                 <span className="combo-slot-index">{combinationCopy.slot(number)}</span>
-                {edit?.cardHandle?.(combination, index, `${number} ${label}`)}
-                {edit && <button type="button" className="combo-slot-remove" aria-label={`${combinationCopy.cardRemove}: ${number}`} title={combinationCopy.cardRemove} onClick={() => change((item) => { item.cards.splice(index, 1); })}><span aria-hidden="true">×</span></button>}
+                {edit && stored && edit.cardHandle?.(combination, index, `${number} ${label}`)}
+                {edit && stored && <button type="button" className="combo-slot-remove" aria-label={`${combinationCopy.cardRemove}: ${number}`} title={combinationCopy.cardRemove} onClick={() => change((item) => { item.cards.splice(index, 1); })}><span aria-hidden="true">×</span></button>}
               </span>
-              {edit
-                ? <VirusPicker value={card.virus} choices={edit.choices} sourceOf={sourceOf} onPick={(name) => change((item) => { const target = item.cards[index]; if (target) { target.virus = name; delete target.withheld; } })} />
-                : <strong className="combo-slot-name"><SourceMark source={source} />{label}</strong>}
-              {edit
-                ? <CountField value={card.count} onChange={(count) => change((item) => { const target = item.cards[index]; if (target) target.count = count; })} />
-                : <span className="combo-slot-count">×{card.count}</span>}
+              {entries.length > 0 && <ul className="combo-entries" aria-label={combinationCopy.entries(number)}>
+                {entries.map((entry, at) => <li key={at} className={`combo-entry${entry.withheld ? " is-withheld" : ""}`} data-source={entry.withheld ? undefined : entry.source}>
+                  {edit ? <>
+                    <VirusPicker value={entry.withheld ? "" : entry.name} source={entry.withheld ? undefined : entry.source} choices={edit.choices} onPick={(choice) => change((item) => { setCardEntry(item, index, at, { choice }); })} />
+                    <span className="combo-entry-tools">
+                      <CountField value={entry.count} onChange={(count) => change((item) => { setCardEntry(item, index, at, { count }); })} />
+                      {entries.length > 1 && <>
+                        <button type="button" className="combo-entry-move" disabled={at === 0} aria-label={`${combinationCopy.entryUp}: ${entry.name}`} title={combinationCopy.entryUp} onClick={() => change((item) => { moveCardEntry(item, index, at, at - 1); })}><span aria-hidden="true">↑</span></button>
+                        <button type="button" className="combo-entry-move" disabled={at === entries.length - 1} aria-label={`${combinationCopy.entryDown}: ${entry.name}`} title={combinationCopy.entryDown} onClick={() => change((item) => { moveCardEntry(item, index, at, at + 1); })}><span aria-hidden="true">↓</span></button>
+                      </>}
+                      <button type="button" className="combo-slot-remove combo-entry-remove" aria-label={`${combinationCopy.entryRemove}: ${entry.withheld ? combinationCopy.withheld : entry.name}`} title={combinationCopy.entryRemove} onClick={() => change((item) => { removeCardEntry(item, index, at); })}><span aria-hidden="true">×</span></button>
+                    </span>
+                  </> : <>
+                    <strong className="combo-slot-name">{!entry.withheld && <SourceMark source={entry.source} />}{entry.withheld ? combinationCopy.withheld : entry.name}</strong>
+                    <span className="combo-slot-count">×{entry.count}</span>
+                  </>}
+                </li>)}
+              </ul>}
+              {adder ?? (!entries.length && <span className="combo-slot-empty">{combinationCopy.emptySlot}</span>)}
             </li>;
           })}
         </ol>
@@ -257,17 +274,17 @@ function CountField({ value, onChange }: { value: number; onChange: (count: numb
  * phones do not focus a pressed button, the panel closed before the press landed) — the names keep the focus in the field, and the panel closes on a
  * pick, Esc, a press outside or a Tab away. Up and down walk the names, Enter takes the lit one.
  */
-function VirusPicker({ value, choices, onPick, adding, sourceOf }: { value: string; choices: readonly string[]; onPick: (name: string) => void; adding?: string; sourceOf: (name: string) => VirusSource | undefined }) {
+function VirusPicker({ value, source, choices, onPick, adding, addingLabel }: { value: string; source?: VirusSource; choices: readonly CombinationChoice[]; onPick: (choice: CombinationChoice) => void; adding?: string; addingLabel?: string }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [lit, setLit] = useState(0);
   const listId = useId();
   const box = useRef<HTMLSpanElement>(null);
   const needle = normalizeSearch(query.trim());
-  const names = choices.filter((name) => normalizeSearch(name).includes(needle));
+  const names = choices.filter((choice) => typeof choice?.name === "string" && normalizeSearch(choice.name).includes(needle));
   const litAt = Math.min(lit, names.length - 1);
   const close = () => { setOpen(false); setQuery(""); setLit(0); };
-  const pick = (name: string) => { onPick(name); close(); };
+  const pick = (choice: CombinationChoice) => { onPick(choice); close(); };
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => { if (!box.current?.contains(event.target as Node | null)) { setOpen(false); setQuery(""); setLit(0); } };
@@ -284,15 +301,15 @@ function VirusPicker({ value, choices, onPick, adding, sourceOf }: { value: stri
   };
   return <span ref={box} className={`combo-picker${adding ? " is-adding" : ""}`} onBlur={leave} onKeyDown={keys}>
     {adding
-      ? <button type="button" className="combo-slot-add" aria-expanded={open} aria-controls={listId} onClick={() => (open ? close() : setOpen(true))}>{adding}</button>
+      ? <button type="button" className="combo-slot-add" aria-expanded={open} aria-controls={listId} aria-label={addingLabel} onClick={() => (open ? close() : setOpen(true))}>{adding}</button>
       : <button type="button" className="combo-picker-toggle" aria-expanded={open} aria-controls={listId} aria-label={`${combinationCopy.virusPick}: ${value || combinationCopy.virusNone}`} onClick={() => (open ? close() : setOpen(true))}>
-        <strong className={`combo-slot-name${value ? "" : " is-none"}`}>{value && <SourceMark source={sourceOf(value)} />}{value || combinationCopy.virusPick}</strong><span aria-hidden="true">{open ? "▴" : "▾"}</span>
+        <strong className={`combo-slot-name${value ? "" : " is-none"}`}>{value && <SourceMark source={source} />}{value || combinationCopy.virusPick}</strong><span aria-hidden="true">{open ? "▴" : "▾"}</span>
       </button>}
     {open && <span className="combo-picker-panel" id={listId}>
       <input type="search" autoFocus value={query} onChange={(event) => { setQuery(event.target.value); setLit(0); }} placeholder={combinationCopy.virusSearch} aria-label={combinationCopy.virusSearch} />
       <span className="combo-picker-list" role="listbox" aria-label={combinationCopy.virusPick}>
-        {names.map((name, index) => <button key={name} type="button" role="option" tabIndex={-1} aria-selected={name === value} className={index === litAt ? "is-lit" : undefined}
-          onMouseDown={(event) => event.preventDefault()} onPointerEnter={() => setLit(index)} onClick={() => pick(name)}><SourceMark source={sourceOf(name)} />{name}</button>)}
+        {names.map((choice, index) => <button key={`${choice.source}:${choice.name}`} type="button" role="option" tabIndex={-1} aria-selected={choice.name === value && choice.source === source} className={index === litAt ? "is-lit" : undefined}
+          onMouseDown={(event) => event.preventDefault()} onPointerEnter={() => setLit(index)} onClick={() => pick(choice)}><SourceMark source={choice.source} />{choice.name}</button>)}
         {!names.length && <span className="combo-picker-empty">{combinationCopy.virusNoMatch}</span>}
       </span>
       <SourceLegend />

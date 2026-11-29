@@ -142,19 +142,33 @@ export const virusStatusText = (value: string) => value.toLocaleUpperCase("ru");
 /** Owner 2026-11-29 (round 2): the quick choices of the status («УКРЕПЛЕНИЕ», «ПАРЕГОРИЯ», «ЛИКВИДАЦИЯ» — the owner's words, kept as written). */
 export const VIRUS_STATUS_PRESETS: readonly string[] = Object.freeze(["ИЗОЛИРОВАН", "НАБЛЮДЕНИЕ", "ЛИКВИДИРОВАН", "УКРЕПЛЕНИЕ", "ПАРЕГОРИЯ", "ЛИКВИДАЦИЯ"]);
 
-// Owner 2026-11-29: «Комбинации» — a bioweapon combination proven over time: an ordered sequence of up to five cards, each one virus (by its name,
-// from lib/virus-catalog.ts or «База вирусов») and how many of it. The record and the card are plain objects, so a field (health, speed) can be
-// added later in one place: the type here, normalizeCombinations and the redaction (lib/level-redact.ts builds the visitor's copy by name).
+// Owner 2026-11-29: «Комбинации» — a bioweapon combination proven over time: an ordered sequence of cards. Owner 2026-11-29 (round 3): a card holds
+// several entries in its own order — each a virus of the owner's catalog, a virus of «База вирусов» or a pathogen (by its name) and how many of it.
+// The record, the card and the entry are plain objects, so a field (health, speed) can be added later in one place: the type here,
+// normalizeCombinations and the redaction (lib/level-redact.ts builds the visitor's copy by name).
 export const MAX_COMBINATION_CARDS = 5;
 export const MAX_COMBINATION_COUNT = 999;
+/** Owner 2026-11-29 (round 3): the most entries one card keeps (a longer list is cut by the normalizer). */
+export const MAX_CARD_ENTRIES = 12;
 
-export type CombinationCard = {
-  /** The virus of the card by its name; "" is not chosen yet. */
-  virus: string;
+/** Owner 2026-11-29 (round 2/3): where the name of an entry comes from — the owner's catalog of names, a virus of the base or a pathogen. */
+export type VirusSource = "catalog" | "virus" | "pathogen";
+export const VIRUS_SOURCES: readonly VirusSource[] = ["catalog", "virus", "pathogen"];
+
+export type CombinationEntry = {
+  /** Where the name was picked from (the editor's picker); the visitor's copy says only what that viewer may know (lib/level-redact.ts). */
+  source: VirusSource;
+  /** The virus or the pathogen by its name. */
+  name: string;
   /** How many of it, a whole number 1..MAX_COMBINATION_COUNT. */
   count: number;
   /** Set only by the server redaction when the name is that of a record closed to the visitor (the name is then ""). Never stored. */
   withheld?: true;
+};
+
+export type CombinationCard = {
+  /** The entries of the card in their order; an empty list is an empty card. */
+  entries: CombinationEntry[];
 };
 
 export type VirusCombination = {

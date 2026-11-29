@@ -1,6 +1,6 @@
 // Owner 2026-11-29: «База вирусов» has three sections — «Вирусы», «Патогены» (records of the same list with kind "pathogen") and «Комбинации».
 // Pure helpers of the sections and of the editing of a combination; the editor's page calls them inside its draft change, so one edit is one undo step.
-import { isPathogen, MAX_COMBINATION_CARDS, MAX_COMBINATION_COUNT, type CombinationCard, type PortiaContent, type RedactedSlot, type Virus, type VirusCombination } from "./portia-content.ts";
+import { isPathogen, MAX_CARD_ENTRIES, MAX_COMBINATION_CARDS, MAX_COMBINATION_COUNT, type CombinationCard, type CombinationEntry, type PortiaContent, type RedactedSlot, type Virus, type VirusCombination, type VirusSource } from "./portia-content.ts";
 import { catalogNames, combinationVirusChoices, MAX_VIRUS_CATALOG_NAMES, normalizeVirusCatalog, virusNameKey } from "./virus-catalog.ts";
 import { emptyCopy } from "./app-state.ts";
 
@@ -89,10 +89,19 @@ export function combinationSlots(combination: Pick<VirusCombination, "cards">): 
   return Array.from({ length: MAX_COMBINATION_CARDS }, (_, index) => combination.cards[index] ?? null);
 }
 
-/** A short line of the sequence for the list: «Omega Red ×2 → Plague ×1». A withheld card is «███». */
+/** One entry as text: «Omega Red ×2»; a withheld one is «███ ×2». */
+export const combinationEntryText = (entry: CombinationEntry) => `${entry.withheld ? "███" : entry.name || "—"} ×${entry.count}`;
+
+/** A short line of the sequence for the list: «Omega Red ×2 + Cat ×1 → Plague ×1». An empty card is «—». */
 export function combinationSequenceLine(combination: Pick<VirusCombination, "cards">): string {
-  return combination.cards.map((card) => `${card.withheld ? "███" : card.virus || "—"} ×${card.count}`).join(" → ");
+  return combination.cards.map((card) => (card.entries.length ? card.entries.map(combinationEntryText).join(" + ") : "—")).join(" → ");
 }
+
+/** Every name the cards of a combination carry (the search of the list reads them). */
+export const combinationNames = (combination: Pick<VirusCombination, "cards">) => combination.cards.flatMap((card) => card.entries.flatMap((entry) => (entry.withheld ? [] : [entry.name])));
+
+/** How many cards of a combination hold at least one entry. */
+export const filledCardCount = (combination: Pick<VirusCombination, "cards">) => combination.cards.filter((card) => card.entries.length > 0).length;
 
 /**
  * Owner 2026-11-29 (round 2): where the name of a card comes from — a pathogen of «База вирусов», a virus of the base, or only the owner's catalog of
@@ -100,7 +109,7 @@ export function combinationSequenceLine(combination: Pick<VirusCombination, "car
  * editor; the visitor has no catalog (it is never sent), so a name no open record carries is read as a catalog name there (the picker offers only
  * the catalog and the base). A name neither carries — in the editor, a name the owner took out of the catalog — has no source.
  */
-export type VirusSource = "catalog" | "virus" | "pathogen";
+export type { VirusSource };
 export const virusSourceLabels: Record<VirusSource, string> = { catalog: "каталог", virus: "база", pathogen: "патоген" };
 export function virusSourceOf(records: readonly Pick<Virus, "name" | "kind">[], catalog?: readonly string[]): (name: string) => VirusSource | undefined {
   const pathogens = new Set(records.filter(isPathogen).map((record) => virusNameKey(record.name)));
@@ -118,6 +127,15 @@ export function virusSourceOf(records: readonly Pick<Virus, "name" | "kind">[], 
 /** The names a card may pick: the catalog and the names of «База вирусов» (viruses and pathogens, the live list), merged by name. */
 export function combinationChoicesOf(content: Pick<PortiaContent, "viruses" | "virusCatalog">): string[] {
   return combinationVirusChoices(content.viruses.map((virus) => virus.name), catalogNames(content.virusCatalog));
+}
+
+/** Owner 2026-11-29 (round 3): a choice of the picker of an entry — a name and where it comes from. */
+export type CombinationChoice = { name: string; source: VirusSource };
+
+/** The choices of the picker: every name of combinationChoicesOf with its source (a record of the base wins over the catalog by name). */
+export function combinationSourcedChoices(content: Pick<PortiaContent, "viruses" | "virusCatalog">): CombinationChoice[] {
+  const sourceOf = virusSourceOf(content.viruses, catalogNames(content.virusCatalog));
+  return combinationChoicesOf(content).map((name) => ({ name, source: sourceOf(name) ?? "catalog" }));
 }
 
 // Owner 2026-11-29 (round 2): the owner edits the catalog of virus names (add, rename, delete) in «Комбинации». The first change makes the draft's own
@@ -144,11 +162,11 @@ export function renameCatalogName(draft: PortiaContent, index: number, name: str
   if (catalog.some((entry, at) => at !== index && virusNameKey(entry) === virusNameKey(text))) return false;
   catalog[index] = text;
   const oldKey = virusNameKey(old);
-  for (const combination of draft.combinations ?? []) for (const card of combination.cards) if (!card.withheld && virusNameKey(card.virus) === oldKey) card.virus = text;
+  for (const combination of draft.combinations ?? []) for (const card of combination.cards) for (const entry of card.entries) if (!entry.withheld && entry.source === "catalog" && virusNameKey(entry.name) === oldKey) entry.name = text;
   return true;
 }
 
-/** Removes a name of the catalog (the cards that named it keep their text). */
+/** Removes a name of the catalog (the entries that named it keep their text). */
 export function removeCatalogName(draft: PortiaContent, index: number): boolean {
   const catalog = draftCatalog(draft);
   if (index < 0 || index >= catalog.length) return false;
@@ -157,7 +175,7 @@ export function removeCatalogName(draft: PortiaContent, index: number): boolean 
 }
 
 export function blankCombination(id: string): VirusCombination {
-  return { id, name: "НОВАЯ КОМБИНАЦИЯ", cards: [{ virus: "", count: 1 }], image: "", pros: [], cons: [], notes: "" };
+  return { id, name: "НОВАЯ КОМБИНАЦИЯ", cards: [], image: "", pros: [], cons: [], notes: "" };
 }
 
 export function findCombination(content: Pick<PortiaContent, "combinations">, id: string): VirusCombination | undefined {
@@ -192,22 +210,58 @@ export function combinationCount(value: unknown): number {
   return Number.isFinite(number) ? Math.min(MAX_COMBINATION_COUNT, Math.max(1, Math.round(number))) : 1;
 }
 
-type CardPatch = Partial<Pick<CombinationCard, "virus" | "count">>;
+/** The card at a place of the sequence; a place past the end makes the empty cards up to it (the editor shows empty places to fill). */
+export function cardAt(combination: VirusCombination, index: number): CombinationCard | null {
+  if (!Number.isInteger(index) || index < 0 || index >= MAX_COMBINATION_CARDS) return null;
+  while (combination.cards.length <= index) combination.cards.push({ entries: [] });
+  return combination.cards[index];
+}
 
-/** Changes one card; a card past the end is not made. */
-export function setCombinationCard(combination: VirusCombination, index: number, patch: CardPatch): boolean {
-  const card = combination.cards[index];
-  if (!card) return false;
-  if (patch.virus !== undefined) card.virus = patch.virus.trim();
-  if (patch.count !== undefined) card.count = combinationCount(patch.count);
-  delete card.withheld;
+/** A new entry at the end of a card (the card is made when the place was empty); false when the name is empty or the card is full. */
+export function addCardEntry(combination: VirusCombination, index: number, choice: CombinationChoice, count = 1): boolean {
+  const name = choice.name.trim();
+  if (!name) return false;
+  const card = cardAt(combination, index);
+  if (!card || card.entries.length >= MAX_CARD_ENTRIES) return false;
+  card.entries.push({ source: choice.source, name, count: combinationCount(count) });
   return true;
 }
 
-/** A new card at the end (the next empty place); false when all five places are taken. */
-export function addCombinationCard(combination: VirusCombination, virus = ""): boolean {
+/** Changes one entry of a card (another name with its source, or the count). */
+export function setCardEntry(combination: VirusCombination, index: number, at: number, patch: { choice?: CombinationChoice; count?: unknown }): boolean {
+  const entry = combination.cards[index]?.entries[at];
+  if (!entry) return false;
+  if (patch.choice) {
+    const name = patch.choice.name.trim();
+    if (!name) return false;
+    entry.name = name;
+    entry.source = patch.choice.source;
+    delete entry.withheld;
+  }
+  if (patch.count !== undefined) entry.count = combinationCount(patch.count);
+  return true;
+}
+
+export function removeCardEntry(combination: VirusCombination, index: number, at: number): boolean {
+  const entries = combination.cards[index]?.entries;
+  if (!entries || at < 0 || at >= entries.length) return false;
+  entries.splice(at, 1);
+  return true;
+}
+
+/** Moves an entry inside its card (the order inside a card matters too). */
+export function moveCardEntry(combination: VirusCombination, index: number, from: number, to: number): boolean {
+  const entries = combination.cards[index]?.entries;
+  if (!entries || !Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= entries.length || to >= entries.length || from === to) return false;
+  const [entry] = entries.splice(from, 1);
+  entries.splice(to, 0, entry);
+  return true;
+}
+
+/** A new empty card at the end; false when all the places are taken. */
+export function addCombinationCard(combination: VirusCombination): boolean {
   if (combination.cards.length >= MAX_COMBINATION_CARDS) return false;
-  combination.cards.push({ virus: virus.trim(), count: 1 });
+  combination.cards.push({ entries: [] });
   return true;
 }
 
@@ -217,7 +271,7 @@ export function removeCombinationCard(combination: VirusCombination, index: numb
   return true;
 }
 
-/** Moves a card to another place of the sequence (the order matters: 1→5). */
+/** Moves a card to another place of the sequence (the order matters: 1→N). */
 export function moveCombinationCard(combination: VirusCombination, from: number, to: number): boolean {
   const length = combination.cards.length;
   if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= length || to >= length || from === to) return false;

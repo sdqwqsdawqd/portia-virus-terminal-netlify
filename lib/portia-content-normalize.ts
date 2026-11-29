@@ -19,8 +19,13 @@ import {
   virusStatusText,
   type VirusCombination,
   type CombinationPhrases,
+  type CombinationCard,
+  type CombinationEntry,
+  type VirusSource,
+  MAX_CARD_ENTRIES,
   MAX_COMBINATION_CARDS,
   MAX_COMBINATION_COUNT,
+  VIRUS_SOURCES,
 } from "./portia-content.ts";
 import { MAX_SCIENTIST_LOGS } from "./content-limits.ts";
 import { normalizeOutlineSections, normalizeRecommendationSections } from "./editor-outline.ts";
@@ -29,7 +34,7 @@ import { type ImageFraming, normalizeImageFraming } from "./image-framing.ts";
 import { MIN_ACCESS_LEVEL, requiredLevelOf, type AccessLevel } from "./access-levels.ts";
 import { normalizeContentRedaction } from "./level-placeholders.ts";
 import { canonicalTransmission } from "./transmission-routes.ts";
-import { normalizeVirusCatalog } from "./virus-catalog.ts";
+import { normalizeVirusCatalog, virusNameKey } from "./virus-catalog.ts";
 import { parseRichLink, richLinkValue } from "./rich-link.ts";
 
 // Every save and every cached read passes through here: unknown input in, a complete PortiaContent out.
@@ -454,7 +459,37 @@ export function normalizeCombinationPhrases(value: unknown): CombinationPhrases 
 // pass), at most MAX_COMBINATION_CARDS cards in their order, a count is a whole number 1..MAX_COMBINATION_COUNT. RLS25-31 / Low-1: a combination
 // id is unique across `taken` (normalizePortiaContent passes every other id of the content: the slots of the visitor's copy and the media rewrite
 // name a record by its id alone): an id another record or an earlier combination holds becomes `<id>-dup-<n>`.
-export function normalizeCombinations(value: unknown, taken: ReadonlySet<string> = new Set()): VirusCombination[] {
+// Owner 2026-11-29 (round 3): a card is a list of entries (at most MAX_CARD_ENTRIES, each a source, a name and a count; an entry without a name is
+// dropped). A card stored before (`{ virus, count }`) becomes a card of one entry — its source read from the records of the base by name
+// (`sourceOf`), else the catalog — and a card with no virus an empty card; a stored source the list does not know is read the same way.
+const countOf = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? Math.min(MAX_COMBINATION_COUNT, Math.max(1, Math.round(value))) : 1);
+function normalizeCombinationEntry(entry: Record<string, unknown>, nameField: "name" | "virus", sourceOf: (name: string) => VirusSource): CombinationEntry | null {
+  const name = textOf(entry[nameField]).trim();
+  // A withheld marker is kept as true whatever its value: a forged or damaged one fails closed (the save refuses a copy that carries it).
+  const withheld = "withheld" in entry;
+  if (!name && !withheld) return null;
+  const source = typeof entry.source === "string" && (VIRUS_SOURCES as readonly string[]).includes(entry.source) ? entry.source as VirusSource : sourceOf(name);
+  return { source, name, count: countOf(entry.count), ...(withheld ? { withheld: true as const } : {}) };
+}
+function normalizeCombinationCard(card: Record<string, unknown>, sourceOf: (name: string) => VirusSource): CombinationCard {
+  if (Array.isArray(card.entries)) {
+    return { entries: card.entries.filter(isRecord).flatMap((entry) => normalizeCombinationEntry(entry, "name", sourceOf) ?? []).slice(0, MAX_CARD_ENTRIES) };
+  }
+  const legacy = normalizeCombinationEntry(card, "virus", sourceOf);
+  return { entries: legacy ? [legacy] : [] };
+}
+
+/** The source a name has in the records of the base: a pathogen, a virus, else the catalog (a name the base does not carry). */
+export function recordSourceOf(records: readonly Pick<Virus, "name" | "kind">[]): (name: string) => VirusSource {
+  const kinds = new Map<string, VirusSource>();
+  for (const record of records) {
+    const key = virusNameKey(record.name);
+    if (key && !kinds.has(key)) kinds.set(key, record.kind === "pathogen" ? "pathogen" : "virus");
+  }
+  return (name) => kinds.get(virusNameKey(name)) ?? "catalog";
+}
+
+export function normalizeCombinations(value: unknown, taken: ReadonlySet<string> = new Set(), sourceOf: (name: string) => VirusSource = () => "catalog"): VirusCombination[] {
   if (!Array.isArray(value)) return [];
   const items = value.filter(isRecord);
   const used = new Set(taken);
@@ -468,11 +503,7 @@ export function normalizeCombinations(value: unknown, taken: ReadonlySet<string>
   });
   return items.map((item, index) => {
     const image = normalizeMediaUrl(item.image);
-    const cards = (Array.isArray(item.cards) ? item.cards : []).filter(isRecord).slice(0, MAX_COMBINATION_CARDS).map((card) => {
-      const count = typeof card.count === "number" && Number.isFinite(card.count) ? Math.min(MAX_COMBINATION_COUNT, Math.max(1, Math.round(card.count))) : 1;
-      // A withheld marker is kept as true whatever its value: a forged or damaged one fails closed (the save refuses a copy that carries it).
-      return { virus: textOf(card.virus).trim(), count, ...("withheld" in card ? { withheld: true as const } : {}) };
-    });
+    const cards = (Array.isArray(item.cards) ? item.cards : []).filter(isRecord).slice(0, MAX_COMBINATION_CARDS).map((card) => normalizeCombinationCard(card, sourceOf));
     return {
       id: ids[index],
       name: textOf(item.name),
@@ -627,7 +658,7 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
   // `redaction.slots` never coincide with those of another record. The other lists do not depend on the combinations: the pass stays idempotent.
   const combinations = normalizeCombinations(candidate.combinations, new Set([
     ...virusIds, ...recycledIds, ...recycleFiles.map((file) => file.id), ...contentNodeIds(infoSections, guideSections), ...broadcasts.map((broadcast) => broadcast.id),
-  ]));
+  ]), recordSourceOf(viruses));
 
   const redaction = normalizeContentRedaction(candidate.redaction);
   const appLevels = normalizeAppLevels(candidate.appLevels);

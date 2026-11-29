@@ -4358,6 +4358,22 @@ button.info-video-thumb { cursor: pointer; }
 .combo-slot:has(.combo-picker-panel) { z-index: 30; }
 .combo-slot-empty { margin-top: auto; color: #8d877a; font: 700 11px var(--sans); letter-spacing: .1em; user-select: none; }
 .combo-slot.is-withheld .combo-slot-name { color: #b4433a; letter-spacing: .08em; }
+/* Owner 2026-11-29 (round 3): a card holds several viruses and pathogens in its order — a list of entries, each its mark, its name and its count. */
+.combo-entries { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.combo-entry { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; min-width: 0; }
+.combo-entry + .combo-entry { padding-top: 6px; border-top: 1px dashed #d0cabd; }
+.combo-entry .combo-slot-name { flex: 1 1 auto; min-width: 0; }
+.combo-entry .combo-slot-count { margin-top: 0; font-size: 15px; }
+.combo-entry.is-withheld .combo-slot-name { color: #b4433a; letter-spacing: .08em; }
+.combo-sequence.is-edit .combo-entry { display: grid; gap: 4px; }
+.combo-entry-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; }
+.combo-entry-tools .combo-slot-count.is-edit input { width: 5ch; }
+.combo-entry-tools .combo-slot-count.is-edit { margin-right: auto; }
+.combo-entry-move { display: grid; place-items: center; width: 22px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: #6f695d; font: 700 13px/1 var(--sans); cursor: pointer; }
+.combo-entry-move:disabled { opacity: .3; cursor: default; }
+.combo-entry-move:focus-visible { border-color: var(--teal-dim); outline: 0; }
+@media (hover: hover) { .combo-entry-move:not(:disabled):hover { border-color: #b9b3a5; color: var(--ink); } }
+.combo-entry-tools .combo-entry-remove { width: 22px; margin-left: 0; }
 .combo-outcome { display: grid; grid-template-columns: minmax(240px, .9fr) minmax(280px, 1.1fr); gap: clamp(22px, 4vw, 50px); align-items: start; margin-top: clamp(34px, 5vw, 58px); }
 .combo-result, .combo-verdict-side { min-width: 0; }
 .combo-verdict { display: grid; gap: 26px; min-width: 0; }
@@ -4373,13 +4389,13 @@ button.info-video-thumb { cursor: pointer; }
 .combination-record .record-document > .dossier-section:first-child { margin-top: 0; }
 @container (max-width: 560px) {
   .combo-sequence { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .combo-slot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px; min-height: 48px; padding: 8px 12px; }
+  /* a place is a row: the number (with the grip and «×» in the editor) beside its entries (round 3: several a card) */
+  .combo-slot { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: start; gap: 6px 10px; min-height: 48px; padding: 8px 12px; }
+  .combo-slot > :not(.combo-slot-head) { grid-column: 2; }
+  .combo-slot > .combo-slot-head { grid-row: 1 / span 2; flex-wrap: wrap; }
   .combo-slot:not(:last-child)::after { content: "↓"; top: auto; right: 50%; bottom: -7px; transform: translate(50%, 50%); }
   .combo-slot-count, .combo-slot-empty { margin-top: 0; }
-  /* one line a place: the number, the name, the count and «×» (the head gives its parts to the row) */
-  .combo-slot-head { display: contents; }
-  .combo-sequence.is-edit .combo-slot { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 8px; }
-  .combo-sequence.is-edit .combo-slot-remove { order: 1; margin-left: 0; }
+  .combo-sequence.is-edit .combo-slot-head .combo-slot-remove { margin-left: 0; }
   .combo-outcome { grid-template-columns: minmax(0, 1fr); }
 }
 /* The editor's tools of a combination (only inside the editor's page): the compact searchable drop-down of a card's virus, the count, ← → ×, «+ КАРТА»,

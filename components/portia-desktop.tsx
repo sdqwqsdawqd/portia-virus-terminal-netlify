@@ -2217,7 +2217,6 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
             <ArchiveSectionTabs value={archiveSection} onChange={(section) => { setArchiveSection(section); setVirusQuery(""); setOpenLog(null); }} />
             {archiveSection === "combinations" ? <CombinationsBrowser
               combinations={content.combinations ?? []}
-              records={content.viruses}
               placeholders={content.redaction?.combinations}
               picked={activeCombinationId}
               onPick={setActiveCombinationId}

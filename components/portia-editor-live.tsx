@@ -31,7 +31,7 @@ import { parseYoutubeId } from "@/lib/portia-content-normalize";
 import { findGuide, findInfo, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type RichTextDocument, type Virus, type VirusCombination } from "@/lib/portia-content";
 import { ArchiveEmpty, ArchiveSectionTabs, CombinationsBrowser, type CombinationEdit } from "@/components/portia-desktop-combinations";
 import { catalogNames, MAX_VIRUS_CATALOG_NAME_LENGTH, virusNameKey } from "@/lib/virus-catalog";
-import { addCatalogName, addCombination, addCombinationPhrase, archiveWords, removeCatalogName, renameCatalogName, combinationChoicesOf, findCombination, moveCombination, moveCombinationCard, removeCombination, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
+import { addCatalogName, addCombination, addCombinationPhrase, archiveWords, removeCatalogName, renameCatalogName, combinationSourcedChoices, findCombination, moveCombination, moveCombinationCard, removeCombination, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
 import { TRANSMISSION_SEPARATOR, shownTransmissionRoutes } from "@/lib/transmission-routes";
 
 // LIVE-01..05 (26.1-10): the seam of the live editing mode. The editor shows the visitor's own app on the draft; here lives everything that edits it.
@@ -761,7 +761,7 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
   const phoneBack = phone && phoneView === "detail" ? <PhoneBackBar onBack={() => { setPhoneView("list"); phoneViewTop(); }} /> : null;
   return <div className="live-surface" data-live-app="viruses" data-phone-view={phone ? phoneView : undefined}>
     {tabs}
-    {section === "combinations" ? <CombinationsBrowser combinations={bridge.draft.combinations ?? []} records={bridge.draft.viruses} picked={view.combinationId} onPick={(id) => { setArchiveView({ combinationId: id, catalog: false }); if (phone) { setPhoneView("detail"); phoneViewTop(); } }} edit={combinationEditOf(bridge)} detailTop={phoneBack}
+    {section === "combinations" ? <CombinationsBrowser combinations={bridge.draft.combinations ?? []} picked={view.combinationId} onPick={(id) => { setArchiveView({ combinationId: id, catalog: false }); if (phone) { setPhoneView("detail"); phoneViewTop(); } }} edit={combinationEditOf(bridge)} detailTop={phoneBack}
       record={view.catalog ? <VirusCatalogEditor bridge={bridge} onClose={() => setArchiveView({ catalog: false })} /> : undefined} />
     : <LiveEditContext.Provider value={live}>
       <div className="archive-grid">
@@ -872,8 +872,7 @@ function VirusCatalogEditor({ bridge, onClose }: { bridge: LiveEditorBridge; onC
 function combinationEditOf(bridge: LiveEditorBridge): CombinationEdit {
   const change: CombinationEdit["change"] = (id, update) => bridge.changeDraft((next) => { const combination = findCombination(next, id); if (combination) update(combination); });
   return {
-    choices: combinationChoicesOf(bridge.draft),
-    catalogNames: catalogNames(bridge.draft.virusCatalog),
+    choices: combinationSourcedChoices(bridge.draft),
     catalog: bridge.draft.combinationPhrases ?? { pros: [], cons: [] },
     change,
     addPhrase: (id, side, text) => bridge.changeDraft((next) => { addCombinationPhrase(next, id, side, text); }),

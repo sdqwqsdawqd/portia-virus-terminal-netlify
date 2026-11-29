@@ -14,9 +14,9 @@
 //   server does not cut it. This is a known limit written in .planning/PROJECT.md, not hidden. A draft broadcast is not sent.
 // - Owner 2026-11-29: a closed pathogen or combination is a slot of its own list (`redaction.pathogens`, `redaction.combinations`) with the same
 //   three fields as a closed virus, at its index in that list; a combination's slot is taken in its own namespace (combinationSlotId, Low-1).
-//   An open combination is copied by name; a card naming a record closed to the viewer by its name or code (case, spaces, hyphens and dots do
-//   not matter, Low-3), and not carried by an open record or the public catalog (lib/virus-catalog.ts), keeps only its count and
-//   `withheld: true`. Its free text goes through the closed-name check (Low-2): a pro, a con or a line of the notes naming a closed record is
+//   An open combination is copied by name; an entry of a card (round 3: a card holds several) naming a record closed to the viewer by its name or
+//   code (case, spaces, hyphens and dots do not matter, Low-3), and not carried by an open record or the public catalog (lib/virus-catalog.ts),
+//   keeps only its count and `withheld: true`; the source of an open entry is «патоген»/«база» only when an open record of that kind carries it. Its free text goes through the closed-name check (Low-2): a pro, a con or a line of the notes naming a closed record is
 //   dropped, a name naming one is «ЗАСЕКРЕЧЕНО». The editor's catalog of pros and cons (`combinationPhrases`) is never sent.
 // - Owner 2026-11-29 (round 2, RLS25-53): the catalog is the owner's editable list (`content.virusCatalog`, default the document's names); only the
 //   owner can change it (the server refuses anyone else's save that does), so a name in it is owner-trusted public. The visitor's copy never
@@ -26,7 +26,7 @@
 //   (fail closed). A card naming a closed record by a name it shares with an open record or the catalog is shown: that name is public.
 import { MAX_ACCESS_LEVEL, requiredLevelOf, type AccessLevel } from "./access-levels.ts";
 import { effectiveLevel } from "./level-hierarchy.ts";
-import { isPathogen, portiaTextKey, type CombinationCard, type ContentRedaction, type PortiaContent, type RedactedSlot, type ScientistLog, type Virus, type VirusCombination } from "./portia-content.ts";
+import { isPathogen, portiaTextKey, type CombinationCard, type CombinationEntry, type ContentRedaction, type PortiaContent, type RedactedSlot, type ScientistLog, type Virus, type VirusCombination } from "./portia-content.ts";
 import { catalogNames, isCatalogVirusName, virusNameKey } from "./virus-catalog.ts";
 import { normalizeSearch } from "./search-index.ts";
 import { withoutLinks } from "./rich-link.ts";
@@ -64,7 +64,7 @@ export function withoutViewerMarkers(content: PortiaContent): PortiaContent {
     ...rest,
     viruses: rest.viruses.map(withoutWithheld),
     recycledViruses: rest.recycledViruses.map(withoutWithheld),
-    ...(rest.combinations ? { combinations: rest.combinations.map((combination) => combination.cards.some((card) => card.withheld !== undefined) ? { ...combination, cards: combination.cards.map(({ virus, count }) => ({ virus, count })) } : combination) } : {}),
+    ...(rest.combinations ? { combinations: rest.combinations.map((combination) => combination.cards.some((card) => card.entries.some((entry) => entry.withheld !== undefined)) ? { ...combination, cards: combination.cards.map((card) => ({ entries: card.entries.map(({ source, name, count }) => ({ source, name, count })) })) } : combination) } : {}),
   };
 }
 
@@ -240,11 +240,20 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
   // RLS25-53 (owner 2026-11-29, round 2): the catalog is the owner's own list (content.virusCatalog, only the owner can change it — the server refuses
   // any other save that does), else the names of the document; it is owner-trusted. It is never built of the names of the base (RLS25-51).
   const catalog = catalogNames(content.virusCatalog);
-  const cardFor = (card: CombinationCard): CombinationCard => {
-    const key = virusNameKey(card.virus);
-    const closedName = key !== "" && closedVirusNames.has(key) && !openVirusNames.has(key) && !isCatalogVirusName(card.virus, catalog);
-    return closedName ? { virus: "", count: card.count, withheld: true } : { virus: card.virus, count: card.count };
+  // Owner 2026-11-29 (round 3): a card holds several entries; each one is checked as a card was. The source the visitor sees is only what that viewer
+  // may know: «патоген» or «база» when an open record of that kind carries the name, else «каталог» (a name shown thanks to the catalog never says
+  // that a closed record of the base carries it too). A withheld entry keeps only its count.
+  const openKinds = (kind: "virus" | "pathogen") => new Set([...openViruses, ...openRecycled].filter((virus) => (kind === "pathogen") === isPathogen(virus)).map((virus) => virusNameKey(virus.name)).filter(Boolean));
+  const openPathogenNames = openKinds("pathogen");
+  const openBaseNames = openKinds("virus");
+  const entryFor = (entry: CombinationEntry): CombinationEntry => {
+    const key = virusNameKey(entry.name);
+    const closedName = entry.withheld !== undefined || (key !== "" && closedVirusNames.has(key) && !openVirusNames.has(key) && !isCatalogVirusName(entry.name, catalog));
+    if (closedName) return { source: "catalog", name: "", count: entry.count, withheld: true };
+    const source = entry.source === "pathogen" && openPathogenNames.has(key) ? "pathogen" : entry.source === "virus" && openBaseNames.has(key) ? "virus" : "catalog";
+    return { source, name: entry.name, count: entry.count };
   };
+  const cardFor = (card: CombinationCard): CombinationCard => ({ entries: card.entries.map(entryFor) });
   const closedKeys = terms.map(virusNameKey).filter((key) => key.length >= MIN_TERM_LENGTH);
   const namesClosed = (text: string) => {
     if (namesClosedRecord(text, closedTerms)) return true;

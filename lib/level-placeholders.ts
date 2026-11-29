@@ -108,7 +108,7 @@ export function mergePlaceholders<T>(items: readonly T[], placeholders: readonly
 // The copy is shaped for a visitor if it carries the marker, any withheld scientist record (D-12) or any withheld card of a combination (owner 2026-11-29).
 export function isViewerShapedContent(content: Pick<PortiaContent, "viruses" | "recycledViruses" | "redaction" | "combinations">): boolean {
   if (content.redaction !== undefined) return true;
-  if ((content.combinations ?? []).some((combination) => combination.cards.some((card) => card.withheld === true))) return true;
+  if ((content.combinations ?? []).some((combination) => combination.cards.some((card) => card.entries.some((entry) => entry.withheld === true)))) return true;
   return [...content.viruses, ...content.recycledViruses].some((virus) => virus.scientistLogs.some((log) => log.withheld === true));
 }
 
