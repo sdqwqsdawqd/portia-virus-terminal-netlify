@@ -4387,6 +4387,11 @@ button.info-video-thumb { cursor: pointer; }
 .is-cons .combo-phrase-mark { color: #b4433a; }
 .combo-phrases-empty { margin: 0; color: #8d877a; font: italic 13px var(--sans); }
 .combo-notes { white-space: pre-wrap; }
+/* Owner 2026-11-29 (round 3): the notes are a large text — the visitor reads them at the size of the dossier's text, full width; the editor writes them
+   in a field of at least six lines that grows with the text (field-sizing, with the editor's height fallback). */
+.combination-record .combo-notes { max-width: none; font-size: 17px; line-height: 1.7; overflow-wrap: anywhere; }
+.combination-record textarea.combo-notes { display: block; box-sizing: border-box; width: 100%; min-height: calc(6lh + 26px); padding: 12px 14px; border: 1px dashed #b9b3a5; border-radius: var(--radius-field); background: rgba(255, 255, 255, .45); color: var(--ink); resize: none; field-sizing: content; white-space: pre-wrap; }
+.combination-record textarea.combo-notes:focus { border-style: solid; border-color: var(--teal-dim); outline: 0; }
 .combination-record .record-document > .dossier-section:first-child { margin-top: 0; }
 @container (max-width: 560px) {
   .combo-sequence { grid-template-columns: minmax(0, 1fr); gap: 14px; }
