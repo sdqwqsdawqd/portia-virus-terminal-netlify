@@ -8,7 +8,7 @@ import { normalizePortiaContent } from "@/lib/portia-content-normalize";
 import { createPublicSupabaseClient, createServerSupabaseClient } from "@/lib/supabase/server";
 import { readContentRow, ServerReadError } from "@/lib/server-read";
 import { getEditorAccess } from "@/lib/editor-access";
-import { prepareContentSave } from "@/lib/content-save";
+import { catalogSaveRefusal, prepareContentSave } from "@/lib/content-save";
 import { closedSectionsOf, contentRefusal } from "@/lib/editor-tabs";
 import { noStoreHeaders } from "@/lib/portia-cdn";
 import { readLimitedJsonObject } from "@/lib/request-json";
@@ -100,6 +100,10 @@ export async function PUT(request: Request) {
       const refusal = contentRefusal(baseline, normalized, access.openTabs);
       if (refusal) return Response.json({ error: refusal.error, code: refusal.code, sections: refusal.sections }, { status: refusal.status, headers: noStoreHeaders });
     }
+
+    // RLS25-53 (owner 2026-11-29, round 2): only the owner changes the catalog of virus names; anyone else's save that changes it is refused.
+    const catalogRefusal = catalogSaveRefusal({ owner: access.canManageEditors, storedPayload: stored?.payload ?? null, storedRevision: stored?.revision ?? 0, baseRevision, next: prepared.content });
+    if (catalogRefusal) return Response.json(catalogRefusal.body, { status: catalogRefusal.status, headers: noStoreHeaders });
 
     // Save only if nobody else saved since this editor loaded the content; otherwise
     // the older copy would silently overwrite the other editor's work.

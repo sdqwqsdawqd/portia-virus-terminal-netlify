@@ -30,7 +30,8 @@ import { filterInfoIndex, infoPageLevels, levelChipText } from "@/lib/info-index
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
 import { findGuide, findInfo, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type RichTextDocument, type Virus, type VirusCombination } from "@/lib/portia-content";
 import { ArchiveSectionTabs, CombinationsBrowser, type CombinationEdit } from "@/components/portia-desktop-combinations";
-import { addCombination, addCombinationPhrase, archiveWords, combinationChoicesOf, findCombination, moveCombination, moveCombinationCard, removeCombination, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
+import { catalogNames, MAX_VIRUS_CATALOG_NAME_LENGTH, virusNameKey } from "@/lib/virus-catalog";
+import { addCatalogName, addCombination, addCombinationPhrase, archiveWords, removeCatalogName, renameCatalogName, combinationChoicesOf, findCombination, moveCombination, moveCombinationCard, removeCombination, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
 import { TRANSMISSION_SEPARATOR, shownTransmissionRoutes } from "@/lib/transmission-routes";
 
 // LIVE-01..05 (26.1-10): the seam of the live editing mode. The editor shows the visitor's own app on the draft; here lives everything that edits it.
@@ -196,6 +197,22 @@ export const liveCopy = {
   combinationRemove: "УДАЛИТЬ",
   pathogenNew: { name: "НОВЫЙ ПАТОГЕН", code: "PTG-" },
   combinationShot: "Результат комбинации",
+  /** Owner 2026-11-29 (round 2): the owner's catalog of virus names of «Комбинации». */
+  catalog: {
+    open: (count: number) => `КАТАЛОГ ИМЁН · ${count}`,
+    code: (count: number) => `КОМБИНАЦИИ · КАТАЛОГ · ${count}`,
+    title: "Каталог имён вирусов",
+    owner: "Имена для карт комбинаций.",
+    readOnly: "Только чтение: меняет владелец.",
+    add: "+ ДОБАВИТЬ",
+    addLabel: "Новое имя каталога",
+    addPlaceholder: "Новое имя",
+    name: "Имя каталога",
+    remove: "Убрать из каталога",
+    inBase: "есть в базе",
+    done: "ГОТОВО",
+    taken: "Такое имя уже есть",
+  },
   virusesList: "Список вирусов",
   // Owner 2026-11-28 (editor on phones): the list first, a record full width, and the way back to the list.
   phoneBack: "Назад",
@@ -315,6 +332,8 @@ export type LiveEditorBridge = {
   setBroadcastTab: (tab: BroadcastTab) => void;
   /** «База вирусов»: asks the editor's «ПЕРЕМЕСТИТЬ В КОРЗИНУ» question for this virus. */
   recycleVirus?: (id: string) => void;
+  /** Owner 2026-11-29 (round 2): the editor is the owner (the server's canManageEditors) — only the owner edits the catalog of virus names. */
+  catalogOwner?: boolean;
   /** «Справочник» (owner 2026-11-27, batch 13): what the page shows — the open card, else the section in view; the editor's bar shows its level. */
   setGuidePage: (id: string) => void;
 };
@@ -498,6 +517,8 @@ export function GuidePageLevel({ sections, page, level }: { sections: PortiaCont
 /** Owner 2026-11-29: the level of the record of the section on show — a virus, a pathogen or a combination («Вирусы · Патогены · Комбинации»). */
 export function VirusPageLevel({ viruses, id, level, combinations, combinationLevel }: { viruses: Virus[]; id: string; level: (virus: Virus, caption: string) => ReactNode; combinations?: VirusCombination[]; combinationLevel?: (combination: VirusCombination, caption: string) => ReactNode }) {
   const view = useArchiveView();
+  // Owner 2026-11-29 (round 2): the catalog of names has no level of its own.
+  if (view.section === "combinations" && view.catalog) return null;
   if (view.section === "combinations") {
     const list = combinations ?? [];
     const combination = list.find((item) => item.id === view.combinationId) ?? list[0];
@@ -515,8 +536,8 @@ export function VirusPageLevel({ viruses, id, level, combinations, combinationLe
  * Owner 2026-11-29: the section «База вирусов» shows and the combination picked in it. The page and the editor's bar (the create button and the level)
  * read the same answer; one editor runs at a time, so it is one small store of this module, not the draft (nothing of it is saved).
  */
-type ArchiveView = { section: ArchiveSection; combinationId: string };
-let archiveView: ArchiveView = { section: "viruses", combinationId: "" };
+type ArchiveView = { section: ArchiveSection; combinationId: string; catalog: boolean };
+let archiveView: ArchiveView = { section: "viruses", combinationId: "", catalog: false };
 const archiveListeners = new Set<() => void>();
 function setArchiveView(patch: Partial<ArchiveView>) {
   archiveView = { ...archiveView, ...patch };
@@ -715,6 +736,12 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
     setFollowed(bridge.virusId);
     if (bridge.virusId && bridge.virusId !== picked) { setPicked(bridge.virusId); setOpenLog(null); setQuery(""); setPhoneView("detail"); }
   }
+  // Owner 2026-11-29 (round 2): on a phone the catalog of names and a combination made in the bar open over the list, as a virus made there does.
+  const [followedView, setFollowedView] = useState(`${view.catalog}:${view.combinationId}`);
+  if (followedView !== `${view.catalog}:${view.combinationId}`) {
+    setFollowedView(`${view.catalog}:${view.combinationId}`);
+    if (view.catalog || view.combinationId) setPhoneView("detail");
+  }
   const needle = query.trim().toLocaleLowerCase("ru");
   // What is shown: the picked virus, else the one the editor has open, else the first; a vanished id (a removed virus) falls through.
   const virus = viruses.find((item) => item.id === picked) ?? viruses.find((item) => item.id === bridge.virusId) ?? viruses[0] ?? null;
@@ -734,7 +761,8 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
   const phoneBack = phone && phoneView === "detail" ? <PhoneBackBar onBack={() => { setPhoneView("list"); phoneViewTop(); }} /> : null;
   return <div className="live-surface" data-live-app="viruses" data-phone-view={phone ? phoneView : undefined}>
     {tabs}
-    {section === "combinations" ? <CombinationsBrowser combinations={bridge.draft.combinations ?? []} picked={view.combinationId} onPick={(id) => { setArchiveView({ combinationId: id }); if (phone) { setPhoneView("detail"); phoneViewTop(); } }} edit={combinationEditOf(bridge)} detailTop={phoneBack} />
+    {section === "combinations" ? <CombinationsBrowser combinations={bridge.draft.combinations ?? []} picked={view.combinationId} onPick={(id) => { setArchiveView({ combinationId: id, catalog: false }); if (phone) { setPhoneView("detail"); phoneViewTop(); } }} edit={combinationEditOf(bridge)} detailTop={phoneBack}
+      record={view.catalog ? <VirusCatalogEditor bridge={bridge} onClose={() => setArchiveView({ catalog: false })} /> : undefined} />
     : <LiveEditContext.Provider value={live}>
       <div className="archive-grid">
         <aside className="archive-browser" aria-label={words.list}>
@@ -778,13 +806,15 @@ export function VirusCreateButton({ draft, changeDraft, onCreated }: { draft: Po
   const container = { kind: "viruses" } as const;
   const blocked = liveAddBlocked(draft, container, "virus");
   // Owner 2026-11-29: the button makes a record of the section on show — a virus, a pathogen (the same record with its marker) or a combination.
-  const { section } = useArchiveView();
+  const { section, catalog } = useArchiveView();
   if (section === "combinations") return <div className="editor-section-addbar"><div className="editor-section-addbar-row">
     <button type="button" className="secondary-control" onClick={() => {
       const id = makeId("combination");
       changeDraft((next) => { addCombination(next, id); });
-      setArchiveView({ combinationId: id });
+      setArchiveView({ combinationId: id, catalog: false });
     }}>{liveCopy.combinationCreate}</button>
+    {/* Owner 2026-11-29 (round 2): the owner's catalog of virus names opens in place of the record (read only for another editor). */}
+    <button type="button" className="secondary-control" aria-pressed={catalog} onClick={() => setArchiveView({ catalog: !catalog })}>{liveCopy.catalog.open(catalogNames(draft.virusCatalog).length)}</button>
   </div></div>;
   const pathogen = section === "pathogens";
   return <div className="editor-section-addbar"><div className="editor-section-addbar-row">
@@ -795,6 +825,47 @@ export function VirusCreateButton({ draft, changeDraft, onCreated }: { draft: Po
       onCreated(id);
     }}>{pathogen ? liveCopy.pathogenCreate : liveCopy.virusCreate}</button>
   </div></div>;
+}
+
+/**
+ * Owner 2026-11-29 (round 2): the owner's catalog of virus names a card of a combination may pick — add, rename (the cards that named it follow),
+ * remove. Another editor reads it (the server refuses their save that changes it, lib/content-save.ts). Each change is one undo step.
+ */
+function VirusCatalogEditor({ bridge, onClose }: { bridge: LiveEditorBridge; onClose: () => void }) {
+  const owner = bridge.catalogOwner === true;
+  const names = catalogNames(bridge.draft.virusCatalog);
+  const inBase = new Set(bridge.draft.viruses.map((virus) => virusNameKey(virus.name)));
+  const [typed, setTyped] = useState("");
+  const [refused, setRefused] = useState(false);
+  const add = () => {
+    let added = false;
+    bridge.changeDraft((next) => { added = addCatalogName(next, typed); });
+    if (added) { setTyped(""); setRefused(false); } else if (typed.trim()) setRefused(true);
+  };
+  return <div className="record-body content-fade combo-catalog">
+    <header className="record-header">
+      <div><span className="record-code">{liveCopy.catalog.code(names.length)}</span><h2>{liveCopy.catalog.title}</h2></div>
+      <button type="button" className="combo-catalog-done" onClick={onClose}>{liveCopy.catalog.done}</button>
+    </header>
+    <div className="record-document">
+      <p className="combo-catalog-note">{owner ? liveCopy.catalog.owner : liveCopy.catalog.readOnly}</p>
+      {owner && <form className="combo-catalog-add" onSubmit={(event) => { event.preventDefault(); add(); }}>
+        <input value={typed} maxLength={MAX_VIRUS_CATALOG_NAME_LENGTH} onChange={(event) => { setTyped(event.target.value); setRefused(false); }} placeholder={liveCopy.catalog.addPlaceholder} aria-label={liveCopy.catalog.addLabel} aria-invalid={refused || undefined} />
+        <button type="submit" className="secondary-control live-button" disabled={!typed.trim()}>{liveCopy.catalog.add}</button>
+        {refused && <span className="combo-catalog-error" role="status">{liveCopy.catalog.taken}</span>}
+      </form>}
+      <ol className="combo-catalog-list">
+        {names.map((name, index) => <li key={`${index}:${name}`} className="combo-catalog-row">
+          <span className="combo-slot-index">{indexNumber(index)}</span>
+          {owner
+            ? <LiveCommitText value={name} label={`${liveCopy.catalog.name} ${indexNumber(index)}`} className="combo-catalog-name" maxLength={MAX_VIRUS_CATALOG_NAME_LENGTH} onCommit={async (raw) => { let renamed = false; bridge.changeDraft((next) => { renamed = renameCatalogName(next, index, raw); }); return renamed || raw.trim() === name; }} />
+            : <span className="combo-catalog-name">{name}</span>}
+          {inBase.has(virusNameKey(name)) && <small className="combo-catalog-base">{liveCopy.catalog.inBase}</small>}
+          {owner && <button type="button" className="combo-slot-remove" aria-label={`${liveCopy.catalog.remove}: ${name}`} title={liveCopy.catalog.remove} onClick={() => bridge.changeDraft((next) => { removeCatalogName(next, index); })}><span aria-hidden="true">×</span></button>}
+        </li>)}
+      </ol>
+    </div>
+  </div>;
 }
 
 /** Owner 2026-11-29: the ways «Комбинации» change the draft, over the editor's bridge (each change is one undo step of the editor). */

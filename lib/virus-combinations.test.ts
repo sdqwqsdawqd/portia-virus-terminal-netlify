@@ -5,7 +5,7 @@ import test from "node:test";
 import { normalizePortiaContent, normalizeCombinations } from "./portia-content-normalize.ts";
 import { combinationSlotId, redactContentForViewer, WITHHELD_NAME, withoutViewerMarkers } from "./level-redact.ts";
 import { isViewerShapedContent, normalizeContentRedaction } from "./level-placeholders.ts";
-import { prepareContentSave } from "./content-save.ts";
+import { catalogSaveRefusal, prepareContentSave } from "./content-save.ts";
 import { changedSections, sectionOfKey } from "./editor-changes.ts";
 import { contentRefusal } from "./editor-tabs.ts";
 import { imageUrlsOfRecord, replaceImageInContent } from "./media-rewrite.ts";
@@ -13,9 +13,10 @@ import { mediaKeysIn } from "./media-cleanup.ts";
 import { buildSearchIndex } from "./search-index.ts";
 import { applyLiveFraming, applyLiveImage, applyLiveText } from "./live-edit.ts";
 import { emptyPortiaContent, MAX_COMBINATION_CARDS, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type Virus } from "./portia-content.ts";
-import { VIRUS_CATALOG_NAMES, combinationVirusChoices, isCatalogVirusName, virusNameKey } from "./virus-catalog.ts";
+import { MAX_VIRUS_CATALOG_NAME_LENGTH, MAX_VIRUS_CATALOG_NAMES, VIRUS_CATALOG_NAMES, catalogNames, combinationVirusChoices, isCatalogVirusName, normalizeVirusCatalog, virusNameKey } from "./virus-catalog.ts";
 import { readFileSync } from "node:fs";
 import {
+  addCatalogName, combinationChoicesOf, removeCatalogName, renameCatalogName,
   addCombination, addCombinationCard, addCombinationPhrase, combinationCount, combinationSequenceLine, combinationSlots, moveCombinationCard, phraseChoices,
   removeCombinationCard, sectionCount, sectionPlaceholders, sectionViruses, setCombinationCard, toggleCombinationPhrase,
 } from "./virus-combinations.ts";
@@ -243,7 +244,9 @@ test("security Low-2: the free text of an open combination naming a closed recor
   assert.equal(stored().combinations![0].notes, "заметка", "the input is never mutated");
 });
 
-test("security Info-1 canary: the catalog exception reads only the fixed list of lib/virus-catalog.ts, never the names of the base", () => {
+// Owner 2026-11-29 (round 2, RLS25-53): the catalog is the owner's editable list now (content.virusCatalog). The canary keeps its meaning: the
+// exception reads the catalog in force — the owner's list or the document's names — and never the names of «База вирусов».
+test("security Info-1 canary (RLS25-51, RLS25-53): the catalog exception reads only the catalog in force, never the names of the base", () => {
   const before = VIRUS_CATALOG_NAMES.join("|");
   const choices = combinationVirusChoices(["Kraken Prime", "Secret Strain"]);
   assert.ok(choices.includes("Kraken Prime"));
@@ -251,13 +254,17 @@ test("security Info-1 canary: the catalog exception reads only the fixed list of
   assert.equal(VIRUS_CATALOG_NAMES.join("|"), before);
   assert.ok(Object.isFrozen(VIRUS_CATALOG_NAMES));
   assert.throws(() => (VIRUS_CATALOG_NAMES as string[]).push("Secret Strain"));
-  redactContentForViewer(stored(), 1, slotOf);
-  assert.ok(!isCatalogVirusName("Secret Strain"), "a redaction pass never extends the catalog");
+  const content = stored();
+  redactContentForViewer(content, 1, slotOf);
+  assert.ok(!isCatalogVirusName("Secret Strain") && !isCatalogVirusName("Secret Strain", catalogNames(content.virusCatalog)), "a redaction pass never extends the catalog");
+  assert.equal(content.virusCatalog, undefined, "the redaction never writes a catalog into the content");
   const source = readFileSync(new URL("./virus-catalog.ts", import.meta.url), "utf8");
-  assert.match(source, /const catalogKeys: ReadonlySet<string> = new Set\(VIRUS_CATALOG_NAMES\.map\(virusNameKey\)\);/);
-  assert.equal(source.match(/catalogKeys/g)?.length, 2, "catalogKeys is built once and read once");
-  assert.match(source, /export function isCatalogVirusName\(name: string\): boolean \{\s*return catalogKeys\.has\(virusNameKey\(name\)\);\s*\}/);
-  assert.ok(!/^import .*portia-content/m.test(source), "the catalog never reads stored content");
+  assert.match(source, /export function isCatalogVirusName\(name: string, catalog: readonly string\[\] = VIRUS_CATALOG_NAMES\): boolean \{\s*const key = virusNameKey\(name\);\s*return key !== "" && catalog\.some\(\(entry\) => virusNameKey\(entry\) === key\);\s*\}/);
+  assert.ok(!/^import .*portia-content/m.test(source), "the catalog module never reads stored content");
+  const redact = readFileSync(new URL("./level-redact.ts", import.meta.url), "utf8");
+  assert.match(redact, /const catalog = catalogNames\(content\.virusCatalog\);/, "the redaction's catalog is the stored catalog in force");
+  assert.equal(redact.match(/isCatalogVirusName\(/g)?.length, 1);
+  assert.match(redact, /!isCatalogVirusName\(card\.virus, catalog\)/, "and only that list is the exception (never the base names)");
 });
 
 test("owner 2026-11-29 (round 2): the status of a virus and of a pathogen is stored in capitals; the quick choices add «УКРЕПЛЕНИЕ», «ПАРЕГОРИЯ», «ЛИКВИДАЦИЯ»", () => {
@@ -288,4 +295,72 @@ test("owner 2026-11-29 (round 2, «можно взять только один �
   assert.ok(!addCombinationCard(combination, "Plague"), "five places at most");
   assert.ok(moveCombinationCard(combination, 4, 0));
   assert.equal(normalizePortiaContent(draft)!.combinations![0].cards.length, MAX_COMBINATION_CARDS, "repeated viruses survive the normalizer");
+});
+
+test("owner 2026-11-29 (round 2): the catalog of virus names is stored strictly; absent it is the 23 names of the document", () => {
+  assert.equal(normalizeVirusCatalog(undefined), undefined);
+  assert.equal(normalizeVirusCatalog("Plague"), undefined);
+  const long = "Ж".repeat(MAX_VIRUS_CATALOG_NAME_LENGTH + 20);
+  assert.deepEqual(normalizeVirusCatalog(["  Omega   Red ", "omega-red", 7, null, "", " ... ", "Kraken", long, { name: "x" }]), ["Omega Red", "Kraken", "Ж".repeat(MAX_VIRUS_CATALOG_NAME_LENGTH)]);
+  assert.equal(normalizeVirusCatalog(Array.from({ length: MAX_VIRUS_CATALOG_NAMES + 50 }, (_, index) => `Name ${index}`))!.length, MAX_VIRUS_CATALOG_NAMES);
+  assert.equal(stored().virusCatalog, undefined, "no field when the content has none");
+  assert.deepEqual(catalogNames(undefined), VIRUS_CATALOG_NAMES);
+  const own = normalizePortiaContent({ ...stored(), virusCatalog: ["Titan", " titan ", "Kraken"] })!;
+  assert.deepEqual(own.virusCatalog, ["Titan", "Kraken"]);
+  assert.deepEqual(normalizePortiaContent(own)!.virusCatalog, ["Titan", "Kraken"], "idempotent");
+  assert.deepEqual(normalizePortiaContent({ ...stored(), virusCatalog: [] })!.virusCatalog, [], "the owner may empty it");
+  assert.deepEqual(combinationChoicesOf(own).slice(0, 2), ["Titan", "Kraken"], "the picker reads the catalog in force, then the base");
+  assert.equal(sectionOfKey("virusCatalog"), "viruses");
+});
+
+test("owner 2026-11-29 (round 2): the owner adds, renames (the cards follow) and removes names; the draft holds only what the server keeps", () => {
+  const draft = structuredClone(stored());
+  assert.ok(addCatalogName(draft, "  Kraken  Prime "));
+  assert.equal(draft.virusCatalog!.length, 24);
+  assert.equal(draft.virusCatalog!.at(-1), "Kraken Prime");
+  assert.ok(!addCatalogName(draft, "kraken-prime"), "a name already there (by name) is refused");
+  assert.ok(!addCatalogName(draft, "  "));
+  const omega = draft.virusCatalog!.indexOf("Omega Red");
+  assert.ok(renameCatalogName(draft, omega, "Omega Blue"));
+  assert.equal(draft.combinations![0].cards[0].virus, "Omega Blue", "a card that named the old name follows");
+  assert.ok(!renameCatalogName(draft, omega, "Plague"), "never into another name of the catalog");
+  assert.ok(removeCatalogName(draft, omega));
+  assert.ok(!draft.virusCatalog!.includes("Omega Blue"));
+  assert.equal(draft.combinations![0].cards[0].virus, "Omega Blue", "a removed name stays on its cards");
+  assert.deepEqual(normalizePortiaContent(draft)!.virusCatalog, draft.virusCatalog);
+});
+
+test("security RLS25-53: the visitor never gets the catalog; the exception follows the owner's catalog (owner-trusted)", () => {
+  const content = stored();
+  const level1 = redactContentForViewer(content, 1, slotOf);
+  assert.ok(!("virusCatalog" in level1), "the visitor's copy has no catalog");
+  assert.equal(level1.combinations![0].cards[1].withheld, true, "«Secret Strain» (closed, not in the catalog) is withheld");
+  const trusted = normalizePortiaContent({ ...content, virusCatalog: [...VIRUS_CATALOG_NAMES, "Secret Strain"] })!;
+  assert.equal(redactContentForViewer(trusted, 1, slotOf).combinations![0].cards[1].virus, "Secret Strain", "a name the owner put into the catalog is public");
+  const shrunk = normalizePortiaContent({ ...content, viruses: [...content.viruses, virus("v9", "Deleted", { level: 5 })], virusCatalog: VIRUS_CATALOG_NAMES.filter((name) => name !== "Deleted") })!;
+  assert.equal(redactContentForViewer(shrunk, 1, slotOf).combinations![0].cards[2].withheld, true, "a name the owner took out of the catalog is withheld when a closed record carries it");
+  const editorCopy = normalizePortiaContent(structuredClone(trusted))!;
+  assert.ok(editorCopy.virusCatalog?.includes("Secret Strain"), "the editor reads the stored catalog");
+});
+
+test("security RLS25-53: only the owner changes the catalog — the save of any other editor that changes it is refused before the write", () => {
+  const base = stored();
+  const changed = { ...base, virusCatalog: [...VIRUS_CATALOG_NAMES, "Kraken Prime"] };
+  const asStored = JSON.parse(JSON.stringify(base));
+  assert.deepEqual(catalogSaveRefusal({ owner: false, storedPayload: asStored, storedRevision: 4, baseRevision: 4, next: changed }), { status: 403, body: { error: "Каталог имён вирусов меняет только владелец.", code: "catalog-owner" } });
+  assert.equal(catalogSaveRefusal({ owner: true, storedPayload: asStored, storedRevision: 4, baseRevision: 4, next: changed }), null, "the owner may");
+  assert.equal(catalogSaveRefusal({ owner: false, storedPayload: asStored, storedRevision: 4, baseRevision: 4, next: base }), null, "an editor who leaves it alone may save");
+  assert.equal(catalogSaveRefusal({ owner: false, storedPayload: asStored, storedRevision: 4, baseRevision: 4, next: { virusCatalog: [...VIRUS_CATALOG_NAMES] } }), null, "the document's names written out are no change");
+  assert.ok(catalogSaveRefusal({ owner: false, storedPayload: { ...asStored, virusCatalog: ["Titan"] }, storedRevision: 4, baseRevision: 4, next: base }), "dropping the owner's catalog is a change too");
+  assert.ok(catalogSaveRefusal({ owner: false, storedPayload: null, storedRevision: 0, baseRevision: 0, next: changed }), "a first save is judged against the document's names");
+  assert.ok(catalogSaveRefusal({ owner: false, storedPayload: { ...asStored, virusCatalog: ["Titan", "Kraken"] }, storedRevision: 4, baseRevision: 4, next: { virusCatalog: ["Kraken", "Titan"] } }), "the order is the owner's too");
+  assert.equal(catalogSaveRefusal({ owner: false, storedPayload: asStored, storedRevision: 5, baseRevision: 4, next: changed }), null, "an older copy fails on its revision (409), not here");
+  const route = readFileSync(new URL("../app/api/content/route.ts", import.meta.url), "utf8");
+  const call = route.indexOf("catalogSaveRefusal({ owner: access.canManageEditors, storedPayload: stored?.payload ?? null, storedRevision: stored?.revision ?? 0, baseRevision, next: prepared.content })");
+  assert.ok(call > 0, "the route asks with the server's own owner answer and the row it read");
+  assert.ok(call > route.indexOf('.from("portia_content").select("payload, revision")') && call < route.indexOf('.from("portia_content").update(row)'), "after the stored row is read, before any write");
+  assert.match(route.slice(call, call + 400), /if \(catalogRefusal\) return Response\.json\(catalogRefusal\.body, \{ status: catalogRefusal\.status, headers: noStoreHeaders \}\);/);
+  const access = readFileSync(new URL("./editor-access.ts", import.meta.url), "utf8");
+  assert.match(access, /if \(owner\) return \{ canEdit: true, canManageEditors: true,/);
+  assert.match(access, /canManageEditors: false,\n    openTabs: openTabIds/, "every other editor is not the owner");
 });

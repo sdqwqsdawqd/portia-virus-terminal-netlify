@@ -1793,6 +1793,15 @@ function applyPathogenWordsHunk(text: string): string {
   return next;
 }
 
+// Owner 2026-11-29 (PORTIA-26.2-UX-VIRUS-CATALOG, round 2): the catalog of virus names of «Комбинации» is the owner's alone; the live page learns who
+// the editor is from the server's own answer (canManageEditors, true only for the owner). The server refuses anyone else's change. No Russian text.
+function applyVirusCatalogHunk(text: string): string {
+  // it anchors on the bridge line an earlier hunk (PORTIA-26.2-UX-VIRUS-B / G10) writes; the guard's own checks that leave that hunk out skip it too
+  const anchor = 'recycleVirus: (id) => { setSelectedVirusId(id); setDialog("recycle"); } }} />';
+  if (!text.includes(anchor) && !text.includes("catalogOwner: canManageEditors")) return text;
+  return replaceOnce(text, 'recycleVirus: (id) => { setSelectedVirusId(id); setDialog("recycle"); } }} />', 'recycleVirus: (id) => { setSelectedVirusId(id); setDialog("recycle"); }, catalogOwner: canManageEditors }} />', "VIRUS-CATALOG: the owner flag of the live page");
+}
+
 /** owner 2026-11-28 space audit (step 9): no header row above the editor tabs. The heading stays for screen readers; the note «Изменения сохраняются в общей базе!»
  *  becomes the title of a short quiet line at the end of the tabs row. */
 function applySpaceHeaderHunk(text: string): string {
@@ -1862,6 +1871,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-SPACE-HEADER", apply: applySpaceHeaderHunk }, // owner 2026-11-28 space audit (step 9): no header row above the editor tabs
   { id: "PORTIA-26.2-UX-VIRUS-SECTIONS", apply: applyVirusSectionsHunk }, // owner 2026-11-29: «Вирусы · Патогены · Комбинации», the level of a combination
   { id: "PORTIA-26.2-UX-PATHOGEN-WORDS", apply: applyPathogenWordsHunk }, // owner 2026-11-29 (round 2): a pathogen is not a virus — the bin row and the recycle question
+  { id: "PORTIA-26.2-UX-VIRUS-CATALOG", apply: applyVirusCatalogHunk }, // owner 2026-11-29 (round 2): only the owner edits the catalog of virus names
 ];
 
 function expectedEditor(sample: string): string {

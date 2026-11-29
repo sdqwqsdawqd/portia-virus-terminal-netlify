@@ -29,6 +29,7 @@ import { type ImageFraming, normalizeImageFraming } from "./image-framing.ts";
 import { MIN_ACCESS_LEVEL, requiredLevelOf, type AccessLevel } from "./access-levels.ts";
 import { normalizeContentRedaction } from "./level-placeholders.ts";
 import { canonicalTransmission } from "./transmission-routes.ts";
+import { normalizeVirusCatalog } from "./virus-catalog.ts";
 import { parseRichLink, richLinkValue } from "./rich-link.ts";
 
 // Every save and every cached read passes through here: unknown input in, a complete PortiaContent out.
@@ -564,6 +565,8 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
   const recycledViruses = rawRecycled.map((virus, index) => normalizeVirus(virus, recycledIds[index]));
   const recycleFiles = normalizeRecycleFiles(candidate.recycleFiles, viruses);
   const combinationPhrases = normalizeCombinationPhrases(candidate.combinationPhrases);
+  // Owner 2026-11-29 (round 2): the owner's catalog of virus names — strict (strings, trimmed, cut, once by name, capped); not a list: no field.
+  const virusCatalog = normalizeVirusCatalog(candidate.virusCatalog);
   const validRecycleKeys = new Set([
     ...recycleFiles.map((file) => `file:${file.id}`),
     ...recycledViruses.map((virus) => `virus:${virus.id}`),
@@ -634,6 +637,7 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
     recycledViruses,
     combinations,
     combinationPhrases,
+    ...(virusCatalog ? { virusCatalog } : {}),
     infoSections,
     guideSections,
     broadcasts,

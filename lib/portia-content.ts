@@ -328,6 +328,11 @@ export type PortiaContent = {
   // Owner 2026-11-29: «Комбинации» of «База вирусов» and the editor's catalog of their pros and cons (absent in data saved before).
   combinations?: VirusCombination[];
   combinationPhrases?: CombinationPhrases;
+  /**
+   * Owner 2026-11-29 (round 2): the owner's catalog of virus names a combination card may pick (lib/virus-catalog.ts); absent — the 23 names of the
+   * owner's document. Only the owner changes it (the server refuses anyone else's save that does); a visitor's copy never carries it.
+   */
+  virusCatalog?: string[];
   infoSections: InfoSection[];
   guideSections: GuideSection[];
   broadcasts: Broadcast[];

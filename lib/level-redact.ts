@@ -18,13 +18,16 @@
 //   not matter, Low-3), and not carried by an open record or the public catalog (lib/virus-catalog.ts), keeps only its count and
 //   `withheld: true`. Its free text goes through the closed-name check (Low-2): a pro, a con or a line of the notes naming a closed record is
 //   dropped, a name naming one is «ЗАСЕКРЕЧЕНО». The editor's catalog of pros and cons (`combinationPhrases`) is never sent.
+// - Owner 2026-11-29 (round 2, RLS25-53): the catalog is the owner's editable list (`content.virusCatalog`, default the document's names); only the
+//   owner can change it (the server refuses anyone else's save that does), so a name in it is owner-trusted public. The visitor's copy never
+//   carries the catalog itself.
 // - Known limits of that check (it matches text, it does not understand it): a closed record named by a paraphrase, a translation, a
 //   misspelling or a word split by other letters is not caught; a short closed name or code (2+ letters) may also drop an innocent phrase
 //   (fail closed). A card naming a closed record by a name it shares with an open record or the catalog is shown: that name is public.
 import { MAX_ACCESS_LEVEL, requiredLevelOf, type AccessLevel } from "./access-levels.ts";
 import { effectiveLevel } from "./level-hierarchy.ts";
 import { isPathogen, portiaTextKey, type CombinationCard, type ContentRedaction, type PortiaContent, type RedactedSlot, type ScientistLog, type Virus, type VirusCombination } from "./portia-content.ts";
-import { isCatalogVirusName, virusNameKey } from "./virus-catalog.ts";
+import { catalogNames, isCatalogVirusName, virusNameKey } from "./virus-catalog.ts";
 import { normalizeSearch } from "./search-index.ts";
 import { withoutLinks } from "./rich-link.ts";
 
@@ -234,9 +237,12 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
   const recordKeys = (viruses: readonly Virus[]) => viruses.flatMap((virus) => [virusNameKey(virus.name), virusNameKey(virus.code)]).filter(Boolean);
   const closedVirusNames = new Set(recordKeys(closedViruses));
   const openVirusNames = new Set(recordKeys([...openViruses, ...openRecycled]));
+  // RLS25-53 (owner 2026-11-29, round 2): the catalog is the owner's own list (content.virusCatalog, only the owner can change it — the server refuses
+  // any other save that does), else the names of the document; it is owner-trusted. It is never built of the names of the base (RLS25-51).
+  const catalog = catalogNames(content.virusCatalog);
   const cardFor = (card: CombinationCard): CombinationCard => {
     const key = virusNameKey(card.virus);
-    const closedName = key !== "" && closedVirusNames.has(key) && !openVirusNames.has(key) && !isCatalogVirusName(card.virus);
+    const closedName = key !== "" && closedVirusNames.has(key) && !openVirusNames.has(key) && !isCatalogVirusName(card.virus, catalog);
     return closedName ? { virus: "", count: card.count, withheld: true } : { virus: card.virus, count: card.count };
   };
   const closedKeys = terms.map(virusNameKey).filter((key) => key.length >= MIN_TERM_LENGTH);

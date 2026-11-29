@@ -4403,6 +4403,22 @@ button.info-video-thumb { cursor: pointer; }
 @media (hover: hover) { .combo-slot-add:hover { border-style: solid; background: var(--teal-soft); } }
 .combo-picker-list button.is-lit { background: rgba(255, 255, 255, .07); }
 .combo-phrase-editor { display: grid; gap: 8px; min-width: 0; }
+/* Owner 2026-11-29 (round 2): the owner's catalog of virus names — compact rows in columns over the whole record (read only for another editor). */
+.combo-catalog-note { margin: 0 0 12px; color: #6f695d; font: 13px var(--sans); }
+.combo-catalog-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.combo-catalog-add input { box-sizing: border-box; flex: 0 1 320px; min-width: 0; height: 32px; padding: 0 10px; border: 1px dashed #b9b3a5; border-radius: var(--radius-field); background: rgba(255, 255, 255, .5); color: var(--ink); font: 13px var(--sans); }
+.combo-catalog-add input:focus { border-style: solid; border-color: var(--teal-dim); outline: 0; }
+.combo-catalog-add input[aria-invalid="true"] { border-color: var(--danger); }
+.combo-catalog-error { color: #b4433a; font: 12px var(--sans); }
+.combo-catalog-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; margin: 0; padding: 0; list-style: none; }
+.combo-catalog-row { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 34px; padding: 2px 6px 2px 10px; border: 1px solid #d6d0c2; border-radius: var(--radius-control); background: rgba(255, 255, 255, .38); }
+.combo-catalog-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; color: var(--ink); font: 600 14px var(--sans); }
+.combo-catalog-base { flex: none; color: #6f695d; font: 11px var(--sans); }
+.combo-catalog-row .combo-slot-remove { margin-left: 0; }
+.combo-catalog-done { min-height: 32px; padding: 0 14px; border: 1px solid var(--teal-dim); border-radius: var(--radius-control); background: transparent; color: var(--teal-dim); font: 700 11px var(--sans); letter-spacing: .08em; cursor: pointer; }
+.combo-catalog-done:focus-visible { background: var(--teal-soft); outline: 0; }
+@media (hover: hover) { .combo-catalog-done:hover { background: var(--teal-soft); } }
+@media (max-width: 600px) { .combo-catalog-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; } .combo-catalog-row { padding-left: 8px; } .combo-catalog-row .combo-slot-remove { width: 32px; height: 32px; } }
 .live-surface .combination-record .live-record-tools > button { min-height: 32px; padding: 0 12px; border: 1px solid #d0a49d; border-radius: var(--radius-control); background: transparent; color: #b4433a; font: 700 11px var(--sans); letter-spacing: .08em; cursor: pointer; }
 .live-surface .combination-record .live-record-tools > button:focus-visible { border-color: var(--danger); background: rgba(174, 64, 54, .08); }
 @media (hover: hover) { .live-surface .combination-record .live-record-tools > button:hover { border-color: var(--danger); background: rgba(174, 64, 54, .08); } }

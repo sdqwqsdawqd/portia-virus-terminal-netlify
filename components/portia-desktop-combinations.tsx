@@ -84,7 +84,7 @@ export type CombinationEdit = {
 
 const two = (value: number) => String(value).padStart(2, "0");
 
-export function CombinationsBrowser({ combinations, placeholders, picked, onPick, edit, hitId, detailTop, loading }: {
+export function CombinationsBrowser({ combinations, placeholders, picked, onPick, edit, hitId, detailTop, loading, record }: {
   combinations: readonly VirusCombination[];
   placeholders?: readonly RedactedSlot[];
   picked: string;
@@ -96,6 +96,8 @@ export function CombinationsBrowser({ combinations, placeholders, picked, onPick
   detailTop?: ReactNode;
   /** The skeletons while the content loads. */
   loading?: { list: ReactNode; record: ReactNode };
+  /** Owner 2026-11-29 (round 2): drawn in place of the record (the editor's catalog of virus names). */
+  record?: ReactNode;
 }) {
   const [query, setQuery] = useState("");
   const needle = normalizeSearch(query.trim());
@@ -134,6 +136,7 @@ export function CombinationsBrowser({ combinations, placeholders, picked, onPick
     <article className="record-view" aria-live="polite">
       {detailTop}
       {loading ? loading.record
+        : record ? record
         : shown ? <CombinationRecord key={shown.id} combination={shown} edit={edit} />
         : <div className="record-empty empty-state"><strong>{total ? combinationCopy.pick : combinationCopy.empty}</strong>{!total && <span>{combinationCopy.emptyBody}</span>}</div>}
     </article>
