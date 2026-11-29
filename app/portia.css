@@ -4310,7 +4310,6 @@ button.info-video-thumb { cursor: pointer; }
 .editor-tabs button, .editor-section-tabs nav button, .promotion-editor-branches > button, .promotion-bank-workflow-tabs button, .template-view button { background: transparent; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); }
 .editor-tabs button.active, .editor-section-tabs nav button[aria-current="true"], .promotion-editor-branches > button.active, .promotion-bank-workflow-tabs button.active, .template-view button[aria-pressed="true"] { background: transparent; color: oklch(.967 calc(.008 * var(--accent-chroma)) var(--accent-hue)); }
 @media (hover: hover) { .editor-tabs button:hover, .editor-section-tabs nav button:hover, .promotion-editor-branches > button:hover, .promotion-bank-workflow-tabs button:hover, .template-view button:hover { background: transparent; color: oklch(.9 calc(.012 * var(--accent-chroma)) var(--accent-hue)); } }
-/* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 /* Owner 2026-11-29: «База вирусов» — «Вирусы · Патогены · Комбинации» in the one tab style of a window (words, an underline under the open one),
    a 32px row over the list and the record, on the colour of the list; the list and the record keep the rest of the window. */
 .editor-tabs.archive-sections { flex: none; margin: 0; padding: 0 20px; border-bottom: 1px solid var(--line); background: oklch(.198 calc(.016 * var(--accent-chroma)) var(--accent-hue)); }
@@ -4391,6 +4390,7 @@ button.info-video-thumb { cursor: pointer; }
   .combo-slot-tools button { width: 36px; height: 36px; }
   .combo-picker-list button { min-height: 40px; }
 }
+/* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }
 .users-search { margin: 0; }
