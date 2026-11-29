@@ -4373,12 +4373,12 @@ button.info-video-thumb { cursor: pointer; }
 .combination-record .record-document > .dossier-section:first-child { margin-top: 0; }
 @container (max-width: 560px) {
   .combo-sequence { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .combo-slot { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; min-height: 48px; padding: 8px 12px; }
+  .combo-slot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px; min-height: 48px; padding: 8px 12px; }
   .combo-slot:not(:last-child)::after { content: "↓"; top: auto; right: 50%; bottom: -7px; transform: translate(50%, 50%); }
   .combo-slot-count, .combo-slot-empty { margin-top: 0; }
   /* one line a place: the number, the name, the count and «×» (the head gives its parts to the row) */
   .combo-slot-head { display: contents; }
-  .combo-sequence.is-edit .combo-slot { grid-template-columns: 26px minmax(0, 1fr) auto auto; gap: 8px; }
+  .combo-sequence.is-edit .combo-slot { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 8px; }
   .combo-sequence.is-edit .combo-slot-remove { order: 1; margin-left: 0; }
   .combo-outcome { grid-template-columns: minmax(0, 1fr); }
 }

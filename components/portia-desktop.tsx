@@ -1709,6 +1709,8 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
   const virusSection = archiveSection === "pathogens" ? "pathogens" : "viruses";
   // Owner 2026-11-29 (round 2): a pathogen is not a virus — the section says its own words (lib/virus-combinations.ts).
   const virusWords = archiveWords[virusSection];
+  // Owner 2026-11-29 (round 2): the same foot under the list of every section.
+  const archiveFooter = <div className="browser-footer"><span><i className="status-dot" />СИНХРОНИЗИРОВАНО</span><span>РЕВИЗИЯ {String(revision).padStart(2, "0")}</span></div>;
   const sectionRecords = sectionViruses(content.viruses, virusSection);
   const activeVirus = virusLostShown ? undefined : sectionRecords.find((virus) => virus.id === activeVirusId) ?? sectionRecords[0];
   const filteredViruses = sectionRecords.filter((virus) => normalizeSearch(`${virus.name} ${virus.code} ${virus.status}`).includes(normalizeSearch(virusQuery)));
@@ -2221,6 +2223,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
               onPick={setActiveCombinationId}
               loading={archiveView === "loading" ? { list: <AppSkeleton shape="archive" />, record: <AppSkeleton shape="document" /> } : archiveView === "fatal" ? { list: null, record: contentFatal("microscopeGuide") } : undefined}
               detailTop={archiveView === "stale" ? contentStaleBanner : undefined}
+              footer={archiveFooter}
             /> : <div className="archive-grid">
               <aside className="archive-browser" aria-label={virusWords.list}>
                 <div className="browser-heading"><div><h1>{virusWords.title}</h1></div><span className="record-count">{String(virusRecordCount).padStart(2, "0")}</span></div>
@@ -2241,9 +2244,10 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
                     );
                   })}
                   {!filteredViruses.length && sectionRecords.length > 0 && <div className="list-empty">{virusWords.noMatch}</div>}
+                  {virusRecordCount === 0 && <div className="list-empty">{virusWords.empty.heading}</div>}
                   </>}
                 </div>
-                <div className="browser-footer"><span><i className="status-dot" />СИНХРОНИЗИРОВАНО</span><span>РЕВИЗИЯ {String(revision).padStart(2, "0")}</span></div>
+                {archiveFooter}
               </aside>
               <article className="record-view" aria-live="polite">
                 {archiveView === "stale" && contentStaleBanner}

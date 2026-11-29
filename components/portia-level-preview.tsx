@@ -6,7 +6,7 @@ import { RowBadges, ScientistDocument, VirusRecord } from "@/components/portia-d
 import { BroadcastCard, BroadcastsHeader, InfoArticle, broadcastTabs } from "@/components/portia-desktop-info";
 import { TrashFileRow, TrashHeader, TrashListHead, TrashViewer, type TrashEntry } from "@/components/portia-desktop-trash";
 import { RedactedPlaceholder } from "@/components/portia-redacted";
-import { ArchiveSectionTabs, CombinationsBrowser } from "@/components/portia-desktop-combinations";
+import { ArchiveEmpty, ArchiveSectionTabs, CombinationsBrowser } from "@/components/portia-desktop-combinations";
 import { archiveWords, sectionPlaceholders, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
 import { emptyCopy } from "@/lib/app-state";
 import { broadcastFeed, localDateKey, type BroadcastTab } from "@/lib/broadcasts";
@@ -97,6 +97,7 @@ function VirusSectionPreview({ content, level, section }: { content: PortiaConte
       <div className="browser-heading"><div><h1>{words.title}</h1></div><span className="record-count">{String(rows.length).padStart(2, "0")}</span></div>
       <div className="browser-labels" aria-hidden="true"><span>{words.labels[0]}</span><span>{words.labels[1]}</span></div>
       <div className="virus-list" role={rows.length ? "listbox" : undefined} aria-label={rows.length ? words.records : undefined}>
+        {!rows.length && <div className="list-empty">{words.empty.heading}</div>}
         {rows.map((row) => {
           if (row.kind === "redacted") return <RedactedPlaceholder key={row.slot} variant="row" level={row.requiredLevel} index={number(row.position)} listItem />;
           const item = row.item;
@@ -109,8 +110,8 @@ function VirusSectionPreview({ content, level, section }: { content: PortiaConte
       </div>
     </aside>
     <article className="record-view">
-      {!rows.length ? <div className="record-empty empty-state"><strong>{words.empty.heading}</strong><span>{words.empty.body}</span></div>
-        : !virus ? <div className="record-empty empty-state"><strong>{words.noOpen.heading}</strong><span>{words.noOpen.body}</span></div>
+      {!rows.length ? <ArchiveEmpty section={section} state="empty" />
+        : !virus ? <ArchiveEmpty section={section} state="noOpen" />
         : openLog ? <ScientistDocument key={openLog} virus={virus} logId={openLog} viewerLevel={level} onBack={() => setOpenLog(null)} />
         : <VirusRecord virus={virus} formattedText={content.formattedText} viewerLevel={level} onOpenLog={setOpenLog} />}
     </article>

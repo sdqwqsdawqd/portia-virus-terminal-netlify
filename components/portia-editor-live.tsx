@@ -29,7 +29,7 @@ import { copyInfoSection, copyInfoSubsection } from "@/lib/info-copy";
 import { filterInfoIndex, infoPageLevels, levelChipText } from "@/lib/info-index-filter";
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
 import { findGuide, findInfo, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type RichTextDocument, type Virus, type VirusCombination } from "@/lib/portia-content";
-import { ArchiveSectionTabs, CombinationsBrowser, type CombinationEdit } from "@/components/portia-desktop-combinations";
+import { ArchiveEmpty, ArchiveSectionTabs, CombinationsBrowser, type CombinationEdit } from "@/components/portia-desktop-combinations";
 import { catalogNames, MAX_VIRUS_CATALOG_NAME_LENGTH, virusNameKey } from "@/lib/virus-catalog";
 import { addCatalogName, addCombination, addCombinationPhrase, archiveWords, removeCatalogName, renameCatalogName, combinationChoicesOf, findCombination, moveCombination, moveCombinationCard, removeCombination, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
 import { TRANSMISSION_SEPARATOR, shownTransmissionRoutes } from "@/lib/transmission-routes";
@@ -788,7 +788,7 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
         <article className="record-view">
           {phoneBack}
           {!virus
-            ? <div className="record-empty empty-state"><strong>{pathogens ? liveCopy.pathogenPick : liveCopy.virusPick}</strong></div>
+            ? <ArchiveEmpty section={section} state={viruses.length ? "pick" : "empty"} />
             : openLog
               ? <ScientistDocument key={openLog} virus={virus} logId={openLog} viewerLevel={editorLevel} onBack={() => setOpenLog(null)} />
               : <VirusRecord virus={virus} formattedText={bridge.draft.formattedText} viewerLevel={editorLevel} onOpenLog={setOpenLog} />}

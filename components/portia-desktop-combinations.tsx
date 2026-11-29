@@ -7,7 +7,8 @@ import { RedactedPlaceholder } from "@/components/portia-redacted";
 import { mergePlaceholders } from "@/lib/level-placeholders";
 import { MAX_COMBINATION_CARDS, MAX_COMBINATION_COUNT, type CombinationPhrases, type RedactedSlot, type VirusCombination } from "@/lib/portia-content";
 import { normalizeSearch } from "@/lib/search-index";
-import { ARCHIVE_SECTIONS, archiveSectionLabels, combinationSequenceLine, combinationSlots, phraseChoices, virusSourceLabels, virusSourceOf, type ArchiveSection, type PhraseSide, type VirusSource } from "@/lib/virus-combinations";
+import { PortiaIllustration } from "@/components/portia-icons";
+import { ARCHIVE_SECTIONS, archiveSectionLabels, archiveWords, combinationSequenceLine, combinationSlots, phraseChoices, virusSourceLabels, virusSourceOf, type ArchiveSection, type PhraseSide, type VirusSource } from "@/lib/virus-combinations";
 import type { Virus } from "@/lib/portia-content";
 
 // Owner 2026-11-29: «База вирусов» — the sections «Вирусы · Патогены · Комбинации» as the one tab style of a window, and the visitor's view of
@@ -16,16 +17,6 @@ import type { Virus } from "@/lib/portia-content";
 
 export const combinationCopy = {
   sections: "Разделы базы вирусов",
-  title: "Комбинации",
-  list: "Список комбинаций",
-  records: "Записи комбинаций",
-  labels: ["КОМБИНАЦИЯ", "КАРТ"],
-  search: "Имя или вирус",
-  searchLabel: "Поиск комбинаций",
-  noMatch: "Совпадений нет",
-  empty: "Комбинаций пока нет",
-  emptyBody: "Проверенные комбинации появятся здесь.",
-  pick: "Выберите комбинацию в списке",
   code: (count: number) => `КОМБИНАЦИЯ · КАРТ ${count} / ${MAX_COMBINATION_CARDS}`,
   sequence: "ПОСЛЕДОВАТЕЛЬНОСТЬ",
   result: "РЕЗУЛЬТАТ",
@@ -36,6 +27,8 @@ export const combinationCopy = {
   noPros: "Плюсы не указаны",
   noCons: "Минусы не указаны",
   emptySlot: "ПУСТО",
+  /** Owner 2026-11-29 (round 2): every place of the sequence is named «КАРТА 0N», an empty one says «ПУСТО». */
+  slot: (number: string) => `КАРТА ${number}`,
   withheld: "ЗАСЕКРЕЧЕНО",
   footer: "PORTIA / BIOWEAPON COMBINATIONS",
   // the editor's words
@@ -59,6 +52,16 @@ export function ArchiveSectionTabs({ value, onChange }: { value: ArchiveSection;
   return <nav className="editor-tabs archive-sections" aria-label={combinationCopy.sections}>
     {ARCHIVE_SECTIONS.map((section) => <button key={section} type="button" className={value === section ? "active" : ""} aria-current={value === section ? "true" : undefined} onClick={() => onChange(section)}>{archiveSectionLabels[section]}</button>)}
   </nav>;
+}
+
+/**
+ * Owner 2026-11-29 (round 2): one empty state for the three sections (the visitor's window, the editor, «Сайт глазами уровня»): the microscope and the
+ * words of the section — nothing in it at all, only closed records for this viewer, or records and none picked.
+ */
+export function ArchiveEmpty({ section, state }: { section: ArchiveSection; state: "empty" | "noOpen" | "pick" }) {
+  const words = archiveWords[section];
+  const text = state === "pick" ? { heading: words.pick, body: "" } : words[state];
+  return <div className="record-empty empty-state"><PortiaIllustration name="microscopeGuide" /><strong>{text.heading}</strong>{text.body && <span>{text.body}</span>}</div>;
 }
 
 /** What the editor hands the view so it edits the draft in place. */
@@ -87,7 +90,7 @@ export type CombinationEdit = {
 
 const two = (value: number) => String(value).padStart(2, "0");
 
-export function CombinationsBrowser({ combinations, placeholders, picked, onPick, edit, hitId, detailTop, loading, record, records }: {
+export function CombinationsBrowser({ combinations, placeholders, picked, onPick, edit, hitId, detailTop, loading, record, records, footer }: {
   combinations: readonly VirusCombination[];
   /** Owner 2026-11-29 (round 2): the records of «База вирусов» this viewer has (viruses and pathogens), for the colour of where a card's name comes from. */
   records: readonly Pick<Virus, "name" | "kind">[];
@@ -103,7 +106,10 @@ export function CombinationsBrowser({ combinations, placeholders, picked, onPick
   loading?: { list: ReactNode; record: ReactNode };
   /** Owner 2026-11-29 (round 2): drawn in place of the record (the editor's catalog of virus names). */
   record?: ReactNode;
+  /** Owner 2026-11-29 (round 2): the foot of the list, as under the viruses (the visitor's «СИНХРОНИЗИРОВАНО · РЕВИЗИЯ»). */
+  footer?: ReactNode;
 }) {
+  const words = archiveWords.combinations;
   const [query, setQuery] = useState("");
   const needle = normalizeSearch(query.trim());
   const searching = needle !== "";
@@ -116,11 +122,11 @@ export function CombinationsBrowser({ combinations, placeholders, picked, onPick
   const listbox = !loading && filtered.length > 0;
   const sourceOf = virusSourceOf(records, edit?.catalogNames);
   return <div className="archive-grid combination-grid">
-    <aside className="archive-browser" aria-label={combinationCopy.list}>
-      <div className="browser-heading"><div><h1>{combinationCopy.title}</h1></div><span className="record-count">{two(total)}</span></div>
-      <label className="search-box"><span aria-hidden="true">⌕</span><span className="sr-only">{combinationCopy.searchLabel}</span><input value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder={combinationCopy.search} /></label>
-      <div className="browser-labels" aria-hidden="true"><span>{combinationCopy.labels[0]}</span><span>{combinationCopy.labels[1]}</span></div>
-      <div className="virus-list" role={listbox ? "listbox" : undefined} aria-label={listbox ? combinationCopy.records : undefined}>
+    <aside className="archive-browser" aria-label={words.list}>
+      <div className="browser-heading"><div><h1>{words.title}</h1></div><span className="record-count">{two(total)}</span></div>
+      <label className="search-box"><span aria-hidden="true">⌕</span><span className="sr-only">{words.searchLabel}</span><input value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder={words.search} /></label>
+      <div className="browser-labels" aria-hidden="true"><span>{words.labels[0]}</span><span>{words.labels[1]}</span></div>
+      <div className="virus-list" role={listbox ? "listbox" : undefined} aria-label={listbox ? words.records : undefined}>
         {loading ? loading.list : <>
           {rows.map((row) => {
             if (row.kind === "redacted") return <RedactedPlaceholder key={row.slot} variant="row" level={row.requiredLevel} index={two(row.position + 1)} listItem={listbox} />;
@@ -134,17 +140,18 @@ export function CombinationsBrowser({ combinations, placeholders, picked, onPick
             if (!edit?.row) return button;
             return <Fragment key={item.id}>{edit.row(combinations.indexOf(item), item.name, button, searching)}</Fragment>;
           })}
-          {total === 0 && <div className="list-empty">{combinationCopy.empty}</div>}
-          {total > 0 && searching && !filtered.length && <div className="list-empty">{combinationCopy.noMatch}</div>}
+          {total === 0 && <div className="list-empty">{words.empty.heading}</div>}
+          {total > 0 && searching && !filtered.length && <div className="list-empty">{words.noMatch}</div>}
         </>}
       </div>
+      {footer}
     </aside>
     <article className="record-view" aria-live="polite">
       {detailTop}
       {loading ? loading.record
         : record ? record
         : shown ? <CombinationRecord key={shown.id} combination={shown} edit={edit} sourceOf={sourceOf} />
-        : <div className="record-empty empty-state"><strong>{total ? combinationCopy.pick : combinationCopy.empty}</strong>{!total && <span>{combinationCopy.emptyBody}</span>}</div>}
+        : <ArchiveEmpty section="combinations" state={total ? "noOpen" : "empty"} />}
     </article>
   </div>;
 }
@@ -187,7 +194,7 @@ export function CombinationRecord({ combination, edit, sourceOf }: { combination
           {slots.map((card, index) => {
             const number = two(index + 1);
             if (!card) return <li key={`empty-${index}`} className="combo-slot is-empty">
-              <span className="combo-slot-head"><span className="combo-slot-index">{number}</span></span>
+              <span className="combo-slot-head"><span className="combo-slot-index">{combinationCopy.slot(number)}</span></span>
               {edit && index === firstEmpty
                 ? <VirusPicker value="" adding={`${combinationCopy.cardAdd} ${number}`} choices={edit.choices} sourceOf={sourceOf} onPick={(name) => change((item) => { if (item.cards.length < MAX_COMBINATION_CARDS) item.cards.push({ virus: name, count: 1 }); })} />
                 : <span className="combo-slot-empty">{combinationCopy.emptySlot}</span>}
@@ -196,7 +203,7 @@ export function CombinationRecord({ combination, edit, sourceOf }: { combination
             const source = card.withheld ? undefined : sourceOf(card.virus);
             return <li key={`card-${index}`} className={`combo-slot${card.withheld ? " is-withheld" : ""}`} {...(source ? { "data-source": source } : {})} {...(edit ? { "data-sort-index": index } : {})}>
               <span className="combo-slot-head">
-                <span className="combo-slot-index">{number}</span>
+                <span className="combo-slot-index">{combinationCopy.slot(number)}</span>
                 {edit?.cardHandle?.(combination, index, `${number} ${label}`)}
                 {edit && <button type="button" className="combo-slot-remove" aria-label={`${combinationCopy.cardRemove}: ${number}`} title={combinationCopy.cardRemove} onClick={() => change((item) => { item.cards.splice(index, 1); })}><span aria-hidden="true">×</span></button>}
               </span>
