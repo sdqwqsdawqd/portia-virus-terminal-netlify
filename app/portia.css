@@ -4339,9 +4339,10 @@ button.info-video-thumb { cursor: pointer; }
 .combination-row .row-main small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A combination: the sequence of five places 01→05 (a filled one: the virus and ×count; an empty one dimmed), then the photo of the result beside
    the pros (green) and the cons (red), on the paper of the dossier. */
-.combo-sequence { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+/* Owner 2026-11-29 (round 3): any number of cards — a wrapping grid, four places a row on a desktop record, numbered 01…N. */
+.combo-sequence { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
 .combo-slot { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 104px; padding: 10px 12px; border: 1px solid #b9b3a5; border-radius: var(--radius-card); background: rgba(255, 255, 255, .38); }
-.combo-slot:not(:last-child)::after { content: "→"; position: absolute; top: 50%; right: -8px; transform: translate(50%, -50%); color: #8d877a; font: 700 13px var(--sans); pointer-events: none; }
+.combo-slot:not(:last-child, :has(+ .is-add))::after { content: "→"; position: absolute; top: 50%; right: -8px; transform: translate(50%, -50%); color: #8d877a; font: 700 13px var(--sans); pointer-events: none; }
 .combo-slot-index { color: oklch(.47 calc(.013 * var(--accent-chroma)) var(--accent-hue)); font: 700 11px var(--mono); letter-spacing: .08em; user-select: none; }
 /* Owner 2026-11-29 (round 2): the head of a place — its number, then (in the editor) the hidden grip of the shared drag and «×» at the right. */
 .combo-slot-head { display: flex; align-items: center; gap: 6px; min-height: 22px; }
@@ -4406,7 +4407,10 @@ button.info-video-thumb { cursor: pointer; }
 .combo-picker-toggle .combo-slot-name.is-none { color: #8d877a; font-weight: 600; }
 .combo-picker-toggle > span { font-size: 11px; opacity: .55; }
 .combo-picker-panel { position: absolute; z-index: 20; top: calc(100% + 4px); left: -12px; display: grid; gap: 6px; width: 250px; padding: 8px; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 12px 28px rgba(0, 0, 0, .4); }
-.combo-slot:nth-child(n + 4) .combo-picker-panel { left: auto; right: -12px; }
+.combo-slot:nth-child(4n) .combo-picker-panel { left: auto; right: -12px; }
+.combo-slot.is-add { display: grid; place-items: center; min-height: 104px; opacity: 1; }
+.combo-card-add { width: 100%; height: 100%; min-height: 40px; }
+.combo-sequence:not(.is-edit) .combo-slot-add.combo-card-add { display: none; }
 .combo-picker-panel input { box-sizing: border-box; width: 100%; height: 32px; padding: 0 10px; border: 1px solid oklch(.355 calc(.029 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-field); outline: 0; background: oklch(.176 calc(.016 * var(--accent-chroma)) var(--accent-hue)); color: oklch(.921 calc(.013 * var(--accent-chroma)) var(--accent-hue)); font: 13px var(--sans); }
 .combo-picker-panel input:focus { border-color: var(--teal-dim); }
 .combo-picker-list { display: grid; max-height: 240px; overflow-y: auto; scrollbar-color: oklch(.356 calc(.034 * var(--accent-chroma)) var(--accent-hue)) transparent; }

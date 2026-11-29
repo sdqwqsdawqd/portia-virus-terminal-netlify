@@ -8,7 +8,7 @@ import { mergePlaceholders } from "@/lib/level-placeholders";
 import { MAX_CARD_ENTRIES, MAX_COMBINATION_CARDS, MAX_COMBINATION_COUNT, type CombinationEntry, type CombinationPhrases, type RedactedSlot, type VirusCombination } from "@/lib/portia-content";
 import { normalizeSearch } from "@/lib/search-index";
 import { PortiaIllustration } from "@/components/portia-icons";
-import { addCardEntry, ARCHIVE_SECTIONS, archiveSectionLabels, archiveWords, combinationNames, combinationSequenceLine, combinationSlots, filledCardCount, moveCardEntry, phraseChoices, removeCardEntry, setCardEntry, virusSourceLabels, type ArchiveSection, type CombinationChoice, type PhraseSide, type VirusSource } from "@/lib/virus-combinations";
+import { addCardEntry, addCombinationCard, ARCHIVE_SECTIONS, archiveSectionLabels, archiveWords, combinationNames, combinationSequenceLine, combinationSlots, filledCardCount, moveCardEntry, phraseChoices, removeCardEntry, setCardEntry, virusSourceLabels, type ArchiveSection, type CombinationChoice, type PhraseSide, type VirusSource } from "@/lib/virus-combinations";
 
 // Owner 2026-11-29: «База вирусов» — the sections «Вирусы · Патогены · Комбинации» as the one tab style of a window, and the visitor's view of
 // «Комбинации» (a list beside the record: the sequence of five places, the photo of the result, the pros and the cons). The editor draws the same
@@ -16,7 +16,7 @@ import { addCardEntry, ARCHIVE_SECTIONS, archiveSectionLabels, archiveWords, com
 
 export const combinationCopy = {
   sections: "Разделы базы вирусов",
-  code: (count: number) => `КОМБИНАЦИЯ · КАРТ ${count} / ${MAX_COMBINATION_CARDS}`,
+  code: (count: number) => `КОМБИНАЦИЯ · КАРТ ${count}`,
   sequence: "ПОСЛЕДОВАТЕЛЬНОСТЬ",
   result: "РЕЗУЛЬТАТ",
   resultLabel: "Результат комбинации",
@@ -47,6 +47,7 @@ export const combinationCopy = {
   virusNoMatch: "Нет такого вируса",
   count: "Количество",
   cardAdd: "+ КАРТА",
+  cardAddLabel: "Добавить карту в конец последовательности",
   cardRemove: "Убрать карту",
   phraseAdd: { pros: "+ Новый плюс", cons: "+ Новый минус" } satisfies Record<PhraseSide, string>,
   phraseAddLabel: { pros: "Новая фраза плюса", cons: "Новая фраза минуса" } satisfies Record<PhraseSide, string>,
@@ -136,7 +137,7 @@ export function CombinationsBrowser({ combinations, placeholders, picked, onPick
             const button = <button key={item.id} type="button" role="option" aria-selected={item.id === shown?.id} className={`virus-row combination-row${item.id === shown?.id ? " active" : ""}${hit ? " search-hit" : ""}`} {...(hit ? { "data-search-hit": "true" } : {})} onClick={() => onPick(item.id)}>
               <span className="row-index">{two(row.position + 1)}</span>
               <span className="row-main"><strong>{item.name || "Без названия"}</strong><small>{filledCardCount(item) ? <SequenceLine combination={item} /> : combinationCopy.virusNone}</small></span>
-              <span className="row-status">{filledCardCount(item)}/{MAX_COMBINATION_CARDS}</span>
+              <span className="row-status">{filledCardCount(item)}</span>
             </button>;
             if (!edit?.row) return button;
             return <Fragment key={item.id}>{edit.row(combinations.indexOf(item), item.name, button, searching)}</Fragment>;
@@ -232,6 +233,10 @@ export function CombinationRecord({ combination, edit }: { combination: VirusCom
               {adder ?? (!entries.length && <span className="combo-slot-empty">{combinationCopy.emptySlot}</span>)}
             </li>;
           })}
+          {/* Owner 2026-11-29 (round 3): not five — «+ КАРТА» adds a place at the end (the normalizer keeps at most MAX_COMBINATION_CARDS). */}
+          {edit && slots.length < MAX_COMBINATION_CARDS && <li className="combo-slot is-empty is-add">
+            <button type="button" className="combo-slot-add combo-card-add" aria-label={combinationCopy.cardAddLabel} onClick={() => change((item) => { addCombinationCard(item); })}>{combinationCopy.cardAdd}</button>
+          </li>}
         </ol>
       </DossierSection>
       <section className="combo-outcome">

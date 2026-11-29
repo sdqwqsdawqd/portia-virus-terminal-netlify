@@ -12,7 +12,7 @@ import { imageUrlsOfRecord, replaceImageInContent } from "./media-rewrite.ts";
 import { mediaKeysIn } from "./media-cleanup.ts";
 import { buildSearchIndex } from "./search-index.ts";
 import { applyLiveFraming, applyLiveImage, applyLiveText } from "./live-edit.ts";
-import { emptyPortiaContent, MAX_CARD_ENTRIES, MAX_COMBINATION_CARDS, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type Virus } from "./portia-content.ts";
+import { emptyPortiaContent, MAX_CARD_ENTRIES, MAX_COMBINATION_CARDS, MIN_SHOWN_COMBINATION_CARDS, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type Virus } from "./portia-content.ts";
 import { MAX_VIRUS_CATALOG_NAME_LENGTH, MAX_VIRUS_CATALOG_NAMES, VIRUS_CATALOG_NAMES, catalogNames, combinationVirusChoices, isCatalogVirusName, normalizeVirusCatalog, virusNameKey } from "./virus-catalog.ts";
 import { readFileSync } from "node:fs";
 import {
@@ -65,9 +65,11 @@ test("normalize: a pathogen keeps its marker, anything else is a virus; a combin
   assert.equal(twin.id, "a-dup-2");
   assert.equal(first.level, 5, "a damaged level is the highest");
   assert.equal(first.name, "5");
-  assert.equal(first.cards.length, MAX_COMBINATION_CARDS);
+  assert.equal(first.cards.length, 6, "owner 2026-11-29 (round 3): more than five cards");
+  assert.equal(MAX_COMBINATION_CARDS, 30);
+  assert.equal(normalizeCombinations([{ cards: Array.from({ length: 45 }, () => ({ entries: [] })) }])[0].cards.length, MAX_COMBINATION_CARDS, "at most 30 cards are kept");
   // Owner 2026-11-29 (round 3): a card stored before (one virus) is read as a card of one entry; a card with no virus is an empty card.
-  assert.deepEqual(first.cards.map((card) => card.entries.map((entry) => [entry.name, entry.count])), [[["Plague", 3]], [["Cat", 1]], [["Cat", 1]], [], [["Gost", 999]]]);
+  assert.deepEqual(first.cards.map((card) => card.entries.map((entry) => [entry.name, entry.count])), [[["Plague", 3]], [["Cat", 1]], [["Cat", 1]], [], [["Gost", 999]], [["Titan", 1]]]);
   assert.ok(first.cards.every((card) => Object.keys(card).join() === "entries" && card.entries.every((entry) => Object.keys(entry).sort().join() === "count,name,source")), "no unknown key of a card or an entry");
   assert.equal(first.image, "", "only an allowed picture address");
   assert.deepEqual(first.pros, ["a"]);
@@ -185,9 +187,12 @@ test("editing a combination: ordered cards of several entries, a count 1..999, p
   assert.ok(moveCombinationCard(combination, 0, 2));
   assert.equal(combinationSequenceLine(combination), "— → Titan ×1 → Gost ×12");
   assert.ok(removeCombinationCard(combination, 0));
-  assert.ok(addCombinationCard(combination));
-  assert.equal(combination.cards.at(-1)!.entries.length, 0);
+  assert.equal(combination.cards.length, 2);
+  assert.equal(combinationSlots(combination).length, MIN_SHOWN_COMBINATION_CARDS, "four places are shown however few cards there are");
   assert.equal(combinationSlots(combination).at(-1), null, "an empty place stays a place");
+  assert.ok(addCombinationCard(combination), "«+ КАРТА» adds a place after the shown ones");
+  assert.equal(combination.cards.length, MIN_SHOWN_COMBINATION_CARDS + 1);
+  assert.equal(combinationSlots(combination).length, MIN_SHOWN_COMBINATION_CARDS + 1);
   assert.equal(combinationCount("12"), 12);
   assert.equal(combinationCount("0"), 1);
   assert.ok(addCombinationPhrase(draft, "n1", "cons", "  Долго заряжается "));

@@ -1,6 +1,6 @@
 // Owner 2026-11-29: «База вирусов» has three sections — «Вирусы», «Патогены» (records of the same list with kind "pathogen") and «Комбинации».
 // Pure helpers of the sections and of the editing of a combination; the editor's page calls them inside its draft change, so one edit is one undo step.
-import { isPathogen, MAX_CARD_ENTRIES, MAX_COMBINATION_CARDS, MAX_COMBINATION_COUNT, type CombinationCard, type CombinationEntry, type PortiaContent, type RedactedSlot, type Virus, type VirusCombination, type VirusSource } from "./portia-content.ts";
+import { isPathogen, MAX_CARD_ENTRIES, MAX_COMBINATION_CARDS, MIN_SHOWN_COMBINATION_CARDS, MAX_COMBINATION_COUNT, type CombinationCard, type CombinationEntry, type PortiaContent, type RedactedSlot, type Virus, type VirusCombination, type VirusSource } from "./portia-content.ts";
 import { catalogNames, combinationVirusChoices, MAX_VIRUS_CATALOG_NAMES, normalizeVirusCatalog, virusNameKey } from "./virus-catalog.ts";
 import { emptyCopy } from "./app-state.ts";
 
@@ -84,9 +84,9 @@ export function sectionCount(content: Pick<PortiaContent, "viruses" | "combinati
 /** The section a virus record of the list stands in. */
 export const sectionOfVirus = (virus: Pick<Virus, "kind">): ArchiveSection => (isPathogen(virus) ? "pathogens" : "viruses");
 
-/** The five places of the sequence: the cards in their order, then empty places. */
+/** The places of the sequence: the cards in their order, then empty places up to MIN_SHOWN_COMBINATION_CARDS. */
 export function combinationSlots(combination: Pick<VirusCombination, "cards">): (CombinationCard | null)[] {
-  return Array.from({ length: MAX_COMBINATION_CARDS }, (_, index) => combination.cards[index] ?? null);
+  return Array.from({ length: Math.max(MIN_SHOWN_COMBINATION_CARDS, combination.cards.length) }, (_, index) => combination.cards[index] ?? null);
 }
 
 /** One entry as text: «Omega Red ×2»; a withheld one is «███ ×2». */
@@ -258,11 +258,11 @@ export function moveCardEntry(combination: VirusCombination, index: number, from
   return true;
 }
 
-/** A new empty card at the end; false when all the places are taken. */
+/** A new empty place after the ones shown («+ КАРТА»: the shown empty places become cards first); false when all the places are taken. */
 export function addCombinationCard(combination: VirusCombination): boolean {
-  if (combination.cards.length >= MAX_COMBINATION_CARDS) return false;
-  combination.cards.push({ entries: [] });
-  return true;
+  const shown = Math.max(MIN_SHOWN_COMBINATION_CARDS, combination.cards.length);
+  if (shown >= MAX_COMBINATION_CARDS) return false;
+  return cardAt(combination, shown) !== null;
 }
 
 export function removeCombinationCard(combination: VirusCombination, index: number): boolean {

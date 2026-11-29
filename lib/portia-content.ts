@@ -146,7 +146,10 @@ export const VIRUS_STATUS_PRESETS: readonly string[] = Object.freeze(["ИЗОЛ�
 // several entries in its own order — each a virus of the owner's catalog, a virus of «База вирусов» or a pathogen (by its name) and how many of it.
 // The record, the card and the entry are plain objects, so a field (health, speed) can be added later in one place: the type here,
 // normalizeCombinations and the redaction (lib/level-redact.ts builds the visitor's copy by name).
-export const MAX_COMBINATION_CARDS = 5;
+// Owner 2026-11-29 (round 3): not five — four empty places are shown, «+ КАРТА» adds more; the normalizer keeps at most 30.
+export const MAX_COMBINATION_CARDS = 30;
+/** The places the sequence always shows (the empty ones say so), however few cards the record holds. */
+export const MIN_SHOWN_COMBINATION_CARDS = 4;
 export const MAX_COMBINATION_COUNT = 999;
 /** Owner 2026-11-29 (round 3): the most entries one card keeps (a longer list is cut by the normalizer). */
 export const MAX_CARD_ENTRIES = 12;
