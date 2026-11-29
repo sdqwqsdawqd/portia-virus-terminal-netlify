@@ -76,7 +76,8 @@ test("OWN-03 a choice is changed only through toggleTransmissionRoute; the draft
 
 test("OWN-03 the shared ClassificationField draws the picker for the transmission axis only, so the editor, the bin and the template get it", () => {
   assert.match(classificationField, /classificationKey === "transmission"\) return <TransmissionRoutesField label=\{label\} value=\{value\} onChange=\{onChange\} \/>/);
-  assert.match(classificationField, /<select value=\{value\}/, "the other six axes keep their select");
+  // Owner 2026-11-29 (round 3): the other six axes are the editor's own list, each variant with its badge and its level colour.
+  assert.match(classificationField, /<LevelSelect labelId=\{labelId\} value=\{value\} options=\{options\} emptyLabel=\{emptyLabel\} onChange=\{onChange\} \/>/, "the other six axes keep their choice");
   assert.match(dossier, /from "@\/lib\/transmission-routes"/);
   assert.match(dossier, /from "@\/components\/portia-icons"/);
   // The property list of ClassificationField is unchanged but for the optional emptyLabel of «Шаблон» (owner 2026-11-29), so the other callers need no edit.

@@ -642,22 +642,88 @@ export function ClassificationField({ label, classificationKey, value, onChange,
   /** Owner 2026-11-29 («Шаблон»): the field may stay unchosen; this is the text of the empty first option. */
   emptyLabel?: string;
 }) {
+  const labelId = useId();
   if (classificationKey === "transmission") return <TransmissionRoutesField label={label} value={value} onChange={onChange} />;
   const options = classificationOptions[classificationKey] as readonly { value: string; level?: number }[];
   const selected = options.find((option) => option.value === value);
   const level = selected?.level;
 
-  return <label className="editor-field classification-editor-field">
-    <span>{label}</span>
+  return <div className="editor-field classification-editor-field">
+    <span id={labelId}>{label}</span>
     <div className={`classification-select-wrap${level ? ` level-${level}` : ""}`}>
-      <select value={value} onChange={(event) => onChange(event.target.value)}>
-        {/* Owner 2026-11-28 space audit (step 4): the level is read once — on the plate beside the select, as in the live editor; a variant is its name. */}
-        {emptyLabel !== undefined && <option value="">{emptyLabel}</option>}
-        {options.map((option) => <option key={option.value} value={option.value}>{option.value}</option>)}
-      </select>
+      {/* Owner 2026-11-28 space audit (step 4): the level is read once — on the plate beside the choice, as in the live editor; a variant is its name.
+          Owner 2026-11-29 (round 3): every variant shows its level as the dossier's cell does — its badge and its colour (green, yellow, red) — in the
+          list and in the chosen value; a native select cannot draw that, so this is the editor's own compact list. */}
+      <LevelSelect labelId={labelId} value={value} options={options} emptyLabel={emptyLabel} onChange={onChange} />
       {level ? <strong>УРОВЕНЬ {level}</strong> : <strong className="neutral">{emptyLabel !== undefined && value === "" ? "—" : "МЕТОД"}</strong>}
     </div>
-  </label>;
+  </div>;
+}
+
+/**
+ * Owner 2026-11-29 (round 3): the drop-down of one classification axis. The button shows the chosen variant with its badge in its level's colour; a
+ * press (or ↓, Enter, Space) opens the list over the page (drawn into document.body like the routes' panel, so no scrolling form clips it); ↑ ↓ walk
+ * it, Enter or a press takes a variant, Escape, Tab or a press outside closes it.
+ */
+function LevelSelect({ labelId, value, options, emptyLabel, onChange }: { labelId: string; value: string; options: readonly { value: string; level?: number }[]; emptyLabel?: string; onChange: (value: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [lit, setLit] = useState(0);
+  const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  const items = [...(emptyLabel !== undefined ? [{ value: "", level: undefined as number | undefined, label: emptyLabel }] : []), ...options.map((option) => ({ ...option, label: option.value }))];
+  const chosen = items.find((item) => item.value === value);
+  const show = () => { setLit(Math.max(0, items.findIndex((item) => item.value === value))); setOpen(true); };
+  const close = (focus = true) => { setOpen(false); if (focus) button.current?.focus(); };
+  const take = (next: string) => { if (next !== value) onChange(next); close(); };
+  useLayoutEffect(() => {
+    const node = list.current;
+    const anchor = button.current;
+    if (!open || !node || !anchor) return;
+    const place = () => {
+      const rect = anchor.getBoundingClientRect();
+      if (!routeAnchorVisible(rect, scrollingAncestors(anchor).map((clip) => clip.getBoundingClientRect()))) { setOpen(false); return; }
+      node.style.maxHeight = "none";
+      const width = Math.max(rect.width + 80, 220);
+      writeRoutePanelPlace(node, routePanelPlacement(rect, { width, height: node.offsetHeight }, routeViewport()));
+    };
+    place();
+    const options = { capture: true, passive: true } as const;
+    const onScroll = (event: Event) => { if (!(event.target instanceof Node && node.contains(event.target))) place(); };
+    window.addEventListener("scroll", onScroll, options);
+    window.addEventListener("resize", place, options);
+    const outside = (event: PointerEvent) => { const target = event.target as Node; if (!node.contains(target) && !anchor.contains(target)) setOpen(false); };
+    document.addEventListener("pointerdown", outside, true);
+    return () => { window.removeEventListener("scroll", onScroll, options); window.removeEventListener("resize", place, options); document.removeEventListener("pointerdown", outside, true); };
+  }, [open]);
+  const keys = (event: ReactKeyboardEvent) => {
+    if (!open) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); show(); }
+      return;
+    }
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); }
+    else if (event.key === "Tab") close(false);
+    else if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setLit((at) => Math.max(0, Math.min(items.length - 1, at + (event.key === "ArrowDown" ? 1 : -1)))); }
+    else if (event.key === "Home" || event.key === "End") { event.preventDefault(); setLit(event.key === "Home" ? 0 : items.length - 1); }
+    else if ((event.key === "Enter" || event.key === " ") && items[lit]) { event.preventDefault(); take(items[lit].value); }
+  };
+  const face = (item: { value: string; level?: number; label: string } | undefined) => {
+    const icon = item?.value ? classificationIconFor(item.value) : undefined;
+    return <>{icon && <PortiaIcon name={icon} className="level-select-icon" />}<span className="level-select-text">{item?.label ?? (value || "—")}</span></>;
+  };
+  return <>
+    <button ref={button} type="button" role="combobox" className={`level-select-button${chosen?.level ? ` level-${chosen.level}` : ""}${chosen?.value ? "" : " is-empty"}`} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined}
+      aria-labelledby={labelId} aria-activedescendant={open ? `${listId}-${lit}` : undefined} onClick={() => (open ? close() : show())} onKeyDown={keys}>
+      {face(chosen)}<span className="level-select-chevron" aria-hidden="true">{open ? "▴" : "▾"}</span>
+    </button>
+    {open && createPortal(<div ref={list} id={listId} className="level-select-list" role="listbox" aria-labelledby={labelId} data-floating-layer="">
+      {items.map((item, index) => <div key={item.value || "empty"} id={`${listId}-${index}`} role="option" aria-selected={item.value === value}
+        className={`level-select-option${item.level ? ` level-${item.level}` : ""}${item.value ? "" : " is-empty"}${index === lit ? " is-lit" : ""}`}
+        onPointerEnter={() => setLit(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => take(item.value)}>
+        {face(item)}{item.level ? <small>УРОВЕНЬ {item.level}</small> : null}
+      </div>)}
+    </div>, document.body)}
+  </>;
 }
 
 type ConfirmAction = { label: string; tone: "primary" | "secondary" | "danger"; onClick: () => void; autoFocus?: boolean; disabled?: boolean };
