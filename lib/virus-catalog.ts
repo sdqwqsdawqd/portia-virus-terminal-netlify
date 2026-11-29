@@ -34,6 +34,12 @@ export const VIRUS_CATALOG_NAMES: readonly string[] = Object.freeze([
   "Spirit Halloween",
 ]);
 
+/**
+ * Owner 2026-11-29 (round 3): «УКРЕПЛЕНИЕ», «ПАРЕГОРИЯ», «ЛИКВИДАЦИЯ» are pathogens, not statuses — the owner's catalog of pathogen names
+ * (`content.pathogenCatalog`, the same rules as the catalog of virus names: owner-only, strict, never sent to a visitor); absent, these three.
+ */
+export const PATHOGEN_CATALOG_NAMES: readonly string[] = Object.freeze(["УКРЕПЛЕНИЕ", "ПАРЕГОРИЯ", "ЛИКВИДАЦИЯ"]);
+
 /** Owner 2026-11-29 (round 2): the most names the catalog keeps and the longest name (a longer one is cut). */
 export const MAX_VIRUS_CATALOG_NAMES = 200;
 export const MAX_VIRUS_CATALOG_NAME_LENGTH = 60;
@@ -71,10 +77,16 @@ export function catalogNames(stored: readonly string[] | undefined): readonly st
   return stored ?? VIRUS_CATALOG_NAMES;
 }
 
-/** True when two catalogs in force are the same list (the same names in the same order). */
-export function sameCatalog(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {
-  const left = catalogNames(a);
-  const right = catalogNames(b);
+/** The catalog of pathogen names in force: the stored one, else the three names of the owner (round 3). */
+export function pathogenCatalogNames(stored: readonly string[] | undefined): readonly string[] {
+  return stored ?? PATHOGEN_CATALOG_NAMES;
+}
+
+/** True when two catalogs in force are the same list (the same names in the same order); `kind` picks the default of an absent one. */
+export function sameCatalog(a: readonly string[] | undefined, b: readonly string[] | undefined, kind: "virus" | "pathogen" = "virus"): boolean {
+  const inForce = kind === "pathogen" ? pathogenCatalogNames : catalogNames;
+  const left = inForce(a);
+  const right = inForce(b);
   return left.length === right.length && left.every((name, index) => name === right[index]);
 }
 

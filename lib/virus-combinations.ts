@@ -1,7 +1,7 @@
 // Owner 2026-11-29: «База вирусов» has three sections — «Вирусы», «Патогены» (records of the same list with kind "pathogen") and «Комбинации».
 // Pure helpers of the sections and of the editing of a combination; the editor's page calls them inside its draft change, so one edit is one undo step.
 import { isPathogen, MAX_CARD_ENTRIES, MAX_COMBINATION_CARDS, MIN_SHOWN_COMBINATION_CARDS, MAX_COMBINATION_COUNT, type CombinationCard, type CombinationEntry, type PortiaContent, type RedactedSlot, type Virus, type VirusCombination, type VirusSource } from "./portia-content.ts";
-import { catalogNames, combinationVirusChoices, MAX_VIRUS_CATALOG_NAMES, normalizeVirusCatalog, virusNameKey } from "./virus-catalog.ts";
+import { catalogNames, combinationVirusChoices, MAX_VIRUS_CATALOG_NAMES, normalizeVirusCatalog, pathogenCatalogNames, virusNameKey } from "./virus-catalog.ts";
 import { emptyCopy } from "./app-state.ts";
 
 export type ArchiveSection = "viruses" | "pathogens" | "combinations";
@@ -132,43 +132,51 @@ export function combinationChoicesOf(content: Pick<PortiaContent, "viruses" | "v
 /** Owner 2026-11-29 (round 3): a choice of the picker of an entry — a name and where it comes from. */
 export type CombinationChoice = { name: string; source: VirusSource };
 
-/** The choices of the picker: every name of combinationChoicesOf with its source (a record of the base wins over the catalog by name). */
-export function combinationSourcedChoices(content: Pick<PortiaContent, "viruses" | "virusCatalog">): CombinationChoice[] {
+/**
+ * The choices of the picker: every name of combinationChoicesOf with its source (a record of the base wins over the catalog by name), then the owner's
+ * catalog of pathogen names (round 3) the list does not hold yet, as pathogens.
+ */
+export function combinationSourcedChoices(content: Pick<PortiaContent, "viruses" | "virusCatalog" | "pathogenCatalog">): CombinationChoice[] {
   const sourceOf = virusSourceOf(content.viruses, catalogNames(content.virusCatalog));
-  return combinationChoicesOf(content).map((name) => ({ name, source: sourceOf(name) ?? "catalog" }));
+  const choices: CombinationChoice[] = combinationChoicesOf(content).map((name) => ({ name, source: sourceOf(name) ?? "catalog" }));
+  const seen = new Set(choices.map((choice) => virusNameKey(choice.name)));
+  for (const name of pathogenCatalogNames(content.pathogenCatalog)) if (!seen.has(virusNameKey(name))) { seen.add(virusNameKey(name)); choices.push({ name, source: "pathogen" }); }
+  return choices;
 }
 
 // Owner 2026-11-29 (round 2): the owner edits the catalog of virus names (add, rename, delete) in «Комбинации». The first change makes the draft's own
 // list of the catalog in force; every name goes through the server's own normalizer (trimmed, cut, once by name, capped), so the draft never holds
 // what the server would change. The server refuses the save of anyone but the owner that changes the list (lib/content-save.ts).
-const draftCatalog = (draft: PortiaContent): string[] => (draft.virusCatalog ??= [...catalogNames(undefined)]);
+// Owner 2026-11-29 (round 3): the same edits for the catalog of pathogen names (`kind: "pathogen"`).
+export type CatalogKind = "virus" | "pathogen";
+const draftCatalog = (draft: PortiaContent, kind: CatalogKind = "virus"): string[] => (kind === "pathogen" ? (draft.pathogenCatalog ??= [...pathogenCatalogNames(undefined)]) : (draft.virusCatalog ??= [...catalogNames(undefined)]));
 const cleanName = (name: string) => normalizeVirusCatalog([name])?.[0] ?? "";
 
 /** A new name at the end of the catalog; false when it is empty, already there (by name) or the catalog is full. */
-export function addCatalogName(draft: PortiaContent, name: string): boolean {
+export function addCatalogName(draft: PortiaContent, name: string, kind: CatalogKind = "virus"): boolean {
   const text = cleanName(name);
-  const catalog = draftCatalog(draft);
+  const catalog = draftCatalog(draft, kind);
   if (!text || catalog.length >= MAX_VIRUS_CATALOG_NAMES || catalog.some((entry) => virusNameKey(entry) === virusNameKey(text))) return false;
   catalog.push(text);
   return true;
 }
 
 /** Renames a name of the catalog; the cards of every combination that named it follow. False when the new name is empty or another one's. */
-export function renameCatalogName(draft: PortiaContent, index: number, name: string): boolean {
+export function renameCatalogName(draft: PortiaContent, index: number, name: string, kind: CatalogKind = "virus"): boolean {
   const text = cleanName(name);
-  const catalog = draftCatalog(draft);
+  const catalog = draftCatalog(draft, kind);
   const old = catalog[index];
   if (old === undefined || !text || old === text) return false;
   if (catalog.some((entry, at) => at !== index && virusNameKey(entry) === virusNameKey(text))) return false;
   catalog[index] = text;
   const oldKey = virusNameKey(old);
-  for (const combination of draft.combinations ?? []) for (const card of combination.cards) for (const entry of card.entries) if (!entry.withheld && entry.source === "catalog" && virusNameKey(entry.name) === oldKey) entry.name = text;
+  for (const combination of draft.combinations ?? []) for (const card of combination.cards) for (const entry of card.entries) if (!entry.withheld && entry.source === (kind === "pathogen" ? "pathogen" : "catalog") && virusNameKey(entry.name) === oldKey) entry.name = text;
   return true;
 }
 
 /** Removes a name of the catalog (the entries that named it keep their text). */
-export function removeCatalogName(draft: PortiaContent, index: number): boolean {
-  const catalog = draftCatalog(draft);
+export function removeCatalogName(draft: PortiaContent, index: number, kind: CatalogKind = "virus"): boolean {
+  const catalog = draftCatalog(draft, kind);
   if (index < 0 || index >= catalog.length) return false;
   catalog.splice(index, 1);
   return true;

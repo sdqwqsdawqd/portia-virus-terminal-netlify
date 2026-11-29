@@ -606,6 +606,8 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
   const combinationPhrases = normalizeCombinationPhrases(candidate.combinationPhrases);
   // Owner 2026-11-29 (round 2): the owner's catalog of virus names — strict (strings, trimmed, cut, once by name, capped); not a list: no field.
   const virusCatalog = normalizeVirusCatalog(candidate.virusCatalog);
+  // Owner 2026-11-29 (round 3): the owner's catalog of pathogen names, the same strict list.
+  const pathogenCatalog = normalizeVirusCatalog(candidate.pathogenCatalog);
   const validRecycleKeys = new Set([
     ...recycleFiles.map((file) => `file:${file.id}`),
     ...recycledViruses.map((virus) => `virus:${virus.id}`),
@@ -677,6 +679,7 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
     combinations,
     combinationPhrases,
     ...(virusCatalog ? { virusCatalog } : {}),
+    ...(pathogenCatalog ? { pathogenCatalog } : {}),
     infoSections,
     guideSections,
     broadcasts,

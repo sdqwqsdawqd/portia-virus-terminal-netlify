@@ -149,8 +149,9 @@ export const isPathogen = (virus: Pick<Virus, "kind">) => virus.kind === "pathog
 /** Owner 2026-11-29 (round 2): the status of a virus or a pathogen is always in capitals — stored so, typed lowercase it becomes uppercase. */
 export const virusStatusText = (value: string) => value.toLocaleUpperCase("ru");
 
-/** Owner 2026-11-29 (round 2): the quick choices of the status («УКРЕПЛЕНИЕ», «ПАРЕГОРИЯ», «ЛИКВИДАЦИЯ» — the owner's words, kept as written). */
-export const VIRUS_STATUS_PRESETS: readonly string[] = Object.freeze(["ИЗОЛИРОВАН", "НАБЛЮДЕНИЕ", "ЛИКВИДИРОВАН", "УКРЕПЛЕНИЕ", "ПАРЕГОРИЯ", "ЛИКВИДАЦИЯ"]);
+/** Owner 2026-11-29 (round 3): the quick choices of the status. «УКРЕПЛЕНИЕ», «ПАРЕГОРИЯ», «ЛИКВИДАЦИЯ» are pathogens, not statuses — they are the
+ * owner's catalog of pathogen names now (lib/virus-catalog.ts PATHOGEN_CATALOG_NAMES). */
+export const VIRUS_STATUS_PRESETS: readonly string[] = Object.freeze(["ИЗОЛИРОВАН", "НАБЛЮДЕНИЕ", "ЛИКВИДИРОВАН"]);
 
 // Owner 2026-11-29: «Комбинации» — a bioweapon combination proven over time: an ordered sequence of cards. Owner 2026-11-29 (round 3): a card holds
 // several entries in its own order — each a virus of the owner's catalog, a virus of «База вирусов» or a pathogen (by its name) and how many of it.
@@ -360,6 +361,8 @@ export type PortiaContent = {
    * owner's document. Only the owner changes it (the server refuses anyone else's save that does); a visitor's copy never carries it.
    */
   virusCatalog?: string[];
+  /** Owner 2026-11-29 (round 3): the owner's catalog of pathogen names (lib/virus-catalog.ts); absent — «УКРЕПЛЕНИЕ», «ПАРЕГОРИЯ», «ЛИКВИДАЦИЯ». */
+  pathogenCatalog?: string[];
   infoSections: InfoSection[];
   guideSections: GuideSection[];
   broadcasts: Broadcast[];

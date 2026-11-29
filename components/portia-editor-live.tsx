@@ -30,8 +30,8 @@ import { filterInfoIndex, infoPageLevels, levelChipText } from "@/lib/info-index
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
 import { findGuide, findInfo, MAX_DERIVED_FROM, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type RichTextDocument, type Virus, type VirusCombination } from "@/lib/portia-content";
 import { ArchiveEmpty, ArchiveSectionTabs, CombinationsBrowser, VirusPicker, type CombinationEdit } from "@/components/portia-desktop-combinations";
-import { catalogNames, MAX_VIRUS_CATALOG_NAME_LENGTH, virusNameKey } from "@/lib/virus-catalog";
-import { addCatalogName, addCombination, addCombinationPhrase, archiveWords, removeCatalogName, renameCatalogName, combinationSourcedChoices, findCombination, moveCombination, moveCombinationCard, removeCombination, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
+import { catalogNames, MAX_VIRUS_CATALOG_NAME_LENGTH, pathogenCatalogNames, virusNameKey } from "@/lib/virus-catalog";
+import { addCatalogName, addCombination, addCombinationPhrase, archiveWords, removeCatalogName, renameCatalogName, combinationSourcedChoices, findCombination, moveCombination, moveCombinationCard, removeCombination, sectionViruses, type ArchiveSection, type CatalogKind } from "@/lib/virus-combinations";
 import { TRANSMISSION_SEPARATOR, shownTransmissionRoutes } from "@/lib/transmission-routes";
 
 // LIVE-01..05 (26.1-10): the seam of the live editing mode. The editor shows the visitor's own app on the draft; here lives everything that edits it.
@@ -189,8 +189,8 @@ export const liveCopy = {
   /** Owner 2026-11-29: the sections «Патогены» and «Комбинации» of «База вирусов». */
   pathogenCreate: "+ СОЗДАТЬ ПАТОГЕН",
   combinationCreate: "+ СОЗДАТЬ КОМБИНАЦИЮ",
-  derivedAdd: "+ ВИРУС",
-  derivedAddLabel: "Добавить вирус, из которого получен патоген",
+  derivedAdd: "+ ДОБАВИТЬ",
+  derivedAddLabel: "Добавить источник патогена",
   derivedRemove: "Убрать из «Получен из»",
   pathogensTitle: "База патогенов",
   pathogensList: "Список патогенов",
@@ -204,12 +204,14 @@ export const liveCopy = {
   catalog: {
     open: (count: number) => `КАТАЛОГ ИМЁН · ${count}`,
     code: (count: number) => `КОМБИНАЦИИ · КАТАЛОГ · ${count}`,
-    title: "Каталог имён вирусов",
-    owner: "Имена для карт комбинаций.",
+    title: "Каталог имён",
+    owner: "Имена для карт и «Получен из».",
+    kinds: {
+      virus: { title: "ВИРУСЫ", addLabel: "Новое имя вируса", addPlaceholder: "Новый вирус" },
+      pathogen: { title: "ПАТОГЕНЫ", addLabel: "Новое имя патогена", addPlaceholder: "Новый патоген" },
+    } satisfies Record<CatalogKind, { title: string; addLabel: string; addPlaceholder: string }>,
     readOnly: "Только чтение: меняет владелец.",
     add: "+ ДОБАВИТЬ",
-    addLabel: "Новое имя каталога",
-    addPlaceholder: "Новое имя",
     name: "Имя каталога",
     remove: "Убрать из каталога",
     inBase: "есть в базе",
@@ -817,7 +819,7 @@ export function VirusCreateButton({ draft, changeDraft, onCreated }: { draft: Po
       setArchiveView({ combinationId: id, catalog: false });
     }}>{liveCopy.combinationCreate}</button>
     {/* Owner 2026-11-29 (round 2): the owner's catalog of virus names opens in place of the record (read only for another editor). */}
-    <button type="button" className="secondary-control" aria-pressed={catalog} onClick={() => setArchiveView({ catalog: !catalog })}>{liveCopy.catalog.open(catalogNames(draft.virusCatalog).length)}</button>
+    <button type="button" className="secondary-control" aria-pressed={catalog} onClick={() => setArchiveView({ catalog: !catalog })}>{liveCopy.catalog.open(catalogNames(draft.virusCatalog).length + pathogenCatalogNames(draft.pathogenCatalog).length)}</button>
   </div></div>;
   const pathogen = section === "pathogens";
   return <div className="editor-section-addbar"><div className="editor-section-addbar-row">
@@ -836,39 +838,51 @@ export function VirusCreateButton({ draft, changeDraft, onCreated }: { draft: Po
  */
 function VirusCatalogEditor({ bridge, onClose }: { bridge: LiveEditorBridge; onClose: () => void }) {
   const owner = bridge.catalogOwner === true;
-  const names = catalogNames(bridge.draft.virusCatalog);
-  const inBase = new Set(bridge.draft.viruses.map((virus) => virusNameKey(virus.name)));
-  const [typed, setTyped] = useState("");
-  const [refused, setRefused] = useState(false);
-  const add = () => {
-    let added = false;
-    bridge.changeDraft((next) => { added = addCatalogName(next, typed); });
-    if (added) { setTyped(""); setRefused(false); } else if (typed.trim()) setRefused(true);
-  };
+  const total = catalogNames(bridge.draft.virusCatalog).length + pathogenCatalogNames(bridge.draft.pathogenCatalog).length;
   return <div className="record-body content-fade combo-catalog">
     <header className="record-header">
-      <div><span className="record-code">{liveCopy.catalog.code(names.length)}</span><h2>{liveCopy.catalog.title}</h2></div>
+      <div><span className="record-code">{liveCopy.catalog.code(total)}</span><h2>{liveCopy.catalog.title}</h2></div>
       <button type="button" className="combo-catalog-done" onClick={onClose}>{liveCopy.catalog.done}</button>
     </header>
     <div className="record-document">
       <p className="combo-catalog-note">{owner ? liveCopy.catalog.owner : liveCopy.catalog.readOnly}</p>
-      {owner && <form className="combo-catalog-add" onSubmit={(event) => { event.preventDefault(); add(); }}>
-        <input value={typed} maxLength={MAX_VIRUS_CATALOG_NAME_LENGTH} onChange={(event) => { setTyped(event.target.value); setRefused(false); }} placeholder={liveCopy.catalog.addPlaceholder} aria-label={liveCopy.catalog.addLabel} aria-invalid={refused || undefined} />
-        <button type="submit" className="secondary-control live-button" disabled={!typed.trim()}>{liveCopy.catalog.add}</button>
-        {refused && <span className="combo-catalog-error" role="status">{liveCopy.catalog.taken}</span>}
-      </form>}
-      <ol className="combo-catalog-list">
-        {names.map((name, index) => <li key={`${index}:${name}`} className="combo-catalog-row">
-          <span className="combo-slot-index">{indexNumber(index)}</span>
-          {owner
-            ? <LiveCommitText value={name} label={`${liveCopy.catalog.name} ${indexNumber(index)}`} className="combo-catalog-name" maxLength={MAX_VIRUS_CATALOG_NAME_LENGTH} onCommit={async (raw) => { let renamed = false; bridge.changeDraft((next) => { renamed = renameCatalogName(next, index, raw); }); return renamed || raw.trim() === name; }} />
-            : <span className="combo-catalog-name">{name}</span>}
-          {inBase.has(virusNameKey(name)) && <small className="combo-catalog-base">{liveCopy.catalog.inBase}</small>}
-          {owner && <button type="button" className="combo-slot-remove" aria-label={`${liveCopy.catalog.remove}: ${name}`} title={liveCopy.catalog.remove} onClick={() => bridge.changeDraft((next) => { removeCatalogName(next, index); })}><span aria-hidden="true">×</span></button>}
-        </li>)}
-      </ol>
+      <CatalogNames bridge={bridge} owner={owner} kind="virus" />
+      <CatalogNames bridge={bridge} owner={owner} kind="pathogen" />
     </div>
   </div>;
+}
+
+/** Owner 2026-11-29 (round 3): one list of the catalog — the names of viruses, or the names of pathogens («УКРЕПЛЕНИЕ», «ПАРЕГОРИЯ», «ЛИКВИДАЦИЯ»). */
+function CatalogNames({ bridge, owner, kind }: { bridge: LiveEditorBridge; owner: boolean; kind: CatalogKind }) {
+  const names = kind === "pathogen" ? pathogenCatalogNames(bridge.draft.pathogenCatalog) : catalogNames(bridge.draft.virusCatalog);
+  const inBase = new Set(bridge.draft.viruses.filter((virus) => (kind === "pathogen") === (virus.kind === "pathogen")).map((virus) => virusNameKey(virus.name)));
+  const [typed, setTyped] = useState("");
+  const [refused, setRefused] = useState(false);
+  const words = liveCopy.catalog.kinds[kind];
+  const add = () => {
+    let added = false;
+    bridge.changeDraft((next) => { added = addCatalogName(next, typed, kind); });
+    if (added) { setTyped(""); setRefused(false); } else if (typed.trim()) setRefused(true);
+  };
+  return <section className={`combo-catalog-part is-${kind}`}>
+    <div className="section-kicker"><span>{kind === "pathogen" ? "02" : "01"}</span>{words.title}</div>
+    {owner && <form className="combo-catalog-add" onSubmit={(event) => { event.preventDefault(); add(); }}>
+      <input value={typed} maxLength={MAX_VIRUS_CATALOG_NAME_LENGTH} onChange={(event) => { setTyped(event.target.value); setRefused(false); }} placeholder={words.addPlaceholder} aria-label={words.addLabel} aria-invalid={refused || undefined} />
+      <button type="submit" className="secondary-control live-button" disabled={!typed.trim()}>{liveCopy.catalog.add}</button>
+      {refused && <span className="combo-catalog-error" role="status">{liveCopy.catalog.taken}</span>}
+    </form>}
+    <ol className="combo-catalog-list" aria-label={words.title}>
+      {names.map((name, index) => <li key={`${index}:${name}`} className="combo-catalog-row">
+        <i className={`combo-source is-${kind === "pathogen" ? "pathogen" : "catalog"}`} aria-hidden="true" />
+        <span className="combo-slot-index">{indexNumber(index)}</span>
+        {owner
+          ? <LiveCommitText value={name} label={`${liveCopy.catalog.name} ${indexNumber(index)}`} className="combo-catalog-name" maxLength={MAX_VIRUS_CATALOG_NAME_LENGTH} onCommit={async (raw) => { let renamed = false; bridge.changeDraft((next) => { renamed = renameCatalogName(next, index, raw, kind); }); return renamed || raw.trim() === name; }} />
+          : <span className="combo-catalog-name">{name}</span>}
+        {inBase.has(virusNameKey(name)) && <small className="combo-catalog-base">{liveCopy.catalog.inBase}</small>}
+        {owner && <button type="button" className="combo-slot-remove" aria-label={`${liveCopy.catalog.remove}: ${name}`} title={liveCopy.catalog.remove} onClick={() => bridge.changeDraft((next) => { removeCatalogName(next, index, kind); })}><span aria-hidden="true">×</span></button>}
+      </li>)}
+    </ol>
+  </section>;
 }
 
 /**
@@ -878,7 +892,9 @@ function VirusCatalogEditor({ bridge, onClose }: { bridge: LiveEditorBridge; onC
 function LiveDerivedFrom({ bridge, virus }: { bridge: LiveEditorBridge; virus: Virus }) {
   const names = virus.derivedFrom ?? [];
   const taken = new Set(names.map(virusNameKey));
-  const choices = combinationSourcedChoices(bridge.draft).filter((choice) => choice.source !== "pathogen" && !taken.has(virusNameKey(choice.name)));
+  // Owner 2026-11-29 (round 3): the viruses of the catalog and of the base, and the pathogens (the catalog of pathogen names among them), never itself.
+  const own = virusNameKey(virus.name);
+  const choices = combinationSourcedChoices(bridge.draft).filter((choice) => !taken.has(virusNameKey(choice.name)) && virusNameKey(choice.name) !== own);
   const write = (update: (list: string[]) => void) => bridge.changeDraft((next) => {
     const target = [...next.viruses, ...next.recycledViruses].find((item) => item.id === virus.id);
     if (!target) return;

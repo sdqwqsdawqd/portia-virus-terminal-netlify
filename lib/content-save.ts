@@ -35,9 +35,12 @@ export type CatalogSaveRefusal = { status: 403; body: { error: string; code: "ca
  * Every save is judged, whatever its revision (RLS25-55): the route answers 409 to a non-owner whose base is not the revision it read, so
  * `storedPayload` is the very copy the conditional write replaces. Pure: the inputs are never changed.
  */
-export function catalogSaveRefusal(input: { owner: boolean; storedPayload: unknown; next: Pick<PortiaContent, "virusCatalog"> }): CatalogSaveRefusal | null {
+// Owner 2026-11-29 (round 3): the catalog of pathogen names (`pathogenCatalog`) is the owner's alone too, judged the same way in the same call.
+export function catalogSaveRefusal(input: { owner: boolean; storedPayload: unknown; next: Pick<PortiaContent, "virusCatalog" | "pathogenCatalog"> }): CatalogSaveRefusal | null {
   if (input.owner) return null;
   const payload = input.storedPayload;
-  const stored = normalizeVirusCatalog(typeof payload === "object" && payload !== null && !Array.isArray(payload) ? (payload as { virusCatalog?: unknown }).virusCatalog : undefined);
-  return sameCatalog(stored, input.next.virusCatalog) ? null : { status: 403, body: { error: catalogOwnerOnly, code: "catalog-owner" } };
+  const row = typeof payload === "object" && payload !== null && !Array.isArray(payload) ? (payload as { virusCatalog?: unknown; pathogenCatalog?: unknown }) : {};
+  const same = sameCatalog(normalizeVirusCatalog(row.virusCatalog), input.next.virusCatalog)
+    && sameCatalog(normalizeVirusCatalog(row.pathogenCatalog), input.next.pathogenCatalog, "pathogen");
+  return same ? null : { status: 403, body: { error: catalogOwnerOnly, code: "catalog-owner" } };
 }

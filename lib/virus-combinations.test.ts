@@ -13,7 +13,7 @@ import { mediaKeysIn } from "./media-cleanup.ts";
 import { buildSearchIndex } from "./search-index.ts";
 import { applyLiveFraming, applyLiveImage, applyLiveText } from "./live-edit.ts";
 import { emptyPortiaContent, MAX_CARD_ENTRIES, MAX_DERIVED_FROM, MAX_COMBINATION_CARDS, MIN_SHOWN_COMBINATION_CARDS, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type Virus } from "./portia-content.ts";
-import { MAX_VIRUS_CATALOG_NAME_LENGTH, MAX_VIRUS_CATALOG_NAMES, VIRUS_CATALOG_NAMES, catalogNames, combinationVirusChoices, isCatalogVirusName, normalizeVirusCatalog, virusNameKey } from "./virus-catalog.ts";
+import { MAX_VIRUS_CATALOG_NAME_LENGTH, MAX_VIRUS_CATALOG_NAMES, PATHOGEN_CATALOG_NAMES, VIRUS_CATALOG_NAMES, catalogNames, pathogenCatalogNames, combinationVirusChoices, isCatalogVirusName, normalizeVirusCatalog, virusNameKey } from "./virus-catalog.ts";
 import { readFileSync } from "node:fs";
 import {
   addCatalogName, combinationChoicesOf, removeCatalogName, renameCatalogName, virusSourceLabels, virusSourceOf,
@@ -286,13 +286,13 @@ test("security Info-1 canary (RLS25-51, RLS25-53): the catalog exception reads o
   assert.match(source, /export function isCatalogVirusName\(name: string, catalog: readonly string\[\] = VIRUS_CATALOG_NAMES\): boolean \{\s*const key = virusNameKey\(name\);\s*return key !== "" && catalog\.some\(\(entry\) => virusNameKey\(entry\) === key\);\s*\}/);
   assert.ok(!/^import .*portia-content/m.test(source), "the catalog module never reads stored content");
   const redact = readFileSync(new URL("./level-redact.ts", import.meta.url), "utf8");
-  assert.match(redact, /const catalog = catalogNames\(content\.virusCatalog\);/, "the redaction's catalog is the stored catalog in force");
+  assert.match(redact, /const pathogenCatalog = pathogenCatalogNames\(content\.pathogenCatalog\);\s*const catalog = \[\.\.\.catalogNames\(content\.virusCatalog\), \.\.\.pathogenCatalog\];/, "the redaction's catalog is the stored catalogs in force (round 3: viruses and pathogens)");
   // Owner 2026-11-29 (round 3): two calls — an entry of a card and a name of «Получен из»; each reads the catalog in force and nothing else.
-  assert.deepEqual(redact.match(/isCatalogVirusName\([^)]*\)/g), ["isCatalogVirusName(entry.name, catalog)", "isCatalogVirusName(name, catalog)"]);
+  assert.deepEqual(redact.match(/isCatalogVirusName\([^)]*\)/g), ["isCatalogVirusName(entry.name, catalog)", "isCatalogVirusName(entry.name, pathogenCatalog)", "isCatalogVirusName(name, catalog)"]);
   assert.match(redact, /!isCatalogVirusName\(entry\.name, catalog\)/, "and only that list is the exception (never the base names)");
 });
 
-test("owner 2026-11-29 (round 2): the status of a virus and of a pathogen is stored in capitals; the quick choices add «УКРЕПЛЕНИЕ», «ПАРЕГОРИЯ», «ЛИКВИДАЦИЯ»", () => {
+test("owner 2026-11-29 (round 2/3): the status of a virus and of a pathogen is stored in capitals; «УКРЕПЛЕНИЕ», «ПАРЕГОРИЯ», «ЛИКВИДАЦИЯ» are pathogens, not statuses", () => {
   const content = stored();
   assert.deepEqual(content.viruses.map((item) => item.status), ["ИЗОЛИРОВАН", "ИЗОЛИРОВАН", "ИЗОЛИРОВАН", "ИЗОЛИРОВАН"], "a stored lowercase status is read in capitals, pathogens too");
   assert.equal(normalizePortiaContent(content)!.viruses[0].status, "ИЗОЛИРОВАН", "idempotent");
@@ -300,7 +300,8 @@ test("owner 2026-11-29 (round 2): the status of a virus and of a pathogen is sto
   assert.ok(applyLiveText(draft, { kind: "virus-status", virusId: "p1" }, "наблюдение ёж"));
   assert.equal(draft.viruses[1].status, "НАБЛЮДЕНИЕ ЁЖ", "typed lowercase becomes uppercase");
   assert.equal(virusStatusText("Ликвидирован"), "ЛИКВИДИРОВАН");
-  assert.deepEqual([...VIRUS_STATUS_PRESETS], ["ИЗОЛИРОВАН", "НАБЛЮДЕНИЕ", "ЛИКВИДИРОВАН", "УКРЕПЛЕНИЕ", "ПАРЕГОРИЯ", "ЛИКВИДАЦИЯ"]);
+  assert.deepEqual([...VIRUS_STATUS_PRESETS], ["ИЗОЛИРОВАН", "НАБЛЮДЕНИЕ", "ЛИКВИДИРОВАН"]);
+  assert.deepEqual([...PATHOGEN_CATALOG_NAMES], ["УКРЕПЛЕНИЕ", "ПАРЕГОРИЯ", "ЛИКВИДАЦИЯ"], "the three are the owner's catalog of pathogen names");
   for (const word of VIRUS_STATUS_PRESETS) assert.equal(word, virusStatusText(word), "every quick choice is in capitals");
 });
 
@@ -466,4 +467,30 @@ test("owner 2026-11-29 (round 3): «Получен из» of a pathogen — name
   const onlyClosed = structuredClone(content);
   onlyClosed.viruses.find((item) => item.id === "p1")!.derivedFrom = ["Secret Strain"];
   assert.ok(!("derivedFrom" in redactContentForViewer(onlyClosed, 1, slotOf).viruses.find((item) => item.id === "p1")!), "nothing left is no field");
+});
+
+test("owner 2026-11-29 (round 3): the catalog of pathogen names — owner-only like the catalog of viruses, offered as pathogens, public to a visitor by name", () => {
+  const base = stored();
+  assert.deepEqual(pathogenCatalogNames(base.pathogenCatalog), ["УКРЕПЛЕНИЕ", "ПАРЕГОРИЯ", "ЛИКВИДАЦИЯ"]);
+  const own = normalizePortiaContent({ ...base, pathogenCatalog: [" укрепление ", "УКРЕПЛЕНИЕ", 3, "Нова"] })!;
+  assert.deepEqual(own.pathogenCatalog, ["укрепление", "Нова"], "strict, as the catalog of viruses");
+  assert.deepEqual(normalizePortiaContent(own), own, "idempotent");
+  const asStored = JSON.parse(JSON.stringify(base));
+  assert.ok(catalogSaveRefusal({ owner: false, storedPayload: asStored, next: { ...base, pathogenCatalog: ["УКРЕПЛЕНИЕ"] } }), "another editor cannot change it");
+  assert.equal(catalogSaveRefusal({ owner: true, storedPayload: asStored, next: { ...base, pathogenCatalog: ["УКРЕПЛЕНИЕ"] } }), null, "the owner may");
+  assert.equal(catalogSaveRefusal({ owner: false, storedPayload: asStored, next: { ...base, pathogenCatalog: [...PATHOGEN_CATALOG_NAMES] } }), null, "the owner's three written out are no change");
+  assert.equal(sectionOfKey("pathogenCatalog"), "viruses");
+  const choices = combinationSourcedChoices(base);
+  assert.deepEqual(choices.filter((choice) => PATHOGEN_CATALOG_NAMES.includes(choice.name)), PATHOGEN_CATALOG_NAMES.map((name) => ({ name, source: "pathogen" })));
+  const draft = structuredClone(base);
+  assert.ok(addCatalogName(draft, "Нова", "pathogen"));
+  assert.deepEqual(draft.pathogenCatalog, [...PATHOGEN_CATALOG_NAMES, "Нова"]);
+  assert.equal(draft.virusCatalog, undefined, "the catalog of viruses is not touched");
+  draft.combinations![0].cards = [{ entries: [{ source: "pathogen", name: "Нова", count: 1 }, { source: "catalog", name: "Нова", count: 1 }] }];
+  assert.ok(renameCatalogName(draft, 3, "Сверхнова", "pathogen"));
+  assert.deepEqual(draft.combinations![0].cards[0].entries.map((entry) => entry.name), ["Сверхнова", "Нова"], "only the pathogen entries follow");
+  assert.ok(removeCatalogName(draft, 3, "pathogen"));
+  const visitor = redactContentForViewer(normalizePortiaContent({ ...base, combinations: [{ id: "cz", name: "Z", cards: [{ entries: [{ source: "pathogen", name: "ПАРЕГОРИЯ", count: 1 }] }] }] })!, 1, slotOf);
+  assert.deepEqual(visitor.combinations![0].cards[0].entries[0], { source: "pathogen", name: "ПАРЕГОРИЯ", count: 1 }, "a pathogen of the catalog keeps its mark");
+  assert.ok(!("pathogenCatalog" in visitor), "the visitor never gets the catalog");
 });

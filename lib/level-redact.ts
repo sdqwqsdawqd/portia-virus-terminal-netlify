@@ -27,7 +27,7 @@
 import { MAX_ACCESS_LEVEL, requiredLevelOf, type AccessLevel } from "./access-levels.ts";
 import { effectiveLevel } from "./level-hierarchy.ts";
 import { isPathogen, portiaTextKey, type CombinationCard, type CombinationEntry, type ContentRedaction, type PortiaContent, type RedactedSlot, type ScientistLog, type Virus, type VirusCombination } from "./portia-content.ts";
-import { catalogNames, isCatalogVirusName, virusNameKey } from "./virus-catalog.ts";
+import { catalogNames, isCatalogVirusName, pathogenCatalogNames, virusNameKey } from "./virus-catalog.ts";
 import { normalizeSearch } from "./search-index.ts";
 import { withoutLinks } from "./rich-link.ts";
 
@@ -239,7 +239,9 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
   const openVirusNames = new Set(recordKeys([...openViruses, ...openRecycled]));
   // RLS25-53 (owner 2026-11-29, round 2): the catalog is the owner's own list (content.virusCatalog, only the owner can change it — the server refuses
   // any other save that does), else the names of the document; it is owner-trusted. It is never built of the names of the base (RLS25-51).
-  const catalog = catalogNames(content.virusCatalog);
+  // Owner 2026-11-29 (round 3): with it the owner's catalog of pathogen names (content.pathogenCatalog, the same owner-only rule).
+  const pathogenCatalog = pathogenCatalogNames(content.pathogenCatalog);
+  const catalog = [...catalogNames(content.virusCatalog), ...pathogenCatalog];
   // Owner 2026-11-29 (round 3): a card holds several entries; each one is checked as a card was. The source the visitor sees is only what that viewer
   // may know: «патоген» or «база» when an open record of that kind carries the name, else «каталог» (a name shown thanks to the catalog never says
   // that a closed record of the base carries it too). A withheld entry keeps only its count.
@@ -250,7 +252,7 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
     const key = virusNameKey(entry.name);
     const closedName = entry.withheld !== undefined || (key !== "" && closedVirusNames.has(key) && !openVirusNames.has(key) && !isCatalogVirusName(entry.name, catalog));
     if (closedName) return { source: "catalog", name: "", count: entry.count, withheld: true };
-    const source = entry.source === "pathogen" && openPathogenNames.has(key) ? "pathogen" : entry.source === "virus" && openBaseNames.has(key) ? "virus" : "catalog";
+    const source = entry.source === "pathogen" && (openPathogenNames.has(key) || isCatalogVirusName(entry.name, pathogenCatalog)) ? "pathogen" : entry.source === "virus" && openBaseNames.has(key) ? "virus" : "catalog";
     return { source, name: entry.name, count: entry.count };
   };
   const cardFor = (card: CombinationCard): CombinationCard => ({ entries: card.entries.map(entryFor) });

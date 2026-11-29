@@ -4500,6 +4500,8 @@ button.info-video-thumb { cursor: pointer; }
 .combo-picker-panel .combo-source-legend { justify-content: flex-start; margin: 2px 0 0; padding: 6px 8px 0; border-top: 1px solid var(--line); color: oklch(.66 calc(.025 * var(--accent-chroma)) var(--accent-hue)); }
 .combo-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Owner 2026-11-29 (round 2): the owner's catalog of virus names — compact rows in columns over the whole record (read only for another editor). */
+.combo-catalog-part + .combo-catalog-part { margin-top: 28px; }
+.combo-catalog-row > .combo-source { margin: 0; }
 .combo-catalog-note { margin: 0 0 12px; color: #6f695d; font: 13px var(--sans); }
 .combo-catalog-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
 .combo-catalog-add input { box-sizing: border-box; flex: 0 1 320px; min-width: 0; height: 32px; padding: 0 10px; border: 1px dashed #b9b3a5; border-radius: var(--radius-field); background: rgba(255, 255, 255, .5); color: var(--ink); font: 13px var(--sans); }
