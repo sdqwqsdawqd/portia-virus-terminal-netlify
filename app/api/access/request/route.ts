@@ -2,6 +2,7 @@ import { ACCESS_ORIGINS, type AccessOrigin } from "@/lib/access-levels";
 import { accessIpBucket, accessSessionSecret, accessSubmitSecret, accessTokenDigest, buildAccessCookie, createAccessToken, readAccessToken } from "@/lib/access-session";
 import { accessSubmitStatus, reportAccessSubmit } from "@/lib/access-request-reply";
 import { submitAccessRequest } from "@/lib/access-store";
+import { clientAddressRefusal, platformAddressMissing } from "@/lib/client-ip";
 import { parseNicknameInput } from "@/lib/nickname";
 import { noStoreHeaders } from "@/lib/portia-cdn";
 import { parseLimitedJsonObject } from "@/lib/request-json";
@@ -21,6 +22,8 @@ export async function POST(request: Request) {
     if (!parsedNickname || formatProblem || typeof origin !== "string" || !(ACCESS_ORIGINS as readonly string[]).includes(origin)) {
       return Response.json({ code: "invalid", error: formatProblem ?? "Укажите ник Roblox и кем вы являетесь." }, { status: 400, headers: noStoreHeaders });
     }
+    // RLS25-59: on Vercel no valid platform address → 503, never the shared "unknown" bucket.
+    if (platformAddressMissing(request.headers)) return Response.json(clientAddressRefusal(), { status: 503, headers: noStoreHeaders });
     const secret = accessSessionSecret();
     const ipBucket = accessIpBucket(request.headers, secret);
     const roblox = await lookupRobloxUser(parsedNickname.nickname, ipBucket);

@@ -23,3 +23,18 @@ export function clientAddressHeader(headers: Headers, env: Env = process.env): s
     ?? headers.get("x-real-ip")
     ?? null;
 }
+
+// RLS25-59 (owner 2026-11-29, review of bc734292, M2): the two access request routes refuse on Vercel when the platform header is
+// missing or not one valid address, instead of putting every such caller into one shared "unknown" bucket (a bucket anyone could
+// fill for everybody else, and that the Roblox lookup would count as a single caller). Production runs on Vercel, where the
+// header is always set, so this answers only a broken platform path. Off Vercel (next dev, the local lanes) nothing changes.
+export const CLIENT_ADDRESS_MISSING_TEXT = "Не удалось определить адрес подключения. Обновите страницу и попробуйте позже.";
+
+export function platformAddressMissing(headers: Headers, env: Env = process.env): boolean {
+  return env.VERCEL === "1" && clientAddressHeader(headers, env) === null;
+}
+
+/** The 503 body of an access request route when platformAddressMissing is true. */
+export function clientAddressRefusal() {
+  return { code: "no-client-address", error: CLIENT_ADDRESS_MISSING_TEXT } as const;
+}

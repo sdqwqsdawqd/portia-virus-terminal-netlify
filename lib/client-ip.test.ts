@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { clientAddressHeader } from "./client-ip.ts";
+import { readFileSync } from "node:fs";
+
+import { CLIENT_ADDRESS_MISSING_TEXT, clientAddressHeader, clientAddressRefusal, platformAddressMissing } from "./client-ip.ts";
 
 // RLS25-44 (owner 2026-11-28, security review of the Vercel move): on Vercel only the platform header counts, as one
 // validated address; off Vercel the old chain stays for next dev and the local Playwright lanes.
@@ -54,5 +56,29 @@ test("the default env is process.env", () => {
   } finally {
     if (saved === undefined) delete process.env.VERCEL;
     else process.env.VERCEL = saved;
+  }
+});
+
+test("RLS25-59: on Vercel a missing or invalid platform address is refused; off Vercel nothing is refused", () => {
+  const broken = [
+    new Headers(),
+    new Headers({ "x-vercel-forwarded-for": "203.0.113.9, 198.51.100.7" }),
+    new Headers({ "x-vercel-forwarded-for": "garbage", "x-forwarded-for": "198.51.100.7" }),
+  ];
+  for (const headers of broken) {
+    assert.equal(platformAddressMissing(headers, vercel), true);
+    assert.equal(platformAddressMissing(headers, local), false);
+  }
+  assert.equal(platformAddressMissing(new Headers({ "x-vercel-forwarded-for": "203.0.113.9" }), vercel), false);
+  assert.deepEqual(clientAddressRefusal(), { code: "no-client-address", error: CLIENT_ADDRESS_MISSING_TEXT });
+  assert.equal(CLIENT_ADDRESS_MISSING_TEXT, "Не удалось определить адрес подключения. Обновите страницу и попробуйте позже.");
+});
+
+test("RLS25-59: both access request routes answer 503 before the IP bucket and the Roblox lookup", () => {
+  for (const path of ["app/api/access/request/route.ts", "app/api/access/editor-request/route.ts"]) {
+    const route = readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+    const guard = route.indexOf("if (platformAddressMissing(request.headers)) return Response.json(clientAddressRefusal(), { status: 503");
+    assert.ok(guard > 0, path);
+    assert.ok(guard < route.indexOf("accessIpBucket(request.headers") && guard < route.indexOf("await lookupRobloxUser("), path);
   }
 });

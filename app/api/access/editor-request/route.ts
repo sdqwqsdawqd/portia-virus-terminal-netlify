@@ -2,6 +2,7 @@ import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { accessIpBucket, accessSessionSecret, accessSubmitSecret, accessTokenDigest, buildAccessCookie, readAccessToken } from "@/lib/access-session";
 import { resolveEditorRequest, submitAccessRequest } from "@/lib/access-store";
 import { editorRequestToken } from "@/lib/access-identity";
+import { clientAddressRefusal, platformAddressMissing } from "@/lib/client-ip";
 import { getEditorAccess } from "@/lib/editor-access";
 import { parseNicknameInput } from "@/lib/nickname";
 import { noStoreHeaders } from "@/lib/portia-cdn";
@@ -42,6 +43,8 @@ export async function POST(request: Request) {
     const parsed = parseNicknameInput(body?.nickname);
     const formatProblem = robloxUsernameProblem(body?.nickname);
     if (!parsed || formatProblem) return Response.json({ code: "invalid", error: formatProblem ?? "Проверьте ник Roblox." }, { status: 400, headers: noStoreHeaders });
+    // RLS25-59: on Vercel no valid platform address → 503, never the shared "unknown" bucket.
+    if (platformAddressMissing(request.headers)) return Response.json(clientAddressRefusal(), { status: 503, headers: noStoreHeaders });
     const secret = accessSessionSecret();
     const ipBucket = accessIpBucket(request.headers, secret);
     // Owner 2026-11-29: only a real Roblox account, after the editor gate and the format; fail-closed; the canonical name is stored.
