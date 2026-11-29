@@ -2418,11 +2418,12 @@ html:not([data-motion="off"]) .document-app-viewport iframe { transition: opacit
 .guide-tile-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; flex: none; min-width: 0; height: calc(3 * 1.3 * 13px + 12px); padding: 6px 6px; overflow: hidden; font: 700 13px/1.3 var(--sans); overflow-wrap: anywhere; hyphens: auto; }
 .guide-tile[data-title-fit="small"] .guide-tile-title { font-size: 12px; }
 .guide-tile[data-title-fit="smaller"] .guide-tile-title { font-size: 11px; }
-/* Owner 2026-11-28 space audit (minor): the tile keeps its size (the owner's decision), but its caption is only as tall as its lines — the
-   picture fills the tile and the caption lies on its lower edge, so a one-line name leaves no ~40px empty band under it. */
-.guide-tile:has(> .guide-tile-cover) { position: relative; container-type: inline-size; }
-.guide-tile > .guide-tile-cover { aspect-ratio: auto; height: calc(62.5cqw + 3 * 1.3 * 13px + 12px); }
-.guide-tile > .guide-tile-cover + .guide-tile-title { position: absolute; right: 0; bottom: 0; left: 0; height: auto; background: inherit; }
+/* Owner 2026-11-29 (supersedes the space audit's tile of 2026-11-28, which stretched the cover under the caption: a 16:10 picture was cut to a
+   near square and its visible part changed with the caption's lines, unlike the 16:10 part chosen in the editor). The cover is the 16:10 part
+   again, the caption under it is only as tall as its lines (no fixed three-line band), and the tiles of a row stretch to one height. */
+.guide-grid { align-items: stretch; }
+.guide-tile-title { height: auto; }
+.live-tile > .guide-tile { height: 100%; }
 .guide-back-bar { height: 36px; margin: 0 0 16px; }
 .guide-back-bar button { display: inline-flex; align-items: center; gap: 7px; min-width: 36px; min-height: 36px; padding: 0 11px; border: 1px solid var(--line); background: var(--panel); color: oklch(.919 calc(.012 * var(--accent-chroma)) var(--accent-hue)); font: 700 12px var(--sans); cursor: pointer; }
 .guide-back-bar button:focus-visible { border-color: var(--teal); }

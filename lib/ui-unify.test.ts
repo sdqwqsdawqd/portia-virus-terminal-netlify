@@ -1108,7 +1108,10 @@ test("owner 2026-11-25 big screen: maximized windows fill a 1920–2560px screen
   // Owner 2026-11-28 space audit (minor): «Пуск» rows 40px on a PC, «Сводка» tabs in the title row, a guide tile caption only as tall as its lines.
   assert.equal(lastDeclaration(portiaCss, ".start-panel-icon", "width", DESKTOP), "28px");
   assert.equal(lastDeclaration(portiaCss, ".broadcasts-app > header:has(+ .broadcast-tabs)", "margin-bottom", DESKTOP), "-32px");
-  assert.equal(lastDeclaration(portiaCss, ".guide-tile > .guide-tile-cover", "height"), "calc(62.5cqw + 3 * 1.3 * 13px + 12px)", "the tile keeps its size (owner)");
+  // owner 2026-11-29: the cover is the 16:10 part chosen in the editor again (the stretched cover cut the picture); the caption is as tall as its lines.
+  assert.equal(lastDeclaration(portiaCss, ".guide-tile-cover", "aspect-ratio"), "16 / 10", "the cover keeps 16:10");
+  assert.equal(lastDeclaration(portiaCss, ".guide-tile-title", "height"), "auto", "no fixed three-line caption band");
+  assert.equal(lastDeclaration(portiaCss, ".guide-grid", "align-items"), "stretch", "the tiles of a row are one height");
   // «Сотрудники»: no cap. Owner 2026-11-28 space audit (step 12): the title, the rank and the scores are the head's right column (next to the name);
   // from 2000px the head only gets a bigger avatar (240 × 260px).
   assert.equal(lastDeclaration(portiaCss, at(".personnel-profile-head"), "grid-template-columns", wide), "240px minmax(0, 1fr) minmax(0, 1.4fr)");
