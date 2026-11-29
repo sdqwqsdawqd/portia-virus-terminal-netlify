@@ -16,7 +16,7 @@ import { emptyPortiaContent, MAX_COMBINATION_CARDS, VIRUS_STATUS_PRESETS, virusS
 import { MAX_VIRUS_CATALOG_NAME_LENGTH, MAX_VIRUS_CATALOG_NAMES, VIRUS_CATALOG_NAMES, catalogNames, combinationVirusChoices, isCatalogVirusName, normalizeVirusCatalog, virusNameKey } from "./virus-catalog.ts";
 import { readFileSync } from "node:fs";
 import {
-  addCatalogName, combinationChoicesOf, removeCatalogName, renameCatalogName,
+  addCatalogName, combinationChoicesOf, removeCatalogName, renameCatalogName, virusSourceLabels, virusSourceOf,
   addCombination, addCombinationCard, addCombinationPhrase, combinationCount, combinationSequenceLine, combinationSlots, moveCombinationCard, phraseChoices,
   removeCombinationCard, sectionCount, sectionPlaceholders, sectionViruses, setCombinationCard, toggleCombinationPhrase,
 } from "./virus-combinations.ts";
@@ -363,4 +363,18 @@ test("security RLS25-53: only the owner changes the catalog — the save of any 
   const access = readFileSync(new URL("./editor-access.ts", import.meta.url), "utf8");
   assert.match(access, /if \(owner\) return \{ canEdit: true, canManageEditors: true,/);
   assert.match(access, /canManageEditors: false,\n    openTabs: openTabIds/, "every other editor is not the owner");
+});
+
+test("owner 2026-11-29 (round 2): the mark of where a card's name comes from — a pathogen, a virus of the base, the owner's catalog", () => {
+  const records = [virus("v1", "Omega Red"), virus("p1", "Kraken", { kind: "pathogen" }), virus("v2", "Titan")];
+  const editor = virusSourceOf(records, ["Omega Red", "Plague", "Kraken"]);
+  assert.equal(editor("kraken"), "pathogen", "a pathogen of the base wins over the catalog");
+  assert.equal(editor("Omega-Red"), "virus", "a virus of the base wins over the catalog");
+  assert.equal(editor("Titan"), "virus");
+  assert.equal(editor("plague"), "catalog");
+  assert.equal(editor("Gone Name"), undefined, "a name the owner took out of the catalog has no source in the editor");
+  assert.equal(editor(""), undefined);
+  const visitor = virusSourceOf(records);
+  assert.equal(visitor("Gone Name"), "catalog", "the visitor has no catalog: a name no open record carries reads as the catalog's");
+  assert.deepEqual(virusSourceLabels, { catalog: "каталог", virus: "база", pathogen: "патоген" });
 });

@@ -761,7 +761,7 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
   const phoneBack = phone && phoneView === "detail" ? <PhoneBackBar onBack={() => { setPhoneView("list"); phoneViewTop(); }} /> : null;
   return <div className="live-surface" data-live-app="viruses" data-phone-view={phone ? phoneView : undefined}>
     {tabs}
-    {section === "combinations" ? <CombinationsBrowser combinations={bridge.draft.combinations ?? []} picked={view.combinationId} onPick={(id) => { setArchiveView({ combinationId: id, catalog: false }); if (phone) { setPhoneView("detail"); phoneViewTop(); } }} edit={combinationEditOf(bridge)} detailTop={phoneBack}
+    {section === "combinations" ? <CombinationsBrowser combinations={bridge.draft.combinations ?? []} records={bridge.draft.viruses} picked={view.combinationId} onPick={(id) => { setArchiveView({ combinationId: id, catalog: false }); if (phone) { setPhoneView("detail"); phoneViewTop(); } }} edit={combinationEditOf(bridge)} detailTop={phoneBack}
       record={view.catalog ? <VirusCatalogEditor bridge={bridge} onClose={() => setArchiveView({ catalog: false })} /> : undefined} />
     : <LiveEditContext.Provider value={live}>
       <div className="archive-grid">
@@ -873,6 +873,7 @@ function combinationEditOf(bridge: LiveEditorBridge): CombinationEdit {
   const change: CombinationEdit["change"] = (id, update) => bridge.changeDraft((next) => { const combination = findCombination(next, id); if (combination) update(combination); });
   return {
     choices: combinationChoicesOf(bridge.draft),
+    catalogNames: catalogNames(bridge.draft.virusCatalog),
     catalog: bridge.draft.combinationPhrases ?? { pros: [], cons: [] },
     change,
     addPhrase: (id, side, text) => bridge.changeDraft((next) => { addCombinationPhrase(next, id, side, text); }),

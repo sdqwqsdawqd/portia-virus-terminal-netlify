@@ -93,7 +93,9 @@ const LITERAL = /#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})\
 const ROOT_KEEP = new Set(["--teal", "--teal-dim", "--teal-soft", "--desktop-glow", "--desktop-grid", "--desktop-base", "--desktop-deep", "--accent-hue", "--mark-filter", "--assistant-filter"]);
 const SKIP_SELECTORS = ["html[data-accent=", ".swatch.", ".class-cell.level-", ".class-cell.transmission strong", ".classification-select-wrap > strong", ".classification-select-wrap.level-", ".owner-login-success", ".custom-hue input",
   // owner 2026-11-29: the report of «Шаблон» — the stamp «ПУБЛИЧНО» and the answer «НЕТ» take the level-1 green of the class cells (a meaning, not the accent).
-  ".report-stamp.is-public", ".report-answer.is-no"];
+  ".report-stamp.is-public", ".report-answer.is-no",
+  // owner 2026-11-29 (round 2): the mark of a pathogen in «Комбинации» takes the same level-1 green (a meaning: «патоген», beside the accent's «база»).
+  ".combo-source.is-pathogen", '.combo-slot[data-source="pathogen"]'];
 
 function hslHue([r, g, b]: Rgb) {
   const max = Math.max(r, g, b), d = max - Math.min(r, g, b);

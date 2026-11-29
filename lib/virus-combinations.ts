@@ -94,6 +94,27 @@ export function combinationSequenceLine(combination: Pick<VirusCombination, "car
   return combination.cards.map((card) => `${card.withheld ? "███" : card.virus || "—"} ×${card.count}`).join(" → ");
 }
 
+/**
+ * Owner 2026-11-29 (round 2): where the name of a card comes from — a pathogen of «База вирусов», a virus of the base, or only the owner's catalog of
+ * names. A record of the base wins over the catalog (a base virus called like a catalog one is that one). `catalog` is the catalog in force for the
+ * editor; the visitor has no catalog (it is never sent), so a name no open record carries is read as a catalog name there (the picker offers only
+ * the catalog and the base). A name neither carries — in the editor, a name the owner took out of the catalog — has no source.
+ */
+export type VirusSource = "catalog" | "virus" | "pathogen";
+export const virusSourceLabels: Record<VirusSource, string> = { catalog: "каталог", virus: "база", pathogen: "патоген" };
+export function virusSourceOf(records: readonly Pick<Virus, "name" | "kind">[], catalog?: readonly string[]): (name: string) => VirusSource | undefined {
+  const pathogens = new Set(records.filter(isPathogen).map((record) => virusNameKey(record.name)));
+  const viruses = new Set(records.filter((record) => !isPathogen(record)).map((record) => virusNameKey(record.name)));
+  const listed = catalog ? new Set(catalog.map(virusNameKey)) : null;
+  return (name) => {
+    const key = virusNameKey(name);
+    if (!key) return undefined;
+    if (pathogens.has(key)) return "pathogen";
+    if (viruses.has(key)) return "virus";
+    return !listed || listed.has(key) ? "catalog" : undefined;
+  };
+}
+
 /** The names a card may pick: the catalog and the names of «База вирусов» (viruses and pathogens, the live list), merged by name. */
 export function combinationChoicesOf(content: Pick<PortiaContent, "viruses" | "virusCatalog">): string[] {
   return combinationVirusChoices(content.viruses.map((virus) => virus.name), catalogNames(content.virusCatalog));

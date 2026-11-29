@@ -79,7 +79,7 @@ function ArchivePreview({ content, level }: { content: PortiaContent; level: num
   return <>
     <ArchiveSectionTabs value={section} onChange={setSection} />
     {section === "combinations"
-      ? <CombinationsBrowser combinations={content.combinations ?? []} placeholders={content.redaction?.combinations} picked={combination} onPick={setCombination} />
+      ? <CombinationsBrowser combinations={content.combinations ?? []} records={content.viruses} placeholders={content.redaction?.combinations} picked={combination} onPick={setCombination} />
       : <VirusSectionPreview key={section} content={content} level={level} section={section} />}
   </>;
 }

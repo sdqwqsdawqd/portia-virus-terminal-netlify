@@ -4385,7 +4385,7 @@ button.info-video-thumb { cursor: pointer; }
 .combo-picker-toggle .combo-slot-name { text-decoration: underline dashed color-mix(in oklch, currentColor 50%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .combo-picker-toggle .combo-slot-name.is-none { color: #8d877a; font-weight: 600; }
 .combo-picker-toggle > span { font-size: 11px; opacity: .55; }
-.combo-picker-panel { position: absolute; z-index: 20; top: calc(100% + 4px); left: -12px; display: grid; gap: 6px; width: 230px; padding: 8px; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 12px 28px rgba(0, 0, 0, .4); }
+.combo-picker-panel { position: absolute; z-index: 20; top: calc(100% + 4px); left: -12px; display: grid; gap: 6px; width: 250px; padding: 8px; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 12px 28px rgba(0, 0, 0, .4); }
 .combo-slot:nth-child(n + 4) .combo-picker-panel { left: auto; right: -12px; }
 .combo-picker-panel input { box-sizing: border-box; width: 100%; height: 32px; padding: 0 10px; border: 1px solid oklch(.355 calc(.029 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-field); outline: 0; background: oklch(.176 calc(.016 * var(--accent-chroma)) var(--accent-hue)); color: oklch(.921 calc(.013 * var(--accent-chroma)) var(--accent-hue)); font: 13px var(--sans); }
 .combo-picker-panel input:focus { border-color: var(--teal-dim); }
@@ -4403,6 +4403,22 @@ button.info-video-thumb { cursor: pointer; }
 @media (hover: hover) { .combo-slot-add:hover { border-style: solid; background: var(--teal-soft); } }
 .combo-picker-list button.is-lit { background: rgba(255, 255, 255, .07); }
 .combo-phrase-editor { display: grid; gap: 8px; min-width: 0; }
+/* Owner 2026-11-29 (round 2): where a card's name comes from, the same mark in the picker, on the cards and in the list — a dot: the owner's catalog
+   (amber of level 2), a square: a virus of the base (teal), a diamond: a pathogen (green of level 1). On paper the inks, on the dark panels the lights. */
+.combo-source { --combo-source: #805800; display: inline-block; flex: none; width: 7px; height: 7px; margin: 0 6px 0 1px; vertical-align: .1em; border-radius: var(--radius-round); background: var(--combo-source); }
+.combo-source.is-virus { --combo-source: var(--teal-dim); border-radius: var(--radius-control); }
+.combo-source.is-pathogen { --combo-source: #167a4d; border-radius: var(--radius-control); transform: rotate(45deg) scale(.92); }
+.archive-browser .combo-source, .combo-picker-panel .combo-source { --combo-source: #e5c95f; }
+.archive-browser .combo-source.is-virus, .combo-picker-panel .combo-source.is-virus { --combo-source: var(--teal); }
+.archive-browser .combo-source.is-pathogen, .combo-picker-panel .combo-source.is-pathogen { --combo-source: #71d49c; }
+.combo-slot[data-source] { border-left: 3px solid color-mix(in oklch, var(--combo-slot-source) 70%, transparent); }
+.combo-slot[data-source="catalog"] { --combo-slot-source: #805800; }
+.combo-slot[data-source="virus"] { --combo-slot-source: var(--teal-dim); }
+.combo-slot[data-source="pathogen"] { --combo-slot-source: #167a4d; }
+.combo-source-legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 14px; margin: -4px 0 10px; color: #6f695d; font: 11px var(--sans); letter-spacing: .04em; user-select: none; }
+.combo-source-legend > span { display: inline-flex; align-items: center; }
+.combo-picker-panel .combo-source-legend { justify-content: flex-start; margin: 2px 0 0; padding: 6px 8px 0; border-top: 1px solid var(--line); color: oklch(.66 calc(.025 * var(--accent-chroma)) var(--accent-hue)); }
+.combo-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Owner 2026-11-29 (round 2): the owner's catalog of virus names — compact rows in columns over the whole record (read only for another editor). */
 .combo-catalog-note { margin: 0 0 12px; color: #6f695d; font: 13px var(--sans); }
 .combo-catalog-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
