@@ -318,3 +318,8 @@ test("OWN-04 the names of viruses in the editor's lists wrap: no ellipsis, no no
   assert.equal(last(".editor-record-list strong", "overflow-wrap"), "anywhere");
   assert.ok(!css.includes(".editor-record-list strong, .editor-record-list small { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }"));
 });
+
+test("owner 2026-11-29 (round 2, «классификация вылезает»): the dossier's grid has three columns only from 420px of panel, the template keeps 380px, a phone one column", () => {
+  assert.match(css, /@media \(min-width: 431px\) \{ @container \(min-width: 381px\) and \(max-width: 420px\) \{ :is\(\.record-view, \.trash-viewer\) \.classification-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/u);
+  assert.ok(Math.floor((420 - BORDER) / 3) - PADDING_PC - BORDER >= requiredCell - PADDING_PC + 10, "from 420px a third of the panel holds the longest name and the editor's ▾");
+});

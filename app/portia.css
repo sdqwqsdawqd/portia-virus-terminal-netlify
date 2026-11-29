@@ -1438,6 +1438,10 @@ html[data-motion="full"] .boot-lines p { clip-path: inset(0 100% 0 0); animation
 /* O22-05 (owner 2026-11-22, item 5): in two columns the six cells make three full rows and the routes cell, over the whole width, is the last row, so every
    cell has its closed frame and no place is empty. Only the visual order changes; the markup (and a screen reader) keeps it. Three and one column keep it too. */
 @container (max-width: 380px) { .classification-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .class-cell.transmission { order: 1; } }
+/* Owner 2026-11-29 (round 2, «классификация вылезает»): the dossier of «База вирусов» and of «Корзина» (site, editor, «Сайт глазами уровня») has three
+   columns only from 420px of panel — between 381 and 420px the cells were 127–140px, «Предупреждение» shrank to 12px and the editor's «▾» fell
+   under it; two columns there keep every name whole and inside its cell. The «Шаблон» card and its file keep their 380px; a phone keeps one column. */
+@media (min-width: 431px) { @container (min-width: 381px) and (max-width: 420px) { :is(.record-view, .trash-viewer) .classification-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } :is(.record-view, .trash-viewer) .class-cell.transmission { order: 1; } } }
 @container (max-width: 254px) { .classification-grid { grid-template-columns: minmax(0, 1fr); } .class-cell.transmission { order: 0; } }
 
 .dossier-section { margin-top: clamp(34px, 5vw, 58px); }
