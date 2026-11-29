@@ -97,11 +97,10 @@ export function createRobloxUserLookup(options: RobloxLookupOptions = {}) {
   const windows = new Map<string, { start: number; count: number }>();
   const global = { start: Number.NEGATIVE_INFINITY, count: 0 };
 
-  function take(window: { start: number; count: number }, limit: number, at: number) {
+  // RLS25-61: a limit is only checked here (an expired window is reset); the count goes up in lookup once both limits pass.
+  function hasRoom(window: { start: number; count: number }, limit: number, at: number) {
     if (at - window.start >= ROBLOX_WINDOW_MS) { window.start = at; window.count = 0; }
-    if (window.count >= limit) return false;
-    window.count += 1;
-    return true;
+    return window.count < limit;
   }
 
   function bucketWindow(bucket: string, at: number) {
@@ -167,9 +166,11 @@ export function createRobloxUserLookup(options: RobloxLookupOptions = {}) {
     const pending = inflight.get(key);
     if (pending) return pending;
     const own = bucketWindow(bucket, at);
-    // The bucket is checked first, so one address that is over its limit does not spend the global budget.
-    if (!take(own, ROBLOX_BUCKET_LIMIT, at)) return { status: "throttled" };
-    if (!take(global, ROBLOX_GLOBAL_LIMIT, at)) return { status: "throttled" };
+    // RLS25-61: both limits are checked first, then both are counted: an address over its limit does not spend the global
+    // budget, and a request the global limit refuses does not spend the caller's bucket.
+    if (!hasRoom(own, ROBLOX_BUCKET_LIMIT, at) || !hasRoom(global, ROBLOX_GLOBAL_LIMIT, at)) return { status: "throttled" };
+    own.count += 1;
+    global.count += 1;
     const promise = ask(name).then((result) => {
       if (result.status === "found" || result.status === "not-found") {
         if (cache.size >= ROBLOX_CACHE_MAX) cache.delete(cache.keys().next().value as string);

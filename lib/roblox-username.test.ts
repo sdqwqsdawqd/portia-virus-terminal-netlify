@@ -188,6 +188,20 @@ test("limits (RLS25-58): 3 per bucket and 300 per instance; a full window map ev
   assert.equal(roblox.calls.length, 6);
 });
 
+test("limits (RLS25-61): a request the global limit refuses does not spend the caller's bucket", async () => {
+  let at = 0;
+  const roblox = fakeRoblox((name) => Response.json({ data: [{ id: 9, name }] }));
+  const lookup = createRobloxUserLookup({ fetch: roblox.fetch, now: () => at, warn: () => {} });
+  for (let index = 0; index < ROBLOX_GLOBAL_LIMIT; index++) assert.equal((await lookup(`Fill${index}`, `fill${index % 100}`)).status, "found");
+  at = ROBLOX_WINDOW_MS / 2;
+  assert.deepEqual(await lookup("VictimA", "victim"), { status: "throttled" });
+  assert.deepEqual(await lookup("VictimB", "victim"), { status: "throttled" });
+  at = ROBLOX_WINDOW_MS;
+  // The global window has reset; the victim's own window (opened at the half minute) still runs and is untouched.
+  for (let index = 0; index < ROBLOX_BUCKET_LIMIT; index++) assert.equal((await lookup(`Victim${index}x`, "victim")).status, "found");
+  assert.deepEqual(await lookup("VictimOver", "victim"), { status: "throttled" });
+});
+
 test("refusal: not found 400, throttled 429, unavailable 503 with the agreed Russian text", () => {
   assert.deepEqual(robloxRefusal({ status: "not-found" }), { status: 400, body: { code: "roblox-not-found", error: ROBLOX_NOT_FOUND_TEXT } });
   assert.equal(robloxRefusal({ status: "throttled" }).status, 429);
