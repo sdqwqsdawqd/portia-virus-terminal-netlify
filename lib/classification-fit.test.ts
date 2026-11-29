@@ -83,92 +83,77 @@ function containerWidth(context: string) {
   return match === null ? null : Number(match[1]);
 }
 
-/** Columns of the grid for a panel of the given width, by the two @container rules (the last matching rule wins). */
-function columnsAt(panel: number) {
-  let columns = 3;
-  for (const rule of rules) {
-    if (rule.context === null || !rule.selectors.includes(".classification-grid")) continue;
-    const limit = containerWidth(rule.context);
-    if (limit === null || panel > limit) continue;
-    const value = declarations(rule.body).find(([name]) => name === "grid-template-columns")?.[1] ?? "";
-    columns = value.startsWith("repeat(2,") ? 2 : 1;
-  }
-  return columns;
-}
-
-// O22-05 (б) (owner 2026-11-22, item 5): «on a phone the cell of the routes, the whole width, is open at the top and there are empty holes on the right».
-// A pure model of the grid's auto placement: the cells fill rows in their (order, markup) sequence; a cell over the whole width starts a new row and
-// leaves the rest of the row before it empty. The order of each cell is read from the CSS rules that apply at the panel's width.
+// Owner 2026-11-29 (round 3): a grid of twelve tracks — the first row («Общий уровень опасности · Распространение · Угроза и риск побега») spans four
+// tracks a cell, the second («Способ распространения · Разум · Вид / внешность · Поведение») three; the container rules wrap it by the panel's width.
+// A pure model of the grid: each cell's span and order are read from the CSS rules that apply at the panel's width (the cascade: the more classes, then
+// the later rule), then the cells fill rows of twelve tracks in their (order, markup) sequence.
+const TRACKS = 12;
 const cellTones = [...cardSource.matchAll(/\["(\w+)", "[^"]+", virus\.classification\.\w+, "(\w+)"\]/g)].map((match) => match[2]);
 
-function orderAt(selector: string, panel: number, phone430 = false) {
-  let order = 0;
+const applies = (rule: Rule, panel: number, phone430: boolean) => rule.context === null
+  || (containerWidth(rule.context) !== null && panel <= (containerWidth(rule.context) as number))
+  || (phone430 && rule.context === "@media (max-width: 430px)");
+
+function cellValue(tone: string, property: string, panel: number, phone430 = false) {
+  let best: { specificity: number; index: number; value: string } | null = null;
   for (const rule of rules) {
-    if (!rule.selectors.includes(selector)) continue;
-    const applies = rule.context === null
-      || (containerWidth(rule.context) !== null && panel <= (containerWidth(rule.context) as number))
-      || (phone430 && rule.context === "@media (max-width: 430px)");
-    if (!applies) continue;
-    for (const [name, text] of declarations(rule.body)) if (name === "order") order = Number(text);
-  }
-  return order;
-}
-
-function placement(panel: number, useOrder = true) {
-  const columns = columnsAt(panel);
-  const fullWidth = (tone: string) => columns > 1 && last(`.class-cell.${tone}`, "grid-column") === "1 / -1";
-  const cells = cellTones.map((tone, index) => ({ tone, index, order: useOrder ? orderAt(`.class-cell.${tone}`, panel) : 0 }))
-    .sort((a, b) => a.order - b.order || a.index - b.index);
-  let rows = 0;
-  let holes = 0;
-  let column = 0;
-  for (const cell of cells) {
-    if (fullWidth(cell.tone)) {
-      if (column > 0) { holes += columns - column; rows += 1; column = 0; }
-      rows += 1;
-      continue;
+    if (!applies(rule, panel, phone430)) continue;
+    for (const selector of rule.selectors) {
+      const specificity = selector === ".class-cell" ? 1 : selector === `.class-cell.${tone}` ? 2 : 0;
+      if (!specificity) continue;
+      for (const [name, text] of declarations(rule.body)) {
+        if (name === property && (!best || specificity > best.specificity || (specificity === best.specificity && rule.index >= best.index))) best = { specificity, index: rule.index, value: text };
+      }
     }
-    column += 1;
-    if (column === columns) { rows += 1; column = 0; }
   }
-  if (column > 0) { holes += columns - column; rows += 1; }
-  return { columns, rows, holes, sequence: cells.map((cell) => cell.tone) };
+  return best?.value;
 }
 
-test("O22-05 the two-column grid is even: the routes cell is the last row over the whole width, no empty place; without the order there are two holes", () => {
-  assert.deepEqual(cellTones, ["danger", "spread", "escape", "transmission", "mind", "appearance", "behavior"], "the markup order of the card (and of a screen reader) is unchanged");
-  const two = placement(300);
-  assert.equal(two.columns, 2);
-  assert.deepEqual({ rows: two.rows, holes: two.holes }, { rows: 4, holes: 0 }, "six cells in three full rows, then the routes");
-  assert.equal(two.sequence.at(-1), "transmission", "the routes cell comes last");
-  const before = placement(300, false);
-  assert.deepEqual({ rows: before.rows, holes: before.holes }, { rows: 5, holes: 2 }, "the markup order alone leaves two holes: the fix is what closes them");
-  // The order is a declaration of the two-column container rule, not a word somewhere in the file.
-  const twoColumnRules = rules.filter((rule) => rule.context !== null && containerWidth(rule.context) === 380);
-  assert.ok(twoColumnRules.some((rule) => rule.selectors.includes(".classification-grid")), "the two-column rule is found");
-  assert.ok(twoColumnRules.some((rule) => rule.selectors.includes(".class-cell.transmission") && declarations(rule.body).some(([name, value]) => name === "order" && value === "1")), "order: 1 in the two-column rule");
-  assert.equal(last(".class-cell.transmission", "grid-column"), "1 / -1", "the routes cell still spans the whole width");
+function spanAt(tone: string, panel: number, phone430 = false) {
+  const value = cellValue(tone, "grid-column", panel, phone430) ?? "auto";
+  if (value === "1 / -1") return TRACKS;
+  const match = /^span (\d+)$/u.exec(value);
+  return match ? Number(match[1]) : 1;
+}
+
+function placement(panel: number, useOrder = true, phone430 = false) {
+  const cells = cellTones.map((tone, index) => ({ tone, index, span: spanAt(tone, panel, phone430), order: useOrder ? Number(cellValue(tone, "order", panel, phone430) ?? 0) : 0 }))
+    .sort((a, b) => a.order - b.order || a.index - b.index);
+  const rows: { tone: string; span: number }[][] = [];
+  let used = TRACKS;
+  for (const cell of cells) {
+    if (used + cell.span > TRACKS) { rows.push([]); used = 0; }
+    rows.at(-1)!.push({ tone: cell.tone, span: cell.span });
+    used += cell.span;
+  }
+  const holes = rows.reduce((total, row) => total + (TRACKS - row.reduce((sum, cell) => sum + cell.span, 0)), 0);
+  return { rows: rows.map((row) => row.map((cell) => cell.tone)), holes, spans: Object.fromEntries(cells.map((cell) => [cell.tone, cell.span])) };
+}
+
+test("owner 2026-11-29 (round 3): the dossier's classification is two rows — three cells, then the routes, the mind, the look and the behaviour", () => {
+  assert.deepEqual(cellTones, ["danger", "spread", "escape", "transmission", "mind", "appearance", "behavior"], "the markup order of the card (and of a screen reader) is the owner's order");
+  const wide = placement(700);
+  assert.deepEqual(wide.rows, [["danger", "spread", "escape"], ["transmission", "mind", "appearance", "behavior"]]);
+  assert.equal(wide.holes, 0);
+  assert.equal(last(".classification-grid", "grid-template-columns"), "repeat(12, minmax(0, 1fr))");
 });
 
-test("O22-05 three columns (PC, the template file of 1060px) and one column keep the markup order", () => {
-  const three = placement(600);
-  assert.equal(three.columns, 3);
-  assert.deepEqual(three.sequence, cellTones, "PC: unchanged");
-  assert.deepEqual({ rows: three.rows, holes: three.holes }, { rows: 3, holes: 0 });
-  const one = placement(200);
-  assert.equal(one.columns, 1);
-  assert.deepEqual(one.sequence, cellTones, "one column: unchanged");
-  // A phone of 430px and narrower is one column by the media rule, which comes after the container rules: the order goes back there too.
-  assert.equal(orderAt(".class-cell.transmission", 300, true), 0, "the phone's one-column rule resets the order");
-  const containerRule = rules.find((rule) => rule.context !== null && containerWidth(rule.context) === 380 && rule.selectors.includes(".class-cell.transmission"));
-  const phoneRule = rules.find((rule) => rule.context === "@media (max-width: 430px)" && rule.selectors.includes(".class-cell.transmission"));
-  assert.ok(containerRule && phoneRule && phoneRule.index > containerRule.index, "the phone rule wins over the container rule");
+test("the grid wraps by the panel's width with no empty place: 3+4, then 3+2+2, then two columns with the routes last over the whole width, then one", () => {
+  assert.deepEqual(placement(500).rows, [["danger", "spread", "escape"], ["transmission", "mind"], ["appearance", "behavior"]]);
+  const two = placement(380);
+  assert.deepEqual(two.rows, [["danger", "spread"], ["escape", "mind"], ["appearance", "behavior"], ["transmission"]], "O22-05: the routes cell is the last row over the whole width");
+  const before = placement(380, false);
+  assert.ok(before.holes > 0, "the markup order alone leaves holes: the order is what closes them");
+  assert.deepEqual(placement(250).rows, cellTones.map((tone) => [tone]), "one column keeps the markup order");
+  assert.deepEqual(placement(380, true, true).rows, cellTones.map((tone) => [tone]), "a phone of 430px and narrower is one column in the markup order");
+  for (let panel = 200; panel <= 1400; panel += 1) assert.equal(placement(panel).holes, 0, `panel ${panel}px: no empty place`);
 });
 
-test("the longest unbreakable class name is 14 glyphs and a cell needs 126px to hold it at 12px", () => {
+test("the longest unbreakable class name is at most 16 glyphs and a cell needs at most 141px to hold it at 12px (the thresholds of the CSS)", () => {
   assert.ok(names.includes("Предупреждение"));
-  assert.equal(longest, 14);
-  assert.equal(requiredCell, 126);
+  assert.ok(longest >= 14 && longest <= 16, `${longest} glyphs`);
+  assert.equal(requiredCell, Math.ceil(longest * ADVANCE * MIN_FONT) + PADDING_PC + BORDER);
+  assert.ok(requiredCell <= 141);
 });
 
 test("the cell's name breaks only between words: no break inside a word, no hyphenation, the word goes under the badge", () => {
@@ -196,32 +181,20 @@ test("the cell and the classification panel are inline-size containers", () => {
   assert.equal(last(".classification-panel", "container-type"), "inline-size");
 });
 
-test("the grid goes 3 -> 2 -> 1 columns by the panel's own width, at no more than the width three and two cells need", () => {
-  const widths = rules
-    .filter((rule) => rule.selectors.includes(".classification-grid") && rule.context !== null && containerWidth(rule.context) !== null)
-    .map((rule) => ({ limit: containerWidth(rule.context as string) as number, value: declarations(rule.body).find(([name]) => name === "grid-template-columns")?.[1] }));
-  const two = widths.find((entry) => entry.value === "repeat(2, minmax(0, 1fr))");
-  const one = widths.find((entry) => entry.value === "minmax(0, 1fr)");
-  assert.ok(two && one, "both container rules exist");
-  assert.ok(two.limit >= 3 * requiredCell, `three columns end at ${two.limit}px, three cells need ${3 * requiredCell}px`);
-  assert.ok(one.limit >= 2 * requiredCell, `two columns end at ${one.limit}px, two cells need ${2 * requiredCell}px`);
-  assert.ok(one.limit < two.limit);
+test("at every panel width every cell holds the longest word, on one line beside the badge or under it", () => {
   const base = rules.find((rule) => rule.context === null && rule.selectors.includes(".classification-grid"));
-  const containers = rules.filter((rule) => rule.context !== null && rule.selectors.includes(".classification-grid") && containerWidth(rule.context) !== null);
-  assert.ok(base && containers.every((rule) => rule.index > base.index), "the container rules come after the base grid rule");
-});
-
-test("at every panel width the grid has the longest word fit its cell, on one line beside the badge or under it", () => {
+  const containers = rules.filter((rule) => rule.context !== null && containerWidth(rule.context) !== null && rule.selectors.some((selector) => selector.startsWith(".class-cell")));
+  assert.ok(base && containers.length >= 3 && containers.every((rule) => rule.index > base.index), "the container rules come after the base grid rule");
+  const pc = clampOf(last(".class-cell strong", "font-size"));
+  assert.ok(pc);
   for (let panel = requiredCell + BORDER; panel <= 1400; panel += 1) {
-    const cell = (panel - BORDER) / columnsAt(panel);
-    const content = cell - PADDING_PC - BORDER;
-    const pc = clampOf(last(".class-cell strong", "font-size"));
-    assert.ok(pc);
-    const font = Math.min(15, Math.max(MIN_FONT, (content - Number(pc[1])) / Number(pc[2])));
-    const word = longest * ADVANCE * font;
-    assert.ok(word <= content + 1e-9, `panel ${panel}px: the word needs ${word}px of a ${content}px cell`);
-    if (word + BADGE_AND_GAP <= content) continue;
-    assert.ok(font >= MIN_FONT, `panel ${panel}px: the name is wrapped under the badge, not squeezed below ${MIN_FONT}px`);
+    for (const tone of cellTones) {
+      const cell = ((panel - BORDER) * spanAt(tone, panel)) / TRACKS;
+      const content = cell - PADDING_PC - BORDER;
+      const font = Math.min(15, Math.max(MIN_FONT, (content - Number(pc[1])) / Number(pc[2])));
+      const word = longest * ADVANCE * font;
+      assert.ok(word <= content + 1e-9, `panel ${panel}px, ${tone}: the word needs ${word}px of a ${content}px cell`);
+    }
   }
 });
 
@@ -251,7 +224,7 @@ test("the template export is untouched: levels, transmission cell and the builde
   for (const selector of [".class-cell.level-1 strong, .class-cell.level-1 small", ".class-cell.level-2 strong, .class-cell.level-2 small", ".class-cell.level-3 strong, .class-cell.level-3 small"]) {
     assert.ok(rules.some((rule) => rule.context === null && rule.selectors.join(", ") === selector), `${selector} stays`);
   }
-  assert.equal(last(".class-cell.transmission", "grid-column"), "1 / -1");
+  assert.equal(cellValue("transmission", "grid-column", 400), "1 / -1", "in two columns the routes cell is a row of its own");
   assert.equal(last(".template-card-preview .class-cell strong", "overflow-wrap"), "normal");
   assert.match(last(".template-card-preview .class-cell strong", "font-size") ?? "", /^clamp\(12px,/u);
   assert.equal(last(".template-card-preview .class-cell", "container-type"), "inline-size");
@@ -269,8 +242,9 @@ const PLATE_FONT = 11;
 const PLATE_LETTER_SPACING = 0.04; // em, `.classification-select-wrap > strong`
 const plateWords = ["УРОВЕНЬ 3", "МЕТОД"];
 
-const optionLabels = (Object.values(classificationOptions) as readonly (readonly { value: string; level?: number }[])[])
-  .flatMap((options) => options.map((option) => option.value));
+// The routes of transmission are not a select (a panel of checkboxes, TransmissionRoutesField), so their names are not select labels.
+const optionLabels = (Object.entries(classificationOptions) as [string, readonly { value: string; level?: number }[]][])
+  .filter(([key]) => key !== "transmission").flatMap(([, options]) => options.map((option) => option.value));
 const longestLabel = Math.max(...optionLabels.map((label) => [...label].length));
 const plateText = Math.max(...plateWords.map((word) => [...word].length));
 
@@ -280,9 +254,9 @@ function px(value: string | undefined, name: string) {
   return Number(match[1]);
 }
 
-test("OWN-04 the longest variant label is 17 glyphs: «Контактно-бытовой» (owner 2026-11-28 space audit: no level prefix)", () => {
-  assert.equal(longestLabel, 17);
-  assert.ok(optionLabels.includes("Контактно-бытовой") && !optionLabels.some((label) => label.includes("уровень")));
+test("OWN-04 the longest select label is 14 glyphs: «Предупреждение» (owner 2026-11-28 space audit: no level prefix; the routes are not a select)", () => {
+  assert.equal(longestLabel, 14);
+  assert.ok(optionLabels.includes("Предупреждение") && !optionLabels.some((label) => label.includes("уровень")));
 });
 
 test("OWN-04 the level plate beside the select takes what its text needs and no fixed 92px", () => {
@@ -319,7 +293,11 @@ test("OWN-04 the names of viruses in the editor's lists wrap: no ellipsis, no no
   assert.ok(!css.includes(".editor-record-list strong, .editor-record-list small { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }"));
 });
 
-test("owner 2026-11-29 (round 2, «классификация вылезает»): the dossier's grid has three columns only from 420px of panel, the template keeps 380px, a phone one column", () => {
-  assert.match(css, /@media \(min-width: 431px\) \{ @container \(min-width: 381px\) and \(max-width: 420px\) \{ :is\(\.record-view, \.trash-viewer\) \.classification-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/u);
-  assert.ok(Math.floor((420 - BORDER) / 3) - PADDING_PC - BORDER >= requiredCell - PADDING_PC + 10, "from 420px a third of the panel holds the longest name and the editor's ▾");
+test("owner 2026-11-29 (round 2, «классификация вылезает»; round 3): where the first row has three cells, each holds its longest name and the editor's ▾", () => {
+  assert.ok(!css.includes("@container (min-width: 381px) and (max-width: 420px)"), "the round-2 band is gone: the two-column rule now ends at 430px");
+  const firstRow = (["danger", "spread", "escapeRisk"] as const).flatMap((key) => classificationOptions[key].map((option) => option.value));
+  const longestFirst = Math.max(...firstRow.map((name) => name.length));
+  assert.equal(spanAt("danger", 431), 4, "three cells from 431px of panel");
+  assert.ok(Math.floor((431 - BORDER) / 3) - PADDING_PC - BORDER >= Math.ceil(longestFirst * ADVANCE * MIN_FONT) + 10, "from 431px a third of the panel holds the longest first-row name and the editor's ▾");
+  assert.equal(spanAt("transmission", 431), 6, "the routes there take half of the panel");
 });

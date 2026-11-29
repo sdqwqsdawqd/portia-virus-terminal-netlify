@@ -249,7 +249,8 @@ test("the builder's form has the live editor card's groups, labels, text areas, 
     groups: ["main: Основные данные", "text: Описание", "text: Характеристики PPU", "main: Классификация", "mutations: Мутации"],
     labels: ["Название", "Код", "Статус", "Внешние характеристики", "Физиологические характеристики", "Название", "Описание"],
     areas: ["lead", "lead", "metric", "mutation"],
-    classification: ["danger=Общий уровень опасности", "spread=Распространение", "transmission=Способ распространения", "escapeRisk=Угроза и риск побега", "mind=Разум", "appearance=Вид / внешность", "behavior=Поведение"],
+    // Owner 2026-11-29 (round 3): the order of the dossier — the routes open the second row, after «Угроза и риск побега».
+    classification: ["danger=Общий уровень опасности", "spread=Распространение", "escapeRisk=Угроза и риск побега", "transmission=Способ распространения", "mind=Разум", "appearance=Вид / внешность", "behavior=Поведение"],
     ppu: ["Здоровье|Скорость|Способности"],
   };
   assert.ok(!read("components/portia-editor.tsx").includes(sliceStart), "the editor has no card form of its own any more");
