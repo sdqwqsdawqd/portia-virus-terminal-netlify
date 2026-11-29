@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { NICKNAME_PATTERN } from "./nickname.ts";
 import {
-  ROBLOX_BUCKET_LIMIT, ROBLOX_FOUND_TTL_MS, ROBLOX_GLOBAL_LIMIT, ROBLOX_MISSING_TTL_MS, ROBLOX_NOT_FOUND_TEXT, ROBLOX_UNAVAILABLE_TEXT,
+  ROBLOX_BUCKET_LIMIT, ROBLOX_FOUND_TTL_MS, ROBLOX_GLOBAL_LIMIT, ROBLOX_MISSING_TTL_MS, ROBLOX_NOT_FOUND_TEXT, ROBLOX_REPLY_MAX_BYTES, ROBLOX_UNAVAILABLE_TEXT,
   ROBLOX_USERS_URL, ROBLOX_WINDOW_MS, createRobloxUserLookup, isRobloxUsername, parseRobloxUsersReply, robloxRefusal, robloxUsernameProblem,
 } from "./roblox-username.ts";
 
@@ -67,6 +67,20 @@ test("client: one POST to the Users API with the name, banned users excluded and
   assert.equal(roblox.calls[0].init.method, "POST");
   assert.deepEqual(JSON.parse(String(roblox.calls[0].init.body)), { usernames: ["builderman"], excludeBannedUsers: true });
   assert.ok(roblox.calls[0].init.signal instanceof AbortSignal);
+  assert.equal(roblox.calls[0].init.redirect, "error", "RLS25-60: a redirect is never followed");
+});
+
+test("client (RLS25-60): the reply is read with a 64 KB byte cap; a larger or non-object reply is unavailable", async () => {
+  assert.equal(ROBLOX_REPLY_MAX_BYTES, 64 * 1024);
+  const logs: string[] = [];
+  const padding = "x".repeat(ROBLOX_REPLY_MAX_BYTES);
+  const huge = createRobloxUserLookup({ fetch: async () => new Response(JSON.stringify({ data: [{ id: 1, name: "BigNick" }], padding })), warn: (line) => logs.push(line) });
+  assert.deepEqual(await huge("BigNick", "b1"), { status: "unavailable" });
+  const list = createRobloxUserLookup({ fetch: async () => new Response("[1,2]"), warn: (line) => logs.push(line) });
+  assert.deepEqual(await list("ListNick", "b1"), { status: "unavailable" });
+  assert.deepEqual(logs, ["PORTIA Roblox username lookup failed: reply too large", "PORTIA Roblox username lookup failed: reply not a JSON object"]);
+  const small = createRobloxUserLookup({ fetch: async () => new Response(JSON.stringify({ data: [{ id: 3, name: "SmallNick" }], padding: "x".repeat(1000) })), warn: () => {} });
+  assert.deepEqual(await small("SmallNick", "b1"), { status: "found", id: 3, name: "SmallNick" });
 });
 
 test("client: a name that breaks the format is never sent to Roblox", async () => {

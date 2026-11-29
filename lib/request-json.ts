@@ -11,8 +11,9 @@ export function parseJsonObject(raw: string): Record<string, unknown> | null {
 export type LimitedJsonResult = { status: "ok"; value: Record<string, unknown> } | { status: "too-large" } | { status: "invalid" };
 
 /** Read a JSON request without buffering an unbounded body: the stream is cancelled as soon as it passes maxBytes (bytes, not
- * characters), so a caller can answer «too large» apart from «not a JSON object». A missing body is invalid. */
-export async function readLimitedJsonObject(request: Request, maxBytes: number): Promise<LimitedJsonResult> {
+ * characters), so a caller can answer «too large» apart from «not a JSON object». A missing body is invalid.
+ * Any body works: a Request here, and the Roblox reply (a Response) in lib/roblox-username.ts (RLS25-60). */
+export async function readLimitedJsonObject(request: { body: ReadableStream<Uint8Array> | null }, maxBytes: number): Promise<LimitedJsonResult> {
   if (!request.body || !Number.isSafeInteger(maxBytes) || maxBytes < 1) return { status: "invalid" };
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];

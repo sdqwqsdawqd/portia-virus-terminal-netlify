@@ -9,6 +9,7 @@
 // Fail-closed: when Roblox cannot answer, the request is refused with a "try later" message, never accepted unchecked.
 
 import { isValidNickname, nicknameKey } from "./nickname.ts";
+import { readLimitedJsonObject } from "./request-json.ts";
 
 export const ROBLOX_USERNAME_PATTERN = /^(?=.{3,20}$)[A-Za-z0-9]+(?:_[A-Za-z0-9]+)?$/;
 export const ROBLOX_USERS_URL = "https://users.roblox.com/v1/usernames/users";
@@ -17,6 +18,8 @@ export const ROBLOX_FOUND_TTL_MS = 10 * 60_000;
 // A missing name is kept shorter: someone who has just created the account, or fixed a typo on Roblox, is not held back for long.
 export const ROBLOX_MISSING_TTL_MS = 60_000;
 export const ROBLOX_CACHE_MAX = 1_000;
+// RLS25-60: the reply for one name is a few hundred bytes; it is read with a byte cap and a larger one is "unavailable".
+export const ROBLOX_REPLY_MAX_BYTES = 64 * 1024;
 // Roblox itself allows about 500 calls a minute from one address (x-ratelimit-limit). The site asks Roblox at most once per
 // uncached name per request, at most ROBLOX_BUCKET_LIMIT times per IP bucket and ROBLOX_GLOBAL_LIMIT times overall per window,
 // so the request routes never multiply traffic to Roblox. The counters live in the memory of one server instance.
@@ -128,12 +131,20 @@ export function createRobloxUserLookup(options: RobloxLookupOptions = {}) {
         body: JSON.stringify({ usernames: [name], excludeBannedUsers: true }),
         signal: AbortSignal.timeout(timeoutMs),
         cache: "no-store",
+        // RLS25-60: a redirect is never followed (it would send the name elsewhere); it fails like any other error.
+        redirect: "error",
       });
       if (!response.ok) {
         warn(`PORTIA Roblox username lookup failed: HTTP ${response.status}`);
+        await response.body?.cancel().catch(() => {});
         return { status: "unavailable" };
       }
-      return parseRobloxUsersReply(await response.json(), name);
+      const reply = await readLimitedJsonObject(response, ROBLOX_REPLY_MAX_BYTES);
+      if (reply.status !== "ok") {
+        warn(`PORTIA Roblox username lookup failed: ${reply.status === "too-large" ? "reply too large" : "reply not a JSON object"}`);
+        return { status: "unavailable" };
+      }
+      return parseRobloxUsersReply(reply.value, name);
     } catch (error) {
       // Only the kind of failure is logged, never the nickname.
       warn(`PORTIA Roblox username lookup failed: ${error instanceof Error ? error.name : "unknown"}`);
