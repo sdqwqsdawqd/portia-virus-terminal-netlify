@@ -1784,6 +1784,15 @@ function applyVirusSectionsHunk(text: string): string {
   return next;
 }
 
+// Owner 2026-11-29 (PORTIA-26.2-UX-PATHOGEN-WORDS, round 2): a pathogen is not a virus. Its row in «Корзина» says «ПАТОГЕН В КОРЗИНЕ» and the
+// «ПЕРЕМЕСТИТЬ В КОРЗИНУ» question names a pathogen; a virus keeps its old texts word for word.
+function applyPathogenWordsHunk(text: string): string {
+  let next = text;
+  next = replaceOnce(next, 'const kindText = virus ? "ВИРУС В КОРЗИНЕ" :', 'const kindText = virus ? (virus.kind === "pathogen" ? "ПАТОГЕН В КОРЗИНЕ" : "ВИРУС В КОРЗИНЕ") :', "PATHOGEN-WORDS: the bin row");
+  next = replaceOnce(next, "text={`Переместить «${selectedVirus.name}» в Корзину? В основной базе вирус", "text={selectedVirus.kind === \"pathogen\" ? `Переместить «${selectedVirus.name}» в Корзину? Патоген можно вернуть.` : `Переместить «${selectedVirus.name}» в Корзину? В основной базе вирус", "PATHOGEN-WORDS: the recycle question");
+  return next;
+}
+
 /** owner 2026-11-28 space audit (step 9): no header row above the editor tabs. The heading stays for screen readers; the note «Изменения сохраняются в общей базе!»
  *  becomes the title of a short quiet line at the end of the tabs row. */
 function applySpaceHeaderHunk(text: string): string {
@@ -1852,6 +1861,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-SPACE-HINTS", apply: applySpaceHintsHunk }, // owner 2026-11-28 space audit (step 8): six editor hints ≤ 8 words
   { id: "PORTIA-26.2-SPACE-HEADER", apply: applySpaceHeaderHunk }, // owner 2026-11-28 space audit (step 9): no header row above the editor tabs
   { id: "PORTIA-26.2-UX-VIRUS-SECTIONS", apply: applyVirusSectionsHunk }, // owner 2026-11-29: «Вирусы · Патогены · Комбинации», the level of a combination
+  { id: "PORTIA-26.2-UX-PATHOGEN-WORDS", apply: applyPathogenWordsHunk }, // owner 2026-11-29 (round 2): a pathogen is not a virus — the bin row and the recycle question
 ];
 
 function expectedEditor(sample: string): string {

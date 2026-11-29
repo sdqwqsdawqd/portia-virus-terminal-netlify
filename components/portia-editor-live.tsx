@@ -30,7 +30,7 @@ import { filterInfoIndex, infoPageLevels, levelChipText } from "@/lib/info-index
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
 import { findGuide, findInfo, type PortiaContent, type RichTextDocument, type Virus, type VirusCombination } from "@/lib/portia-content";
 import { ArchiveSectionTabs, CombinationsBrowser, type CombinationEdit } from "@/components/portia-desktop-combinations";
-import { addCombination, addCombinationPhrase, combinationChoicesOf, findCombination, moveCombination, removeCombination, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
+import { addCombination, addCombinationPhrase, archiveWords, combinationChoicesOf, findCombination, moveCombination, removeCombination, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
 import { TRANSMISSION_SEPARATOR, shownTransmissionRoutes } from "@/lib/transmission-routes";
 
 // LIVE-01..05 (26.1-10): the seam of the live editing mode. The editor shows the visitor's own app on the draft; here lives everything that edits it.
@@ -187,7 +187,7 @@ export const liveCopy = {
   /** Owner 2026-11-29: the sections «Патогены» and «Комбинации» of «База вирусов». */
   pathogenCreate: "+ СОЗДАТЬ ПАТОГЕН",
   combinationCreate: "+ СОЗДАТЬ КОМБИНАЦИЮ",
-  pathogensTitle: "Патогены",
+  pathogensTitle: "База патогенов",
   pathogensList: "Список патогенов",
   pathogensEmpty: "Патогенов пока нет",
   pathogenPick: "Выберите патоген в списке",
@@ -720,6 +720,8 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
   const select = (id: string) => { setPicked(id); setOpenLog(null); bridge.setVirusId(id); if (phone) { setPhoneView("detail"); phoneViewTop(); } };
   const live = createLiveApi("viruses", bridge);
   const pathogens = section === "pathogens";
+  // Owner 2026-11-29 (round 2): the words of the section on show (a pathogen is not a virus), the same as the visitor's window.
+  const words = archiveWords[section];
   const rows = viruses.map((item, index) => ({ item, index, at: bridge.draft.viruses.indexOf(item) })).filter(({ item }) => !needle || `${item.name} ${item.code}`.toLocaleLowerCase("ru").includes(needle));
   const switchSection = (next: ArchiveSection) => {
     setArchiveView({ section: next });
@@ -734,11 +736,11 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
     {section === "combinations" ? <CombinationsBrowser combinations={bridge.draft.combinations ?? []} picked={view.combinationId} onPick={(id) => { setArchiveView({ combinationId: id }); if (phone) { setPhoneView("detail"); phoneViewTop(); } }} edit={combinationEditOf(bridge)} detailTop={phoneBack} />
     : <LiveEditContext.Provider value={live}>
       <div className="archive-grid">
-        <aside className="archive-browser" aria-label={pathogens ? liveCopy.pathogensList : liveCopy.virusesList}>
-          <div className="browser-heading"><div><h1>{pathogens ? liveCopy.pathogensTitle : liveCopy.virusesTitle}</h1></div><span className="record-count">{String(viruses.length).padStart(2, "0")}</span></div>
-          <label className="search-box"><span aria-hidden="true">⌕</span><span className="sr-only">{liveCopy.virusesSearchLabel}</span><input value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder={liveCopy.virusesSearch} /></label>
-          <div className="browser-labels" aria-hidden="true"><span>{liveCopy.virusesLabels[0]}</span><span>{liveCopy.virusesLabels[1]}</span></div>
-          <div className="virus-list" role="listbox" aria-label={liveCopy.virusesRecords}>
+        <aside className="archive-browser" aria-label={words.list}>
+          <div className="browser-heading"><div><h1>{words.title}</h1></div><span className="record-count">{String(viruses.length).padStart(2, "0")}</span></div>
+          <label className="search-box"><span aria-hidden="true">⌕</span><span className="sr-only">{words.searchLabel}</span><input value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder={words.search} /></label>
+          <div className="browser-labels" aria-hidden="true"><span>{words.labels[0]}</span><span>{words.labels[1]}</span></div>
+          <div className="virus-list" role="listbox" aria-label={words.records}>
             {rows.map(({ item, index, at }) => {
               const order = live.order({ kind: "viruses" }, at, item.name);
               return <div key={item.id} className="live-index-row" {...order.rowProps}>
@@ -1085,6 +1087,14 @@ function editableMode(): "plaintext-only" | "true" {
   return plaintextOnly ? "plaintext-only" : "true";
 }
 
+/** Owner 2026-11-29 (round 2): the name, the code and the status of a pathogen are named as its own («Название патогена»), not as a virus's. */
+function liveTargetWords(draft: PortiaContent, target: LiveTarget): { label: string; placeholder: string } {
+  const label = liveCopy.targets[target.kind];
+  const placeholder = liveCopy.placeholders[target.kind];
+  const pathogen = (target.kind === "virus-name" || target.kind === "virus-code" || target.kind === "virus-status") && draft.viruses.find((virus) => virus.id === target.virusId)?.kind === "pathogen";
+  return pathogen ? { label: label.replace("вируса", "патогена"), placeholder: placeholder.replace("вируса", "патогена") } : { label, placeholder };
+}
+
 /** A plain text in place: the visitor's own element (its class), made editable. Enter does not break the line. */
 export function LiveText({ bridge, target, value, className }: { bridge: LiveEditorBridge; target: LiveTarget; value: string; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -1105,14 +1115,15 @@ export function LiveText({ bridge, target, value, className }: { bridge: LiveEdi
     }
   });
   const commit = (raw: string) => bridge.changeDraft((next) => { applyLiveText(next, target, raw.replace(/[\r\n]+/g, " ")); });
+  const words = liveTargetWords(bridge.draft, target);
   return <span
     ref={ref}
     className={`live-editable${className ? ` ${className}` : ""}`}
     contentEditable={editableMode()}
     suppressContentEditableWarning
     role="textbox"
-    aria-label={liveCopy.targets[target.kind]}
-    data-placeholder={liveCopy.placeholders[target.kind]}
+    aria-label={words.label}
+    data-placeholder={words.placeholder}
     spellCheck
     onInput={(event) => {
       // Owner 2026-11-26 (batch 9): a place emptied by typing keeps the browser's <br>, so it was not :empty — no placeholder, no width, nothing to
@@ -1738,7 +1749,9 @@ function LiveCardSection({ bridge, cardId, title }: { bridge: LiveEditorBridge; 
  */
 export function LiveRemove({ bridge, item, title }: { bridge: LiveEditorBridge; item: LiveRemovable; title: string }) {
   const [asked, setAsked] = useState(false);
-  const name = title ? `${liveCopy.removeNames[item.kind]} «${title}»` : liveCopy.removeNames[item.kind];
+  // Owner 2026-11-29 (round 2): a pathogen in the bin is removed as a pathogen.
+  const noun = item.kind === "recycled-virus" && bridge.draft.recycledViruses.find((virus) => virus.id === item.virusId)?.kind === "pathogen" ? "патоген" : liveCopy.removeNames[item.kind];
+  const name = title ? `${noun} «${title}»` : noun;
   const remove = () => {
     bridge.closeFormatterFor(...liveRemovedKeys(bridge.draft, item));
     bridge.changeDraft((next) => { applyLiveRemove(next, item); });

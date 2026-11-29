@@ -34,7 +34,7 @@ import { BroadcastCard, BroadcastsHeader, InfoArticle, broadcastTabs } from "@/c
 import { FormattedText, LoadingState, RowBadges, ScientistDocument, VirusRecord } from "@/components/portia-desktop-dossier";
 import { TrashFileRow, TrashHeader, TrashListHead, TrashViewer } from "@/components/portia-desktop-trash";
 import { ArchiveSectionTabs, CombinationsBrowser } from "@/components/portia-desktop-combinations";
-import { sectionCount, sectionOfVirus, sectionPlaceholders, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
+import { archiveWords, sectionCount, sectionOfVirus, sectionPlaceholders, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
 import { PortiaImage } from "@/components/portia-desktop-media";
 import { newRecommendationSeed, pickSearchRecommendations, seededRandom } from "@/lib/search-recommendations";
 import { infoCurrentTitle, infoNextTarget, infoOverviewVisible, infoSectionsButtonLabel, infoSectionsHitCount, revealInfoForSearch, toggleInfoExpanded, type InfoNextTarget } from "@/lib/info-phone-nav";
@@ -1707,6 +1707,8 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
   const guideLostShown = guideCardId === "" ? guideLost : null;
   // Owner 2026-11-29: the list of the section on show (viruses or pathogens); «Комбинации» draw their own list.
   const virusSection = archiveSection === "pathogens" ? "pathogens" : "viruses";
+  // Owner 2026-11-29 (round 2): a pathogen is not a virus — the section says its own words (lib/virus-combinations.ts).
+  const virusWords = archiveWords[virusSection];
   const sectionRecords = sectionViruses(content.viruses, virusSection);
   const activeVirus = virusLostShown ? undefined : sectionRecords.find((virus) => virus.id === activeVirusId) ?? sectionRecords[0];
   const filteredViruses = sectionRecords.filter((virus) => normalizeSearch(`${virus.name} ${virus.code} ${virus.status}`).includes(normalizeSearch(virusQuery)));
@@ -2219,12 +2221,12 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
               loading={archiveView === "loading" ? { list: <AppSkeleton shape="archive" />, record: <AppSkeleton shape="document" /> } : archiveView === "fatal" ? { list: null, record: contentFatal("microscopeGuide") } : undefined}
               detailTop={archiveView === "stale" ? contentStaleBanner : undefined}
             /> : <div className="archive-grid">
-              <aside className="archive-browser" aria-label="Список вирусов">
-                <div className="browser-heading"><div><h1>База вирусов</h1></div><span className="record-count">{String(virusRecordCount).padStart(2, "0")}</span></div>
-                <label className="search-box"><span aria-hidden="true">⌕</span><span className="sr-only">Поиск по базе</span><input value={virusQuery} onChange={(event) => setVirusQuery(event.target.value)} type="search" placeholder="Поиск по имени или коду" /></label>
-                <div className="browser-labels" aria-hidden="true"><span>СУБЪЕКТ</span><span>СТАТУС</span></div>
+              <aside className="archive-browser" aria-label={virusWords.list}>
+                <div className="browser-heading"><div><h1>{virusWords.title}</h1></div><span className="record-count">{String(virusRecordCount).padStart(2, "0")}</span></div>
+                <label className="search-box"><span aria-hidden="true">⌕</span><span className="sr-only">{virusWords.searchLabel}</span><input value={virusQuery} onChange={(event) => setVirusQuery(event.target.value)} type="search" placeholder={virusWords.search} /></label>
+                <div className="browser-labels" aria-hidden="true"><span>{virusWords.labels[0]}</span><span>{virusWords.labels[1]}</span></div>
                 {/* Loading and the empty message are not options, so the container is a listbox only while it holds rows; no wrapper, the phone layout is a flex row. */}
-                <div className="virus-list" role={virusListbox ? "listbox" : undefined} aria-label={virusListbox ? "Записи вирусов" : undefined}>
+                <div className="virus-list" role={virusListbox ? "listbox" : undefined} aria-label={virusListbox ? virusWords.records : undefined}>
                   {archiveView === "loading" ? <AppSkeleton shape="archive" /> : <>
                   {virusRows.map((row) => {
                     if (row.kind === "redacted") return <RedactedPlaceholder key={row.slot} variant="row" level={row.requiredLevel} index={String(row.position + 1).padStart(2, "0")} listItem={virusListbox} />;
@@ -2237,14 +2239,14 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
                     </button>
                     );
                   })}
-                  {!filteredViruses.length && sectionRecords.length > 0 && <div className="list-empty">Совпадений в архиве нет</div>}
+                  {!filteredViruses.length && sectionRecords.length > 0 && <div className="list-empty">{virusWords.noMatch}</div>}
                   </>}
                 </div>
                 <div className="browser-footer"><span><i className="status-dot" />СИНХРОНИЗИРОВАНО</span><span>РЕВИЗИЯ {String(revision).padStart(2, "0")}</span></div>
               </aside>
               <article className="record-view" aria-live="polite">
                 {archiveView === "stale" && contentStaleBanner}
-                {archiveView === "loading" ? <AppSkeleton shape="document" /> : archiveView === "fatal" ? contentFatal("microscopeGuide") : archiveView === "empty" ? <div className="record-empty empty-state"><PortiaIllustration name="microscopeGuide" /><strong>{emptyCopy.archive.heading}</strong><span>{emptyCopy.archive.body}</span></div> : virusLostShown ? <RedactedPlaceholder variant="block" level={virusLostShown.level} /> : !activeVirus ? <div className="record-empty empty-state"><PortiaIllustration name="microscopeGuide" /><strong>{levelCopy.archiveNoOpen.heading}</strong><span>{levelCopy.archiveNoOpen.body}</span></div> : openLog ? <ScientistDocument key={openLog} virus={activeVirus} logId={openLog} viewerLevel={shownViewerLevel(content, viewerLevel)} onBack={() => setOpenLog(null)} /> : <VirusRecord virus={activeVirus} formattedText={content.formattedText} viewerLevel={shownViewerLevel(content, viewerLevel)} onOpenLog={setOpenLog} />}
+                {archiveView === "loading" ? <AppSkeleton shape="document" /> : archiveView === "fatal" ? contentFatal("microscopeGuide") : archiveView === "empty" ? <div className="record-empty empty-state"><PortiaIllustration name="microscopeGuide" /><strong>{virusWords.empty.heading}</strong><span>{virusWords.empty.body}</span></div> : virusLostShown ? <RedactedPlaceholder variant="block" level={virusLostShown.level} /> : !activeVirus ? <div className="record-empty empty-state"><PortiaIllustration name="microscopeGuide" /><strong>{virusWords.noOpen.heading}</strong><span>{virusWords.noOpen.body}</span></div> : openLog ? <ScientistDocument key={openLog} virus={activeVirus} logId={openLog} viewerLevel={shownViewerLevel(content, viewerLevel)} onBack={() => setOpenLog(null)} /> : <VirusRecord virus={activeVirus} formattedText={content.formattedText} viewerLevel={shownViewerLevel(content, viewerLevel)} onOpenLog={setOpenLog} />}
               </article>
             </div>}
           </AppWindow>
@@ -2295,7 +2297,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
                 </> : <>
                 {searchRows.map(({ item: result, unavailable }, index) => (
                   <button key={result.key} type="button" className={`global-result${unavailable ? " is-unavailable" : ""}`} data-result-index={index} aria-disabled={unavailable || undefined} tabIndex={searchRoving ? (index === searchActiveIndex ? 0 : -1) : undefined} onFocus={() => setSearchFocusIndex(index)} onClick={() => { if (!unavailable) openSearchResult(result, index); }}>
-                    <span className="global-result-mark">{result.type === "virus" ? "VIS" : result.type === "employee" ? "EMP" : result.type === "info" ? "INF" : result.type === "guide" ? "REF" : result.type === "file" ? "FILE" : result.type === "app" ? "APP" : "MSG"}</span>
+                    <span className="global-result-mark">{result.type === "virus" ? (result.pathogen ? "PTG" : "VIS") : result.type === "employee" ? "EMP" : result.type === "info" ? "INF" : result.type === "guide" ? "REF" : result.type === "file" ? "FILE" : result.type === "app" ? "APP" : "MSG"}</span>
                     <span className="global-result-main"><span className="global-result-heading"><strong>{result.title || "БЕЗ НАЗВАНИЯ"}</strong><small>{result.meta}</small></span><span className="global-result-preview">{result.body}</span></span>
                     {unavailable && <span className="global-result-status" role="status">Запись недоступна</span>}
                   </button>

@@ -198,7 +198,9 @@ export function VirusCardBody({ virus, formattedText, media, embedMedia = true, 
   ] as const;
   const plain = (value: string): ReactNode => (emptyText !== undefined && value.trim() === "" ? <em className="formatted-empty">{emptyText}</em> : value);
   const text = { embedMedia, emptyText };
-  const infectedPicture = media({ kind: "infected", alt: `Субъект после заражения вирусом ${virus.name}`, label: "Фото после заражения", recordId: `${virus.id}:infected`, priority: "hero" });
+  // Owner 2026-11-29 (round 2): a pathogen is not a virus (a microorganism of the pathogen machine), its card says so.
+  const pathogen = virus.kind === "pathogen";
+  const infectedPicture = media({ kind: "infected", alt: `Субъект после заражения ${pathogen ? "патогеном" : "вирусом"} ${virus.name}`, label: "Фото после заражения", recordId: `${virus.id}:infected`, priority: "hero" });
   return <div className="record-body content-fade">
     <header className="record-header"><div><span className="record-code">{live ? live.text({ kind: "virus-code", virusId: virus.id }, virus.code) : plain(virus.code)}</span><h2>{live ? live.text({ kind: "virus-name", virusId: virus.id }, virus.name) : plain(virus.name)}</h2></div>{live ? live.recordTools(virus, <div className="record-status"><span />{live.text({ kind: "virus-status", virusId: virus.id }, virus.status)}</div>) : <div className="record-status"><span />{plain(virus.status)}</div>}</header>
     <div className="record-document">
@@ -206,7 +208,7 @@ export function VirusCardBody({ virus, formattedText, media, embedMedia = true, 
       <DossierSection index="02" title="ВНЕШНИЕ ХАРАКТЕРИСТИКИ">{live ? liveRich(live, "external", virus.external, "lead-copy") : <FormattedText className="lead-copy" text={virus.external} document={formattedText[portiaTextKey.virus(virus.id, "external")]} {...text} />}</DossierSection>
       <DossierSection index="03" title="ХАРАКТЕРИСТИКИ С PPU"><div className="metric-grid"><div><span>ЗДОРОВЬЕ</span>{live ? liveRich(live, "ppu-health", virus.ppu.health) : <FormattedText text={virus.ppu.health} document={formattedText[portiaTextKey.virus(virus.id, "ppu-health")]} {...text} />}</div><div><span>СКОРОСТЬ</span>{live ? liveRich(live, "ppu-speed", virus.ppu.speed) : <FormattedText text={virus.ppu.speed} document={formattedText[portiaTextKey.virus(virus.id, "ppu-speed")]} {...text} />}</div><div><span>СПОСОБНОСТИ</span>{live ? liveRich(live, "ppu-abilities", virus.ppu.abilities) : <FormattedText text={virus.ppu.abilities} document={formattedText[portiaTextKey.virus(virus.id, "ppu-abilities")]} {...text} />}</div></div></DossierSection>
       <DossierSection index="04" title="ФИЗИОЛОГИЯ">{live ? liveRich(live, "physiology", virus.physiology, "lead-copy") : <FormattedText className="lead-copy" text={virus.physiology} document={formattedText[portiaTextKey.virus(virus.id, "physiology")]} {...text} />}</DossierSection>
-      <DossierSection index="05" title="МУТАЦИИ ВИРУСА"><div className="mutation-grid">{virus.mutations.length === 0 && emptyText !== undefined && <p className="formatted-empty">{emptyText}</p>}{virus.mutations.map((mutation, index) => {
+      <DossierSection index="05" title={pathogen ? "МУТАЦИИ ПАТОГЕНА" : "МУТАЦИИ ВИРУСА"}><div className="mutation-grid">{virus.mutations.length === 0 && emptyText !== undefined && <p className="formatted-empty">{emptyText}</p>}{virus.mutations.map((mutation, index) => {
         const picture = media({ kind: "mutation", index, alt: mutation.name, label: "Скриншот мутации", recordId: `${virus.id}:mutation:${index}`, priority: "lazy" });
         // A name typed in place must not remount the card (the key of a visitor's card holds the name), so the live card is keyed by its position.
         // Owner 2026-11-27 (batch 13): in the editor a mutation is a row of its virus's order, held to move like the other lists.

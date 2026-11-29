@@ -13,6 +13,8 @@ export type SearchItem = {
   meta: string;
   body: string;
   parts?: string[];
+  /** Owner 2026-11-29 (round 2): a pathogen of «База вирусов» is not a virus — its row is marked as a pathogen. */
+  pathogen?: true;
 };
 
 // Each source is typed by the fields the index reads, nothing more.
@@ -96,7 +98,7 @@ export function buildSearchIndex(input: SearchIndexInput): SearchItem[] {
   const items: SearchItem[] = [
     // An app shows its PORTIA:// path under the name, never the repeated internal id (owner, 20-33).
     ...input.apps.map((app) => item("app", app.id, app.label, "ПРИЛОЖЕНИЕ", app.path)),
-    ...input.viruses.map((virus) => item("virus", virus.id, virus.name, virus.kind === "pathogen" ? `ПАТОГЕН · ${virus.code}` : virus.code, virusBody(virus))),
+    ...input.viruses.map((virus) => virus.kind === "pathogen" ? { ...item("virus", virus.id, virus.name, `ПАТОГЕН · ${virus.code}`, virusBody(virus)), pathogen: true as const } : item("virus", virus.id, virus.name, virus.code, virusBody(virus))),
     ...input.employees.map((employee) => item("employee", employee.id, employee.nickname, "СОТРУДНИКИ", `${employee.callsign} ${employee.title} ${employee.rank} ${employee.biography}`)),
     ...input.infoSections.flatMap((section) => [
       item("info", section.id, section.title, "ИНФОРМАЦИЯ", [section.body, infoBlocksText(section.blocks ?? [])].filter(Boolean).join(" ")),
@@ -109,7 +111,7 @@ export function buildSearchIndex(input: SearchIndexInput): SearchItem[] {
     })),
     ...input.broadcasts.filter((broadcast) => broadcast.published).map((broadcast) => item("broadcast", broadcast.id, broadcast.title, broadcastType(broadcast.type), broadcast.body)),
     ...input.recycleFiles.map((file) => item("file", file.id, file.name, recycleFileType(file.kind), recycleFileBody(file, [...input.viruses, ...input.recycledViruses]))),
-    ...input.recycledViruses.map((virus) => item("file", `virus:${virus.id}`, virus.name, "ВИРУС В КОРЗИНЕ", `${virus.code} ${virus.status} ${virus.external} ${virus.physiology}`)),
+    ...input.recycledViruses.map((virus) => item("file", `virus:${virus.id}`, virus.name, virus.kind === "pathogen" ? "ПАТОГЕН В КОРЗИНЕ" : "ВИРУС В КОРЗИНЕ", `${virus.code} ${virus.status} ${virus.external} ${virus.physiology}`)),
   ];
   // A repeated key would give two rows one React key; the first record wins.
   const seen = new Set<string>();

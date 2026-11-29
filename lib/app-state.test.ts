@@ -82,7 +82,8 @@ test("a success clears the failure and takes the new time; a quiet success does 
 
 test("emptyCopy holds the seven UI-SPEC empty texts and the iframe failure is one fixed phrase (D-08)", () => {
   assert.deepEqual(Object.keys(emptyCopy).sort(), ["archive", "employees", "guide", "info", "news", "quests", "trash"]);
-  assert.deepEqual(emptyCopy.archive, { heading: "В базе пока нет записей", body: "Новые записи появятся здесь после публикации." });
+  // owner 2026-11-29 (round 2): the first section of «База вирусов» says «Вирусов пока нет», as «Патогенов пока нет» and «Комбинаций пока нет».
+  assert.deepEqual(emptyCopy.archive, { heading: "Вирусов пока нет", body: "Новые вирусы появятся здесь после публикации." });
   assert.equal(emptyCopy.employees.heading, "Список сотрудников пуст");
   assert.equal(emptyCopy.news.heading, "Новостей пока нет");
   assert.equal(emptyCopy.quests.heading, "Заданий пока нет");

@@ -196,13 +196,14 @@ test("D-10 the table of contents draws a closed section and a closed subsection 
 });
 
 test("S1 empty: a copy of placeholders only is not an empty database; the dossier, the article and the list say nothing is open", () => {
-  assert.ok(desktop.includes("levelCopy.archiveNoOpen.heading") && desktop.includes("levelCopy.archiveNoOpen.body"));
+  // owner 2026-11-29 (round 2): «База вирусов» says it in the words of the section on show (lib/virus-combinations.ts archiveWords).
+  assert.ok(desktop.includes("virusWords.noOpen.heading") && desktop.includes("virusWords.noOpen.body"));
   assert.ok(desktop.includes("levelCopy.sectionsNoOpen.heading") && desktop.includes("levelCopy.sectionsNoOpen.body"));
   // owner 2026-11-29: the count of the section on show («Комбинации» count their own records and slots).
   assert.ok(desktop.includes(': virusRecordCount });') && desktop.includes('sectionCount(content, "combinations")'), "the archive counts placeholders");
   assert.ok(desktop.includes("content.infoSections.length + (content.redaction?.infoSections.length ?? 0)"));
   // A database with nothing at all keeps its own empty text.
-  assert.ok(desktop.includes("emptyCopy.archive.heading") && desktop.includes("emptyCopy.info.heading"));
+  assert.ok(desktop.includes("virusWords.empty.heading") && desktop.includes("emptyCopy.info.heading"));
 });
 
 test("UI-SPEC section 4 the focus moves to the next open row, the search box, the window title, or the block; other focus is left alone", () => {

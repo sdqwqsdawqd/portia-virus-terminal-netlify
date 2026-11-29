@@ -7,7 +7,7 @@ import { BroadcastCard, BroadcastsHeader, InfoArticle, broadcastTabs } from "@/c
 import { TrashFileRow, TrashHeader, TrashListHead, TrashViewer, type TrashEntry } from "@/components/portia-desktop-trash";
 import { RedactedPlaceholder } from "@/components/portia-redacted";
 import { ArchiveSectionTabs, CombinationsBrowser } from "@/components/portia-desktop-combinations";
-import { sectionPlaceholders, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
+import { archiveWords, sectionPlaceholders, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
 import { emptyCopy } from "@/lib/app-state";
 import { broadcastFeed, localDateKey, type BroadcastTab } from "@/lib/broadcasts";
 import { levelCopy } from "@/lib/level-copy";
@@ -90,11 +90,13 @@ function VirusSectionPreview({ content, level, section }: { content: PortiaConte
   const records = sectionViruses(content.viruses, section);
   const rows = mergePlaceholders(records, sectionPlaceholders(content.redaction, section));
   const virus = records.find((item) => item.id === picked) ?? records[0] ?? null;
+  // Owner 2026-11-29 (round 2): the words of the section (a pathogen is not a virus), the same as the visitor's window.
+  const words = archiveWords[section];
   return <div className="archive-grid">
-    <aside className="archive-browser" aria-label={levelPreviewCopy.appNames.archive}>
-      <div className="browser-heading"><div><h1>{levelPreviewCopy.appNames.archive}</h1></div><span className="record-count">{String(rows.length).padStart(2, "0")}</span></div>
-      <div className="browser-labels" aria-hidden="true"><span>СУБЪЕКТ</span><span>СТАТУС</span></div>
-      <div className="virus-list" role={rows.length ? "listbox" : undefined} aria-label={rows.length ? "Записи вирусов" : undefined}>
+    <aside className="archive-browser" aria-label={words.list}>
+      <div className="browser-heading"><div><h1>{words.title}</h1></div><span className="record-count">{String(rows.length).padStart(2, "0")}</span></div>
+      <div className="browser-labels" aria-hidden="true"><span>{words.labels[0]}</span><span>{words.labels[1]}</span></div>
+      <div className="virus-list" role={rows.length ? "listbox" : undefined} aria-label={rows.length ? words.records : undefined}>
         {rows.map((row) => {
           if (row.kind === "redacted") return <RedactedPlaceholder key={row.slot} variant="row" level={row.requiredLevel} index={number(row.position)} listItem />;
           const item = row.item;
@@ -107,8 +109,8 @@ function VirusSectionPreview({ content, level, section }: { content: PortiaConte
       </div>
     </aside>
     <article className="record-view">
-      {!rows.length ? <div className="record-empty empty-state"><strong>{emptyCopy.archive.heading}</strong><span>{emptyCopy.archive.body}</span></div>
-        : !virus ? <div className="record-empty empty-state"><strong>{levelCopy.archiveNoOpen.heading}</strong><span>{levelCopy.archiveNoOpen.body}</span></div>
+      {!rows.length ? <div className="record-empty empty-state"><strong>{words.empty.heading}</strong><span>{words.empty.body}</span></div>
+        : !virus ? <div className="record-empty empty-state"><strong>{words.noOpen.heading}</strong><span>{words.noOpen.body}</span></div>
         : openLog ? <ScientistDocument key={openLog} virus={virus} logId={openLog} viewerLevel={level} onBack={() => setOpenLog(null)} />
         : <VirusRecord virus={virus} formattedText={content.formattedText} viewerLevel={level} onOpenLog={setOpenLog} />}
     </article>

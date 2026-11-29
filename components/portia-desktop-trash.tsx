@@ -2,6 +2,7 @@
 
 import { portiaTextKey, type PortiaContent, type RecycleFile, type Virus } from "@/lib/portia-content";
 import { recycleFileBody, recycleFileType } from "@/lib/search-index";
+import { recordWords } from "@/lib/virus-combinations";
 import { FormattedText, ScientistDocument, VirusRecord } from "@/components/portia-desktop-dossier";
 import { PortiaImage } from "@/components/portia-desktop-media";
 import { useLiveEdit } from "@/components/portia-live-edit";
@@ -27,7 +28,7 @@ export type TrashEntry = { type: "virus"; virus: Virus } | { type: "file"; file:
 export function TrashFileRow({ entry, active, onOpen, hitClass = "", hitProps }: { entry: TrashEntry; active: boolean; onOpen: () => void; hitClass?: string; hitProps?: { "data-search-hit"?: string; "aria-current"?: "true" } }) {
   const className = `trash-file-row${active ? " active" : ""}${hitClass}`;
   if (entry.type === "virus") {
-    return <button className={className} {...hitProps} type="button" onClick={onOpen}><span className="trash-file-name"><i className="trash-file-icon virus">V</i><strong>{entry.virus.name}</strong></span><span>C:\PORTIA\VIRUS_ARCHIVE</span><span>Вирус в корзине</span></button>;
+    return <button className={className} {...hitProps} type="button" onClick={onOpen}><span className="trash-file-name"><i className="trash-file-icon virus">{recordWords(entry.virus).letter}</i><strong>{entry.virus.name}</strong></span><span>C:\PORTIA\VIRUS_ARCHIVE</span><span>{recordWords(entry.virus).One} в корзине</span></button>;
   }
   const { file } = entry;
   return <button className={className} {...hitProps} type="button" onClick={onOpen}><span className="trash-file-name"><i className={`trash-file-icon ${file.kind}`}>{file.kind === "virus" ? "V" : file.kind === "image" ? "IMG" : "TXT"}</i><strong>{file.name}</strong></span><span>{file.location}</span><span>{recycleFileType(file.kind)}</span></button>;
@@ -57,7 +58,7 @@ export function TrashViewer({ entry, formattedText, viruses, linkChoices = virus
   if (entry.type === "virus") {
     const { virus } = entry;
     return <div className="trash-viewer virus doc-open">
-      <div className="trash-viewer-head"><div><span>ВИРУС В КОРЗИНЕ</span><strong>{virus.name} / {virus.code}</strong></div>{live && live.remove({ kind: "recycled-virus", virusId: virus.id }, virus.name)}{closeButton}</div>
+      <div className="trash-viewer-head"><div><span>{recordWords(virus).inBin}</span><strong>{virus.name} / {virus.code}</strong></div>{live && live.remove({ kind: "recycled-virus", virusId: virus.id }, virus.name)}{closeButton}</div>
       <div className="trash-viewer-body trash-virus-document doc-print">
         {live && openLog
           ? <ScientistDocument key={openLog} virus={virus} logId={openLog} viewerLevel={viewerLevel} onBack={() => onCloseLog?.()} />

@@ -1127,7 +1127,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
               const file = !isVirus ? draft.recycleFiles.find((item) => item.id === id) : null;
               if (!virus && !file) return null;
               const title = virus?.name || file?.name || "БЕЗ ИМЕНИ";
-              const kindText = virus ? "ВИРУС В КОРЗИНЕ" : file!.kind === "virus" ? "ФАЙЛ ВИРУСА" : file!.kind === "image" ? "ИЗОБРАЖЕНИЕ" : "ТЕКСТОВЫЙ ФАЙЛ";
+              const kindText = virus ? (virus.kind === "pathogen" ? "ПАТОГЕН В КОРЗИНЕ" : "ВИРУС В КОРЗИНЕ") : file!.kind === "virus" ? "ФАЙЛ ВИРУСА" : file!.kind === "image" ? "ИЗОБРАЖЕНИЕ" : "ТЕКСТОВЫЙ ФАЙЛ";
               return <div className="editor-record-row" id={`card-${key}`} data-sort-index={index} key={key}>
                 <OrderDragHandle index={index} label={title} onMove={(from, to) => changeDraft((next) => { const order = recycleKeys(next); moveArrayItem(order, from, to); next.recycleOrder = order; })} />
                 <button type="button" className={(virus ? virus.id === shownRecycledVirusId : file!.id === shownRecycleFileId) ? "active" : ""} aria-current={(virus ? virus.id === shownRecycledVirusId : file!.id === shownRecycleFileId) ? "true" : undefined} onClick={() => openRecycleEntry(key)}>
@@ -1309,7 +1309,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
       {dialog === "recycle" && selectedVirus && (
         <ConfirmDialog
           title="ПЕРЕМЕСТИТЬ В КОРЗИНУ"
-          text={`Переместить «${selectedVirus.name}» в Корзину? В основной базе вирус исчезнет, но его можно будет редактировать и восстановить из Корзины.`}
+          text={selectedVirus.kind === "pathogen" ? `Переместить «${selectedVirus.name}» в Корзину? Патоген можно вернуть.` : `Переместить «${selectedVirus.name}» в Корзину? В основной базе вирус исчезнет, но его можно будет редактировать и восстановить из Корзины.`}
           actions={[
             { label: "ПЕРЕМЕСТИТЬ", tone: "danger", onClick: () => { setDialog(null); moveSelectedVirusToRecycle(); } },
             { label: "ОТМЕНА", tone: "secondary", autoFocus: true, onClick: () => setDialog(null) },

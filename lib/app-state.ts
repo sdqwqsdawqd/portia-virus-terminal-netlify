@@ -25,7 +25,8 @@ export const accessCheckFailedText = "Не удалось проверить п�
 
 // Empty states (D-08): a successful load with 0 records. No button, calm tone.
 export const emptyCopy: Record<"archive" | "employees" | "news" | "quests" | "info" | "guide" | "trash", { heading: string; body: string }> = {
-  archive: { heading: "В базе пока нет записей", body: "Новые записи появятся здесь после публикации." },
+  // Owner 2026-11-29 (round 2): «База вирусов» has «Вирусы · Патогены · Комбинации»; this is the first section (lib/virus-combinations.ts reads it).
+  archive: { heading: "Вирусов пока нет", body: "Новые вирусы появятся здесь после публикации." },
   employees: { heading: "Список сотрудников пуст", body: "Сотрудники появятся здесь, когда таблица будет заполнена." },
   news: { heading: "Новостей пока нет", body: "Опубликованные материалы появятся здесь." },
   quests: { heading: "Заданий пока нет", body: "Опубликованные материалы появятся здесь." },

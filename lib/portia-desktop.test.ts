@@ -79,7 +79,7 @@ test("virus rows are options of the listbox only when there are rows (A11Y-01)",
   assert.ok(row.includes('role="option"') && row.includes("aria-selected={virus.id === activeVirus?.id}"), row);
   assert.ok(source.includes("const virusListbox = contentReady && filteredViruses.length > 0;"));
   const list = /<div className="virus-list"[^\n]*>/.exec(source)?.[0] ?? "";
-  assert.ok(list.includes('role={virusListbox ? "listbox" : undefined}') && list.includes('aria-label={virusListbox ? "Записи вирусов" : undefined}'), list);
+  assert.ok(list.includes('role={virusListbox ? "listbox" : undefined}') && list.includes('aria-label={virusListbox ? virusWords.records : undefined}') /* owner 2026-11-29 (round 2): the words of the section */, list);
 });
 
 test("the Roblox portrait link has its tooltip and the plain portrait none (A11Y-02)", () => {
@@ -1197,7 +1197,7 @@ function windowBody(app: string) {
 test("every data window picks skeleton, fatal panel, stale strip and the shared empty text from appViewState (D-05..D-08)", () => {
   assert.ok(count(desktopMain, "appViewState(") >= 6, "one appViewState call per data window");
   const rows: [string, string, string[]][] = [
-    ["archive", "archive", ["archive"]],
+    ["archive", "archive", []], // owner 2026-11-29 (round 2): the words of the section on show (archiveWords; «Вирусы» reads emptyCopy.archive)
     ["employees", "employees", ["employees"]],
     ["info", "info", ["info"]],
     ["broadcasts", "broadcasts", ["[broadcastTab]"]],
@@ -1211,6 +1211,7 @@ test("every data window picks skeleton, fatal panel, stale strip and the shared 
     for (const key of keys) assert.ok(body.includes(key.startsWith("[") ? `emptyCopy${key}` : `emptyCopy.${key}`), `${app} empty ${key}`);
     assert.ok(!body.includes("<LoadingState"), `${app} no spinner loader`);
   }
+  assert.ok(windowBody("archive").includes("virusWords.empty.heading"), "archive empty: the words of the section on show");
   assert.ok(!desktopMain.includes("В базе пока нет вирусов") && !desktopMain.includes("Квестов и задач пока нет"));
 });
 

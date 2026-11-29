@@ -399,7 +399,7 @@ export function ArchivedVirusEditor({ virus, uploadState, uploadMessage, onUploa
   const [dossierTab, setDossierTab] = useState<DossierTab>("main");
   const cardTabs = useCardTabSelection();
   return <div className="editor-form virus-editor-form etab-detail">
-    <p className="editor-guidance">Полная запись вируса в Корзине.</p>
+    <p className="editor-guidance">{virus.kind === "pathogen" ? "Полная запись патогена в Корзине." : "Полная запись вируса в Корзине."}</p>
     <DossierTabs active={dossierTab} changed={dossierChanged} onSelect={setDossierTab} />
     {dossierTab === "main" && <EditorGroup title="Основные данные">
       <Field label="Название"><input value={virus.name} onChange={(event) => onChange((item) => { item.name = event.target.value; })} /></Field>

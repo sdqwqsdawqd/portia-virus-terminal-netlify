@@ -2,10 +2,66 @@
 // Pure helpers of the sections and of the editing of a combination; the editor's page calls them inside its draft change, so one edit is one undo step.
 import { isPathogen, MAX_COMBINATION_CARDS, MAX_COMBINATION_COUNT, type CombinationCard, type PortiaContent, type RedactedSlot, type Virus, type VirusCombination } from "./portia-content.ts";
 import { combinationVirusChoices } from "./virus-catalog.ts";
+import { emptyCopy } from "./app-state.ts";
 
 export type ArchiveSection = "viruses" | "pathogens" | "combinations";
 export const ARCHIVE_SECTIONS: readonly ArchiveSection[] = ["viruses", "pathogens", "combinations"];
 export const archiveSectionLabels: Record<ArchiveSection, string> = { viruses: "Вирусы", pathogens: "Патогены", combinations: "Комбинации" };
+
+/**
+ * Owner 2026-11-29 (round 2): a pathogen is not a virus — a microorganism of the pathogen machine that makes its carrier stronger or weaker. Every
+ * text of a section is read from here, so «Патогены» never says «вирус» and the three sections (the visitor's window, the editor and «Сайт глазами
+ * уровня») say the same thing in the same place.
+ */
+export type ArchiveWords = {
+  /** The heading of the list. */
+  title: string;
+  /** The list (aria-label) and its rows. */
+  list: string;
+  records: string;
+  search: string;
+  searchLabel: string;
+  labels: readonly [string, string];
+  noMatch: string;
+  /** Nothing in the section at all. */
+  empty: { heading: string; body: string };
+  /** Only closed records (placeholders) for this viewer. */
+  noOpen: { heading: string; body: string };
+  /** Records exist, none is picked. */
+  pick: string;
+  create: string;
+};
+
+export const archiveWords: Record<ArchiveSection, ArchiveWords> = {
+  viruses: {
+    title: "База вирусов", list: "Список вирусов", records: "Записи вирусов", search: "Поиск по имени или коду", searchLabel: "Поиск вирусов",
+    labels: ["СУБЪЕКТ", "СТАТУС"], noMatch: "Совпадений нет",
+    empty: emptyCopy.archive,
+    noOpen: { heading: "Доступных вирусов нет", body: "Все вирусы требуют более высокого допуска." },
+    pick: "Выберите вирус в списке", create: "+ СОЗДАТЬ ВИРУС",
+  },
+  pathogens: {
+    title: "База патогенов", list: "Список патогенов", records: "Записи патогенов", search: "Поиск по имени или коду", searchLabel: "Поиск патогенов",
+    labels: ["ПАТОГЕН", "СТАТУС"], noMatch: "Совпадений нет",
+    empty: { heading: "Патогенов пока нет", body: "Новые патогены появятся здесь после публикации." },
+    noOpen: { heading: "Доступных патогенов нет", body: "Все патогены требуют более высокого допуска." },
+    pick: "Выберите патоген в списке", create: "+ СОЗДАТЬ ПАТОГЕН",
+  },
+  combinations: {
+    title: "Комбинации", list: "Список комбинаций", records: "Записи комбинаций", search: "Имя или вирус", searchLabel: "Поиск комбинаций",
+    labels: ["КОМБИНАЦИЯ", "КАРТ"], noMatch: "Совпадений нет",
+    empty: { heading: "Комбинаций пока нет", body: "Проверенные комбинации появятся здесь." },
+    noOpen: { heading: "Доступных комбинаций нет", body: "Все комбинации требуют более высокого допуска." },
+    pick: "Выберите комбинацию в списке", create: "+ СОЗДАТЬ КОМБИНАЦИЮ",
+  },
+};
+
+/** The words of one record of the list: a virus or a pathogen (the noun in its cases, the bin, the search mark). */
+export function recordWords(virus: Pick<Virus, "kind">) {
+  return isPathogen(virus)
+    ? { one: "патоген", of: "патогена", by: "патогеном", One: "Патоген", ONE: "ПАТОГЕН", inBin: "ПАТОГЕН В КОРЗИНЕ", mark: "PTG", letter: "P", mutations: "МУТАЦИИ ПАТОГЕНА" } as const
+    : { one: "вирус", of: "вируса", by: "вирусом", One: "Вирус", ONE: "ВИРУС", inBin: "ВИРУС В КОРЗИНЕ", mark: "VIS", letter: "V", mutations: "МУТАЦИИ ВИРУСА" } as const;
+}
 
 /** The records of a virus section in the order of the list (viruses without the pathogens, or the pathogens alone). */
 export function sectionViruses<T extends Pick<Virus, "kind">>(viruses: readonly T[], section: Exclude<ArchiveSection, "combinations">): T[] {
