@@ -6,7 +6,7 @@ import { normalizePortiaContent, normalizeCombinations } from "./portia-content-
 import { combinationSlotId, redactContentForViewer, WITHHELD_NAME, withoutViewerMarkers } from "./level-redact.ts";
 import { isViewerShapedContent, normalizeContentRedaction } from "./level-placeholders.ts";
 import { catalogSaveRefusal, prepareContentSave } from "./content-save.ts";
-import { removeVirusForever } from "./editor-items.ts";
+import { combinationsHidingRecord, removeVirusForever } from "./editor-items.ts";
 import { changedSections, sectionOfKey } from "./editor-changes.ts";
 import { contentRefusal } from "./editor-tabs.ts";
 import { imageUrlsOfRecord, replaceImageInContent } from "./media-rewrite.ts";
@@ -288,9 +288,10 @@ test("security Info-1 canary (RLS25-51, RLS25-53): the catalog exception reads o
   assert.ok(!/^import .*portia-content/m.test(source), "the catalog module never reads stored content");
   const redact = readFileSync(new URL("./level-redact.ts", import.meta.url), "utf8");
   assert.match(redact, /const pathogenCatalog = pathogenCatalogNames\(content\.pathogenCatalog\);\s*const catalog = \[\.\.\.catalogNames\(content\.virusCatalog\), \.\.\.pathogenCatalog\];/, "the redaction's catalog is the stored catalogs in force (round 3: viruses and pathogens)");
-  // Owner 2026-11-29 (round 3): two calls — an entry of a card and a name of «Получен из»; each reads the catalog in force and nothing else.
-  assert.deepEqual(redact.match(/isCatalogVirusName\([^)]*\)/g), ["isCatalogVirusName(entry.name, catalog)", "isCatalogVirusName(entry.name, pathogenCatalog)", "isCatalogVirusName(name, catalog)"]);
-  assert.match(redact, /!isCatalogVirusName\(entry\.name, catalog\)/, "and only that list is the exception (never the base names)");
+  // Owner 2026-11-29 (round 3); security review 2026-11-29 (M-1, allow-list): one allow-list for an entry of a card and a name of «Получен из», and the
+  // source of a pathogen entry; each reads the catalog in force and nothing else.
+  assert.deepEqual(redact.match(/isCatalogVirusName\([^)]*\)/g), ["isCatalogVirusName(name, catalog)", "isCatalogVirusName(entry.name, pathogenCatalog)"]);
+  assert.match(redact, /openVirusNames\.has\(key\) \|\| isCatalogVirusName\(name, catalog\)/, "and only that list is the exception (never the base names)");
 });
 
 test("owner 2026-11-29 (round 2/3): the status of a virus and of a pathogen is stored in capitals; «УКРЕПЛЕНИЕ», «ПАРЕГОРИЯ», «ЛИКВИДАЦИЯ» are pathogens, not statuses", () => {
@@ -510,4 +511,61 @@ test("owner 2026-11-29 (round 3): «УДАЛИТЬ НАВСЕГДА» — a viru
   assert.match(seam, /foreverTitle: "Удалить навсегда\?"/);
   assert.match(seam, /Это нельзя отменить после сохранения\./);
   assert.match(seam, /tools: \(combination\) => <div className="live-tools live-record-tools"><ForeverDelete /, "a combination's delete is the permanent one, asked first");
+});
+
+// Security review 2026-11-29 (M-1, L-1, L-2): the names of cards and of «Получен из» are shown by an allow-list, so a closed record deleted for ever
+// does not become public, and a longer name around a closed one is withheld.
+test("security M-1: a closed pathogen deleted for ever leaves its name withheld from level 1 — cards and «Получен из»", () => {
+  const content = normalizePortiaContent({
+    ...emptyPortiaContent,
+    viruses: [virus("v1", "Omega Red"), virus("p1", "Kraken", { kind: "pathogen", derivedFrom: ["Hidden Seed", "Omega Red"] }), virus("p9", "Hidden Seed", { kind: "pathogen", level: 4 })],
+    combinations: [{ id: "c1", name: "Open combo", cards: [{ entries: [{ source: "pathogen", name: "Hidden Seed", count: 2 }, { source: "virus", name: "Omega Red", count: 1 }] }], image: "", pros: ["Hidden Seed быстро", "Быстро"], cons: [], notes: "" }],
+  })!;
+  const draft = structuredClone(content);
+  assert.equal(combinationsHidingRecord(draft, "p9"), 1, "the question of the deletion says one combination is touched");
+  assert.equal(combinationsHidingRecord(draft, "v1"), 0, "a catalog name stays public after the deletion");
+  assert.ok(removeVirusForever(draft, "p9"));
+  for (const copy of [content, draft]) {
+    const view = redactContentForViewer(copy, 1, slotOf);
+    const json = JSON.stringify(view);
+    assert.ok(!json.includes("Hidden Seed"), "the closed name never reaches level 1, before or after the deletion");
+    assert.deepEqual(view.combinations![0].cards[0].entries, [{ source: "catalog", name: "", count: 2, withheld: true }, { source: "virus", name: "Omega Red", count: 1 }]);
+    assert.deepEqual(view.viruses.find((item) => item.id === "p1")!.derivedFrom, ["Omega Red"]);
+    assert.deepEqual(view.combinations![0].pros, ["Быстро"], "a pro naming a withheld card name goes too");
+  }
+  // The editor's copy (not a viewer copy) is untouched: the entries stay as they are.
+  assert.equal(draft.combinations![0].cards[0].entries[0].name, "Hidden Seed");
+  assert.deepEqual(draft.viruses.find((item) => item.id === "p1")!.derivedFrom, ["Hidden Seed", "Omega Red"]);
+  const editor = redactContentForViewer(draft, 5, slotOf);
+  assert.equal(editor.combinations![0].cards[0].entries[0].withheld, true, "a name no record and no catalog carries is withheld at every level (fail closed)");
+});
+
+test("security L-1: «Kraken Prime» for a closed «Kraken» is withheld; open record names and codes and catalog names are shown", () => {
+  const content = normalizePortiaContent({
+    ...emptyPortiaContent,
+    viruses: [virus("v1", "Open Strain", { code: "OS-1" }), virus("v2", "Kraken", { level: 4 }), virus("p1", "Open Path", { kind: "pathogen" })],
+    pathogenCatalog: ["ПАРЕГОРИЯ"],
+    combinations: [{ id: "c1", name: "Combo", cards: [{ entries: [
+      { source: "catalog", name: "Kraken Prime", count: 1 },
+      { source: "virus", name: "Kraken", count: 1 },
+      { source: "virus", name: "open-strain", count: 2 },
+      { source: "virus", name: "OS 1", count: 3 },
+      { source: "pathogen", name: "Open Path", count: 4 },
+      { source: "catalog", name: "Plague", count: 5 },
+      { source: "pathogen", name: "парегория", count: 6 },
+    ] }], image: "", pros: [], cons: [], notes: "" }],
+  })!;
+  const entries = redactContentForViewer(content, 1, slotOf).combinations![0].cards[0].entries;
+  assert.deepEqual(entries.map((entry) => entry.withheld ? `███ ×${entry.count}` : `${entry.source}:${entry.name}`), ["███ ×1", "███ ×1", "virus:open-strain", "catalog:OS 1", "pathogen:Open Path", "catalog:Plague", "pathogen:парегория"]);
+  const top = redactContentForViewer(content, 5, slotOf).combinations![0].cards[0].entries;
+  assert.equal(top[1].name, "Kraken", "a viewer who sees «Kraken» sees its name");
+  assert.equal(top[0].withheld, true, "«Kraken Prime» is no record's name: withheld for every viewer");
+});
+
+test("security L-2: a card entry name is cut to the catalog name length; a legacy card still migrates", () => {
+  const long = "X".repeat(200);
+  const [combination] = normalizeCombinations([{ id: "c", cards: [{ entries: [{ source: "catalog", name: `  ${long}  `, count: 1 }] }, { virus: "  Plague  ", count: 2 }] }]);
+  assert.equal(combination.cards[0].entries[0].name.length, MAX_VIRUS_CATALOG_NAME_LENGTH);
+  assert.deepEqual(combination.cards[1].entries, [{ source: "catalog", name: "Plague", count: 2 }], "a stored card { virus, count } is a card of one entry");
+  assert.deepEqual(normalizeCombinations(normalizeCombinations([{ id: "c", cards: [{ virus: "Plague", count: 2 }] }])), normalizeCombinations([{ id: "c", cards: [{ virus: "Plague", count: 2 }] }]), "idempotent");
 });

@@ -35,7 +35,7 @@ import { type ImageFraming, normalizeImageFraming } from "./image-framing.ts";
 import { MIN_ACCESS_LEVEL, requiredLevelOf, type AccessLevel } from "./access-levels.ts";
 import { normalizeContentRedaction } from "./level-placeholders.ts";
 import { canonicalTransmission } from "./transmission-routes.ts";
-import { normalizeVirusCatalog, virusNameKey } from "./virus-catalog.ts";
+import { MAX_VIRUS_CATALOG_NAME_LENGTH, normalizeVirusCatalog, virusNameKey } from "./virus-catalog.ts";
 import { parseRichLink, richLinkValue } from "./rich-link.ts";
 
 // Every save and every cached read passes through here: unknown input in, a complete PortiaContent out.
@@ -465,7 +465,8 @@ export function normalizeCombinationPhrases(value: unknown): CombinationPhrases 
 // (`sourceOf`), else the catalog — and a card with no virus an empty card; a stored source the list does not know is read the same way.
 const countOf = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? Math.min(MAX_COMBINATION_COUNT, Math.max(1, Math.round(value))) : 1);
 function normalizeCombinationEntry(entry: Record<string, unknown>, nameField: "name" | "virus", sourceOf: (name: string) => VirusSource): CombinationEntry | null {
-  const name = textOf(entry[nameField]).trim();
+  // Security review 2026-11-29 (L-2): a name is cut to the length a catalog name keeps, as «Получен из» is.
+  const name = textOf(entry[nameField]).replace(/\s+/g, " ").trim().slice(0, MAX_VIRUS_CATALOG_NAME_LENGTH).trim();
   // A withheld marker is kept as true whatever its value: a forged or damaged one fails closed (the save refuses a copy that carries it).
   const withheld = "withheld" in entry;
   if (!name && !withheld) return null;

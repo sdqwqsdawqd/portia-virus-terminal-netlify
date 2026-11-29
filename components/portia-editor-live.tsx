@@ -22,7 +22,7 @@ import {
   accessPreviewStates, applyLiveAdd, applyLiveCards, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveTableSwap, applyLiveText, isSignificantRemoval, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlices, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS, LIVE_SEAM_TABS,
   type AccessPreviewId, type LiveAddKind, type LiveApp, type LivePhraseGroup, type LiveCardsTarget, type LiveChoiceTarget, type LiveContainer, type LiveDateTarget, type LiveFlagTarget, type LiveImageTarget, type LiveList, type LiveRemovable, type LiveSettingsPatch, type LiveTarget,
 } from "@/lib/live-edit";
-import { makeId, moveGuideCard, removeVirusForever } from "@/lib/editor-items";
+import { combinationsHidingRecord, makeId, moveGuideCard, removeVirusForever } from "@/lib/editor-items";
 import { moveGuideCardAcross } from "@/lib/guide-card-move";
 import { richLinkValue } from "@/lib/rich-link";
 import { copyInfoSection, copyInfoSubsection } from "@/lib/info-copy";
@@ -232,6 +232,8 @@ export const liveCopy = {
   forever: "УДАЛИТЬ НАВСЕГДА",
   foreverTitle: "Удалить навсегда?",
   foreverText: (name: string) => `${name}. Это нельзя отменить после сохранения.`,
+  /** Security review 2026-11-29 (M-1): the cards naming a deleted record keep their entries; the server then shows them «███». */
+  foreverHidden: (count: number) => ` В ${count} ${count % 10 === 1 && count % 100 !== 11 ? "комбинации" : "комбинациях"} это имя станет скрытым.`,
   foreverConfirm: "УДАЛИТЬ НАВСЕГДА",
   mutationShot: "Скриншот мутации",
   virusPick: "Выберите вирус в списке",
@@ -940,7 +942,7 @@ function LiveRecordTools({ bridge, virus, status }: { bridge: LiveEditorBridge; 
   return <div className="live-tools live-record-tools">
     <span className="live-status-tools">{status}<LiveStatusPresets bridge={bridge} virus={virus} /></span>
     {bridge.recycleVirus && <button type="button" className="danger-control live-button" title={liveCopy.recycleHint} aria-label={`${liveCopy.recycleHint}: ${virus.name || liveCopy.untitled}`} onClick={() => bridge.recycleVirus?.(virus.id)}>{liveCopy.recycle}</button>}
-    {bridge.recycleVirus && bridge.draft.viruses.some((item) => item.id === virus.id) && <ForeverDelete name={`${virus.kind === "pathogen" ? "Патоген" : "Вирус"} «${virus.name || liveCopy.untitled}»`} onDelete={() => {
+    {bridge.recycleVirus && bridge.draft.viruses.some((item) => item.id === virus.id) && <ForeverDelete name={`${virus.kind === "pathogen" ? "Патоген" : "Вирус"} «${virus.name || liveCopy.untitled}»`} hiddenIn={combinationsHidingRecord(bridge.draft, virus.id)} onDelete={() => {
       const pathogen = virus.kind === "pathogen";
       const next = bridge.draft.viruses.find((item) => item.id !== virus.id && (item.kind === "pathogen") === pathogen);
       bridge.closeFormatterFor(...liveRemovedKeys(bridge.draft, { kind: "recycled-virus", virusId: virus.id }));
@@ -955,13 +957,13 @@ function LiveRecordTools({ bridge, virus, status }: { bridge: LiveEditorBridge; 
  * Owner 2026-11-29 (round 3): «УДАЛИТЬ НАВСЕГДА» — a virus, a pathogen or a combination goes at once, not to the bin. The question always comes first
  * («Удалить навсегда? Это нельзя отменить после сохранения.», focus on «ОТМЕНА»); ↶ / Ctrl+Z still brings it back before the save.
  */
-function ForeverDelete({ name, onDelete }: { name: string; onDelete: () => void }) {
+function ForeverDelete({ name, hiddenIn = 0, onDelete }: { name: string; hiddenIn?: number; onDelete: () => void }) {
   const [asked, setAsked] = useState(false);
   return <>
     <button type="button" className="danger-control live-button live-forever" aria-label={`${liveCopy.forever}: ${name}`} onClick={() => setAsked(true)}>{liveCopy.forever}</button>
     {asked && createPortal(<ConfirmDialog
       title={liveCopy.foreverTitle}
-      text={liveCopy.foreverText(name)}
+      text={liveCopy.foreverText(name) + (hiddenIn > 0 ? liveCopy.foreverHidden(hiddenIn) : "")}
       onCancel={() => setAsked(false)}
       actions={[
         { label: liveCopy.foreverConfirm, tone: "danger", onClick: () => { setAsked(false); onDelete(); } },

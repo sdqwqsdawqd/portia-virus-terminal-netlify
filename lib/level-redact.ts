@@ -14,16 +14,19 @@
 //   server does not cut it. This is a known limit written in .planning/PROJECT.md, not hidden. A draft broadcast is not sent.
 // - Owner 2026-11-29: a closed pathogen or combination is a slot of its own list (`redaction.pathogens`, `redaction.combinations`) with the same
 //   three fields as a closed virus, at its index in that list; a combination's slot is taken in its own namespace (combinationSlotId, Low-1).
-//   An open combination is copied by name; an entry of a card (round 3: a card holds several) naming a record closed to the viewer by its name or
-//   code (case, spaces, hyphens and dots do not matter, Low-3), and not carried by an open record or the public catalog (lib/virus-catalog.ts),
-//   keeps only its count and `withheld: true`; the source of an open entry is «патоген»/«база» only when an open record of that kind carries it. Its free text goes through the closed-name check (Low-2): a pro, a con or a line of the notes naming a closed record is
+//   An open combination is copied by name; an entry of a card (round 3: a card holds several) and a «Получен из» name are shown by an ALLOW-list
+//   (security review 2026-11-29, M-1/L-1): only a name equal — case, spaces, hyphens and dots do not matter, Low-3 — to the name or code of an open
+//   record the viewer sees or to a name of the owner's catalogs (lib/virus-catalog.ts); any other entry keeps only its count and `withheld: true`,
+//   any other «Получен из» name is dropped (so a closed record deleted for ever, or «Kraken Prime» for closed «Kraken», never shows); the source of an open entry is «патоген»/«база» only when an open record of that kind carries it. Its free text goes through the closed-name check (Low-2): a pro, a con or a line of the notes naming a closed record is
 //   dropped, a name naming one is «ЗАСЕКРЕЧЕНО». The editor's catalog of pros and cons (`combinationPhrases`) is never sent.
 // - Owner 2026-11-29 (round 2, RLS25-53): the catalog is the owner's editable list (`content.virusCatalog`, default the document's names); only the
 //   owner can change it (the server refuses anyone else's save that does), so a name in it is owner-trusted public. The visitor's copy never
 //   carries the catalog itself.
 // - Known limits of that check (it matches text, it does not understand it): a closed record named by a paraphrase, a translation, a
 //   misspelling or a word split by other letters is not caught; a short closed name or code (2+ letters) may also drop an innocent phrase
-//   (fail closed). A card naming a closed record by a name it shares with an open record or the catalog is shown: that name is public.
+//   (fail closed). A card naming a closed record by a name it shares with an open record or the catalog is shown: that name is public. Free text
+//   of a combination is checked against the closed names and the names withheld from its cards and «Получен из» only: a name that appears in free
+//   text alone and belongs to no record any more (deleted for ever) is not caught.
 import { MAX_ACCESS_LEVEL, requiredLevelOf, type AccessLevel } from "./access-levels.ts";
 import { effectiveLevel } from "./level-hierarchy.ts";
 import { isPathogen, portiaTextKey, type CombinationCard, type CombinationEntry, type ContentRedaction, type PortiaContent, type RedactedSlot, type ScientistLog, type Virus, type VirusCombination } from "./portia-content.ts";
@@ -231,11 +234,10 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
   const searchRecommendations = content.searchRecommendations.filter((line) => !namesClosedRecord(line, closedTerms));
   const recommendationsChanged = searchRecommendations.length !== content.searchRecommendations.length;
 
-  // An open combination. A card naming a record closed to the viewer — by its name or its code, whatever the case, the spaces, the hyphens and the
-  // dots (Low-3) — keeps only its count, unless an open record or the public catalog carries that name. Its free text (Low-2) goes through the
+  // An open combination. A card entry keeps its name only when the name is public to the viewer (the allow-list below: an open record's name or code,
+  // whatever the case, the spaces, the hyphens and the dots — Low-3 — or a catalog name); else only its count. Its free text (Low-2) goes through the
   // closed-name check: a pro or a con naming a closed record is dropped, so is a line of the notes, and a name naming one is «ЗАСЕКРЕЧЕНО».
   const recordKeys = (viruses: readonly Virus[]) => viruses.flatMap((virus) => [virusNameKey(virus.name), virusNameKey(virus.code)]).filter(Boolean);
-  const closedVirusNames = new Set(recordKeys(closedViruses));
   const openVirusNames = new Set(recordKeys([...openViruses, ...openRecycled]));
   // RLS25-53 (owner 2026-11-29, round 2): the catalog is the owner's own list (content.virusCatalog, only the owner can change it — the server refuses
   // any other save that does), else the names of the document; it is owner-trusted. It is never built of the names of the base (RLS25-51).
@@ -248,38 +250,53 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
   const openKinds = (kind: "virus" | "pathogen") => new Set([...openViruses, ...openRecycled].filter((virus) => (kind === "pathogen") === isPathogen(virus)).map((virus) => virusNameKey(virus.name)).filter(Boolean));
   const openPathogenNames = openKinds("pathogen");
   const openBaseNames = openKinds("virus");
+  // Security review 2026-11-29 (M-1, L-1): an ALLOW-list, not a block-list. A name is public to this viewer only when it equals (by virusNameKey) the
+  // name or code of an open record the viewer sees, or a name of the owner's catalogs in force. Anything else — the name of a record closed to the
+  // viewer, of a record deleted for ever (its closed level went with it), a longer name around a closed one («Kraken Prime»), a name no record and
+  // no catalog carries — is withheld. Every name withheld here also joins the free-text check of the combinations (below).
+  const publicName = (name: string) => {
+    const key = virusNameKey(name);
+    return key !== "" && (openVirusNames.has(key) || isCatalogVirusName(name, catalog));
+  };
+  const withheldNames: string[] = [];
   const entryFor = (entry: CombinationEntry): CombinationEntry => {
     const key = virusNameKey(entry.name);
-    const closedName = entry.withheld !== undefined || (key !== "" && closedVirusNames.has(key) && !openVirusNames.has(key) && !isCatalogVirusName(entry.name, catalog));
-    if (closedName) return { source: "catalog", name: "", count: entry.count, withheld: true };
+    if (entry.withheld !== undefined || !publicName(entry.name)) {
+      if (entry.name) withheldNames.push(entry.name);
+      return { source: "catalog", name: "", count: entry.count, withheld: true };
+    }
     const source = entry.source === "pathogen" && (openPathogenNames.has(key) || isCatalogVirusName(entry.name, pathogenCatalog)) ? "pathogen" : entry.source === "virus" && openBaseNames.has(key) ? "virus" : "catalog";
     return { source, name: entry.name, count: entry.count };
   };
   const cardFor = (card: CombinationCard): CombinationCard => ({ entries: card.entries.map(entryFor) });
-  // Owner 2026-11-29 (round 3): «Получен из» of an open pathogen is checked name by name as an entry of a card: a name only a record closed to the viewer
-  // carries (not an open record, not the catalog) is dropped; nothing left is no field.
+  // Owner 2026-11-29 (round 3): «Получен из» of an open pathogen is checked name by name with the same allow-list: a name that is not public to the
+  // viewer is dropped; nothing left is no field.
   const derivedFor = (virus: Virus): Virus => {
     if (!virus.derivedFrom) return virus;
-    const names = virus.derivedFrom.filter((name) => {
-      const key = virusNameKey(name);
-      return !(key !== "" && closedVirusNames.has(key) && !openVirusNames.has(key) && !isCatalogVirusName(name, catalog));
-    });
+    const names = virus.derivedFrom.filter(publicName);
     if (names.length === virus.derivedFrom.length) return virus;
     const rest = { ...virus };
     delete rest.derivedFrom;
     return names.length ? { ...rest, derivedFrom: names } : rest;
   };
-  const closedKeys = terms.map(virusNameKey).filter((key) => key.length >= MIN_TERM_LENGTH);
+  for (const virus of [...openViruses, ...openRecycled]) for (const name of virus.derivedFrom ?? []) if (!publicName(name)) withheldNames.push(name);
+  const openCards = openCombinationSources.map((combination) => combination.cards.map(cardFor));
+  // The free text of an open combination (its name, pros, cons, lines of the notes) stays prose, so it keeps the substring check against the closed
+  // names, now with every name withheld above (a card entry or a «Получен из» name that is not public). A name only free text carries — never put
+  // in a card or «Получен из» — and not a closed record's (e.g. of a record deleted for ever) is not caught: the known limit of free text.
+  const freeTextTerms = [...terms, ...withheldNames];
+  const freeTextClosed = freeTextTerms.map((term) => normalizeSearch(term.trim())).filter((term) => term.length >= MIN_TERM_LENGTH);
+  const closedKeys = freeTextTerms.map(virusNameKey).filter((key) => key.length >= MIN_TERM_LENGTH);
   const namesClosed = (text: string) => {
-    if (namesClosedRecord(text, closedTerms)) return true;
+    if (namesClosedRecord(text, freeTextClosed)) return true;
     const key = virusNameKey(text);
     return key.length >= MIN_TERM_LENGTH && closedKeys.some((term) => key.includes(term));
   };
-  const openCombinations: VirusCombination[] = openCombinationSources.map((combination) => ({
+  const openCombinations: VirusCombination[] = openCombinationSources.map((combination, index) => ({
     id: combination.id,
     name: namesClosed(combination.name) ? WITHHELD_NAME : combination.name,
     ...(combination.level !== undefined ? { level: combination.level } : {}),
-    cards: combination.cards.map(cardFor),
+    cards: openCards[index],
     image: combination.image,
     ...(combination.imageFraming ? { imageFraming: combination.imageFraming } : {}),
     pros: combination.pros.filter((phrase) => !namesClosed(phrase)),

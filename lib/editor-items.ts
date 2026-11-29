@@ -1,5 +1,6 @@
 import { portiaTextKey, type Broadcast, type GuideCard, type PortiaContent, type Virus } from "./portia-content.ts";
 import { localDateKey } from "./broadcasts.ts";
+import { catalogNames, isCatalogVirusName, pathogenCatalogNames, virusNameKey } from "./virus-catalog.ts";
 
 export const makeId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
@@ -60,6 +61,21 @@ export function removeVirusForever(content: PortiaContent, id: string): boolean 
   content.viruses = content.viruses.filter((virus) => virus.id !== id);
   for (const key of Object.keys(content.formattedText)) if (key.startsWith(`virus:${id}:`)) delete content.formattedText[key];
   return true;
+}
+
+/**
+ * Security review 2026-11-29 (M-1): the combinations whose cards name the record (by its name or code) under a name that no other record of the
+ * content and no catalog in force carries — after «УДАЛИТЬ НАВСЕГДА» the server withholds those entries from every visitor («███ ×N»). The entries
+ * are left as they are; the question of the deletion only says how many combinations this touches.
+ */
+export function combinationsHidingRecord(content: PortiaContent, id: string): number {
+  const record = [...content.viruses, ...content.recycledViruses].find((virus) => virus.id === id);
+  if (!record) return 0;
+  const others = new Set([...content.viruses, ...content.recycledViruses].filter((virus) => virus.id !== id).flatMap((virus) => [virusNameKey(virus.name), virusNameKey(virus.code)]));
+  const catalog = [...catalogNames(content.virusCatalog), ...pathogenCatalogNames(content.pathogenCatalog)];
+  const own = new Set([virusNameKey(record.name), virusNameKey(record.code)].filter((key) => key && !others.has(key)));
+  const hidden = (name: string) => own.has(virusNameKey(name)) && !isCatalogVirusName(name, catalog);
+  return (content.combinations ?? []).filter((combination) => combination.cards.some((card) => card.entries.some((entry) => hidden(entry.name)))).length;
 }
 
 export function removeRecycleFile(content: PortiaContent, id: string): void {
