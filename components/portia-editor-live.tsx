@@ -30,7 +30,7 @@ import { filterInfoIndex, infoPageLevels, levelChipText } from "@/lib/info-index
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
 import { findGuide, findInfo, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type RichTextDocument, type Virus, type VirusCombination } from "@/lib/portia-content";
 import { ArchiveSectionTabs, CombinationsBrowser, type CombinationEdit } from "@/components/portia-desktop-combinations";
-import { addCombination, addCombinationPhrase, archiveWords, combinationChoicesOf, findCombination, moveCombination, removeCombination, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
+import { addCombination, addCombinationPhrase, archiveWords, combinationChoicesOf, findCombination, moveCombination, moveCombinationCard, removeCombination, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
 import { TRANSMISSION_SEPARATOR, shownTransmissionRoutes } from "@/lib/transmission-routes";
 
 // LIVE-01..05 (26.1-10): the seam of the live editing mode. The editor shows the visitor's own app on the draft; here lives everything that edits it.
@@ -808,6 +808,8 @@ function combinationEditOf(bridge: LiveEditorBridge): CombinationEdit {
     text: ({ value, label, onCommit, className, multiline, placeholder }) => <LiveCommitText value={value} label={label} className={className} multiline={multiline} placeholder={placeholder} onCommit={async (raw) => { onCommit(multiline ? raw : raw.trim()); return true; }} />,
     image: (combination, picture) => <LiveImage bridge={bridge} target={{ kind: "combination-image", combinationId: combination.id }} value={combination.image} framing={combination.imageFraming}>{picture}</LiveImage>,
     tools: (combination) => <div className="live-tools live-record-tools"><RemoveWithQuestion significant name={`${liveCopy.combinationName} «${combination.name || liveCopy.untitled}»`} label={liveCopy.combinationRemove} onRemove={() => { bridge.changeDraft((next) => { removeCombination(next, combination.id); }); announceRemoval(); }} /></div>,
+    // Owner 2026-11-29 (round 2): a card of the sequence is held to reorder with the editor's one drag (one drop, one undo step).
+    cardHandle: (combination, index, label) => <OrderDragHandle index={index} label={label} onMove={(from, to) => change(combination.id, (item) => { moveCombinationCard(item, from, to); })} />,
     row: (index, title, row, searching) => <div className="live-index-row" data-sort-index={index} data-sort-list="combinations">
       {!searching && <OrderDragHandle index={index} label={title || liveCopy.untitled} onMove={(from, to) => bridge.changeDraft((next) => { moveCombination(next, from, to); })} />}
       {row}

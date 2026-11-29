@@ -271,3 +271,21 @@ test("owner 2026-11-29 (round 2): the status of a virus and of a pathogen is sto
   assert.deepEqual([...VIRUS_STATUS_PRESETS], ["ИЗОЛИРОВАН", "НАБЛЮДЕНИЕ", "ЛИКВИДИРОВАН", "УКРЕПЛЕНИЕ", "ПАРЕГОРИЯ", "ЛИКВИДАЦИЯ"]);
   for (const word of VIRUS_STATUS_PRESETS) assert.equal(word, virusStatusText(word), "every quick choice is in capitals");
 });
+
+test("owner 2026-11-29 (round 2, «можно взять только один вирус»): every card picks any virus — the picker's names keep the press, the open place stands over its neighbours, cards move by the shared drag", () => {
+  const view = readFileSync(new URL("../components/portia-desktop-combinations.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../app/portia.css", import.meta.url), "utf8");
+  const seam = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
+  assert.match(view, /onMouseDown=\{\(event\) => event\.preventDefault\(\)\}/, "a press on a name never moves the focus out of the panel first");
+  assert.match(view, /document\.addEventListener\("pointerdown", outside, true\)/, "the panel closes on a press outside, not on the field's blur");
+  assert.match(css, /\.combo-slot:has\(\.combo-picker-panel\) \{ z-index: 30; \}/, "an empty place (a layer of its own) never covers the open panel");
+  assert.match(view, /"data-sort-index": index/, "a card is a row of the shared drag");
+  assert.match(seam, /cardHandle: \(combination, index, label\) => <OrderDragHandle index=\{index\} label=\{label\} onMove=\{\(from, to\) => change\(combination\.id, \(item\) => \{ moveCombinationCard\(item, from, to\); \}\)\} \/>/);
+  const draft = structuredClone(stored());
+  const combination = draft.combinations![0];
+  combination.cards = [];
+  for (let index = 0; index < MAX_COMBINATION_CARDS; index += 1) assert.ok(addCombinationCard(combination, "Omega Red"), "the same virus in every place");
+  assert.ok(!addCombinationCard(combination, "Plague"), "five places at most");
+  assert.ok(moveCombinationCard(combination, 4, 0));
+  assert.equal(normalizePortiaContent(draft)!.combinations![0].cards.length, MAX_COMBINATION_CARDS, "repeated viruses survive the normalizer");
+});

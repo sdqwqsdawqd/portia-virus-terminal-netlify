@@ -4339,10 +4339,19 @@ button.info-video-thumb { cursor: pointer; }
 .combo-slot { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 104px; padding: 10px 12px; border: 1px solid #b9b3a5; border-radius: var(--radius-card); background: rgba(255, 255, 255, .38); }
 .combo-slot:not(:last-child)::after { content: "→"; position: absolute; top: 50%; right: -8px; transform: translate(50%, -50%); color: #8d877a; font: 700 13px var(--sans); pointer-events: none; }
 .combo-slot-index { color: oklch(.47 calc(.013 * var(--accent-chroma)) var(--accent-hue)); font: 700 11px var(--mono); letter-spacing: .08em; user-select: none; }
+/* Owner 2026-11-29 (round 2): the head of a place — its number, then (in the editor) the hidden grip of the shared drag and «×» at the right. */
+.combo-slot-head { display: flex; align-items: center; gap: 6px; min-height: 22px; }
+.combo-slot-remove { display: grid; place-items: center; width: 24px; height: 24px; margin-left: auto; padding: 0; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: #a3584f; font: 15px/1 var(--sans); cursor: pointer; }
+.combo-slot-remove:focus-visible { border-color: var(--danger); outline: 0; }
+@media (hover: hover) { .combo-slot-remove:hover { border-color: #d0a49d; color: var(--danger); background: rgba(174, 64, 54, .06); } }
+.combo-sequence.is-edit > .combo-slot[data-sort-index] { cursor: grab; }
+.combo-sequence.is-edit > .combo-slot[data-sort-alone] { cursor: default; }
 .combo-slot-name { overflow-wrap: anywhere; color: var(--ink); font: 700 15px/1.25 var(--sans); }
 .combo-slot-count { margin-top: auto; color: var(--teal-dim); font: 700 18px/1 var(--mono); }
 .combo-slot.is-empty { border-style: dashed; background: transparent; opacity: .55; }
-.combo-slot.is-empty:has(> .combo-slot-add) { opacity: 1; }
+.combo-slot.is-empty:has(.combo-slot-add) { opacity: 1; }
+/* the place whose picker is open stands over its neighbours (an empty place is a layer of its own: its opacity) */
+.combo-slot:has(.combo-picker-panel) { z-index: 30; }
 .combo-slot-empty { margin-top: auto; color: #8d877a; font: 700 11px var(--sans); letter-spacing: .1em; user-select: none; }
 .combo-slot.is-withheld .combo-slot-name { color: #b4433a; letter-spacing: .08em; }
 .combo-outcome { display: grid; grid-template-columns: minmax(240px, .9fr) minmax(280px, 1.1fr); gap: clamp(22px, 4vw, 50px); align-items: start; margin-top: clamp(34px, 5vw, 58px); }
@@ -4363,7 +4372,10 @@ button.info-video-thumb { cursor: pointer; }
   .combo-slot { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; min-height: 48px; padding: 8px 12px; }
   .combo-slot:not(:last-child)::after { content: "↓"; top: auto; right: 50%; bottom: -7px; transform: translate(50%, 50%); }
   .combo-slot-count, .combo-slot-empty { margin-top: 0; }
-  .combo-slot-tools { grid-column: 1 / -1; }
+  /* one line a place: the number, the name, the count and «×» (the head gives its parts to the row) */
+  .combo-slot-head { display: contents; }
+  .combo-sequence.is-edit .combo-slot { grid-template-columns: 26px minmax(0, 1fr) auto auto; gap: 8px; }
+  .combo-sequence.is-edit .combo-slot-remove { order: 1; margin-left: 0; }
   .combo-outcome { grid-template-columns: minmax(0, 1fr); }
 }
 /* The editor's tools of a combination (only inside the editor's page): the compact searchable drop-down of a card's virus, the count, ← → ×, «+ КАРТА»,
@@ -4385,12 +4397,11 @@ button.info-video-thumb { cursor: pointer; }
 .combo-picker-empty { padding: 6px 8px; color: oklch(.6 calc(.025 * var(--accent-chroma)) var(--accent-hue)); font: 12px var(--sans); }
 .combo-slot-count.is-edit { display: inline-flex; align-items: center; gap: 3px; }
 .combo-slot-count.is-edit input { box-sizing: border-box; width: 6ch; height: 28px; padding: 0 4px; border: 1px solid #b9b3a5; border-radius: var(--radius-field); background: rgba(255, 255, 255, .6); color: var(--teal-dim); font: 700 15px var(--mono); }
-.combo-slot-tools { display: flex; gap: 4px; }
-.combo-slot-tools button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid #c4beb0; border-radius: var(--radius-control); background: transparent; color: oklch(.418 calc(.014 * var(--accent-chroma)) var(--accent-hue)); font: 13px var(--sans); cursor: pointer; }
-.combo-slot-tools button:disabled { opacity: .35; cursor: default; }
-.combo-slot-tools button.is-remove { margin-left: auto; border-color: #d0a49d; color: #b4433a; }
-@media (hover: hover) { .combo-slot-tools button:not(:disabled):hover { border-color: var(--teal-dim); color: var(--teal-dim); } .combo-slot-tools button.is-remove:hover { border-color: var(--danger); color: var(--danger); } }
-.combo-slot-add { align-self: flex-start; margin-top: auto; min-height: 32px; padding: 0 12px; border: 1px dashed var(--teal-dim); border-radius: var(--radius-control); background: transparent; color: var(--teal-dim); font: 700 11px var(--sans); letter-spacing: .08em; cursor: pointer; }
+.combo-picker.is-adding { margin-top: auto; }
+.combo-slot-add { min-height: 32px; padding: 0 12px; border: 1px dashed var(--teal-dim); border-radius: var(--radius-control); background: transparent; color: var(--teal-dim); font: 700 11px var(--sans); letter-spacing: .08em; cursor: pointer; }
+.combo-slot-add[aria-expanded="true"], .combo-slot-add:focus-visible { border-style: solid; background: var(--teal-soft); outline: 0; }
+@media (hover: hover) { .combo-slot-add:hover { border-style: solid; background: var(--teal-soft); } }
+.combo-picker-list button.is-lit { background: rgba(255, 255, 255, .07); }
 .combo-phrase-editor { display: grid; gap: 8px; min-width: 0; }
 .live-surface .combination-record .live-record-tools > button { min-height: 32px; padding: 0 12px; border: 1px solid #d0a49d; border-radius: var(--radius-control); background: transparent; color: #b4433a; font: 700 11px var(--sans); letter-spacing: .08em; cursor: pointer; }
 .live-surface .combination-record .live-record-tools > button:focus-visible { border-color: var(--danger); background: rgba(174, 64, 54, .08); }
@@ -4405,7 +4416,7 @@ button.info-video-thumb { cursor: pointer; }
 @media (max-width: 900px) {
   .editor-tabs.archive-sections { padding: 0 15px; }
   .archive-window .archive-sections + .archive-grid { height: auto; max-height: none; }
-  .combo-slot-tools button { width: 36px; height: 36px; }
+  .combo-slot-remove { width: 36px; height: 36px; }
   .combo-picker-list button { min-height: 40px; }
 }
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
