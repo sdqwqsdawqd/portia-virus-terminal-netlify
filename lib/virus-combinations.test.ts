@@ -347,22 +347,38 @@ test("security RLS25-53: only the owner changes the catalog — the save of any 
   const base = stored();
   const changed = { ...base, virusCatalog: [...VIRUS_CATALOG_NAMES, "Kraken Prime"] };
   const asStored = JSON.parse(JSON.stringify(base));
-  assert.deepEqual(catalogSaveRefusal({ owner: false, storedPayload: asStored, storedRevision: 4, baseRevision: 4, next: changed }), { status: 403, body: { error: "Каталог имён вирусов меняет только владелец.", code: "catalog-owner" } });
-  assert.equal(catalogSaveRefusal({ owner: true, storedPayload: asStored, storedRevision: 4, baseRevision: 4, next: changed }), null, "the owner may");
-  assert.equal(catalogSaveRefusal({ owner: false, storedPayload: asStored, storedRevision: 4, baseRevision: 4, next: base }), null, "an editor who leaves it alone may save");
-  assert.equal(catalogSaveRefusal({ owner: false, storedPayload: asStored, storedRevision: 4, baseRevision: 4, next: { virusCatalog: [...VIRUS_CATALOG_NAMES] } }), null, "the document's names written out are no change");
-  assert.ok(catalogSaveRefusal({ owner: false, storedPayload: { ...asStored, virusCatalog: ["Titan"] }, storedRevision: 4, baseRevision: 4, next: base }), "dropping the owner's catalog is a change too");
-  assert.ok(catalogSaveRefusal({ owner: false, storedPayload: null, storedRevision: 0, baseRevision: 0, next: changed }), "a first save is judged against the document's names");
-  assert.ok(catalogSaveRefusal({ owner: false, storedPayload: { ...asStored, virusCatalog: ["Titan", "Kraken"] }, storedRevision: 4, baseRevision: 4, next: { virusCatalog: ["Kraken", "Titan"] } }), "the order is the owner's too");
-  assert.equal(catalogSaveRefusal({ owner: false, storedPayload: asStored, storedRevision: 5, baseRevision: 4, next: changed }), null, "an older copy fails on its revision (409), not here");
+  assert.deepEqual(catalogSaveRefusal({ owner: false, storedPayload: asStored, next: changed }), { status: 403, body: { error: "Каталог имён вирусов меняет только владелец.", code: "catalog-owner" } });
+  assert.equal(catalogSaveRefusal({ owner: true, storedPayload: asStored, next: changed }), null, "the owner may");
+  assert.equal(catalogSaveRefusal({ owner: false, storedPayload: asStored, next: base }), null, "an editor who leaves it alone may save");
+  assert.equal(catalogSaveRefusal({ owner: false, storedPayload: asStored, next: { virusCatalog: [...VIRUS_CATALOG_NAMES] } }), null, "the document's names written out are no change");
+  assert.ok(catalogSaveRefusal({ owner: false, storedPayload: { ...asStored, virusCatalog: ["Titan"] }, next: base }), "dropping the owner's catalog is a change too");
+  assert.ok(catalogSaveRefusal({ owner: false, storedPayload: null, next: changed }), "a first save is judged against the document's names");
+  assert.ok(catalogSaveRefusal({ owner: false, storedPayload: { ...asStored, virusCatalog: ["Titan", "Kraken"] }, next: { virusCatalog: ["Kraken", "Titan"] } }), "the order is the owner's too");
+  // RLS25-55 (2026-11-29, round 3): no revision skips the check any more; the route answers a non-owner's other revision with 409 before it.
+  assert.equal(catalogSaveRefusal.length, 1);
+  assert.doesNotMatch(readFileSync(new URL("./content-save.ts", import.meta.url), "utf8"), /storedRevision|baseRevision/, "the check has no revision to skip on");
   const route = readFileSync(new URL("../app/api/content/route.ts", import.meta.url), "utf8");
-  const call = route.indexOf("catalogSaveRefusal({ owner: access.canManageEditors, storedPayload: stored?.payload ?? null, storedRevision: stored?.revision ?? 0, baseRevision, next: prepared.content })");
+  const call = route.indexOf("catalogSaveRefusal({ owner: access.canManageEditors, storedPayload: stored?.payload ?? null, next: prepared.content })");
   assert.ok(call > 0, "the route asks with the server's own owner answer and the row it read");
   assert.ok(call > route.indexOf('.from("portia_content").select("payload, revision")') && call < route.indexOf('.from("portia_content").update(row)'), "after the stored row is read, before any write");
   assert.match(route.slice(call, call + 400), /if \(catalogRefusal\) return Response\.json\(catalogRefusal\.body, \{ status: catalogRefusal\.status, headers: noStoreHeaders \}\);/);
   const access = readFileSync(new URL("./editor-access.ts", import.meta.url), "utf8");
   assert.match(access, /if \(owner\) return \{ canEdit: true, canManageEditors: true,/);
   assert.match(access, /canManageEditors: false,\n    openTabs: openTabIds/, "every other editor is not the owner");
+});
+
+test("security RLS25-55: a non-owner's save on any revision but the one just read is a conflict before the catalog and section checks", () => {
+  const route = readFileSync(new URL("../app/api/content/route.ts", import.meta.url), "utf8");
+  const guard = route.search(/if \(!access\.canManageEditors && \(stored\?\.revision \?\? 0\) !== baseRevision\) \{\r?\n\s*return Response\.json\(\{ error: conflictMessage \}, \{ status: 409, headers: noStoreHeaders \}\);\r?\n\s*\}/);
+  assert.ok(guard > 0, "every non-owner, not only a restricted editor, gets the same 409 conflict answer");
+  assert.ok(guard > route.indexOf('.from("portia_content").select("payload, revision")'), "after the row is read");
+  assert.ok(guard < route.indexOf("if (restricted) {"), "before the section check");
+  assert.ok(guard < route.indexOf("catalogSaveRefusal({"), "before the catalog check");
+  assert.ok(guard < route.indexOf('.from("portia_content").update(row)') && guard < route.indexOf('.from("portia_content").insert('), "before any write");
+  // The race of the review: base = read + 1 with a changed catalog skipped the check, then won if another save made read + 1 real.
+  // That base now ends at the guard (409), so the write is never sent.
+  assert.ok(catalogSaveRefusal({ owner: false, storedPayload: JSON.parse(JSON.stringify(stored())), next: { virusCatalog: [...VIRUS_CATALOG_NAMES, "Kraken Prime"] } }), "and the catalog check itself no longer skips any copy");
+  assert.equal(route.match(/!== baseRevision/g)?.length, 1, "one revision guard, shared by the restricted editor");
 });
 
 test("owner 2026-11-29 (round 2): the mark of where a card's name comes from — a pathogen, a virus of the base, the owner's catalog", () => {

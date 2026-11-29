@@ -91,9 +91,14 @@ export async function PUT(request: Request) {
     const { data: stored, error: readError } = await supabase.from("portia_content").select("payload, revision")
       .eq("id", "main").maybeSingle<{ payload: unknown; revision: number }>();
     if (readError) throw readError;
+    // RLS25-55 (2026-11-29, round 3): anyone who is not the owner is judged against the row just read, so a save made on any other revision
+    // (older, or a guessed newer one that another save could make real between this read and the write) is a conflict before any check.
+    // The restricted editor's sections and the catalog below are therefore always compared with the very copy the write replaces.
+    if (!access.canManageEditors && (stored?.revision ?? 0) !== baseRevision) {
+      return Response.json({ error: conflictMessage }, { status: 409, headers: noStoreHeaders });
+    }
     // The database does not check sections (D-11, accepted risk in PROJECT.md), so a restricted editor is checked here.
     if (restricted) {
-      if ((stored?.revision ?? 0) !== baseRevision) return Response.json({ error: conflictMessage }, { status: 409, headers: noStoreHeaders });
       // What the editor's own baseline normalizes to, so equal closed sections compare equal.
       const baseline = normalizePortiaContent(stored?.payload ?? emptyPortiaContent) ?? normalizePortiaContent(emptyPortiaContent);
       if (!baseline) throw new Error("PORTIA empty content failed to normalize");
@@ -102,7 +107,7 @@ export async function PUT(request: Request) {
     }
 
     // RLS25-53 (owner 2026-11-29, round 2): only the owner changes the catalog of virus names; anyone else's save that changes it is refused.
-    const catalogRefusal = catalogSaveRefusal({ owner: access.canManageEditors, storedPayload: stored?.payload ?? null, storedRevision: stored?.revision ?? 0, baseRevision, next: prepared.content });
+    const catalogRefusal = catalogSaveRefusal({ owner: access.canManageEditors, storedPayload: stored?.payload ?? null, next: prepared.content });
     if (catalogRefusal) return Response.json(catalogRefusal.body, { status: catalogRefusal.status, headers: noStoreHeaders });
 
     // Save only if nobody else saved since this editor loaded the content; otherwise

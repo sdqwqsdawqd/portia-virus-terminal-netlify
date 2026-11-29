@@ -32,11 +32,11 @@ export type CatalogSaveRefusal = { status: 403; body: { error: string; code: "ca
  * Owner 2026-11-29 (round 2, RLS25-53): the catalog of virus names of «Комбинации» (`virusCatalog`) is the owner's alone. A save by any other editor
  * that would change the catalog in force (lib/virus-catalog.ts catalogNames: the stored list, else the document's names) is refused before the write.
  * `owner` is the server's own answer (getEditorAccess: `canManageEditors`, true only for portia_is_owner). `storedPayload` is the row as read.
- * A save made on an older revision is not judged here: its conditional write fails on the revision (409), so the catalog of that copy never lands.
- * Pure: the inputs are never changed.
+ * Every save is judged, whatever its revision (RLS25-55): the route answers 409 to a non-owner whose base is not the revision it read, so
+ * `storedPayload` is the very copy the conditional write replaces. Pure: the inputs are never changed.
  */
-export function catalogSaveRefusal(input: { owner: boolean; storedPayload: unknown; storedRevision: number; baseRevision: number; next: Pick<PortiaContent, "virusCatalog"> }): CatalogSaveRefusal | null {
-  if (input.owner || input.storedRevision !== input.baseRevision) return null;
+export function catalogSaveRefusal(input: { owner: boolean; storedPayload: unknown; next: Pick<PortiaContent, "virusCatalog"> }): CatalogSaveRefusal | null {
+  if (input.owner) return null;
   const payload = input.storedPayload;
   const stored = normalizeVirusCatalog(typeof payload === "object" && payload !== null && !Array.isArray(payload) ? (payload as { virusCatalog?: unknown }).virusCatalog : undefined);
   return sameCatalog(stored, input.next.virusCatalog) ? null : { status: 403, body: { error: catalogOwnerOnly, code: "catalog-owner" } };
