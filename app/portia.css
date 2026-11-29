@@ -2884,6 +2884,11 @@ html[data-motion="full"] .search-hit { animation: search-hit-fade 2400ms linear 
 .template-toolbar > :is(.template-status:not(:empty), .promotion-error) { margin-top: 6px; }
 .template-status { color: var(--teal); }
 .template-status:empty { display: block; min-height: 0; }
+/* Owner 2026-11-29: the switches «Режим · Вид» on the left, «Скачать PNG / HTML» in the right corner of the same row, a clear gap between them. */
+.template-toolbar { column-gap: 28px; }
+.template-toolbar > .template-actions { margin-left: auto; padding-left: 12px; }
+.template-toolbar > .template-hint { margin-left: auto; }
+.template-toolbar > .template-hint + .template-actions { margin-left: 0; }
 .template-form { display: grid; gap: 10px; min-width: 0; }
 .template-builder .editor-form { min-width: 0; }
 .template-builder .editor-tabs { margin: 0 0 10px; }
@@ -3007,6 +3012,9 @@ html[data-motion="full"] .search-hit { animation: search-hit-fade 2400ms linear 
   .template-toolbar { row-gap: 6px; }
   .template-toolbar > .template-hint { order: 3; flex-basis: 100%; text-align: left; }
   .template-toolbar > .template-status:empty { position: absolute; } /* an empty live line takes no row (and no row gap) */
+  /* Owner 2026-11-29: on a phone the two downloads share their own full row, under the switches. */
+  .template-toolbar > .template-actions { display: grid; grid-template-columns: 1fr 1fr; flex: 1 1 100%; margin-left: 0; padding-left: 0; }
+  .template-toolbar > .template-actions > .promotion-action:nth-child(3) { grid-column: 1 / -1; }
   .template-view button, .template-actions .promotion-action, .template-back, .template-confirm-actions .promotion-action { min-height: 44px; min-width: 44px; }
   .template-builder .editor-tabs button, .template-builder .nested-editor-head button, .template-builder .secondary-control { min-height: 44px; min-width: 44px; }
   .template-builder .editor-field input, .template-builder .editor-field select { min-height: 44px; }
@@ -3709,7 +3717,10 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
   .app-window.is-maximized.template-window .template-builder.is-wide .virus-editor-form :is(input, select, textarea, .image-editor-field) { min-width: 0; box-sizing: border-box; }
   .app-window.is-maximized.template-window .template-builder.is-wide .report-editor-form :is(input, select, textarea, .image-editor-field) { min-width: 0; box-sizing: border-box; } /* owner 2026-11-29: the report's form in the same column */
   .app-window.is-maximized.template-window .template-builder.is-wide .template-toolbar, .app-window.is-maximized.template-window .template-builder.is-wide .template-form { grid-column: 1; min-width: 0; }
-  .app-window.is-maximized.template-window .template-builder.is-wide .template-wide-pane { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 0; min-width: 0; }
+  /* Owner 2026-11-29: the toolbar is the window's whole first row — the mode on the left, the downloads in the right corner over the preview. */
+  .app-window.is-maximized.template-window .template-builder.is-wide .template-toolbar { grid-column: 1 / -1; grid-row: 1; }
+  .app-window.is-maximized.template-window .template-builder.is-wide .template-form { grid-row: 2; }
+  .app-window.is-maximized.template-window .template-builder.is-wide .template-wide-pane { grid-column: 2; grid-row: 2; position: sticky; top: 0; min-width: 0; }
 }
 /* Owner 2026-11-24 (26.2-11, items 7-8): next to the classification the photo after infection is exactly as high as the «01 КЛАССИФИКАЦИЯ»
    block — on the site, in «Шаблон» and in its file (the export frame is the same card). `contain: size` keeps the photo from setting the row

@@ -519,7 +519,9 @@ test("26.2-09: the builder follows templateLayout; only the «Шаблон» win
   // Owner 2026-11-24 (item 12): no empty area above the tabs, the form's groups one under the other, fields inside their group.
   assert.ok(css.includes(`${T} .template-grid { grid-template-columns: clamp(400px, 30vw, 480px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 22px; align-items: start; }`));
   assert.ok(css.includes(`${T} .virus-editor-form { grid-template-columns: minmax(0, 1fr); }`));
-  assert.ok(css.includes(`${T} .template-wide-pane { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 0; min-width: 0; }`));
+  // owner 2026-11-29: the toolbar takes the whole first row (downloads in the right corner); the form and the preview share the second.
+  assert.ok(css.includes(`${T} .template-toolbar { grid-column: 1 / -1; grid-row: 1; }`));
+  assert.ok(css.includes(`${T} .template-wide-pane { grid-column: 2; grid-row: 2; position: sticky; top: 0; min-width: 0; }`));
 });
 
 // Owner 2026-11-24 (26.2-11, items 7-9): the photo stands as high as the classification, and a route keeps the colour of its cell in the file.
