@@ -20,9 +20,15 @@ export const ROBLOX_CACHE_MAX = 1_000;
 // Roblox itself allows about 500 calls a minute from one address (x-ratelimit-limit). The site asks Roblox at most once per
 // uncached name per request, at most ROBLOX_BUCKET_LIMIT times per IP bucket and ROBLOX_GLOBAL_LIMIT times overall per window,
 // so the request routes never multiply traffic to Roblox. The counters live in the memory of one server instance.
+// RLS25-58 (owner 2026-11-29, review of bc734292): 3 per bucket and 300 per instance. With the old 6/60 a few address groups
+// sending random names could spend the whole instance budget and lock every honest caller out for the minute; now that takes
+// 100 groups, and the platform rate-limit rule in front of the routes (26.2-VERCEL-MIGRATION.md) cuts such a burst earlier.
+// The database throttle (D-06: 10 per IP bucket a day, 20 new a minute) cannot be asked first: it is counted only inside the
+// signed write RPC portia_access_submit_request, which inserts the request and needs the canonical Roblox name; a read-only
+// check would need a new RPC (SQL), so the order stays format → Roblox → signed write.
 export const ROBLOX_WINDOW_MS = 60_000;
-export const ROBLOX_BUCKET_LIMIT = 6;
-export const ROBLOX_GLOBAL_LIMIT = 60;
+export const ROBLOX_BUCKET_LIMIT = 3;
+export const ROBLOX_GLOBAL_LIMIT = 300;
 
 export const ROBLOX_UNAVAILABLE_TEXT = "Не удалось проверить ник в Roblox, попробуйте позже";
 export const ROBLOX_NOT_FOUND_TEXT = "Такого ника нет в Roblox. Проверьте написание.";
@@ -56,6 +62,8 @@ export type RobloxLookupOptions = {
   now?: () => number;
   timeoutMs?: number;
   warn?: (message: string) => void;
+  /** How many IP-bucket windows are kept (default ROBLOX_CACHE_MAX); a test sets a small number. */
+  maxWindows?: number;
 };
 
 /** Reads the Roblox reply for one requested name. Anything unexpected is "unavailable", never "found". */
@@ -80,6 +88,7 @@ export function createRobloxUserLookup(options: RobloxLookupOptions = {}) {
   const now = options.now ?? Date.now;
   const timeoutMs = options.timeoutMs ?? ROBLOX_LOOKUP_TIMEOUT_MS;
   const warn = options.warn ?? ((message: string) => console.error(message));
+  const maxWindows = options.maxWindows ?? ROBLOX_CACHE_MAX;
   const cache = new Map<string, Entry>();
   const inflight = new Map<string, Promise<RobloxLookup>>();
   const windows = new Map<string, { start: number; count: number }>();
@@ -96,8 +105,15 @@ export function createRobloxUserLookup(options: RobloxLookupOptions = {}) {
     let window = windows.get(bucket);
     if (!window) {
       // Expired windows are dropped first; the global window is kept apart, so filling the map never resets it.
-      if (windows.size >= ROBLOX_CACHE_MAX) for (const [old, value] of windows) if (at - value.start >= ROBLOX_WINDOW_MS) windows.delete(old);
-      if (windows.size >= ROBLOX_CACHE_MAX) return null;
+      if (windows.size >= maxWindows) for (const [old, value] of windows) if (at - value.start >= ROBLOX_WINDOW_MS) windows.delete(old);
+      // RLS25-58: a full map evicts the oldest window instead of throttling every new bucket. The oldest is the one closest to
+      // its reset anyway; the global limit still caps the instance.
+      if (windows.size >= maxWindows) {
+        let oldest: string | undefined;
+        let oldestStart = Number.POSITIVE_INFINITY;
+        for (const [key, value] of windows) if (value.start < oldestStart) { oldest = key; oldestStart = value.start; }
+        if (oldest !== undefined) windows.delete(oldest);
+      }
       window = { start: at, count: 0 };
       windows.set(bucket, window);
     }
@@ -141,7 +157,7 @@ export function createRobloxUserLookup(options: RobloxLookupOptions = {}) {
     if (pending) return pending;
     const own = bucketWindow(bucket, at);
     // The bucket is checked first, so one address that is over its limit does not spend the global budget.
-    if (!own || !take(own, ROBLOX_BUCKET_LIMIT, at)) return { status: "throttled" };
+    if (!take(own, ROBLOX_BUCKET_LIMIT, at)) return { status: "throttled" };
     if (!take(global, ROBLOX_GLOBAL_LIMIT, at)) return { status: "throttled" };
     const promise = ask(name).then((result) => {
       if (result.status === "found" || result.status === "not-found") {

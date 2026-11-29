@@ -159,6 +159,21 @@ test("limits: one IP bucket and the whole instance are capped per window, cached
   assert.equal(roblox.calls.length - before, ROBLOX_GLOBAL_LIMIT);
 });
 
+test("limits (RLS25-58): 3 per bucket and 300 per instance; a full window map evicts the oldest window, never throttles a new bucket", async () => {
+  assert.equal(ROBLOX_BUCKET_LIMIT, 3);
+  assert.equal(ROBLOX_GLOBAL_LIMIT, 300);
+  let at = 0;
+  const roblox = fakeRoblox((name) => Response.json({ data: [{ id: 9, name }] }));
+  const lookup = createRobloxUserLookup({ fetch: roblox.fetch, now: () => at, warn: () => {}, maxWindows: 3 });
+  for (const bucket of ["a", "b", "c"]) { assert.equal((await lookup(`First${bucket}`, bucket)).status, "found"); at += 1; }
+  assert.equal((await lookup("NewBucket", "d")).status, "found", "a new bucket is served when the map is full");
+  // "a" was the oldest and was evicted; "b" kept its count (1 of 3).
+  assert.equal((await lookup("Second_b", "b")).status, "found");
+  assert.equal((await lookup("Third_b", "b")).status, "found");
+  assert.deepEqual(await lookup("Fourth_b", "b"), { status: "throttled" });
+  assert.equal(roblox.calls.length, 6);
+});
+
 test("refusal: not found 400, throttled 429, unavailable 503 with the agreed Russian text", () => {
   assert.deepEqual(robloxRefusal({ status: "not-found" }), { status: 400, body: { code: "roblox-not-found", error: ROBLOX_NOT_FOUND_TEXT } });
   assert.equal(robloxRefusal({ status: "throttled" }).status, 429);
