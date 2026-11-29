@@ -254,6 +254,19 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
     return { source, name: entry.name, count: entry.count };
   };
   const cardFor = (card: CombinationCard): CombinationCard => ({ entries: card.entries.map(entryFor) });
+  // Owner 2026-11-29 (round 3): «Получен из» of an open pathogen is checked name by name as an entry of a card: a name only a record closed to the viewer
+  // carries (not an open record, not the catalog) is dropped; nothing left is no field.
+  const derivedFor = (virus: Virus): Virus => {
+    if (!virus.derivedFrom) return virus;
+    const names = virus.derivedFrom.filter((name) => {
+      const key = virusNameKey(name);
+      return !(key !== "" && closedVirusNames.has(key) && !openVirusNames.has(key) && !isCatalogVirusName(name, catalog));
+    });
+    if (names.length === virus.derivedFrom.length) return virus;
+    const rest = { ...virus };
+    delete rest.derivedFrom;
+    return names.length ? { ...rest, derivedFrom: names } : rest;
+  };
   const closedKeys = terms.map(virusNameKey).filter((key) => key.length >= MIN_TERM_LENGTH);
   const namesClosed = (text: string) => {
     if (namesClosedRecord(text, closedTerms)) return true;
@@ -322,8 +335,8 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
   };
 
   return {
-    viruses: openViruses.map((virus) => logLinks(redactScientistLogs(virus, level))),
-    recycledViruses: openRecycled.map((virus) => logLinks(redactScientistLogs(virus, level))),
+    viruses: openViruses.map((virus) => derivedFor(logLinks(redactScientistLogs(virus, level)))),
+    recycledViruses: openRecycled.map((virus) => derivedFor(logLinks(redactScientistLogs(virus, level)))),
     combinations: openCombinations,
     combinationPhrases: { pros: [], cons: [] },
     infoSections: info.open,

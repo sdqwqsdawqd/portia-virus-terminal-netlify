@@ -287,11 +287,12 @@ test("26-12 lock-* and all non-class, non-route icons, their helpers, the type, 
 // «Трансмиссивный» keeps the 26.1-03 drawing byte for byte from VECTOR_SAMPLE_COMMIT; only «Гемоконтактный» (route-blood) is drawn new.
 // «Аэрозольный» uses the old dust icon (route-dust), the 26.1-15 route-aerosol is gone.
 const oldRouteKeys = ["route-droplet", "route-dust", "route-contact", "route-oral", "route-sexual", "route-unknown"];
-const newRouteKeys = ["route-blood"];
+// Owner 2026-11-29 (round 3): route-none draws «Не распространяется».
+const newRouteKeys = ["route-blood", "route-none"];
 const VECTOR_SAMPLE_COMMIT = "bfa9b1f50dd21d8cba9f2ae92eeaa2158fa50275";
 const routeNames: Record<string, string> = {
   "Аэрозольный": "route-dust", "Контактно-бытовой": "route-contact", "Фекально-оральный": "route-oral",
-  "Трансмиссивный": "route-vector", "Гемоконтактный": "route-blood", "Половой путь": "route-sexual", "Неизвестно": "route-unknown",
+  "Трансмиссивный": "route-vector", "Гемоконтактный": "route-blood", "Половой путь": "route-sexual", "Не распространяется": "route-none", "Неизвестно": "route-unknown",
 };
 
 function readVectorSampleIcons(): string {

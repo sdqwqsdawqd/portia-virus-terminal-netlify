@@ -23,6 +23,7 @@ import {
   type CombinationEntry,
   type VirusSource,
   MAX_CARD_ENTRIES,
+  MAX_DERIVED_FROM,
   MAX_COMBINATION_CARDS,
   MAX_COMBINATION_COUNT,
   VIRUS_SOURCES,
@@ -518,6 +519,13 @@ export function normalizeCombinations(value: unknown, taken: ReadonlySet<string>
   });
 }
 
+// Owner 2026-11-29 (round 3): «Получен из» of a pathogen — names only (trimmed, cut, once by name, as the catalog keeps them), at most MAX_DERIVED_FROM;
+// none is no field.
+function derivedFromEntry(value: unknown): { derivedFrom?: string[] } {
+  const names = (normalizeVirusCatalog(value) ?? []).slice(0, MAX_DERIVED_FROM);
+  return names.length ? { derivedFrom: names } : {};
+}
+
 // D-03: only the apps this phase levels keep an entry; a damaged level is the highest one, an empty result is no field at all.
 function normalizeAppLevels(value: unknown): Partial<Record<(typeof LEVELED_APP_IDS)[number], AccessLevel>> | undefined {
   if (!isRecord(value) || Array.isArray(value)) return undefined;
@@ -540,7 +548,7 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
     const classification = isRecord(virus.classification) ? virus.classification : {};
     const infectedImage = normalizeMediaUrl(virus.infectedImage);
     return {
-      ...withoutKeys(virus, ["infectedImageFraming", "level", "kind"]),
+      ...withoutKeys(virus, ["infectedImageFraming", "level", "kind", "derivedFrom"]),
       id,
       code: textOf(virus.code),
       name: textOf(virus.name),
@@ -557,7 +565,7 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
       ...framingEntry("infectedImageFraming", infectedImage, virus.infectedImageFraming),
       ...levelEntry(virus.level),
       // Owner 2026-11-29: a pathogen keeps its marker; any other value is a virus (no field).
-      ...(virus.kind === "pathogen" ? { kind: "pathogen" as const } : {}),
+      ...(virus.kind === "pathogen" ? { kind: "pathogen" as const, ...derivedFromEntry(virus.derivedFrom) } : {}),
       mutations: Array.isArray(virus.mutations)
         ? virus.mutations.map((item) => {
             const mutation = isRecord(item) ? item : {};

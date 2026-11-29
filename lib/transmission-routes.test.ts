@@ -38,8 +38,19 @@ test("OWN-03 the six routes carry the owner's names and descriptions word for wo
 test("option-b: «Неизвестно» is a seventh, separate choice with its own short description", () => {
   assert.equal(TRANSMISSION_UNKNOWN.name, "Неизвестно");
   assert.ok(TRANSMISSION_UNKNOWN.description.length > 0 && TRANSMISSION_UNKNOWN.description.length < 60);
-  assert.deepEqual(TRANSMISSION_CHOICES.map((choice) => choice.name), [...SIX, "Неизвестно"]);
-  assert.deepEqual(classificationOptions.transmission.map((option) => option.value), [...SIX, "Неизвестно"]);
+  assert.deepEqual(TRANSMISSION_CHOICES.map((choice) => choice.name), [...SIX, "Не распространяется", "Неизвестно"]);
+  assert.deepEqual(classificationOptions.transmission.map((option) => option.value), [...SIX, "Не распространяется", "Неизвестно"]);
+});
+
+test("owner 2026-11-29 (round 3): «Не распространяется» is a choice of its own for viruses and pathogens — it excludes the routes, a route wins over it", () => {
+  assert.equal(canonicalTransmission("не распространяется"), "Не распространяется");
+  assert.equal(canonicalTransmission("Не распространяется, Аэрозольный"), "Аэрозольный", "a real route wins");
+  assert.equal(canonicalTransmission("Неизвестно, Не распространяется"), "Не распространяется", "it is kept over «Неизвестно»");
+  assert.equal(toggleTransmissionRoute("Аэрозольный, Половой путь", "Не распространяется"), "Не распространяется", "choosing it clears the routes");
+  assert.equal(toggleTransmissionRoute("Не распространяется", "Аэрозольный"), "Аэрозольный", "a route clears it");
+  assert.equal(toggleTransmissionRoute("Не распространяется", "Не распространяется"), "", "a second press takes it away");
+  assert.equal(toggleTransmissionRoute("Не распространяется", "Неизвестно"), "Неизвестно");
+  assert.ok(transmissionDescription("Не распространяется"));
 });
 
 test("OWN-03 the approved translation table (option-b): old names read as the new ones", () => {

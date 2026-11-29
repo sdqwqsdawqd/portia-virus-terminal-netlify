@@ -12,7 +12,7 @@ import { imageUrlsOfRecord, replaceImageInContent } from "./media-rewrite.ts";
 import { mediaKeysIn } from "./media-cleanup.ts";
 import { buildSearchIndex } from "./search-index.ts";
 import { applyLiveFraming, applyLiveImage, applyLiveText } from "./live-edit.ts";
-import { emptyPortiaContent, MAX_CARD_ENTRIES, MAX_COMBINATION_CARDS, MIN_SHOWN_COMBINATION_CARDS, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type Virus } from "./portia-content.ts";
+import { emptyPortiaContent, MAX_CARD_ENTRIES, MAX_DERIVED_FROM, MAX_COMBINATION_CARDS, MIN_SHOWN_COMBINATION_CARDS, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type Virus } from "./portia-content.ts";
 import { MAX_VIRUS_CATALOG_NAME_LENGTH, MAX_VIRUS_CATALOG_NAMES, VIRUS_CATALOG_NAMES, catalogNames, combinationVirusChoices, isCatalogVirusName, normalizeVirusCatalog, virusNameKey } from "./virus-catalog.ts";
 import { readFileSync } from "node:fs";
 import {
@@ -287,7 +287,8 @@ test("security Info-1 canary (RLS25-51, RLS25-53): the catalog exception reads o
   assert.ok(!/^import .*portia-content/m.test(source), "the catalog module never reads stored content");
   const redact = readFileSync(new URL("./level-redact.ts", import.meta.url), "utf8");
   assert.match(redact, /const catalog = catalogNames\(content\.virusCatalog\);/, "the redaction's catalog is the stored catalog in force");
-  assert.equal(redact.match(/isCatalogVirusName\(/g)?.length, 1);
+  // Owner 2026-11-29 (round 3): two calls — an entry of a card and a name of «Получен из»; each reads the catalog in force and nothing else.
+  assert.deepEqual(redact.match(/isCatalogVirusName\([^)]*\)/g), ["isCatalogVirusName(entry.name, catalog)", "isCatalogVirusName(name, catalog)"]);
   assert.match(redact, /!isCatalogVirusName\(entry\.name, catalog\)/, "and only that list is the exception (never the base names)");
 });
 
@@ -447,4 +448,22 @@ test("owner 2026-11-29 (round 3): a card of several entries — each checked as 
   assert.deepEqual(many.cards[1].entries, [], "an entry without a name is dropped");
   const shaped = structuredClone(redactContentForViewer(content, 1, slotOf));
   assert.ok(withoutViewerMarkers(shaped).combinations!.every((item) => item.cards.every((card) => card.entries.every((entry) => !("withheld" in entry)))));
+});
+
+test("owner 2026-11-29 (round 3): «Получен из» of a pathogen — names only, bounded, only a pathogen keeps it; the visitor never reads a closed name there", () => {
+  const content = normalizePortiaContent({ ...stored(), viruses: [
+    ...stored().viruses.map((item) => (item.id === "p1" ? { ...item, derivedFrom: [" Omega  Red ", "omega-red", 5, "", "Secret Strain", "Plague", ...Array.from({ length: 20 }, (_, index) => `V${index}`)] } : item.id === "v1" ? { ...item, derivedFrom: ["Plague"] } : item)),
+  ] })!;
+  const kraken = content.viruses.find((item) => item.id === "p1")!;
+  assert.deepEqual(kraken.derivedFrom!.slice(0, 3), ["Omega Red", "Secret Strain", "Plague"]);
+  assert.equal(kraken.derivedFrom!.length, MAX_DERIVED_FROM);
+  assert.ok(!("derivedFrom" in content.viruses.find((item) => item.id === "v1")!), "a virus keeps no «Получен из»");
+  assert.deepEqual(normalizePortiaContent(content), content, "idempotent");
+  const level1 = redactContentForViewer(content, 1, slotOf).viruses.find((item) => item.id === "p1")!;
+  assert.ok(!level1.derivedFrom!.includes("Secret Strain"), "a name only a closed record carries is dropped");
+  assert.deepEqual(level1.derivedFrom!.slice(0, 2), ["Omega Red", "Plague"]);
+  assert.ok(redactContentForViewer(content, 5, slotOf).viruses.find((item) => item.id === "p1")!.derivedFrom!.includes("Secret Strain"));
+  const onlyClosed = structuredClone(content);
+  onlyClosed.viruses.find((item) => item.id === "p1")!.derivedFrom = ["Secret Strain"];
+  assert.ok(!("derivedFrom" in redactContentForViewer(onlyClosed, 1, slotOf).viruses.find((item) => item.id === "p1")!), "nothing left is no field");
 });

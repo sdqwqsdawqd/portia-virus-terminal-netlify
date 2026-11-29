@@ -279,7 +279,7 @@ function CountField({ value, onChange }: { value: number; onChange: (count: numb
  * phones do not focus a pressed button, the panel closed before the press landed) — the names keep the focus in the field, and the panel closes on a
  * pick, Esc, a press outside or a Tab away. Up and down walk the names, Enter takes the lit one.
  */
-function VirusPicker({ value, source, choices, onPick, adding, addingLabel }: { value: string; source?: VirusSource; choices: readonly CombinationChoice[]; onPick: (choice: CombinationChoice) => void; adding?: string; addingLabel?: string }) {
+export function VirusPicker({ value, source, choices, onPick, adding, addingLabel }: { value: string; source?: VirusSource; choices: readonly CombinationChoice[]; onPick: (choice: CombinationChoice) => void; adding?: string; addingLabel?: string }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [lit, setLit] = useState(0);

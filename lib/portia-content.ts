@@ -59,6 +59,8 @@ export const classificationOptions = {
     { value: "Трансмиссивный" },
     { value: "Гемоконтактный" },
     { value: "Половой путь" },
+    // Owner 2026-11-29 (round 3): for viruses and pathogens alike.
+    { value: "Не распространяется" },
     { value: "Неизвестно" },
   ],
   escapeRisk: [
@@ -132,7 +134,15 @@ export type Virus = {
    * it stands in the «Патогены» section of «База вирусов». No field is a virus. It follows the record into the recycle bin and back.
    */
   kind?: "pathogen";
+  /**
+   * Owner 2026-11-29 (round 3): «Получен из» — the viruses a pathogen is made from (names of the owner's catalog or of «База вирусов»), in the owner's
+   * order; only a pathogen keeps it (lib/portia-content-normalize.ts), the visitor's copy drops a name of a record closed to them (lib/level-redact.ts).
+   */
+  derivedFrom?: string[];
 };
+
+/** Owner 2026-11-29 (round 3): the most viruses «Получен из» of a pathogen keeps. */
+export const MAX_DERIVED_FROM = 12;
 
 export const isPathogen = (virus: Pick<Virus, "kind">) => virus.kind === "pathogen";
 

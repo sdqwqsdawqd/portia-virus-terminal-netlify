@@ -12,7 +12,6 @@ const MIN_FONT = 12;
 const PADDING_PC = 24;
 const PADDING_PHONE = 20;
 const BORDER = 1;
-const BADGE_AND_GAP = 24;
 
 const css = lf(readFileSync(new URL("../app/portia.css", import.meta.url), "utf8"));
 const cardSource = lf(readFileSync(new URL("../components/portia-virus-card.tsx", import.meta.url), "utf8"));
@@ -150,8 +149,8 @@ test("the grid wraps by the panel's width with no empty place: 3+4, then 3+2+2, 
 });
 
 test("the longest unbreakable class name is at most 16 glyphs and a cell needs at most 141px to hold it at 12px (the thresholds of the CSS)", () => {
-  assert.ok(names.includes("Предупреждение"));
-  assert.ok(longest >= 14 && longest <= 16, `${longest} glyphs`);
+  assert.ok(names.includes("Предупреждение") && names.includes("Не распространяется"));
+  assert.equal(longest, 16, "owner 2026-11-29 (round 3): «распространяется» of «Не распространяется»");
   assert.equal(requiredCell, Math.ceil(longest * ADVANCE * MIN_FONT) + PADDING_PC + BORDER);
   assert.ok(requiredCell <= 141);
 });

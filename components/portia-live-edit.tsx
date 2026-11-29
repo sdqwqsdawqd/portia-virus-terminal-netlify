@@ -44,6 +44,8 @@ export type LiveEditApi = {
   remove: (item: LiveRemovable, title: string) => ReactNode;
   /** The right side of a dossier header: `status` (the visitor's status plate, editable) with the editor's tools of the virus around it (owner 2026-11-26: «В КОРЗИНУ»; owner 2026-11-27: who sees it is in the editor's bar); only the archive adds tools. */
   recordTools: (virus: Virus, status: ReactNode) => ReactNode;
+  /** Owner 2026-11-29 (round 3): «Получен из» of a pathogen — the viruses it is made from, chips to take out and a picker to add one. */
+  derivedFrom?: (virus: Virus) => ReactNode;
   /** «Справочник»: the section a card lies in (its page's eyebrow `title`), a choice that moves the card to another section. */
   cardSection: (cardId: string, title: string) => ReactNode;
   /** «Справочник»: the last tile of a section's grid, which adds a card there. */

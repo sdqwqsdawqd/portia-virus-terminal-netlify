@@ -4391,6 +4391,17 @@ button.info-video-thumb { cursor: pointer; }
 .is-cons .combo-phrase-mark { color: #b4433a; }
 .combo-phrases-empty { margin: 0; color: #8d877a; font: italic 13px var(--sans); }
 .combo-notes { white-space: pre-wrap; }
+/* Owner 2026-11-29 (round 3): «Получен из» of a pathogen — under its classification, a chip a virus (the editor: «×» on a chip, «+ ВИРУС»). */
+.derived-from { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 12px; }
+.derived-from-label { color: oklch(.47 calc(.014 * var(--accent-chroma)) var(--accent-hue)); font: 11px/1.3 var(--sans); letter-spacing: .04em; user-select: none; }
+.derived-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.derived-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 0 10px; border: 1px solid #c4beb0; border-left: 3px solid var(--teal-dim); border-radius: var(--radius-plaque); background: rgba(255, 255, 255, .38); color: var(--ink); font: 700 13px var(--sans); }
+.derived-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.derived-edit .combo-picker { display: inline-block; }
+.derived-edit .combo-slot-add { min-height: 26px; padding: 0 10px; }
+.derived-chip-remove { display: grid; place-items: center; width: 18px; height: 18px; margin-right: -6px; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: #a3584f; font: 14px/1 var(--sans); cursor: pointer; }
+.derived-chip-remove:focus-visible { outline: 1px solid var(--danger); }
+@media (hover: hover) { .derived-chip-remove:hover { color: var(--danger); background: rgba(174, 64, 54, .08); } }
 /* Owner 2026-11-29 (round 3): the notes are a large text — the visitor reads them at the size of the dossier's text, full width; the editor writes them
    in a field of at least six lines that grows with the text (field-sizing, with the editor's height fallback). */
 .combination-record .combo-notes { max-width: none; font-size: 17px; line-height: 1.7; overflow-wrap: anywhere; }

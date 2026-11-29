@@ -28,8 +28,8 @@ import { richLinkValue } from "@/lib/rich-link";
 import { copyInfoSection, copyInfoSubsection } from "@/lib/info-copy";
 import { filterInfoIndex, infoPageLevels, levelChipText } from "@/lib/info-index-filter";
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
-import { findGuide, findInfo, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type RichTextDocument, type Virus, type VirusCombination } from "@/lib/portia-content";
-import { ArchiveEmpty, ArchiveSectionTabs, CombinationsBrowser, type CombinationEdit } from "@/components/portia-desktop-combinations";
+import { findGuide, findInfo, MAX_DERIVED_FROM, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type RichTextDocument, type Virus, type VirusCombination } from "@/lib/portia-content";
+import { ArchiveEmpty, ArchiveSectionTabs, CombinationsBrowser, VirusPicker, type CombinationEdit } from "@/components/portia-desktop-combinations";
 import { catalogNames, MAX_VIRUS_CATALOG_NAME_LENGTH, virusNameKey } from "@/lib/virus-catalog";
 import { addCatalogName, addCombination, addCombinationPhrase, archiveWords, removeCatalogName, renameCatalogName, combinationSourcedChoices, findCombination, moveCombination, moveCombinationCard, removeCombination, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
 import { TRANSMISSION_SEPARATOR, shownTransmissionRoutes } from "@/lib/transmission-routes";
@@ -189,6 +189,9 @@ export const liveCopy = {
   /** Owner 2026-11-29: the sections «Патогены» and «Комбинации» of «База вирусов». */
   pathogenCreate: "+ СОЗДАТЬ ПАТОГЕН",
   combinationCreate: "+ СОЗДАТЬ КОМБИНАЦИЮ",
+  derivedAdd: "+ ВИРУС",
+  derivedAddLabel: "Добавить вирус, из которого получен патоген",
+  derivedRemove: "Убрать из «Получен из»",
   pathogensTitle: "База патогенов",
   pathogensList: "Список патогенов",
   pathogensEmpty: "Патогенов пока нет",
@@ -868,6 +871,27 @@ function VirusCatalogEditor({ bridge, onClose }: { bridge: LiveEditorBridge; onC
   </div>;
 }
 
+/**
+ * Owner 2026-11-29 (round 3): «Получен из» of a pathogen — a chip a virus with «×» to take it out, «+ ВИРУС» opens the compact search of the viruses
+ * (the catalog and the viruses of the base, each with its source mark). One change is one undo step; the pathogen may lie in the recycle bin.
+ */
+function LiveDerivedFrom({ bridge, virus }: { bridge: LiveEditorBridge; virus: Virus }) {
+  const names = virus.derivedFrom ?? [];
+  const taken = new Set(names.map(virusNameKey));
+  const choices = combinationSourcedChoices(bridge.draft).filter((choice) => choice.source !== "pathogen" && !taken.has(virusNameKey(choice.name)));
+  const write = (update: (list: string[]) => void) => bridge.changeDraft((next) => {
+    const target = [...next.viruses, ...next.recycledViruses].find((item) => item.id === virus.id);
+    if (!target) return;
+    const list = [...(target.derivedFrom ?? [])];
+    update(list);
+    if (list.length) target.derivedFrom = list; else delete target.derivedFrom;
+  });
+  return <span className="live-tools derived-edit">
+    <ul className="derived-chips">{names.map((name, index) => <li key={`${index}:${name}`} className="derived-chip">{name}<button type="button" className="derived-chip-remove" aria-label={`${liveCopy.derivedRemove}: ${name}`} title={liveCopy.derivedRemove} onClick={() => write((list) => { list.splice(index, 1); })}><span aria-hidden="true">×</span></button></li>)}</ul>
+    {names.length < MAX_DERIVED_FROM && <VirusPicker value="" adding={liveCopy.derivedAdd} addingLabel={liveCopy.derivedAddLabel} choices={choices} onPick={(choice) => write((list) => { if (!list.some((name) => virusNameKey(name) === virusNameKey(choice.name))) list.push(choice.name); })} />}
+  </span>;
+}
+
 /** Owner 2026-11-29: the ways «Комбинации» change the draft, over the editor's bridge (each change is one undo step of the editor). */
 function combinationEditOf(bridge: LiveEditorBridge): CombinationEdit {
   const change: CombinationEdit["change"] = (id, update) => bridge.changeDraft((next) => { const combination = findCombination(next, id); if (combination) update(combination); });
@@ -1129,6 +1153,7 @@ export function createLiveApi(app: LiveApp, bridge: LiveEditorBridge, hooks: Liv
     flag: (target, checked) => <LiveFlag bridge={bridge} target={target} checked={checked} />,
     choice: (target, value, options) => <LiveChoice bridge={bridge} target={target} value={value} label={options.label} options={options.options} />,
     remove: (item, title) => <LiveRemove bridge={bridge} item={item} title={title} />,
+    derivedFrom: (virus) => <LiveDerivedFrom bridge={bridge} virus={virus} />,
     recordTools: (virus, status) => (app === "viruses" ? <LiveRecordTools bridge={bridge} virus={virus} status={status} /> : status),
     cardSection: (cardId, title) => <LiveCardSection bridge={bridge} cardId={cardId} title={title} />,
     addTile: (container) => <LiveAddTile bridge={bridge} container={container} onAdded={hooks.onAdded} />,
