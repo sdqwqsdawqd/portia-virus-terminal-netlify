@@ -22,23 +22,31 @@ async function editorClient() {
   return { client };
 }
 
+// RLS25-62: every error of this route carries a `code`, like the access request route.
+function editorGateRefusal(status: 403 | 503) {
+  return Response.json(
+    { code: status === 403 ? "forbidden" : "unavailable", error: "Доступ редактора не подтверждён." },
+    { status, headers: noStoreHeaders },
+  );
+}
+
 export async function GET(request: Request) {
   try {
     const verified = await editorClient();
-    if (!verified.client) return Response.json({ error: "Доступ редактора не подтверждён." }, { status: verified.status, headers: noStoreHeaders });
+    if (!verified.client) return editorGateRefusal(verified.status);
     const token = readAccessToken(request.headers);
     const state = token ? await resolveEditorRequest(verified.client, accessTokenDigest(token, accessSessionSecret())) : { state: "none" };
     return Response.json(state, { headers: noStoreHeaders });
   } catch (error) {
     console.error("PORTIA editor request status failed", error);
-    return Response.json({ error: "Проверка заявки временно недоступна." }, { status: 503, headers: noStoreHeaders });
+    return Response.json({ code: "unavailable", error: "Проверка заявки временно недоступна." }, { status: 503, headers: noStoreHeaders });
   }
 }
 
 export async function POST(request: Request) {
   try {
     const verified = await editorClient();
-    if (!verified.client) return Response.json({ error: "Доступ редактора не подтверждён." }, { status: verified.status, headers: noStoreHeaders });
+    if (!verified.client) return editorGateRefusal(verified.status);
     const body = await parseLimitedJsonObject(request, 1024);
     const parsed = parseNicknameInput(body?.nickname);
     const formatProblem = robloxUsernameProblem(body?.nickname);

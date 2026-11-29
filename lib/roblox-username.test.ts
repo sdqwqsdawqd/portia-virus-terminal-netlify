@@ -227,6 +227,13 @@ test("routes: both request routes check the format, then Roblox, and store the c
   assert.ok(editor.indexOf("await editorClient()", editor.indexOf("export async function POST")) < editor.indexOf("await lookupRobloxUser("), "the editor gate runs before Roblox");
 });
 
+test("routes (RLS25-62): every editor-request error carries a code", () => {
+  const editor = read("app/api/access/editor-request/route.ts");
+  assert.match(editor, /code: status === 403 \? "forbidden" : "unavailable", error: "Доступ редактора не подтверждён\."/);
+  assert.equal((editor.match(/if \(!verified\.client\) return editorGateRefusal\(verified\.status\);/g) ?? []).length, 2, "GET and POST");
+  for (const match of editor.matchAll(/Response\.json\(\{ ([^}]*)error:/g)) assert.match(match[1], /code: /, match[0]);
+});
+
 test("clients: both forms check the Roblox format and show the name Roblox returned; the browser never calls Roblox", () => {
   const gate = read("components/portia-access-gate.tsx");
   const screen = read("components/portia-access-gate-screen.tsx");
