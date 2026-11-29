@@ -1410,9 +1410,13 @@ html[data-motion="full"] .boot-lines p { clip-path: inset(0 100% 0 0); animation
 .record-status { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #beb8aa; color: oklch(.418 calc(.014 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--mono); letter-spacing: .06em; }
 .record-status span { width: 7px; height: 7px; border-radius: var(--radius-round); background: var(--danger); }
 .record-document { width: min(1060px, 100%); margin: 0 auto; padding: clamp(22px, 4vw, 50px); container-type: inline-size; }
-.record-hero { display: grid; grid-template-columns: minmax(240px, .86fr) minmax(320px, 1.14fr); gap: clamp(22px, 4vw, 50px); align-items: start; }
-/* Stack by the dossier's width, not the viewport: below 840px the side classification column drops under 3 x 150px. */
-@container (max-width: 840px) {
+/* Owner 2026-11-29 (round 3): the photo column is two fifths of the record at most, the classification three. */
+.record-hero { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: clamp(22px, 4vw, 50px); align-items: start; }
+/* Stack by the dossier's width, not the viewport. Owner 2026-11-29 (round 3): a normal window (a dossier of 561–840px) keeps the photo beside the
+   classification — alone in its column it took the whole width and twice the height the record needs; only a narrower dossier stacks. */
+/* In a normal window (561–840px of dossier) the photo takes under a third, so the classification keeps its first row of three cells. */
+@container (min-width: 561px) and (max-width: 840px) { .record-hero { grid-template-columns: minmax(160px, 1fr) minmax(0, 2.4fr); gap: 24px; } }
+@container (max-width: 560px) {
   .record-hero { grid-template-columns: 1fr; }
   .record-hero > .subject-media { max-width: 540px; width: 100%; justify-self: center; }
 }
@@ -3768,8 +3772,9 @@ html[data-desktop-covered="true"] :is(.desktop-wallpaper-frame, .desktop-assista
 /* Owner 2026-11-24 (26.2-11, items 7-8): next to the classification the photo after infection is exactly as high as the «01 КЛАССИФИКАЦИЯ»
    block — on the site, in «Шаблон» and in its file (the export frame is the same card). `contain: size` keeps the photo from setting the row
    height, the row stretches it to the classification, and the picture covers the box with the editor's framing. One column (a narrow dossier)
-   keeps the photo's own proportion. */
-@container (min-width: 841px) {
+   keeps the photo's own proportion. Owner 2026-11-29 (round 3): a normal window too (from 561px of dossier) — the photo is never taller than the
+   classification beside it. */
+@container (min-width: 561px) {
   .record-hero { align-items: stretch; }
   .record-hero > .subject-media { contain: size; display: flex; flex-direction: column; min-height: 280px; }
   .record-hero > .subject-media .portia-image { flex: 1 1 auto; min-height: 0; height: auto; aspect-ratio: auto !important; max-height: none; }
@@ -4181,12 +4186,12 @@ button.info-video-thumb { cursor: pointer; }
 .template-card-preview .subject-media .portia-image.is-fill:not([data-framing]) img { object-fit: scale-down; }
 /* Alone in its column (a narrow dossier) the picture takes the whole width in a 4:3 box, not a 540px portrait frame. */
 .subject-media .portia-image { --portia-image-ratio: 4 / 3; }
-@container (max-width: 840px) {
+@container (max-width: 560px) {
   .record-hero > .subject-media { max-width: none; }
 }
 /* Owner 2026-11-26: alone in its column (a normal window, a phone) the photo after infection takes the picture's own proportion and is never wider
    than its own pixels — no tall 4:3 box around a wide picture; it stands in the middle. The maximized rule above (as high as the classification) stays. */
-@container (max-width: 840px) {
+@container (max-width: 560px) {
   .record-hero { grid-template-columns: minmax(0, 1fr); }
   .record-hero .subject-media[data-ratio] { justify-self: center; width: min(calc(var(--subject-w, 100vw) + 2px), calc(var(--subject-cap) * var(--subject-ratio) + 2px)); max-width: 100%; }
   .record-hero > .live-image:has(> .subject-media[data-ratio]) { justify-self: center; width: fit-content; max-width: 100%; }
