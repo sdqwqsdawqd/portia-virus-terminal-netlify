@@ -1952,8 +1952,9 @@ export function ConfirmRemoveButton({ kind, title, filled, ariaLabel, disabled, 
  * The tab «Доступ» of the editor: the button «ЖИВОЙ РЕЖИМ» above the accounts of the editors (`manager`, kept mounted so nothing typed there is lost) and, with the mode on,
  * the screens of the visitor's gate in place of it, one tab per state (lib/live-edit.ts, accessPreviewStates). The texts of the screens are code of the site: shown, not edited.
  */
-export function AccessLiveTab({ manager, draft }: { manager: ReactNode; draft: PortiaContent }) {
-  const [on, setOn] = useState(false);
+export function AccessLiveTab({ manager, draft, owner = true }: { manager: ReactNode; draft: PortiaContent; owner?: boolean }) {
+  // Owner 2026-11-30: a leader (not the owner) has only the live views — the site seen at a level and the gate screens; no rights, no bot switches.
+  const [on, setOn] = useState(!owner);
   // 26.2-15 (O24-21): the live «Доступ» shows either the gate screens or the site as a visitor of a chosen level sees it.
   const [view, setView] = useState<"gate" | "level">("gate");
   const [current, setCurrent] = useState<AccessPreviewId>("form");
@@ -1971,15 +1972,15 @@ export function AccessLiveTab({ manager, draft }: { manager: ReactNode; draft: P
     event.currentTarget.querySelector<HTMLElement>(`[data-state="${next.id}"]`)?.focus();
   };
   return <>
-    <div className="etab-actions access-live-bar"><LiveModeToggle on={on} onToggle={() => setOn((value) => !value)} /></div>
-    {/* Owner 2026-11-30: the switches of the Discord bot, above the editors' rights. */}
-    <div hidden={on}><BotSettingsPanel />{manager}</div>
+    {owner && <div className="etab-actions access-live-bar"><LiveModeToggle on={on} onToggle={() => setOn((value) => !value)} /></div>}
+    {/* Owner 2026-11-30: the switches of the Discord bot, above the editors' rights (the owner only). */}
+    {owner && <div hidden={on}><BotSettingsPanel />{manager}</div>}
     {on && <div className="live-surface access-live" data-live-app="access" role="group" aria-label={liveCopy.access.surface}>
       <div className="access-live-views" role="group" aria-label={liveCopy.access.views}>
         <button type="button" className="access-live-state" aria-pressed={view === "gate"} onClick={() => setView("gate")}>{liveCopy.access.viewGate}</button>
         <button type="button" className="access-live-state" aria-pressed={view === "level"} onClick={() => setView("level")}>{liveCopy.access.viewLevel}</button>
       </div>
-      {view === "level" ? <LevelPreview draft={draft} onBack={() => { setOn(false); setView("gate"); }} /> : <>
+      {view === "level" ? <LevelPreview draft={draft} onBack={() => { setOn(!owner); setView("gate"); }} /> : <>
       <div className="access-live-states" role="tablist" aria-label={liveCopy.access.states} onKeyDown={move}>
         {accessPreviewStates.map((item) => <button key={item.id} type="button" role="tab" className="access-live-state" data-state={item.id} aria-selected={item.id === state.id} tabIndex={item.id === state.id ? 0 : -1} onClick={() => setCurrent(item.id)}>{liveCopy.access.stateLabels[item.id]}</button>)}
       </div>

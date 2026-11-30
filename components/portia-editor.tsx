@@ -296,7 +296,8 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
   // Derived at render, not by an effect: a closed pick shows the first open tab (D-14, D-17).
   const stripTabs = ([
     ...tabRegistry.filter((entry) => openTabs.includes(entry.id)).map((entry) => [entry.id, entry.label]),
-    ...(canManageEditors ? [["access", "Доступ"]] : []),
+    // owner 2026-11-30: leaders see «Доступ» too — only the site seen at a level and the gate screens; the rights stay the owner's.
+    ["access", "Доступ"],
   ]) as [EditorTab, string][];
   const noTabs = stripTabs.length === 0;
   // The owner has every section; for an editor the sections outside the open list are closed (D-14).
@@ -1281,7 +1282,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
         {tab === "access" && canManageEditors && <EditorDraftBar />}
       </EditorDraftBarContext.Provider>
 
-      {tab === "access" && canManageEditors && <AccessLiveTab manager={<EditorAccessManager />} draft={draft} />}
+      {tab === "access" && <AccessLiveTab manager={canManageEditors ? <EditorAccessManager /> : null} owner={canManageEditors} draft={draft} />}
       {formatterOpen && formatTarget && !minimized && createPortal(<FloatingTextFormatPanel key={formatTarget.key} target={formatTarget} previewSurface={previewSurface} onPreviewSurface={setPreviewSurface} onUpdate={setFormatTarget} onBatch={runBatch} onClose={() => setFormatterOpen(false)} />, document.getElementById("desktop") ?? document.body)}
       {/* Review WR-05: one live region for the save status. On the draft tabs it is the status of the bar; on the other tabs the draft row is not live and this hidden line is. */}
       {!editorSections.some((section) => section === tab) && <p className="sr-only" role="status" aria-live="polite">{`${statusText}${dirty ? `${status === "dirty" ? ":" : ". Не сохранено:"} ${shownChanged.map((id) => sectionLabels[id]).join(", ")}` : ""}`}</p>}

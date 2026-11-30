@@ -1802,6 +1802,16 @@ function applyVirusCatalogHunk(text: string): string {
   return replaceOnce(text, 'recycleVirus: (id) => { setSelectedVirusId(id); setDialog("recycle"); } }} />', 'recycleVirus: (id) => { setSelectedVirusId(id); setDialog("recycle"); }, catalogOwner: canManageEditors }} />', "VIRUS-CATALOG: the owner flag of the live page");
 }
 
+/** owner 2026-11-30: «Доступ» for every editor; the rights of the editors and the bot's switches stay the owner's (AccessLiveTab owner flag). */
+function applyAccessLeadersHunk(text: string): string {
+  if (!text.includes("    ...(canManageEditors ? [[\"access\", \"Доступ\"]] : []),") && !text.includes("      {tab === \"access\" && canManageEditors && <AccessLiveTab manager={<EditorAccessManager />} draft={draft} />}")) return text;
+  // Each part is applied only where its anchor is (the guard's checks that leave the hunks of the live «Доступ» out skip the second part).
+  let next = text;
+  if (next.includes("    ...(canManageEditors ? [[\"access\", \"Доступ\"]] : []),")) next = replaceOnce(next, "    ...(canManageEditors ? [[\"access\", \"Доступ\"]] : []),", "    // owner 2026-11-30: leaders see «Доступ» too — only the site seen at a level and the gate screens; the rights stay the owner's.\n    [\"access\", \"Доступ\"],", "ACCESS-LEADERS: the tab");
+  if (next.includes("      {tab === \"access\" && canManageEditors && <AccessLiveTab manager={<EditorAccessManager />} draft={draft} />}")) next = replaceOnce(next, "      {tab === \"access\" && canManageEditors && <AccessLiveTab manager={<EditorAccessManager />} draft={draft} />}", "      {tab === \"access\" && <AccessLiveTab manager={canManageEditors ? <EditorAccessManager /> : null} owner={canManageEditors} draft={draft} />}", "ACCESS-LEADERS: the live tab");
+  return next;
+}
+
 /** owner 2026-11-28 space audit (step 9): no header row above the editor tabs. The heading stays for screen readers; the note «Изменения сохраняются в общей базе!»
  *  becomes the title of a short quiet line at the end of the tabs row. */
 function applySpaceHeaderHunk(text: string): string {
@@ -1872,6 +1882,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-UX-VIRUS-SECTIONS", apply: applyVirusSectionsHunk }, // owner 2026-11-29: «Вирусы · Патогены · Комбинации», the level of a combination
   { id: "PORTIA-26.2-UX-PATHOGEN-WORDS", apply: applyPathogenWordsHunk }, // owner 2026-11-29 (round 2): a pathogen is not a virus — the bin row and the recycle question
   { id: "PORTIA-26.2-UX-VIRUS-CATALOG", apply: applyVirusCatalogHunk }, // owner 2026-11-29 (round 2): only the owner edits the catalog of virus names
+  { id: "PORTIA-26.2-UX-ACCESS-LEADERS", apply: applyAccessLeadersHunk }, // owner 2026-11-30: leaders see «Доступ» (the level preview and the gate screens only)
 ];
 
 function expectedEditor(sample: string): string {
@@ -2079,7 +2090,7 @@ test("D-64: the guard notices any other edit, a missing hunk, a changed text and
   const withoutLiveAccess = approvedEditorEdits.filter((edit) => !edit.id.startsWith("PORTIA-26.2-UX") /* owner 2026-11-25: the UX hunks anchor on text this hunk adds */ && edit.id !== "PORTIA-26.1-LIVE-ACCESS" && edit.id !== "PORTIA-26.2-LEVEL-PREVIEW").reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutLiveAccess), null, "a file without the PORTIA-26.1-LIVE-ACCESS hunk is a difference");
   assert.throws(() => applyLiveAccessHunk(expected), /exactly one approved anchor/, "the live access hunk cannot be applied twice");
-  assert.ok(expected.includes("<AccessLiveTab manager={<EditorAccessManager />} draft={draft} />") && !withoutLiveAccess.includes("<AccessLiveTab"), "the approved editor wraps the accounts of the editors in the live access tab");
+  assert.ok(expected.includes("<AccessLiveTab manager={canManageEditors ? <EditorAccessManager /> : null} owner={canManageEditors} draft={draft} />") && !withoutLiveAccess.includes("<AccessLiveTab"), /* owner 2026-11-30: leaders see the tab without the accounts */ "the approved editor wraps the accounts of the editors in the live access tab");
   const withoutLevelPreview = approvedEditorEdits.filter((edit) => edit.id !== "PORTIA-26.2-LEVEL-PREVIEW").reduce((text, edit) => edit.apply(text), sample);
   assert.notEqual(firstDifference(expected, withoutLevelPreview), null, "a file without the PORTIA-26.2-LEVEL-PREVIEW hunk is a difference");
   assert.throws(() => applyLevelPreviewHunk(expected), /exactly one approved anchor/, "the level preview hunk cannot be applied twice");
