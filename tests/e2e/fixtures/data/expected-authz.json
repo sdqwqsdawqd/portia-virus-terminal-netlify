@@ -18,9 +18,10 @@
     "20261117000000_portia_qualification_rules.sql",
     "20261118000000_portia_owner_self_decision.sql",
     "20261125000000_portia_media_storage_paths.sql",
-    "20261125000100_portia_media_delete_own.sql"
+    "20261125000100_portia_media_delete_own.sql",
+    "20261130000000_portia_bot_bridge.sql"
   ],
-  "generated_from": "all supabase/migrations SQL text replayed in version order (grant/revoke/policy/raise lines); not from observed behavior. Phase 21 adds the portia_access_* functions and tables (migration 20261109000000_portia_access_foundation.sql). Phase 23 adds approved-request Promotion RPC wrappers (offline evidence only). Phase 23 (23-10) turns site closure ON by default (20261114000000_portia_access_closure_default_on.sql restates the grants of portia_access_closure_enabled unchanged). Phase 25 (25-01) adds the server-signed read functions portia_content_read and portia_employees_read (20261115000000_portia_server_read_expand.sql, additive expand; offline evidence only). Phase 25 (25-04) contract 20261115000100_portia_closure_contract.sql removes the anonymous select grant and the public read policies of portia_content, portia_employee_profiles and portia_manual_employees and the public read policy of the media bucket (offline evidence only; the anonymous refusal and the listing are BLOCKED until an isolated staging project proves them). Quick 261117-px5 adds portia_promo_save_qualification_rules and redefines portia_promo_current_test and portia_promo_bank_state (20261117000000_portia_qualification_rules.sql, additive; offline evidence only, applied nowhere). Quick 261118 redefines portia_access_target_guard and portia_access_list so the owner may decide a row filed with their own nickname (20261118000000_portia_owner_self_decision.sql; grants unchanged; offline evidence only, applied nowhere). Quick 261125-sec adds portia_media_path_allowed and portia_media_in_use and rewrites the insert and delete policies of the media bucket, dropping its update policy (20261125000000_portia_media_storage_paths.sql; offline evidence only, applied nowhere). Quick 261125-sec adds portia_media_path_allowed and portia_media_in_use and rewrites the insert and delete policies of the media bucket, dropping its update policy (20261125000000_portia_media_storage_paths.sql; offline evidence only, applied nowhere). Quick 261125-sec (RLS25-14) narrows the delete policy of the media bucket to the uploader, the owner or a day-old file (20261125000100_portia_media_delete_own.sql; offline evidence only, applied nowhere).",
+  "generated_from": "all supabase/migrations SQL text replayed in version order (grant/revoke/policy/raise lines); not from observed behavior. Phase 21 adds the portia_access_* functions and tables (migration 20261109000000_portia_access_foundation.sql). Phase 23 adds approved-request Promotion RPC wrappers (offline evidence only). Phase 23 (23-10) turns site closure ON by default (20261114000000_portia_access_closure_default_on.sql restates the grants of portia_access_closure_enabled unchanged). Phase 25 (25-01) adds the server-signed read functions portia_content_read and portia_employees_read (20261115000000_portia_server_read_expand.sql, additive expand; offline evidence only). Phase 25 (25-04) contract 20261115000100_portia_closure_contract.sql removes the anonymous select grant and the public read policies of portia_content, portia_employee_profiles and portia_manual_employees and the public read policy of the media bucket (offline evidence only; the anonymous refusal and the listing are BLOCKED until an isolated staging project proves them). Quick 261117-px5 adds portia_promo_save_qualification_rules and redefines portia_promo_current_test and portia_promo_bank_state (20261117000000_portia_qualification_rules.sql, additive; offline evidence only, applied nowhere). Quick 261118 redefines portia_access_target_guard and portia_access_list so the owner may decide a row filed with their own nickname (20261118000000_portia_owner_self_decision.sql; grants unchanged; offline evidence only, applied nowhere). Quick 261125-sec adds portia_media_path_allowed and portia_media_in_use and rewrites the insert and delete policies of the media bucket, dropping its update policy (20261125000000_portia_media_storage_paths.sql; offline evidence only, applied nowhere). Quick 261125-sec adds portia_media_path_allowed and portia_media_in_use and rewrites the insert and delete policies of the media bucket, dropping its update policy (20261125000000_portia_media_storage_paths.sql; offline evidence only, applied nowhere). Quick 261125-sec (RLS25-14) narrows the delete policy of the media bucket to the uploader, the owner or a day-old file (20261125000100_portia_media_delete_own.sql; offline evidence only, applied nowhere). Owner 2026-11-30 adds the bridge of the Portia Discord bot: the job queue, the owner's switches and the server-signed automatic revocation of a person admitted from the sheet who is no longer in it (20261130000000_portia_bot_bridge.sql; offline evidence only, applied nowhere).",
   "roles": {
     "anon": {
       "session": false
@@ -2709,6 +2710,354 @@
         "owner": {
           "outcome": "42501",
           "source": "supabase/migrations/20261113000000_portia_access_promotion.sql:156"
+        }
+      }
+    },
+    {
+      "key": "public.portia_bot_signed(p_action text, p_body text, p_issued_at bigint, p_signature text)",
+      "name": "portia_bot_signed",
+      "identity": "p_action text, p_body text, p_issued_at bigint, p_signature text",
+      "args": {
+        "p_action": "claim",
+        "p_body": "",
+        "p_issued_at": 0,
+        "p_signature": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "creates_rows": false,
+      "kind": "internal",
+      "cells": {
+        "anon": {
+          "outcome": "42501",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:76"
+        },
+        "outsider": {
+          "outcome": "42501",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:76"
+        },
+        "editor-full": {
+          "outcome": "42501",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:76"
+        },
+        "editor-restricted": {
+          "outcome": "42501",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:76"
+        },
+        "promo-reviewer": {
+          "outcome": "42501",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:76"
+        },
+        "owner": {
+          "outcome": "42501",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:76"
+        }
+      }
+    },
+    {
+      "key": "public.portia_bot_enqueue_promote(p_request_id uuid)",
+      "name": "portia_bot_enqueue_promote",
+      "identity": "p_request_id uuid",
+      "args": {
+        "p_request_id": "00000000-0000-4000-8000-000000000000"
+      },
+      "creates_rows": false,
+      "kind": "reviewer",
+      "cells": {
+        "anon": {
+          "outcome": "42501",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:101"
+        },
+        "outsider": {
+          "outcome": "forbidden",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:90"
+        },
+        "editor-full": {
+          "outcome": "forbidden",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:90"
+        },
+        "editor-restricted": {
+          "outcome": "forbidden",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:90"
+        },
+        "promo-reviewer": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:102"
+        },
+        "owner": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:102"
+        }
+      }
+    },
+    {
+      "key": "public.portia_bot_promotion_jobs()",
+      "name": "portia_bot_promotion_jobs",
+      "identity": "",
+      "args": {},
+      "creates_rows": false,
+      "kind": "reviewer",
+      "cells": {
+        "anon": {
+          "outcome": "42501",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:123"
+        },
+        "outsider": {
+          "outcome": "forbidden",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:113"
+        },
+        "editor-full": {
+          "outcome": "forbidden",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:113"
+        },
+        "editor-restricted": {
+          "outcome": "forbidden",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:113"
+        },
+        "promo-reviewer": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:124"
+        },
+        "owner": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:124"
+        }
+      }
+    },
+    {
+      "key": "public.portia_bot_settings_get()",
+      "name": "portia_bot_settings_get",
+      "identity": "",
+      "args": {},
+      "creates_rows": false,
+      "kind": "users-editor",
+      "cells": {
+        "anon": {
+          "outcome": "42501",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:143"
+        },
+        "outsider": {
+          "outcome": "forbidden",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:136"
+        },
+        "editor-full": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:144"
+        },
+        "editor-restricted": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:144"
+        },
+        "promo-reviewer": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:144"
+        },
+        "owner": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:144"
+        }
+      }
+    },
+    {
+      "key": "public.portia_bot_settings_set(p_notify_access boolean, p_notify_promotion boolean, p_dm_participants boolean)",
+      "name": "portia_bot_settings_set",
+      "identity": "p_notify_access boolean, p_notify_promotion boolean, p_dm_participants boolean",
+      "args": {
+        "p_notify_access": true,
+        "p_notify_promotion": true,
+        "p_dm_participants": true
+      },
+      "creates_rows": false,
+      "kind": "owner-only",
+      "cells": {
+        "anon": {
+          "outcome": "42501",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:162"
+        },
+        "outsider": {
+          "outcome": "forbidden",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:154"
+        },
+        "editor-full": {
+          "outcome": "forbidden",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:154"
+        },
+        "editor-restricted": {
+          "outcome": "forbidden",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:154"
+        },
+        "promo-reviewer": {
+          "outcome": "forbidden",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:154"
+        },
+        "owner": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:163"
+        }
+      }
+    },
+    {
+      "key": "public.portia_bot_notice(p_topic text, p_nickname text, p_detail text, p_issued_at bigint, p_signature text)",
+      "name": "portia_bot_notice",
+      "identity": "p_topic text, p_nickname text, p_detail text, p_issued_at bigint, p_signature text",
+      "args": {
+        "p_topic": "access-request",
+        "p_nickname": "p21_{digits}_{n}",
+        "p_detail": "",
+        "p_issued_at": 0,
+        "p_signature": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "creates_rows": false,
+      "expected_response": {
+        "code": "unauthorized"
+      },
+      "kind": "visitor",
+      "cells": {
+        "anon": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:190"
+        },
+        "outsider": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:190"
+        },
+        "editor-full": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:190"
+        },
+        "editor-restricted": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:190"
+        },
+        "promo-reviewer": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:190"
+        },
+        "owner": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:190"
+        }
+      }
+    },
+    {
+      "key": "public.portia_bot_claim(p_issued_at bigint, p_signature text)",
+      "name": "portia_bot_claim",
+      "identity": "p_issued_at bigint, p_signature text",
+      "args": {
+        "p_issued_at": 0,
+        "p_signature": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "creates_rows": false,
+      "expected_response": {
+        "code": "unauthorized"
+      },
+      "kind": "visitor",
+      "cells": {
+        "anon": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:223"
+        },
+        "outsider": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:223"
+        },
+        "editor-full": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:223"
+        },
+        "editor-restricted": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:223"
+        },
+        "promo-reviewer": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:223"
+        },
+        "owner": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:223"
+        }
+      }
+    },
+    {
+      "key": "public.portia_bot_finish(p_job_id uuid, p_ok boolean, p_result text, p_issued_at bigint, p_signature text)",
+      "name": "portia_bot_finish",
+      "identity": "p_job_id uuid, p_ok boolean, p_result text, p_issued_at bigint, p_signature text",
+      "args": {
+        "p_job_id": "00000000-0000-4000-8000-000000000000",
+        "p_ok": false,
+        "p_result": "{}",
+        "p_issued_at": 0,
+        "p_signature": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "creates_rows": false,
+      "expected_response": {
+        "code": "unauthorized"
+      },
+      "kind": "visitor",
+      "cells": {
+        "anon": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:246"
+        },
+        "outsider": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:246"
+        },
+        "editor-full": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:246"
+        },
+        "editor-restricted": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:246"
+        },
+        "promo-reviewer": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:246"
+        },
+        "owner": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:246"
+        }
+      }
+    },
+    {
+      "key": "public.portia_access_auto_revoke(p_nickname_key text, p_issued_at bigint, p_signature text)",
+      "name": "portia_access_auto_revoke",
+      "identity": "p_nickname_key text, p_issued_at bigint, p_signature text",
+      "args": {
+        "p_nickname_key": "p21_{digits}_{n}",
+        "p_issued_at": 0,
+        "p_signature": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "creates_rows": false,
+      "expected_response": {
+        "code": "unauthorized"
+      },
+      "kind": "visitor",
+      "cells": {
+        "anon": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:275"
+        },
+        "outsider": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:275"
+        },
+        "editor-full": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:275"
+        },
+        "editor-restricted": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:275"
+        },
+        "promo-reviewer": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:275"
+        },
+        "owner": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:275"
         }
       }
     }
@@ -5821,6 +6170,248 @@
           "owner": {
             "outcome": "42501",
             "source": "supabase/migrations/20261109000000_portia_access_foundation.sql:170"
+          }
+        }
+      }
+    },
+    {
+      "name": "portia_bot_jobs",
+      "pk": "id",
+      "pk_kind": "uuid",
+      "probes": {
+        "insert": {
+          "kind": "notice"
+        },
+        "update": {
+          "set": {
+            "status": "done"
+          }
+        }
+      },
+      "ops": {
+        "select": {
+          "anon": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "outsider": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "editor-full": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "editor-restricted": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "promo-reviewer": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "owner": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          }
+        },
+        "insert": {
+          "anon": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "outsider": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "editor-full": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "editor-restricted": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "promo-reviewer": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "owner": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          }
+        },
+        "update": {
+          "anon": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "outsider": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "editor-full": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "editor-restricted": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "promo-reviewer": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "owner": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          }
+        },
+        "delete": {
+          "anon": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "outsider": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "editor-full": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "editor-restricted": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "promo-reviewer": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          },
+          "owner": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:34"
+          }
+        }
+      }
+    },
+    {
+      "name": "portia_bot_settings",
+      "pk": "id",
+      "pk_kind": "text",
+      "probes": {
+        "insert": {
+          "id": "main"
+        },
+        "update": {
+          "set": {
+            "updated_at": "2026-01-01T00:00:00Z"
+          }
+        }
+      },
+      "ops": {
+        "select": {
+          "anon": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "outsider": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "editor-full": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "editor-restricted": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "promo-reviewer": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "owner": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          }
+        },
+        "insert": {
+          "anon": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "outsider": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "editor-full": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "editor-restricted": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "promo-reviewer": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "owner": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          }
+        },
+        "update": {
+          "anon": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "outsider": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "editor-full": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "editor-restricted": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "promo-reviewer": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "owner": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          }
+        },
+        "delete": {
+          "anon": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "outsider": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "editor-full": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "editor-restricted": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "promo-reviewer": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
+          },
+          "owner": {
+            "outcome": "42501",
+            "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:47"
           }
         }
       }

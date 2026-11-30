@@ -136,7 +136,8 @@ test("component families import only their own seams and the known shared compon
     // portia-popover-fit: owner 2026-11-25 (item 1), the shared hook that keeps a custom pop-up on the screen (lib/popover-fit.ts).
     // portia-desktop-combinations: owner 2026-11-29, the live «База вирусов» draws the visitor's «Вирусы · Патогены · Комбинации» tabs and combinations on the draft.
     // portia-virus-calc: owner 2026-11-29 (round 4), the form of «Данные для расчёта» in the live dossier.
-    "portia-editor": ["portia-popover-fit", "custom-color-picker", "portia-promotion-editor", "portia-desktop-states", "portia-image-framing", "portia-users-tab", "portia-level-picker", "portia-image-rewrite", "portia-icons", "portia-live-edit", "portia-desktop-documents", "portia-desktop-info", "portia-desktop-dossier", "portia-desktop-trash", "portia-virus-card", "portia-access-gate-screen", "portia-level-preview", "portia-desktop-combinations", "portia-virus-calc"],
+    // portia-bot-settings: owner 2026-11-30, the switches of the Discord bot in «Доступ».
+    "portia-editor": ["portia-popover-fit", "custom-color-picker", "portia-promotion-editor", "portia-desktop-states", "portia-image-framing", "portia-users-tab", "portia-level-picker", "portia-image-rewrite", "portia-icons", "portia-live-edit", "portia-desktop-documents", "portia-desktop-info", "portia-desktop-dossier", "portia-desktop-trash", "portia-virus-card", "portia-access-gate-screen", "portia-level-preview", "portia-desktop-combinations", "portia-virus-calc", "portia-bot-settings"],
   } as const;
   for (const [main, family] of [["portia-desktop", desktopFamily], ["portia-editor", editorFamily]] as const) {
     const members = family.map((part) => part.file.replace(/\.tsx$/, ""));

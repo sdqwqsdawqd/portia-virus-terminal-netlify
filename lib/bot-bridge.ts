@@ -1,0 +1,115 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+// Owner 2026-11-30: the site and the Portia Discord bot (supabase/migrations/20261130000000_portia_bot_bridge.sql).
+// Two server-only secrets:
+//   PORTIA_BOT_TOKEN — the bot presents it to /api/bot/* (Authorization: Bearer …); compared in constant time.
+//   PORTIA_BOT_SIGNING_SECRET — the site server signs every bot call to the database with it (the row 'bot' of portia_access_secrets holds the
+//   same value). The bot never sees it, the database never sees the token.
+
+export const BOT_TOKEN_ENV = "PORTIA_BOT_TOKEN";
+export const BOT_SIGNING_SECRET_ENV = "PORTIA_BOT_SIGNING_SECRET";
+const MIN_SECRET = 32;
+
+type Env = Record<string, string | undefined>;
+
+/** The signing secret, or null when it is not set (the bridge is off; nothing is signed). */
+export function botSigningSecret(env: Env = process.env): string | null {
+  const secret = env[BOT_SIGNING_SECRET_ENV]?.trim() ?? "";
+  return secret.length >= MIN_SECRET ? secret : null;
+}
+
+/** True only for the exact token (≥ 32 characters configured); a missing configuration refuses everyone. */
+export function botTokenValid(headers: Headers, env: Env = process.env): boolean {
+  const expected = env[BOT_TOKEN_ENV]?.trim() ?? "";
+  if (expected.length < MIN_SECRET) return false;
+  const header = headers.get("authorization") ?? "";
+  const match = /^Bearer ([\x21-\x7e]{1,256})$/u.exec(header);
+  if (!match) return false;
+  const given = Buffer.from(match[1]);
+  const wanted = Buffer.from(expected);
+  return given.length === wanted.length && timingSafeEqual(given, wanted);
+}
+
+/** HMAC-SHA256 over 'bot-v1|<action>|<body>|<issued_at>' — the same text public.portia_bot_signed builds. */
+export function signBot(action: string, body: string, issuedAt: number, secret: string): string {
+  return createHmac("sha256", secret).update(`bot-v1|${action}|${body}|${issuedAt}`).digest("hex");
+}
+
+export type BotRpcClient = { rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }> };
+
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
+
+export type NoticeTopic = "access-request" | "editor-request" | "promotion-request";
+
+/**
+ * A notice for the leaders' Discord channel. Best effort: a missing secret, an old database or a refusal never changes the visitor's answer
+ * (the owner's switch is read inside the database). Only the name and a short line leave the site.
+ */
+export async function sendBotNotice(client: BotRpcClient, topic: NoticeTopic, nickname: string, detail: string, secret = botSigningSecret()): Promise<string> {
+  if (!secret) return "off";
+  const name = nickname.trim().slice(0, 64);
+  const line = detail.trim().slice(0, 200);
+  if (!name) return "invalid";
+  try {
+    const issuedAt = nowSeconds();
+    const { data, error } = await client.rpc("portia_bot_notice", { p_topic: topic, p_nickname: name, p_detail: line, p_issued_at: issuedAt, p_signature: signBot("notice", `${topic}|${name}|${line}`, issuedAt, secret) });
+    if (error) return "error";
+    return isRecord(data) && typeof data.code === "string" ? data.code : "error";
+  } catch {
+    return "error";
+  }
+}
+
+export type BotJob = { id: string; kind: "promote" | "notice" | "dm"; payload: Record<string, unknown> };
+
+/** The jobs the bot takes now (signed claim). Null when the bridge is not configured or the database refused. */
+export async function claimBotJobs(client: BotRpcClient, secret = botSigningSecret()): Promise<{ jobs: BotJob[]; dmParticipants: boolean } | null> {
+  if (!secret) return null;
+  const issuedAt = nowSeconds();
+  const { data, error } = await client.rpc("portia_bot_claim", { p_issued_at: issuedAt, p_signature: signBot("claim", "", issuedAt, secret) });
+  if (error || !isRecord(data) || data.code !== "ok" || !Array.isArray(data.jobs)) return null;
+  const jobs = data.jobs.flatMap((job): BotJob[] => isRecord(job) && typeof job.id === "string" && (job.kind === "promote" || job.kind === "notice" || job.kind === "dm") && isRecord(job.payload)
+    ? [{ id: job.id, kind: job.kind, payload: job.payload }] : []);
+  return { jobs, dmParticipants: data.dmParticipants !== false };
+}
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+/** The bot's answer for one job: { id, ok, result } with a small object of strings, numbers and booleans. */
+export function parseBotFinish(value: unknown): { id: string; ok: boolean; result: Record<string, string | number | boolean> } | null {
+  if (!isRecord(value) || typeof value.id !== "string" || !uuidPattern.test(value.id) || typeof value.ok !== "boolean" || !isRecord(value.result)) return null;
+  const entries = Object.entries(value.result).slice(0, 12).flatMap(([key, item]): [string, string | number | boolean][] => {
+    if (!/^[a-zA-Z]{1,32}$/u.test(key)) return [];
+    if (typeof item === "string") return [[key, item.slice(0, 400)]];
+    if ((typeof item === "number" && Number.isFinite(item)) || typeof item === "boolean") return [[key, item]];
+    return [];
+  });
+  return { id: value.id.toLowerCase(), ok: value.ok, result: Object.fromEntries(entries) };
+}
+
+export async function finishBotJob(client: BotRpcClient, finish: NonNullable<ReturnType<typeof parseBotFinish>>, secret = botSigningSecret()): Promise<string> {
+  if (!secret) return "off";
+  const issuedAt = nowSeconds();
+  // The exact text signed is the text sent; the database parses it after the signature check.
+  const result = JSON.stringify(finish.result);
+  const { data, error } = await client.rpc("portia_bot_finish", { p_job_id: finish.id, p_ok: finish.ok, p_result: result, p_issued_at: issuedAt, p_signature: signBot("finish", `${finish.id}|${finish.ok}|${result}`, issuedAt, secret) });
+  if (error || !isRecord(data) || typeof data.code !== "string") return "error";
+  return data.code;
+}
+
+/** Owner 2026-11-30: a person admitted «из таблицы» who is no longer in the sheet at all loses access (signed; the database checks the origin). */
+export async function autoRevokeAccess(client: BotRpcClient, nicknameKey: string, secret = botSigningSecret()): Promise<string> {
+  if (!secret) return "off";
+  try {
+    const issuedAt = nowSeconds();
+    const { data, error } = await client.rpc("portia_access_auto_revoke", { p_nickname_key: nicknameKey, p_issued_at: issuedAt, p_signature: signBot("auto-revoke", nicknameKey, issuedAt, secret) });
+    if (error || !isRecord(data) || typeof data.code !== "string") return "error";
+    return data.code;
+  } catch {
+    return "error";
+  }
+}
+
+/** A roster too small to be the real sheet (a broken or half-read sheet) never revokes anyone. */
+export const MIN_ROSTER_FOR_REVOKE = 5;

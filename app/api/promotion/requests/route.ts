@@ -4,6 +4,8 @@ import { createPromotionApiDependencies, submitPromotionRequest } from "@/lib/po
 import type { PromotionRequestKind } from "@/lib/portia-promotion";
 import { parseLimitedJsonObject } from "@/lib/request-json";
 import { promotionParticipantResponse, resolvePromotionParticipant } from "@/lib/promotion-participant";
+import { sendBotNotice } from "@/lib/bot-bridge";
+import { createPublicSupabaseClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +21,8 @@ export async function POST(request: Request) {
       { nickname: participant.nickname, kind, token: readDeviceToken(request.headers), headers: request.headers },
       createPromotionApiDependencies(participant.client, secret, participant.accessHash),
     );
+    // Owner 2026-11-30: a new promotion request is announced in the leaders' Discord channel (the owner's switch; best effort).
+    if (result.status === 201) await sendBotNotice(createPublicSupabaseClient(), "promotion-request", participant.nickname, kind === "qualification" ? "квалификация" : "задания для повышения");
     const headers = new Headers(noStoreHeaders);
     if (result.setCookie) headers.set("Set-Cookie", result.setCookie);
     return Response.json(result.body, { status: result.status, headers });

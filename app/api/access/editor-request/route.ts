@@ -1,6 +1,7 @@
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { accessIpBucket, accessSessionSecret, accessSubmitSecret, accessTokenDigest, buildAccessCookie, readAccessToken } from "@/lib/access-session";
 import { resolveEditorRequest, submitAccessRequest } from "@/lib/access-store";
+import { sendBotNotice } from "@/lib/bot-bridge";
 import { editorRequestToken } from "@/lib/access-identity";
 import { clientAddressRefusal, platformAddressMissing } from "@/lib/client-ip";
 import { getEditorAccess } from "@/lib/editor-access";
@@ -8,7 +9,7 @@ import { parseNicknameInput } from "@/lib/nickname";
 import { noStoreHeaders } from "@/lib/portia-cdn";
 import { parseLimitedJsonObject } from "@/lib/request-json";
 import { lookupRobloxUser, robloxRefusal, robloxUsernameProblem } from "@/lib/roblox-username";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createPublicSupabaseClient, createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,8 @@ export async function POST(request: Request) {
       nickname: roblox.name, origin: "sheet", tokenHash: accessTokenDigest(token, secret),
       ipBucket, submitSecret: accessSubmitSecret(),
     });
+    // Owner 2026-11-30: a new request of a leader is announced in Discord too (best effort).
+    if (result.code === "created") await sendBotNotice(createPublicSupabaseClient(), "editor-request", roblox.name, "заявка редактора");
     const headers = new Headers(noStoreHeaders);
     if (["created", "pending", "approved"].includes(result.code) && token !== existing) headers.set("Set-Cookie", buildAccessCookie(token));
     const status = ["created", "pending", "approved"].includes(result.code) ? 200

@@ -241,7 +241,8 @@ test("table set in the matrix equals the effective create table if not exists pu
   const diff = diffSets(matrix.tables.map((table: { name: string }) => table.name), effectiveTableNames);
   assert.deepEqual(diff, { missing: [], extra: [] }, `tables without a decision: ${diff.missing.join("; ")}; unknown entries: ${diff.extra.join("; ")}`);
   // 20 baseline + portia_access_people, _requests, _journal, _settings, _secrets; portia_editor_notes is created and dropped.
-  assert.equal(effectiveTableNames.length, 25);
+  // Owner 2026-11-30: + portia_bot_jobs, portia_bot_settings (the bridge of the Discord bot).
+  assert.equal(effectiveTableNames.length, 27);
   assert.ok(!effectiveTableNames.includes("portia_editor_notes"), "a created-then-dropped table is not part of the effective schema");
   assert.equal(new Set(matrix.tables.map((table: { name: string }) => table.name)).size, matrix.tables.length, "duplicate table entries");
 });

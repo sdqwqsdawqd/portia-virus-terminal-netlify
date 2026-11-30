@@ -2442,6 +2442,20 @@
       }
     },
     "functions": {
+      "public.portia_access_auto_revoke(p_nickname_key text, p_issued_at bigint, p_signature text)": {
+        "acl": [
+          "anon:EXECUTE",
+          "authenticated:EXECUTE"
+        ],
+        "config": [
+          "search_path=\"\""
+        ],
+        "kind": "f",
+        "returns": "jsonb",
+        "secdef": true,
+        "src_sha256": "a1893cadc2093a92ae3c306fab39e9fd84cd1848cc22741bfa34fbb7457c3533",
+        "volatility": "v"
+      },
       "public.portia_access_bulk_candidates()": {
         "acl": [
           "authenticated:EXECUTE",
@@ -2689,6 +2703,111 @@
         "returns": "void",
         "secdef": false,
         "src_sha256": "45fc4dfb95a64839056d5dd62695f9c06995b2e5b80316f319eeb1ef7f3043ad",
+        "volatility": "s"
+      },
+      "public.portia_bot_claim(p_issued_at bigint, p_signature text)": {
+        "acl": [
+          "anon:EXECUTE",
+          "authenticated:EXECUTE"
+        ],
+        "config": [
+          "search_path=\"\""
+        ],
+        "kind": "f",
+        "returns": "jsonb",
+        "secdef": true,
+        "src_sha256": "477c3a472e25ccdd74b289fea615619e6a281216f51a944499b496295cbf1987",
+        "volatility": "v"
+      },
+      "public.portia_bot_enqueue_promote(p_request_id uuid)": {
+        "acl": [
+          "authenticated:EXECUTE"
+        ],
+        "config": [
+          "search_path=\"\""
+        ],
+        "kind": "f",
+        "returns": "jsonb",
+        "secdef": true,
+        "src_sha256": "8843f3c7f4c0afd85731a4501b3caa6b501c413bb6bec137465d696e844c38cc",
+        "volatility": "v"
+      },
+      "public.portia_bot_finish(p_job_id uuid, p_ok boolean, p_result text, p_issued_at bigint, p_signature text)": {
+        "acl": [
+          "anon:EXECUTE",
+          "authenticated:EXECUTE"
+        ],
+        "config": [
+          "search_path=\"\""
+        ],
+        "kind": "f",
+        "returns": "jsonb",
+        "secdef": true,
+        "src_sha256": "05ca9624e6ed8071b9d8963741fc83c1bc68b4b4434bb081ddfe047a98c77ea4",
+        "volatility": "v"
+      },
+      "public.portia_bot_notice(p_topic text, p_nickname text, p_detail text, p_issued_at bigint, p_signature text)": {
+        "acl": [
+          "anon:EXECUTE",
+          "authenticated:EXECUTE"
+        ],
+        "config": [
+          "search_path=\"\""
+        ],
+        "kind": "f",
+        "returns": "jsonb",
+        "secdef": true,
+        "src_sha256": "264c27ffe8d3d548f0d7c2ab0d8ce105f73e706cf3eb4552faa3af36363a72d0",
+        "volatility": "v"
+      },
+      "public.portia_bot_promotion_jobs()": {
+        "acl": [
+          "authenticated:EXECUTE"
+        ],
+        "config": [
+          "search_path=\"\""
+        ],
+        "kind": "f",
+        "returns": "jsonb",
+        "secdef": true,
+        "src_sha256": "14b502ffc1229ce769d228fb2f9ddf943fbd6575bb9d4fe910e1ca168462644f",
+        "volatility": "s"
+      },
+      "public.portia_bot_settings_get()": {
+        "acl": [
+          "authenticated:EXECUTE"
+        ],
+        "config": [
+          "search_path=\"\""
+        ],
+        "kind": "f",
+        "returns": "jsonb",
+        "secdef": true,
+        "src_sha256": "2d2a236ce547e8c326b471f4da65fb660e4a91b40ab43d2f3dff9d4d2e603369",
+        "volatility": "s"
+      },
+      "public.portia_bot_settings_set(p_notify_access boolean, p_notify_promotion boolean, p_dm_participants boolean)": {
+        "acl": [
+          "authenticated:EXECUTE"
+        ],
+        "config": [
+          "search_path=\"\""
+        ],
+        "kind": "f",
+        "returns": "jsonb",
+        "secdef": true,
+        "src_sha256": "fe7eb1e907408d2b7795d15d882e344b2481be76dd0753c019b07daa25043805",
+        "volatility": "v"
+      },
+      "public.portia_bot_signed(p_action text, p_body text, p_issued_at bigint, p_signature text)": {
+        "acl": [],
+        "config": [
+          "search_path=\"\""
+        ],
+        "kind": "f",
+        "returns": "boolean",
+        "secdef": true,
+        "src_sha256": "1cccef33c5ed552f77e6efeb6a99e7802dce81be76008f5ce5e299436832130c",
         "volatility": "s"
       },
       "public.portia_can_edit()": {

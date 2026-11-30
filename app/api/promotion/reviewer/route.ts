@@ -45,7 +45,9 @@ async function readReviewer(): Promise<Response> {
   if (state === null) return Response.json({ error: "База повышения ещё не обновлена.", code: "pending-database" }, { status: 503, headers: noStoreHeaders });
   const source = await loadPromotionRoster();
   const row = state && typeof state === "object" && !Array.isArray(state) ? state as Record<string, unknown> : {};
-  return Response.json({ ...row, sourceStatus: source.status, cleanup: source.status === "ok" ? promotionCleanupPreview(state, new Date()) : [] }, { headers: noStoreHeaders });
+  // Owner 2026-11-30: the jobs of the Discord bot for «ПОВЫСИТЬ» (an old database without the bridge answers none).
+  const bot = await supabase.rpc("portia_bot_promotion_jobs");
+  return Response.json({ ...row, botJobs: !bot.error && Array.isArray(bot.data) ? bot.data : [], sourceStatus: source.status, cleanup: source.status === "ok" ? promotionCleanupPreview(state, new Date()) : [] }, { headers: noStoreHeaders });
 }
 
 async function rosterStillMatches(state: unknown, kind: string, requestId: string) {
@@ -75,6 +77,16 @@ async function commandReviewer(request: Request): Promise<Response> {
   const source = await loadPromotionRoster(undefined, { fresh: true });
   if (promotionReviewerSourcePolicy(command.action, source.status) === "block") {
     return Response.json({ error: "Список участников временно недоступен. Состояние запроса сохранено.", code: "source-unavailable" }, { status: 503, headers: noStoreHeaders });
+  }
+
+  // Owner 2026-11-30: «ПОВЫСИТЬ» queues the promotion for the Discord bot; the database takes the nickname and the titles from the request itself.
+  if (command.action === "promote") {
+    const { data, error } = await supabase.rpc("portia_bot_enqueue_promote", { p_request_id: command.requestId });
+    if (error) return Response.json({ error: error.code === "42883" || error.code === "PGRST202" ? "Связь с ботом заработает после применения SQL." : "Команда не выполнена.", code: error.code === "42883" || error.code === "PGRST202" ? "pending-database" : "command-failed" }, { status: error.code === "42883" || error.code === "PGRST202" ? 503 : 403, headers: noStoreHeaders });
+    const code = data && typeof data === "object" && !Array.isArray(data) ? (data as { code?: unknown }).code : null;
+    if (code === "queued") return Response.json({ ok: true, state: await reviewerState(supabase) }, { headers: noStoreHeaders });
+    const message = code === "already-queued" ? "Повышение уже передано боту." : code === "not-ready" ? "Сначала зачтите задания." : "Запрос не найден.";
+    return Response.json({ error: message, code: typeof code === "string" ? code : "not-found", state: await reviewerState(supabase) }, { status: 409, headers: noStoreHeaders });
   }
 
   if (command.action === "approve-task") {

@@ -76,6 +76,8 @@
 .promotion-bank-workflow button:disabled { cursor: not-allowed; opacity: .5; }
 .promotion-editor button[aria-disabled="true"],
 .promotion-bank-workflow button[aria-disabled="true"] { cursor: not-allowed; opacity: .6; }
+/* Owner 2026-11-30: what the Discord bot did with «ПОВЫСИТЬ» of this request. */
+.promotion-bot-line { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--teal-dim); background: var(--teal-soft); color: var(--teal); font: 13px/1.45 var(--sans); }
 .promotion-request-actions > button:not(.primary-control):not(.danger-control),
 .promotion-preview-actions > button:not(.primary-control):not(.danger-control) {
   border: 1px solid var(--line-bright);

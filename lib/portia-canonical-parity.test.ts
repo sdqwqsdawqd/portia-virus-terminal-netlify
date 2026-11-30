@@ -58,6 +58,8 @@ const migrationHashes: Record<string, string> = {
   // Quick 261125-sec (RLS25-14, owner decision 2026-11-25): a file is deleted only by its uploader, the owner, or once it is a day old.
   // Pinned the day it was written; applied nowhere (ОЖИДАЕТ ВЛАДЕЛЬЦА), after 20261125000000.
   "20261125000100_portia_media_delete_own.sql": "d259a79e251f4a9fbf8f52980c77e0de1eba440a26ee254dfedb6fe0b53d4eb0",
+  // Owner 2026-11-30: the bridge of the Portia Discord bot (job queue, switches, signed automatic revocation); applied nowhere.
+  "20261130000000_portia_bot_bridge.sql": "0b32fdd848a15408e2c5753dc9c084fd0cffca0b2d053ac3214754bb57d5c944",
 };
 
 const baselineName = "20261101000000_portia_baseline.sql";

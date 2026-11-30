@@ -2,6 +2,7 @@ import { ACCESS_ORIGINS, type AccessOrigin } from "@/lib/access-levels";
 import { accessIpBucket, accessSessionSecret, accessSubmitSecret, accessTokenDigest, buildAccessCookie, createAccessToken, readAccessToken } from "@/lib/access-session";
 import { accessSubmitStatus, reportAccessSubmit } from "@/lib/access-request-reply";
 import { submitAccessRequest } from "@/lib/access-store";
+import { sendBotNotice } from "@/lib/bot-bridge";
 import { clientAddressRefusal, platformAddressMissing } from "@/lib/client-ip";
 import { parseNicknameInput } from "@/lib/nickname";
 import { noStoreHeaders } from "@/lib/portia-cdn";
@@ -41,6 +42,8 @@ export async function POST(request: Request) {
       submitSecret: accessSubmitSecret(),
     });
     reportAccessSubmit(result);
+    // Owner 2026-11-30: a new request is announced in the leaders' Discord channel (the owner's switch; best effort, never changes this answer).
+    if (result.code === "created") await sendBotNotice(createPublicSupabaseClient(), "access-request", roblox.name, origin === "sheet" ? "из таблицы" : "не из таблицы");
     const headers = new Headers(noStoreHeaders);
     if (["created", "pending", "approved"].includes(result.code) && !existingToken) headers.set("Set-Cookie", buildAccessCookie(token));
     const status = accessSubmitStatus(result.code);

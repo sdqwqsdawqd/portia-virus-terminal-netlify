@@ -13,6 +13,14 @@ export type GateDependencies = {
   sessionSecret: string;
   editorAccess: () => Promise<{ canEdit: boolean; unavailable?: true }>;
   warn?: GateWarn;
+  /**
+   * Owner 2026-11-30: a person admitted «из таблицы» who has vanished from the sheet entirely loses access. "missing" only when the sheet was read
+   * whole and the nickname is not in it; anything uncertain is "present"/"unknown" (a broken sheet never locks anyone out). Optional: without it
+   * nothing changes.
+   */
+  sheetPresence?: (nickname: string) => Promise<"present" | "missing" | "unknown">;
+  /** Revokes that one person in the database (signed, lib/bot-bridge.ts autoRevokeAccess). Its failure does not open the site: the gate already refuses. */
+  autoRevoke?: (nickname: string) => Promise<void>;
 };
 
 // The closure RPC name (accessRpc.closureEnabled) as a whole identifier: a schema-qualified name or one followed by
@@ -80,6 +88,12 @@ export async function resolveGate(headers: Headers, dependencies: GateDependenci
   const state = token
     ? await resolveAccess(dependencies.client, accessTokenDigest(token, dependencies.sessionSecret))
     : { state: "none" } as const;
-  if (state.state === "approved") return { mode: "closed", state, allowed: true, level: state.level, editor: false };
+  if (state.state === "approved") {
+    if (state.origin === "sheet" && dependencies.sheetPresence && await dependencies.sheetPresence(state.nickname) === "missing") {
+      await dependencies.autoRevoke?.(state.nickname);
+      return { mode: "closed", state: { state: "revoked", nickname: state.nickname, retryAt: null }, allowed: false, level: null, editor: false };
+    }
+    return { mode: "closed", state, allowed: true, level: state.level, editor: false };
+  }
   return { mode: "closed", state, allowed: false, level: null, editor: false };
 }

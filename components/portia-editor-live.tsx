@@ -1,5 +1,6 @@
 "use client";
 
+import { BotSettingsPanel } from "@/components/portia-bot-settings";
 import { VirusCalcEditor } from "@/components/portia-virus-calc";
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type UIEvent } from "react";
 import { createPortal } from "react-dom";
@@ -1971,7 +1972,8 @@ export function AccessLiveTab({ manager, draft }: { manager: ReactNode; draft: P
   };
   return <>
     <div className="etab-actions access-live-bar"><LiveModeToggle on={on} onToggle={() => setOn((value) => !value)} /></div>
-    <div hidden={on}>{manager}</div>
+    {/* Owner 2026-11-30: the switches of the Discord bot, above the editors' rights. */}
+    <div hidden={on}><BotSettingsPanel />{manager}</div>
     {on && <div className="live-surface access-live" data-live-app="access" role="group" aria-label={liveCopy.access.surface}>
       <div className="access-live-views" role="group" aria-label={liveCopy.access.views}>
         <button type="button" className="access-live-state" aria-pressed={view === "gate"} onClick={() => setView("gate")}>{liveCopy.access.viewGate}</button>
