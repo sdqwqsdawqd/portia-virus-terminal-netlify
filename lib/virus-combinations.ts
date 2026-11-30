@@ -1,6 +1,6 @@
 // Owner 2026-11-29: «База вирусов» has three sections — «Вирусы», «Патогены» (records of the same list with kind "pathogen") and «Комбинации».
 // Pure helpers of the sections and of the editing of a combination; the editor's page calls them inside its draft change, so one edit is one undo step.
-import { isPathogen, MAX_CARD_ENTRIES, MAX_COMBINATION_CARDS, MIN_SHOWN_COMBINATION_CARDS, MAX_COMBINATION_COUNT, type CombinationCard, type CombinationEntry, type PortiaContent, type RedactedSlot, type Virus, type VirusCombination, type VirusSource } from "./portia-content.ts";
+import { isPathogen, MAX_CARD_ENTRIES, MAX_CARD_TOTAL, MAX_COMBINATION_CARDS, MIN_SHOWN_COMBINATION_CARDS, MAX_COMBINATION_COUNT, type CombinationCard, type CombinationEntry, type PortiaContent, type RedactedSlot, type Virus, type VirusCombination, type VirusSource } from "./portia-content.ts";
 import { catalogNames, combinationVirusChoices, MAX_VIRUS_CATALOG_NAMES, normalizeVirusCatalog, pathogenCatalogNames, virusNameKey } from "./virus-catalog.ts";
 import { emptyCopy } from "./app-state.ts";
 
@@ -141,7 +141,9 @@ export function combinationSourcedChoices(content: Pick<PortiaContent, "viruses"
   const choices: CombinationChoice[] = combinationChoicesOf(content).map((name) => ({ name, source: sourceOf(name) ?? "catalog" }));
   const seen = new Set(choices.map((choice) => virusNameKey(choice.name)));
   for (const name of pathogenCatalogNames(content.pathogenCatalog)) if (!seen.has(virusNameKey(name))) { seen.add(virusNameKey(name)); choices.push({ name, source: "pathogen" }); }
-  return choices;
+  // Owner 2026-11-29 (round 4, «сперва каталоги, потом база, потом патогенные»): the names in groups by source, each group in its own order.
+  const rank: Record<VirusSource, number> = { catalog: 0, virus: 1, pathogen: 2 };
+  return choices.map((choice, index) => ({ choice, index })).sort((a, b) => rank[a.choice.source] - rank[b.choice.source] || a.index - b.index).map(({ choice }) => choice);
 }
 
 // Owner 2026-11-29 (round 2): the owner edits the catalog of virus names (add, rename, delete) in «Комбинации». The first change makes the draft's own
@@ -225,13 +227,24 @@ export function cardAt(combination: VirusCombination, index: number): Combinatio
   return combination.cards[index];
 }
 
-/** A new entry at the end of a card (the card is made when the place was empty); false when the name is empty or the card is full. */
+/** Owner 2026-11-29 (round 4): how many viruses and pathogens a card holds, the counts summed (at most MAX_CARD_TOTAL). */
+export const cardTotal = (card: CombinationCard | undefined | null) => (card?.entries ?? []).reduce((sum, entry) => sum + entry.count, 0);
+
+/** The most an entry of a card may count: what the other entries leave of MAX_CARD_TOTAL (an entry not yet in the card: `at` = -1). */
+export function cardRoom(card: CombinationCard | undefined | null, at = -1): number {
+  const others = (card?.entries ?? []).reduce((sum, entry, index) => (index === at ? sum : sum + entry.count), 0);
+  return Math.max(0, MAX_CARD_TOTAL - others);
+}
+
+/** A new entry at the end of a card (the card is made when the place was empty); false when the name is empty or the card is full (five in all). */
 export function addCardEntry(combination: VirusCombination, index: number, choice: CombinationChoice, count = 1): boolean {
   const name = choice.name.trim();
   if (!name) return false;
   const card = cardAt(combination, index);
   if (!card || card.entries.length >= MAX_CARD_ENTRIES) return false;
-  card.entries.push({ source: choice.source, name, count: combinationCount(count) });
+  const room = cardRoom(card);
+  if (room <= 0) return false;
+  card.entries.push({ source: choice.source, name, count: Math.min(room, combinationCount(count)) });
   return true;
 }
 
@@ -246,7 +259,7 @@ export function setCardEntry(combination: VirusCombination, index: number, at: n
     entry.source = patch.choice.source;
     delete entry.withheld;
   }
-  if (patch.count !== undefined) entry.count = combinationCount(patch.count);
+  if (patch.count !== undefined) entry.count = Math.max(1, Math.min(cardRoom(combination.cards[index], at), combinationCount(patch.count)));
   return true;
 }
 

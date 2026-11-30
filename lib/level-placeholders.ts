@@ -109,7 +109,8 @@ export function mergePlaceholders<T>(items: readonly T[], placeholders: readonly
 export function isViewerShapedContent(content: Pick<PortiaContent, "viruses" | "recycledViruses" | "redaction" | "combinations">): boolean {
   if (content.redaction !== undefined) return true;
   if ((content.combinations ?? []).some((combination) => combination.cards.some((card) => card.entries.some((entry) => entry.withheld === true)))) return true;
-  return [...content.viruses, ...content.recycledViruses].some((virus) => virus.scientistLogs.some((log) => log.withheld === true));
+  // Owner 2026-11-29 (round 4): «Данные для расчёта» closed for a viewer carry a marker too.
+  return [...content.viruses, ...content.recycledViruses].some((virus) => virus.calc?.withheld !== undefined || virus.scientistLogs.some((log) => log.withheld === true));
 }
 
 // WR-03: the level the visitor sees on screen. The marker of the copy first, then the level of the gate decision (the editor

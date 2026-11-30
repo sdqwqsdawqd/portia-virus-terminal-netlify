@@ -111,7 +111,7 @@ test("OWN-03 / O22-05 the card draws a button per route with its icon, «Неи�
   assert.match(readFileSync(new URL("../components/portia-template-builder.tsx", import.meta.url), "utf8"), /emptyText=\{emptyTemplateText\}\s+staticRoutes\b/);
   for (const match of card.matchAll(/from "(@\/[^"]+)"/g)) {
     // owner 2026-11-27: + the pure lib/rich-link.ts (links between articles)
-    assert.ok(["@/lib/portia-content", "@/components/portia-icons", "@/components/portia-live-edit", "@/lib/rich-text-media", "@/lib/rich-link", "@/lib/transmission-routes"].includes(match[1]), `the card imports ${match[1]}`);
+    assert.ok(["@/lib/portia-content", "@/components/portia-icons", "@/components/portia-live-edit", "@/components/portia-virus-calc-panel", "@/lib/rich-text-media", "@/lib/rich-link", "@/lib/transmission-routes"].includes(match[1]), `the card imports ${match[1]}`);
   }
   assert.doesNotMatch(card, /fetch\(|localStorage|sessionStorage/);
 });

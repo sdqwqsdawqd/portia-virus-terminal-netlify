@@ -135,7 +135,8 @@ test("component families import only their own seams and the known shared compon
     // portia-level-preview: 26.2-15 (O24-21), live «Доступ» shows the site as a visitor of a chosen level sees it, from the draft, read only.
     // portia-popover-fit: owner 2026-11-25 (item 1), the shared hook that keeps a custom pop-up on the screen (lib/popover-fit.ts).
     // portia-desktop-combinations: owner 2026-11-29, the live «База вирусов» draws the visitor's «Вирусы · Патогены · Комбинации» tabs and combinations on the draft.
-    "portia-editor": ["portia-popover-fit", "custom-color-picker", "portia-promotion-editor", "portia-desktop-states", "portia-image-framing", "portia-users-tab", "portia-level-picker", "portia-image-rewrite", "portia-icons", "portia-live-edit", "portia-desktop-documents", "portia-desktop-info", "portia-desktop-dossier", "portia-desktop-trash", "portia-virus-card", "portia-access-gate-screen", "portia-level-preview", "portia-desktop-combinations"],
+    // portia-virus-calc: owner 2026-11-29 (round 4), the form of «Данные для расчёта» in the live dossier.
+    "portia-editor": ["portia-popover-fit", "custom-color-picker", "portia-promotion-editor", "portia-desktop-states", "portia-image-framing", "portia-users-tab", "portia-level-picker", "portia-image-rewrite", "portia-icons", "portia-live-edit", "portia-desktop-documents", "portia-desktop-info", "portia-desktop-dossier", "portia-desktop-trash", "portia-virus-card", "portia-access-gate-screen", "portia-level-preview", "portia-desktop-combinations", "portia-virus-calc"],
   } as const;
   for (const [main, family] of [["portia-desktop", desktopFamily], ["portia-editor", editorFamily]] as const) {
     const members = family.map((part) => part.file.replace(/\.tsx$/, ""));
@@ -165,7 +166,8 @@ test("STAB-DESK-07: app ids, storage keys and API endpoints stay as pinned", () 
   assert.deepEqual(keys(source), ["portia-broadcasts-read-signature-v1", "portia-desktop-shortcuts-v3", "portia-guide-folded-v4", "portia-quests-seen-v1", "portia-taskbar-order-v1"]);
   assert.match(source, /import \{[^}]*\bCONTENT_CACHE_KEY\b[^}]*\bEMPLOYEES_CACHE_KEY\b[^}]*\} from "@\/lib\/device-cache";/);
   assert.deepEqual(keys(editorSource), ["portia-format-panel-v1"]);
-  assert.deepEqual(endpoints(source), { "/api/content": 2, "/api/access": 1, "/api/employees": 1 });
+  // Owner 2026-11-29 (round 4): an approved participant's desktop reads the promotion status for the notice «Вам доступно повышение».
+  assert.deepEqual(endpoints(source), { "/api/content": 2, "/api/access": 1, "/api/employees": 1, "/api/promotion/status": 1 });
   assert.deepEqual(endpoints(editorSource), { "/api/uploads": 1, "/api/employees/editor": 1, "/api/employees": 3, "/api/editors": 4 });
 });
 

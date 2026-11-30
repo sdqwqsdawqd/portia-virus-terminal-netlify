@@ -1,5 +1,6 @@
 "use client";
 
+import { VirusCalcEditor } from "@/components/portia-virus-calc";
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type UIEvent } from "react";
 import { createPortal } from "react-dom";
 import { AccessGateScreen, type AccessGateFormState } from "@/components/portia-access-gate-screen";
@@ -771,7 +772,7 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
   const phoneBack = phone && phoneView === "detail" ? <PhoneBackBar onBack={() => { setPhoneView("list"); phoneViewTop(); }} /> : null;
   return <div className="live-surface" data-live-app="viruses" data-phone-view={phone ? phoneView : undefined}>
     {tabs}
-    {section === "combinations" ? <CombinationsBrowser combinations={bridge.draft.combinations ?? []} picked={view.combinationId} onPick={(id) => { setArchiveView({ combinationId: id, catalog: false }); if (phone) { setPhoneView("detail"); phoneViewTop(); } }} edit={combinationEditOf(bridge)} detailTop={phoneBack}
+    {section === "combinations" ? <CombinationsBrowser combinations={bridge.draft.combinations ?? []} records={bridge.draft.viruses} picked={view.combinationId} onPick={(id) => { setArchiveView({ combinationId: id, catalog: false }); if (phone) { setPhoneView("detail"); phoneViewTop(); } }} edit={combinationEditOf(bridge)} detailTop={phoneBack}
       record={view.catalog ? <VirusCatalogEditor bridge={bridge} onClose={() => setArchiveView({ catalog: false })} /> : undefined} />
     : <LiveEditContext.Provider value={live}>
       <div className="archive-grid">
@@ -1204,6 +1205,12 @@ export function createLiveApi(app: LiveApp, bridge: LiveEditorBridge, hooks: Liv
     choice: (target, value, options) => <LiveChoice bridge={bridge} target={target} value={value} label={options.label} options={options.options} />,
     remove: (item, title) => <LiveRemove bridge={bridge} item={item} title={title} />,
     derivedFrom: (virus) => <LiveDerivedFrom bridge={bridge} virus={virus} />,
+    // Owner 2026-11-29 (round 4): «Данные для расчёта» — one change of the form is one undo step; no data left is no field.
+    calc: (virus) => <VirusCalcEditor calc={virus.calc} recordId={virus.id} recordLevel={virus.level} onChange={(next) => bridge.changeDraft((draft) => {
+      const target = [...draft.viruses, ...draft.recycledViruses].find((item) => item.id === virus.id);
+      if (!target) return;
+      if (next) target.calc = next; else delete target.calc;
+    })} />,
     recordTools: (virus, status) => (app === "viruses" ? <LiveRecordTools bridge={bridge} virus={virus} status={status} /> : status),
     cardSection: (cardId, title) => <LiveCardSection bridge={bridge} cardId={cardId} title={title} />,
     addTile: (container) => <LiveAddTile bridge={bridge} container={container} onAdded={hooks.onAdded} />,

@@ -553,8 +553,8 @@ export function PortiaTemplateBuilder({ onClose, standalone = false, wide = fals
 
             {dossierTab === "main" && <EditorGroup title="Классификация">
               {([
-                ["danger", "Общий уровень опасности"], ["spread", "Распространение"], ["escapeRisk", "Угроза и риск побега"],
-                ["transmission", "Способ распространения"], ["mind", "Разум"], ["appearance", "Вид / внешность"], ["behavior", "Поведение"],
+                ["danger", "Общий уровень опасности"], ["spread", "Распространение"], ["transmission", "Способ распространения"],
+                ["escapeRisk", "Угроза и риск побега"], ["mind", "Разум"], ["appearance", "Вид / внешность"], ["behavior", "Поведение"],
               ] as [keyof Virus["classification"], string][]).map(([key, label]) => (
                 <ClassificationField key={key} label={label} classificationKey={key} value={virus.classification[key]} emptyLabel="— выберите —" onChange={(value) => updateVirus((next) => { next.classification[key] = value; })} />
               ))}

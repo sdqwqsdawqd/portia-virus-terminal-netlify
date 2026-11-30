@@ -5,10 +5,13 @@ import { DossierSection } from "@/components/portia-virus-card";
 import { MediaBlock } from "@/components/portia-desktop-dossier";
 import { RedactedPlaceholder } from "@/components/portia-redacted";
 import { mergePlaceholders } from "@/lib/level-placeholders";
-import { MAX_CARD_ENTRIES, MAX_COMBINATION_CARDS, MAX_COMBINATION_COUNT, type CombinationEntry, type CombinationPhrases, type RedactedSlot, type VirusCombination } from "@/lib/portia-content";
+import { MAX_CARD_ENTRIES, MAX_CARD_TOTAL, MAX_COMBINATION_CARDS, type CombinationEntry, type CombinationPhrases, type RedactedSlot, type VirusCombination } from "@/lib/portia-content";
 import { normalizeSearch } from "@/lib/search-index";
 import { PortiaIllustration } from "@/components/portia-icons";
-import { addCardEntry, addCombinationCard, ARCHIVE_SECTIONS, archiveSectionLabels, archiveWords, combinationNames, combinationSequenceLine, combinationSlots, filledCardCount, moveCardEntry, phraseChoices, removeCardEntry, setCardEntry, virusSourceLabels, type ArchiveSection, type CombinationChoice, type PhraseSide, type VirusSource } from "@/lib/virus-combinations";
+import type { Virus } from "@/lib/portia-content";
+import { virusNameKey } from "@/lib/virus-catalog";
+import { calcParamUnits, hpText, numberText, type VirusCalc } from "@/lib/virus-calc";
+import { addCardEntry, addCombinationCard, cardRoom, cardTotal, ARCHIVE_SECTIONS, archiveSectionLabels, archiveWords, combinationNames, combinationSequenceLine, combinationSlots, filledCardCount, moveCardEntry, phraseChoices, removeCardEntry, setCardEntry, virusSourceLabels, type ArchiveSection, type CombinationChoice, type PhraseSide, type VirusSource } from "@/lib/virus-combinations";
 
 // Owner 2026-11-29: «База вирусов» — the sections «Вирусы · Патогены · Комбинации» as the one tab style of a window, and the visitor's view of
 // «Комбинации» (a list beside the record: the sequence of five places, the photo of the result, the pros and the cons). The editor draws the same
@@ -46,12 +49,15 @@ export const combinationCopy = {
   virusSearch: "Поиск вируса",
   virusNoMatch: "Нет такого вируса",
   count: "Количество",
+  /** Owner 2026-11-29 (round 4): five viruses and pathogens in a card at most, the counts summed. */
+  fill: (total: number) => `В карте ${total} из ${MAX_CARD_TOTAL}`,
   cardAdd: "+ КАРТА",
   cardAddLabel: "Добавить карту в конец последовательности",
   cardRemove: "Убрать карту",
-  phraseAdd: { pros: "+ Новый плюс", cons: "+ Новый минус" } satisfies Record<PhraseSide, string>,
+  phraseAdd: { pros: "Новый плюс", cons: "Новый минус" } satisfies Record<PhraseSide, string>,
   phraseAddLabel: { pros: "Новая фраза плюса", cons: "Новая фраза минуса" } satisfies Record<PhraseSide, string>,
-  phrasePick: { pros: "Плюсы: выбрать из списка", cons: "Минусы: выбрать из списка" } satisfies Record<PhraseSide, string>,
+  phrasePick: { pros: "Плюсы комбинации", cons: "Минусы комбинации" } satisfies Record<PhraseSide, string>,
+  phraseRemove: "Убрать",
 } as const;
 
 /** «Вирусы · Патогены · Комбинации»: the one tab style inside a window (words, a 2px underline under the open one). */
@@ -95,8 +101,10 @@ export type CombinationEdit = {
 
 const two = (value: number) => String(value).padStart(2, "0");
 
-export function CombinationsBrowser({ combinations, placeholders, picked, onPick, edit, hitId, detailTop, loading, record, footer }: {
+export function CombinationsBrowser({ combinations, placeholders, picked, onPick, edit, hitId, detailTop, loading, record, footer, records }: {
   combinations: readonly VirusCombination[];
+  /** Owner 2026-11-29 (round 4): the records of «База вирусов» the viewer has (their «Данные для расчёта»), so a card shows the numbers of its entries. */
+  records?: readonly Virus[];
   placeholders?: readonly RedactedSlot[];
   picked: string;
   onPick: (id: string) => void;
@@ -152,7 +160,7 @@ export function CombinationsBrowser({ combinations, placeholders, picked, onPick
       {detailTop}
       {loading ? loading.record
         : record ? record
-        : shown ? <CombinationRecord key={shown.id} combination={shown} edit={edit} />
+        : shown ? <CombinationRecord key={shown.id} combination={shown} edit={edit} statsOf={statsLookup(records)} />
         : <ArchiveEmpty section="combinations" state={total ? "noOpen" : "empty"} />}
     </article>
   </div>;
@@ -178,7 +186,25 @@ function SequenceLine({ combination }: { combination: Pick<VirusCombination, "ca
   return <span className="combo-line" title={combinationSequenceLine(combination)}>{combination.cards.map((card, index) => <Fragment key={index}>{index > 0 && " → "}{card.entries.length ? card.entries.map((entry, at) => <Fragment key={at}>{at > 0 && " + "}<EntryText entry={entry} /></Fragment>) : "—"}</Fragment>)}</span>;
 }
 
-export function CombinationRecord({ combination, edit }: { combination: VirusCombination; edit?: CombinationEdit }) {
+/** The data of a record by its name or code (the first record that carries it), for the numbers of a card's entry. */
+function statsLookup(records: readonly Virus[] | undefined): (name: string) => VirusCalc | undefined {
+  const byKey = new Map<string, VirusCalc>();
+  for (const virus of records ?? []) if (virus.calc) for (const key of [virusNameKey(virus.name), virusNameKey(virus.code)]) if (key && !byKey.has(key)) byKey.set(key, virus.calc);
+  return (name) => byKey.get(virusNameKey(name));
+}
+
+/** Owner 2026-11-29 (round 4, «чтобы они все учитывались»): the basic numbers of an entry from «База вирусов» — «ХП 1000–2000 · 16 ст/с · 7,5 ст». */
+function EntryStats({ calc }: { calc: VirusCalc | undefined }) {
+  if (!calc) return null;
+  const parts = [
+    calc.hpMin !== null || calc.hpMax !== null ? `ХП ${hpText(calc)}` : "",
+    calc.speed !== null ? `${numberText(calc.speed)} ${calcParamUnits.speed}` : "",
+    calc.height !== null ? `${numberText(calc.height)} ${calcParamUnits.height}` : "",
+  ].filter(Boolean);
+  return parts.length ? <small className="combo-entry-stats">{parts.join(" · ")}</small> : null;
+}
+
+export function CombinationRecord({ combination, edit, statsOf = () => undefined }: { combination: VirusCombination; edit?: CombinationEdit; statsOf?: (name: string) => VirusCalc | undefined }) {
   const change = (update: (item: VirusCombination) => void) => edit?.change(combination.id, update);
   const picture = <MediaBlock src={combination.image} framing={combination.imageFraming} alt={combination.name || combinationCopy.resultLabel} label={combinationCopy.resultLabel} recordId={`${combination.id}:result`} priority="hero" />;
   const slots = combinationSlots(combination);
@@ -203,10 +229,13 @@ export function CombinationRecord({ combination, edit }: { combination: VirusCom
             const stored = index < combination.cards.length;
             const label = entries.length ? entries.map((entry) => (entry.withheld ? combinationCopy.withheld : entry.name)).join(", ") : combinationCopy.emptySlot;
             const lone = entries.length === 1 && !entries[0].withheld ? entries[0].source : undefined;
-            const adder = edit && entries.length < MAX_CARD_ENTRIES
+            const total = cardTotal(card);
+            const adder = edit && entries.length < MAX_CARD_ENTRIES && cardRoom(card) > 0
               ? <VirusPicker value="" adding={combinationCopy.entryAdd} addingLabel={combinationCopy.entryAddLabel(number)} choices={edit.choices} onPick={(choice) => change((item) => { addCardEntry(item, index, choice); })} />
               : null;
-            return <li key={`card-${index}`} className={`combo-slot${entries.length ? "" : " is-empty"}${entries.some((entry) => entry.withheld) ? " is-withheld" : ""}`} {...(lone ? { "data-source": lone } : {})} {...(edit && stored ? { "data-sort-index": index } : {})}>
+            // Owner 2026-11-29 (round 4, «как настоящая карта»): a playing card — a double frame, «КАРТА 0N» in the top corner and upside down in the
+            // bottom one, the number large and faint in the middle, five pips at the foot (how many of five the card holds).
+            return <li key={`card-${index}`} className={`combo-slot combo-card${entries.length ? "" : " is-empty"}${entries.some((entry) => entry.withheld) ? " is-withheld" : ""}`} {...(lone ? { "data-source": lone } : {})} {...(edit && stored ? { "data-sort-index": index } : {})}>
               <span className="combo-slot-head">
                 <span className="combo-slot-index">{combinationCopy.slot(number)}</span>
                 {edit && stored && edit.cardHandle?.(combination, index, `${number} ${label}`)}
@@ -217,20 +246,27 @@ export function CombinationRecord({ combination, edit }: { combination: VirusCom
                   {edit ? <>
                     <VirusPicker value={entry.withheld ? "" : entry.name} source={entry.withheld ? undefined : entry.source} choices={edit.choices} onPick={(choice) => change((item) => { setCardEntry(item, index, at, { choice }); })} />
                     <span className="combo-entry-tools">
-                      <CountField value={entry.count} onChange={(count) => change((item) => { setCardEntry(item, index, at, { count }); })} />
+                      <CountField value={entry.count} max={Math.max(1, cardRoom(card, at))} onChange={(count) => change((item) => { setCardEntry(item, index, at, { count }); })} />
                       {entries.length > 1 && <>
                         <button type="button" className="combo-entry-move" disabled={at === 0} aria-label={`${combinationCopy.entryUp}: ${entry.name}`} title={combinationCopy.entryUp} onClick={() => change((item) => { moveCardEntry(item, index, at, at - 1); })}><span aria-hidden="true">↑</span></button>
                         <button type="button" className="combo-entry-move" disabled={at === entries.length - 1} aria-label={`${combinationCopy.entryDown}: ${entry.name}`} title={combinationCopy.entryDown} onClick={() => change((item) => { moveCardEntry(item, index, at, at + 1); })}><span aria-hidden="true">↓</span></button>
                       </>}
                       <button type="button" className="combo-slot-remove combo-entry-remove" aria-label={`${combinationCopy.entryRemove}: ${entry.withheld ? combinationCopy.withheld : entry.name}`} title={combinationCopy.entryRemove} onClick={() => change((item) => { removeCardEntry(item, index, at); })}><span aria-hidden="true">×</span></button>
                     </span>
+                    {!entry.withheld && <EntryStats calc={statsOf(entry.name)} />}
                   </> : <>
                     <strong className="combo-slot-name">{!entry.withheld && <SourceMark source={entry.source} />}{entry.withheld ? combinationCopy.withheld : entry.name}</strong>
                     <span className="combo-slot-count">×{entry.count}</span>
+                    {!entry.withheld && <EntryStats calc={statsOf(entry.name)} />}
                   </>}
                 </li>)}
               </ul>}
               {adder ?? (!entries.length && <span className="combo-slot-empty">{combinationCopy.emptySlot}</span>)}
+              <span className="combo-card-mark" aria-hidden="true">{number}</span>
+              <span className="combo-card-foot">
+                <span className="combo-card-pips" role="img" aria-label={combinationCopy.fill(total)} title={combinationCopy.fill(total)}>{Array.from({ length: MAX_CARD_TOTAL }, (_, pip) => <i key={pip} className={pip < total ? "is-on" : undefined} />)}</span>
+                <span className="combo-card-corner" aria-hidden="true">{combinationCopy.slot(number)}</span>
+              </span>
             </li>;
           })}
           {/* Owner 2026-11-29 (round 3): not five — «+ КАРТА» adds a place at the end (the normalizer keeps at most MAX_COMBINATION_CARDS). */}
@@ -263,12 +299,12 @@ export function CombinationRecord({ combination, edit }: { combination: VirusCom
   </div>;
 }
 
-/** The count of a card: typed freely, written to the draft while it is a whole number 1..MAX_COMBINATION_COUNT, put back to the stored one when left empty. */
-function CountField({ value, onChange }: { value: number; onChange: (count: number) => void }) {
+/** The count of an entry: typed freely, written to the draft while it is a whole number 1..max (what the card's other entries leave of five), put back to the stored one when left empty. */
+function CountField({ value, max, onChange }: { value: number; max: number; onChange: (count: number) => void }) {
   const [typed, setTyped] = useState<string | null>(null);
   return <label className="combo-slot-count is-edit"><span aria-hidden="true">×</span><span className="sr-only">{combinationCopy.count}</span>
-    <input type="number" inputMode="numeric" min={1} max={MAX_COMBINATION_COUNT} step={1} value={typed ?? String(value)}
-      onChange={(event) => { const text = event.target.value; setTyped(text); const count = Number(text); if (Number.isInteger(count) && count >= 1 && count <= MAX_COMBINATION_COUNT && count !== value) onChange(count); }}
+    <input type="number" inputMode="numeric" min={1} max={max} step={1} value={typed ?? String(value)}
+      onChange={(event) => { const text = event.target.value; setTyped(text); const count = Number(text); if (Number.isInteger(count) && count >= 1 && count <= max && count !== value) onChange(count); }}
       onBlur={() => setTyped(null)} />
   </label>;
 }
@@ -322,15 +358,26 @@ export function VirusPicker({ value, source, choices, onPick, adding, addingLabe
   </span>;
 }
 
-/** The pros or the cons of a record in the editor: every phrase of the catalog as a chip (pressed = picked), and a field that adds a new one. */
+/**
+ * The pros or the cons of a record in the editor. Owner 2026-11-29 (round 4, «верни визуал прошлый»): the same rows the visitor reads (green «+», red
+ * «−»), each with «×»; the field under them writes a new phrase (Enter or leaving it), and offers the phrases of the shared catalog not picked yet.
+ */
 function PhraseEditor({ side, chosen, choices, onToggle, onAdd }: { side: PhraseSide; chosen: readonly string[]; choices: readonly string[]; onToggle: (text: string) => void; onAdd: (text: string) => void }) {
   const [typed, setTyped] = useState("");
+  const listId = useId();
+  const mark = side === "pros" ? "+" : "−";
   const add = () => { const text = typed.trim(); if (!text) return; onAdd(text); setTyped(""); };
+  const rest = choices.filter((text) => !chosen.includes(text));
   return <div className={`combo-phrase-editor is-${side}`}>
-    <div className="combo-chips" role="group" aria-label={combinationCopy.phrasePick[side]}>
-      {choices.map((text) => <button key={text} type="button" className="combo-chip" aria-pressed={chosen.includes(text)} onClick={() => onToggle(text)}><span aria-hidden="true">{side === "pros" ? "+" : "−"}</span>{text}</button>)}
-    </div>
-    <input className="combo-phrase-input" value={typed} onChange={(event) => setTyped(event.target.value)} placeholder={combinationCopy.phraseAdd[side]} aria-label={combinationCopy.phraseAddLabel[side]}
-      onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); add(); } }} />
+    {chosen.length > 0 && <ul className={`combo-phrases is-${side}`} aria-label={combinationCopy.phrasePick[side]}>
+      {chosen.map((text) => <li key={text}><span className="combo-phrase-mark" aria-hidden="true">{mark}</span><span className="combo-phrase-text">{text}</span>
+        <button type="button" className="combo-slot-remove combo-phrase-remove" aria-label={`${combinationCopy.phraseRemove}: ${text}`} title={combinationCopy.phraseRemove} onClick={() => onToggle(text)}><span aria-hidden="true">×</span></button>
+      </li>)}
+    </ul>}
+    <label className="combo-phrase-add"><span className="combo-phrase-mark" aria-hidden="true">{mark}</span>
+      <input className="combo-phrase-input" value={typed} list={rest.length ? listId : undefined} onChange={(event) => setTyped(event.target.value)} placeholder={combinationCopy.phraseAdd[side]} aria-label={combinationCopy.phraseAddLabel[side]}
+        onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); add(); } }} onBlur={add} />
+    </label>
+    {rest.length > 0 && <datalist id={listId}>{rest.map((text) => <option key={text} value={text} />)}</datalist>}
   </div>;
 }

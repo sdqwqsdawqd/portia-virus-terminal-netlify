@@ -1,5 +1,6 @@
 import type { AccessLevel } from "./access-levels.ts";
 import type { ImageFraming } from "./image-framing.ts";
+import type { VirusCalc } from "./virus-calc.ts";
 
 export type Mutation = {
   name: string;
@@ -139,6 +140,11 @@ export type Virus = {
    * order; only a pathogen keeps it (lib/portia-content-normalize.ts), the visitor's copy drops a name of a record closed to them (lib/level-redact.ts).
    */
   derivedFrom?: string[];
+  /**
+   * Owner 2026-11-29 (round 4): «Данные для расчёта» — HP, speed, height, damage as numbers, then the details (changes with a condition, abilities with
+   * their cooldown and duration, risks); lib/virus-calc.ts normalizes it and builds the viewer's copy by level. No field is no data.
+   */
+  calc?: VirusCalc;
 };
 
 /** Owner 2026-11-29 (round 3): the most viruses «Получен из» of a pathogen keeps. */
@@ -161,9 +167,14 @@ export const VIRUS_STATUS_PRESETS: readonly string[] = Object.freeze(["ИЗОЛ�
 export const MAX_COMBINATION_CARDS = 30;
 /** The places the sequence always shows (the empty ones say so), however few cards the record holds. */
 export const MIN_SHOWN_COMBINATION_CARDS = 4;
-export const MAX_COMBINATION_COUNT = 999;
+/**
+ * Owner 2026-11-29 (round 4, «максимально пять вирусов»): one card holds at most five viruses and pathogens in all, the counts summed («Titan ×3 +
+ * Cold ×2» is full). A count is therefore 1..5, and a card has at most five entries.
+ */
+export const MAX_CARD_TOTAL = 5;
+export const MAX_COMBINATION_COUNT = MAX_CARD_TOTAL;
 /** Owner 2026-11-29 (round 3): the most entries one card keeps (a longer list is cut by the normalizer). */
-export const MAX_CARD_ENTRIES = 12;
+export const MAX_CARD_ENTRIES = MAX_CARD_TOTAL;
 
 /** Owner 2026-11-29 (round 2/3): where the name of an entry comes from — the owner's catalog of names, a virus of the base or a pathogen. */
 export type VirusSource = "catalog" | "virus" | "pathogen";

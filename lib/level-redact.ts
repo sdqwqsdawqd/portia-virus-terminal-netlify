@@ -27,6 +27,7 @@
 //   (fail closed). A card naming a closed record by a name it shares with an open record or the catalog is shown: that name is public. Free text
 //   of a combination is checked against the closed names and the names withheld from its cards and «Получен из» only: a name that appears in free
 //   text alone and belongs to no record any more (deleted for ever) is not caught.
+import { redactVirusCalc } from "./virus-calc.ts";
 import { MAX_ACCESS_LEVEL, requiredLevelOf, type AccessLevel } from "./access-levels.ts";
 import { effectiveLevel } from "./level-hierarchy.ts";
 import { isPathogen, portiaTextKey, type CombinationCard, type CombinationEntry, type ContentRedaction, type PortiaContent, type RedactedSlot, type ScientistLog, type Virus, type VirusCombination } from "./portia-content.ts";
@@ -47,6 +48,12 @@ const BASE_LEVEL = requiredLevelOf(undefined);
 const MIN_TERM_LENGTH = 2;
 
 function withoutWithheld(virus: Virus): Virus {
+  // Owner 2026-11-29 (round 4): the viewer's marker of «Данные для расчёта» is never stored either.
+  if (virus.calc?.withheld !== undefined) {
+    const calc = { ...virus.calc };
+    delete calc.withheld;
+    virus = { ...virus, calc };
+  }
   if (!virus.scientistLogs.some((log) => log.withheld !== undefined)) return virus;
   return {
     ...virus,
@@ -280,6 +287,15 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
     return names.length ? { ...rest, derivedFrom: names } : rest;
   };
   for (const virus of [...openViruses, ...openRecycled]) for (const name of virus.derivedFrom ?? []) if (!publicName(name)) withheldNames.push(name);
+  // Owner 2026-11-29 (round 4): «Данные для расчёта» of an open record — the basic numbers and the details each only from their own level (never below
+  // the record's); the rest is emptied with the level that opens it, the levels themselves are not sent.
+  const calcFor = (virus: Virus): Virus => {
+    if (!virus.calc) return virus;
+    const calc = redactVirusCalc(virus.calc, virus.level, level);
+    const rest = { ...virus };
+    delete rest.calc;
+    return calc ? { ...rest, calc } : rest;
+  };
   const openCards = openCombinationSources.map((combination) => combination.cards.map(cardFor));
   // The free text of an open combination (its name, pros, cons, lines of the notes) stays prose, so it keeps the substring check against the closed
   // names, now with every name withheld above (a card entry or a «Получен из» name that is not public). A name only free text carries — never put
@@ -354,8 +370,8 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
   };
 
   return {
-    viruses: openViruses.map((virus) => derivedFor(logLinks(redactScientistLogs(virus, level)))),
-    recycledViruses: openRecycled.map((virus) => derivedFor(logLinks(redactScientistLogs(virus, level)))),
+    viruses: openViruses.map((virus) => calcFor(derivedFor(logLinks(redactScientistLogs(virus, level))))),
+    recycledViruses: openRecycled.map((virus) => calcFor(derivedFor(logLinks(redactScientistLogs(virus, level))))),
     combinations: openCombinations,
     combinationPhrases: { pros: [], cons: [] },
     infoSections: info.open,

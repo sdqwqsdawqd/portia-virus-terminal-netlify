@@ -23,11 +23,13 @@ import {
   type CombinationEntry,
   type VirusSource,
   MAX_CARD_ENTRIES,
+  MAX_CARD_TOTAL,
   MAX_DERIVED_FROM,
   MAX_COMBINATION_CARDS,
   MAX_COMBINATION_COUNT,
   VIRUS_SOURCES,
 } from "./portia-content.ts";
+import { normalizeVirusCalc, type VirusCalc } from "./virus-calc.ts";
 import { MAX_SCIENTIST_LOGS } from "./content-limits.ts";
 import { normalizeOutlineSections, normalizeRecommendationSections } from "./editor-outline.ts";
 import { isAllowedMediaUrl } from "./media-url.ts";
@@ -473,9 +475,19 @@ function normalizeCombinationEntry(entry: Record<string, unknown>, nameField: "n
   const source = typeof entry.source === "string" && (VIRUS_SOURCES as readonly string[]).includes(entry.source) ? entry.source as VirusSource : sourceOf(name);
   return { source, name, count: countOf(entry.count), ...(withheld ? { withheld: true as const } : {}) };
 }
+/** Owner 2026-11-29 (round 4): the counts of a card add up to at most MAX_CARD_TOTAL — an entry takes what is left, an entry past the full card is dropped. */
+function capCardTotal(entries: CombinationEntry[]): CombinationEntry[] {
+  let left = MAX_CARD_TOTAL;
+  return entries.flatMap((entry) => {
+    if (left <= 0) return [];
+    const count = Math.min(entry.count, left);
+    left -= count;
+    return [{ ...entry, count }];
+  });
+}
 function normalizeCombinationCard(card: Record<string, unknown>, sourceOf: (name: string) => VirusSource): CombinationCard {
   if (Array.isArray(card.entries)) {
-    return { entries: card.entries.filter(isRecord).flatMap((entry) => normalizeCombinationEntry(entry, "name", sourceOf) ?? []).slice(0, MAX_CARD_ENTRIES) };
+    return { entries: capCardTotal(card.entries.filter(isRecord).flatMap((entry) => normalizeCombinationEntry(entry, "name", sourceOf) ?? []).slice(0, MAX_CARD_ENTRIES)) };
   }
   const legacy = normalizeCombinationEntry(card, "virus", sourceOf);
   return { entries: legacy ? [legacy] : [] };
@@ -522,6 +534,11 @@ export function normalizeCombinations(value: unknown, taken: ReadonlySet<string>
 
 // Owner 2026-11-29 (round 3): «Получен из» of a pathogen — names only (trimmed, cut, once by name, as the catalog keeps them), at most MAX_DERIVED_FROM;
 // none is no field.
+function calcEntry(value: unknown): { calc?: VirusCalc } {
+  const calc = normalizeVirusCalc(value);
+  return calc ? { calc } : {};
+}
+
 function derivedFromEntry(value: unknown): { derivedFrom?: string[] } {
   const names = (normalizeVirusCatalog(value) ?? []).slice(0, MAX_DERIVED_FROM);
   return names.length ? { derivedFrom: names } : {};
@@ -549,7 +566,7 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
     const classification = isRecord(virus.classification) ? virus.classification : {};
     const infectedImage = normalizeMediaUrl(virus.infectedImage);
     return {
-      ...withoutKeys(virus, ["infectedImageFraming", "level", "kind", "derivedFrom"]),
+      ...withoutKeys(virus, ["infectedImageFraming", "level", "kind", "derivedFrom", "calc"]),
       id,
       code: textOf(virus.code),
       name: textOf(virus.name),
@@ -567,6 +584,8 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
       ...levelEntry(virus.level),
       // Owner 2026-11-29: a pathogen keeps its marker; any other value is a virus (no field).
       ...(virus.kind === "pathogen" ? { kind: "pathogen" as const, ...derivedFromEntry(virus.derivedFrom) } : {}),
+      // Owner 2026-11-29 (round 4): «Данные для расчёта», built by name (the viewer's marker never passes); nothing in it is no field.
+      ...calcEntry(virus.calc),
       mutations: Array.isArray(virus.mutations)
         ? virus.mutations.map((item) => {
             const mutation = isRecord(item) ? item : {};

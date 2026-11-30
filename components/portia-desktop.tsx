@@ -29,6 +29,7 @@ import { AssistantItems } from "@/components/portia-companion-items";
 import { AppDeniedPanel, AppFatalPanel, AppSkeleton, AppStaleBanner } from "@/components/portia-desktop-states";
 import { accessCheckFailedText, appViewState, contentSyncFailed, contentSyncSucceeded, emptyCopy, failureFromResponse, type AppFailure, type ContentSync } from "@/lib/app-state";
 import type { RetakeNotification } from "@/lib/portia-promotion-notifications";
+import { nextChanceNotice, parseSeenChances, promotionChance, PROMOTION_CHANCE_POLL_MS, PROMOTION_CHANCE_STORAGE_KEY, type PromotionChance } from "@/lib/portia-promotion-chance";
 import { EmbeddedDocument, GuideApp } from "@/components/portia-desktop-documents";
 import { BroadcastCard, BroadcastsHeader, InfoArticle, broadcastTabs } from "@/components/portia-desktop-info";
 import { FormattedText, LoadingState, RowBadges, ScientistDocument, VirusRecord } from "@/components/portia-desktop-dossier";
@@ -605,6 +606,8 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
   const questReadBlocked = useRef(false);
   const [questToastItem, setQuestToastItem] = useState<{ quest: Broadcast; more: number } | null>(null);
   const [promotionRetakeToast, setPromotionRetakeToast] = useState<RetakeNotification | null>(null);
+  const [promotionChanceToast, setPromotionChanceToast] = useState<PromotionChance | null>(null);
+  const promotionOpenRef = useRef(false);
   const assistantTipTimer = useRef<number | null>(null);
   const assistantClickResetTimer = useRef<number | null>(null);
   const assistantCooldownTimer = useRef<number | null>(null);
@@ -1539,6 +1542,38 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
     if (openPromotion) openApp("promotion");
   };
 
+  const dismissPromotionChanceToast = (openPromotion: boolean) => {
+    setPromotionChanceToast(null);
+    if (openPromotion) openApp("promotion");
+  };
+
+  // Owner 2026-11-29 (round 4): «им приходило уведомление, что им есть шанс повыситься». An approved participant's desktop reads the promotion status
+  // in the background (a few seconds after the start, then every 30 minutes while the page is seen) and shows a notice once per chance on this
+  // device (lib/portia-promotion-chance.ts). Nobody else asks: an editor or an open-site visitor has no viewerPerson. The open «Повышение» window
+  // already says it, so no notice then.
+  useEffect(() => { promotionOpenRef.current = windows.promotion.open && !windows.promotion.minimized; });
+  useEffect(() => {
+    if (!viewerPerson) return;
+    let stopped = false;
+    const look = async () => {
+      if (stopped || document.visibilityState !== "visible" || promotionOpenRef.current) return;
+      try {
+        const response = await fetch("/api/promotion/status", { cache: "no-store" });
+        if (!response.ok || stopped) return;
+        const chance = promotionChance(await response.json());
+        let seen: string[] = [];
+        try { seen = parseSeenChances(window.localStorage.getItem(PROMOTION_CHANCE_STORAGE_KEY)); } catch {}
+        const next = nextChanceNotice(seen, chance);
+        if (!next.notice || stopped || promotionOpenRef.current) return;
+        try { window.localStorage.setItem(PROMOTION_CHANCE_STORAGE_KEY, JSON.stringify(next.seen)); } catch {}
+        setPromotionChanceToast(next.notice);
+      } catch {}
+    };
+    const first = window.setTimeout(() => { void look(); }, 4000);
+    const timer = window.setInterval(() => { void look(); }, PROMOTION_CHANCE_POLL_MS);
+    return () => { stopped = true; window.clearTimeout(first); window.clearInterval(timer); };
+  }, [viewerPerson]);
+
   // Functional update only: a late timer must never act on a stale render's windows.
   const finishExit = (appId: AppId, kind: "close" | "minimize") => {
     setWindows((state) => ({ ...state, [appId]: exitedWindow(state[appId], kind) }));
@@ -2186,6 +2221,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
       <BootScreen visible={booting} level={viewerLevel} />
       {questToastItem && <QuestToast quest={questToastItem.quest} more={questToastItem.more} document={content.formattedText[portiaTextKey.broadcast(questToastItem.quest.id)]} onDismiss={dismissQuestToast} />}
       {promotionRetakeToast && <PromotionRetakeToast onDismiss={dismissPromotionRetakeToast} />}
+      {promotionChanceToast && !promotionRetakeToast && <PromotionChanceToast kind={promotionChanceToast.kind} onDismiss={dismissPromotionChanceToast} />}
       <div className={`desktop${qualificationLocked ? " is-qualification-locked" : ""}`} id="desktop">
         {desktopSettingsLoaded && <DesktopWallpaper kind={desktopSettings.wallpaper} />}
         <header className="system-bar">
@@ -2217,6 +2253,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
             <ArchiveSectionTabs value={archiveSection} onChange={(section) => { setArchiveSection(section); setVirusQuery(""); setOpenLog(null); }} />
             {archiveSection === "combinations" ? <CombinationsBrowser
               combinations={content.combinations ?? []}
+              records={content.viruses}
               placeholders={content.redaction?.combinations}
               picked={activeCombinationId}
               onPick={setActiveCombinationId}
@@ -2600,6 +2637,27 @@ function PromotionRetakeToast({ onDismiss }: { onDismiss: (openPromotion: boolea
   return <aside className="portia-dialog quest-toast promotion-retake-toast" aria-labelledby={titleId}>
     <span role="status" className="sr-only">Повторная квалификационная проверка доступна.</span>
     <div><div className="quest-toast-head"><span className="quest-toast-eyebrow">ПОВТОРНАЯ ПРОВЕРКА ДОСТУПНА</span><button type="button" className="quest-toast-close corner-close" aria-label="Закрыть уведомление" onClick={() => onDismiss(false)}>×</button></div><h2 id={titleId}>Можно подать новый запрос</h2><p className="quest-toast-body">Срок ожидания завершён.</p><div className="portia-dialog-actions"><button type="button" className="primary-control" onClick={() => onDismiss(true)}>ОТКРЫТЬ ПОВЫШЕНИЕ</button></div></div>
+  </aside>;
+}
+
+/** Owner 2026-11-29 (round 4): the notice of a chance to be promoted — the toast of the retake, its own words. */
+function PromotionChanceToast({ kind, onDismiss }: { kind: PromotionChance["kind"]; onDismiss: (openPromotion: boolean) => void }) {
+  const titleId = useId();
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select"))) return;
+      if (window.document.querySelector("dialog[open]")) return;
+      onDismiss(false);
+    };
+    window.document.addEventListener("keydown", onKeyDown);
+    return () => window.document.removeEventListener("keydown", onKeyDown);
+  }, [onDismiss]);
+  const body = kind === "qualification" ? "Можно пройти квалификационную проверку." : "Можно запросить задания для следующего звания.";
+  return <aside className="portia-dialog quest-toast promotion-retake-toast" aria-labelledby={titleId}>
+    <span role="status" className="sr-only">Вам доступно повышение.</span>
+    <div><div className="quest-toast-head"><span className="quest-toast-eyebrow">ЕСТЬ ШАНС ПОВЫСИТЬСЯ</span><button type="button" className="quest-toast-close corner-close" aria-label="Закрыть уведомление" onClick={() => onDismiss(false)}>×</button></div><h2 id={titleId}>Вам доступно повышение</h2><p className="quest-toast-body">{body}</p><div className="portia-dialog-actions"><button type="button" className="primary-control" onClick={() => onDismiss(true)}>ОТКРЫТЬ ПОВЫШЕНИЕ</button></div></div>
   </aside>;
 }
 

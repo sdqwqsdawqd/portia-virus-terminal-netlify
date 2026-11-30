@@ -249,8 +249,7 @@ test("the builder's form has the live editor card's groups, labels, text areas, 
     groups: ["main: Основные данные", "text: Описание", "text: Характеристики PPU", "main: Классификация", "mutations: Мутации"],
     labels: ["Название", "Код", "Статус", "Внешние характеристики", "Физиологические характеристики", "Название", "Описание"],
     areas: ["lead", "lead", "metric", "mutation"],
-    // Owner 2026-11-29 (round 3): the order of the dossier — the routes open the second row, after «Угроза и риск побега».
-    classification: ["danger=Общий уровень опасности", "spread=Распространение", "escapeRisk=Угроза и риск побега", "transmission=Способ распространения", "mind=Разум", "appearance=Вид / внешность", "behavior=Поведение"],
+    classification: ["danger=Общий уровень опасности", "spread=Распространение", "transmission=Способ распространения", "escapeRisk=Угроза и риск побега", "mind=Разум", "appearance=Вид / внешность", "behavior=Поведение"],
     ppu: ["Здоровье|Скорость|Способности"],
   };
   assert.ok(!read("components/portia-editor.tsx").includes(sliceStart), "the editor has no card form of its own any more");
@@ -340,7 +339,8 @@ test("D-55 (20-37): the card module imports only react, the content types, the i
   // OWN-03 (26.1-04): lib/transmission-routes.ts imports nothing, so the card still reaches no desktop, editor, network or storage.
   // 26.1-12: the shared live context (a hook and types, nothing that edits) is the one more door; without a provider the card draws its old markup.
   // owner 2026-11-27: lib/rich-link.ts (links between articles) is pure and imports only types; a link does nothing without the desktop's provider.
-  assert.deepEqual(importsOf(code).sort(), ["@/components/portia-icons", "@/components/portia-live-edit", "@/lib/portia-content", "@/lib/rich-link", "@/lib/rich-text-media", "@/lib/transmission-routes", "react"]);
+  // owner 2026-11-29 (round 4): the visitor's panel of «Данные для расчёта» is pure too (react and lib/virus-calc only).
+  assert.deepEqual(importsOf(code).sort(), ["@/components/portia-icons", "@/components/portia-live-edit", "@/components/portia-virus-calc-panel", "@/lib/portia-content", "@/lib/rich-link", "@/lib/rich-text-media", "@/lib/transmission-routes", "react"]);
   assert.deepEqual(ioTokens(code), []);
 });
 

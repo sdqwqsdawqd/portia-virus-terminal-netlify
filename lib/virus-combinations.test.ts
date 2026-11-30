@@ -13,14 +13,14 @@ import { imageUrlsOfRecord, replaceImageInContent } from "./media-rewrite.ts";
 import { mediaKeysIn } from "./media-cleanup.ts";
 import { buildSearchIndex } from "./search-index.ts";
 import { applyLiveFraming, applyLiveImage, applyLiveText } from "./live-edit.ts";
-import { emptyPortiaContent, MAX_CARD_ENTRIES, MAX_DERIVED_FROM, MAX_COMBINATION_CARDS, MIN_SHOWN_COMBINATION_CARDS, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type Virus } from "./portia-content.ts";
+import { emptyPortiaContent, MAX_CARD_ENTRIES, MAX_CARD_TOTAL, MAX_DERIVED_FROM, MAX_COMBINATION_CARDS, MIN_SHOWN_COMBINATION_CARDS, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type Virus } from "./portia-content.ts";
 import { MAX_VIRUS_CATALOG_NAME_LENGTH, MAX_VIRUS_CATALOG_NAMES, PATHOGEN_CATALOG_NAMES, VIRUS_CATALOG_NAMES, catalogNames, pathogenCatalogNames, combinationVirusChoices, isCatalogVirusName, normalizeVirusCatalog, virusNameKey } from "./virus-catalog.ts";
 import { readFileSync } from "node:fs";
 import {
   addCatalogName, combinationChoicesOf, removeCatalogName, renameCatalogName, virusSourceLabels, virusSourceOf,
   addCombination, addCombinationCard, addCombinationPhrase, combinationCount, combinationSequenceLine, combinationSlots, moveCombinationCard, phraseChoices,
   removeCombinationCard, sectionCount, sectionPlaceholders, sectionViruses, toggleCombinationPhrase,
-  addCardEntry, setCardEntry, removeCardEntry, moveCardEntry, combinationSourcedChoices, filledCardCount,
+  addCardEntry, setCardEntry, removeCardEntry, moveCardEntry, combinationSourcedChoices, filledCardCount, cardRoom, cardTotal,
 } from "./virus-combinations.ts";
 
 const slotOf = (id: string) => `slot-${id.length}-${[...id].reverse().join("")}`;
@@ -70,7 +70,7 @@ test("normalize: a pathogen keeps its marker, anything else is a virus; a combin
   assert.equal(MAX_COMBINATION_CARDS, 30);
   assert.equal(normalizeCombinations([{ cards: Array.from({ length: 45 }, () => ({ entries: [] })) }])[0].cards.length, MAX_COMBINATION_CARDS, "at most 30 cards are kept");
   // Owner 2026-11-29 (round 3): a card stored before (one virus) is read as a card of one entry; a card with no virus is an empty card.
-  assert.deepEqual(first.cards.map((card) => card.entries.map((entry) => [entry.name, entry.count])), [[["Plague", 3]], [["Cat", 1]], [["Cat", 1]], [], [["Gost", 999]], [["Titan", 1]]]);
+  assert.deepEqual(first.cards.map((card) => card.entries.map((entry) => [entry.name, entry.count])), [[["Plague", 3]], [["Cat", 1]], [["Cat", 1]], [], [["Gost", 5]], [["Titan", 1]]], "owner 2026-11-29 (round 4): a count is at most five");
   assert.ok(first.cards.every((card) => Object.keys(card).join() === "entries" && card.entries.every((entry) => Object.keys(entry).sort().join() === "count,name,source")), "no unknown key of a card or an entry");
   assert.equal(first.image, "", "only an allowed picture address");
   assert.deepEqual(first.pros, ["a"]);
@@ -168,7 +168,7 @@ test("sections: viruses and pathogens split the one list, each counts its own cl
   assert.equal(search.find((item) => item.id === "p1")?.meta, "ПАТОГЕН · C-p1", "a pathogen is found and says so");
 });
 
-test("editing a combination: ordered cards of several entries, a count 1..999, pros and cons from the shared catalog", () => {
+test("editing a combination: ordered cards of several entries, five in a card at most (owner 2026-11-29 round 4), pros and cons from the shared catalog", () => {
   const draft = structuredClone(emptyPortiaContent);
   addCombination(draft, "n1");
   const combination = draft.combinations![0];
@@ -183,10 +183,14 @@ test("editing a combination: ordered cards of several entries, a count 1..999, p
   assert.ok(moveCardEntry(combination, 0, 1, 0));
   assert.deepEqual(combination.cards[0].entries.map((entry) => entry.name), ["Kraken", "Plague"]);
   assert.ok(setCardEntry(combination, 0, 1, { choice: { name: "Gost", source: "catalog" }, count: "12" }));
-  assert.deepEqual(combination.cards[0].entries[1], { source: "catalog", name: "Gost", count: 12 });
+  assert.deepEqual(combination.cards[0].entries[1], { source: "catalog", name: "Gost", count: 4 }, "the count takes what Kraken ×1 leaves of five");
+  assert.equal(cardTotal(combination.cards[0]), MAX_CARD_TOTAL);
+  assert.equal(cardRoom(combination.cards[0]), 0, "a full card takes no more");
+  assert.ok(!addCardEntry(combination, 0, { name: "Cat", source: "catalog" }), "a full card refuses a sixth");
+  assert.equal(cardRoom(combination.cards[0], 1), 4, "the room of an entry is what the others leave");
   assert.ok(removeCardEntry(combination, 0, 0));
   assert.ok(moveCombinationCard(combination, 0, 2));
-  assert.equal(combinationSequenceLine(combination), "— → Titan ×1 → Gost ×12");
+  assert.equal(combinationSequenceLine(combination), "— → Titan ×1 → Gost ×4");
   assert.ok(removeCombinationCard(combination, 0));
   assert.equal(combination.cards.length, 2);
   assert.equal(combinationSlots(combination).length, MIN_SHOWN_COMBINATION_CARDS, "four places are shown however few cards there are");
@@ -194,7 +198,7 @@ test("editing a combination: ordered cards of several entries, a count 1..999, p
   assert.ok(addCombinationCard(combination), "«+ КАРТА» adds a place after the shown ones");
   assert.equal(combination.cards.length, MIN_SHOWN_COMBINATION_CARDS + 1);
   assert.equal(combinationSlots(combination).length, MIN_SHOWN_COMBINATION_CARDS + 1);
-  assert.equal(combinationCount("12"), 12);
+  assert.equal(combinationCount("12"), 5);
   assert.equal(combinationCount("0"), 1);
   assert.ok(addCombinationPhrase(draft, "n1", "cons", "  Долго заряжается "));
   assert.ok(addCombinationPhrase(draft, "n1", "cons", "Долго заряжается"));
@@ -206,7 +210,10 @@ test("editing a combination: ordered cards of several entries, a count 1..999, p
   assert.deepEqual(phraseChoices({ pros: ["A"], cons: [] }, { pros: ["B", "A"], cons: [] }, "pros"), ["A", "B"]);
   assert.equal(addCombinationPhrase(draft, "missing", "pros", "x"), false);
   for (let index = 0; index < 20; index += 1) addCardEntry(combination, 0, { name: "Cat", source: "catalog" });
-  assert.equal(combination.cards[0].entries.length, MAX_CARD_ENTRIES, "a card keeps at most MAX_CARD_ENTRIES entries");
+  assert.equal(cardTotal(combination.cards[0]), MAX_CARD_TOTAL, "a card keeps at most five in all");
+  assert.ok(combination.cards[0].entries.length <= MAX_CARD_ENTRIES);
+  assert.deepEqual(normalizeCombinations([{ cards: [{ entries: [{ name: "A", count: 3 }, { name: "B", count: 4 }, { name: "C", count: 1 }] }] }])[0].cards[0].entries.map((entry) => [entry.name, entry.count]), [["A", 3], ["B", 2]], "the normalizer keeps five in all: an entry takes what is left, the rest is dropped");
+  assert.deepEqual(combinationSourcedChoices(stored()).map((choice) => choice.source), [...combinationSourcedChoices(stored()).map((choice) => choice.source)].sort((a, b) => ["catalog", "virus", "pathogen"].indexOf(a) - ["catalog", "virus", "pathogen"].indexOf(b)), "owner 2026-11-29 (round 4): the catalog, then the base, then the pathogens");
   const choices = combinationSourcedChoices(stored());
   assert.deepEqual(choices.find((choice) => choice.name === "Kraken"), { name: "Kraken", source: "pathogen" });
   assert.deepEqual(choices.find((choice) => choice.name === "Omega Red"), { name: "Omega Red", source: "virus" }, "a base record wins over the catalog by name");
@@ -545,17 +552,19 @@ test("security L-1: «Kraken Prime» for a closed «Kraken» is withheld; open r
     ...emptyPortiaContent,
     viruses: [virus("v1", "Open Strain", { code: "OS-1" }), virus("v2", "Kraken", { level: 4 }), virus("p1", "Open Path", { kind: "pathogen" })],
     pathogenCatalog: ["ПАРЕГОРИЯ"],
+    // Owner 2026-11-29 (round 4): five in a card at most — the seven names stand in two cards.
     combinations: [{ id: "c1", name: "Combo", cards: [{ entries: [
       { source: "catalog", name: "Kraken Prime", count: 1 },
       { source: "virus", name: "Kraken", count: 1 },
-      { source: "virus", name: "open-strain", count: 2 },
-      { source: "virus", name: "OS 1", count: 3 },
-      { source: "pathogen", name: "Open Path", count: 4 },
-      { source: "catalog", name: "Plague", count: 5 },
-      { source: "pathogen", name: "парегория", count: 6 },
+      { source: "virus", name: "open-strain", count: 1 },
+      { source: "virus", name: "OS 1", count: 1 },
+    ] }, { entries: [
+      { source: "pathogen", name: "Open Path", count: 1 },
+      { source: "catalog", name: "Plague", count: 1 },
+      { source: "pathogen", name: "парегория", count: 1 },
     ] }], image: "", pros: [], cons: [], notes: "" }],
   })!;
-  const entries = redactContentForViewer(content, 1, slotOf).combinations![0].cards[0].entries;
+  const entries = redactContentForViewer(content, 1, slotOf).combinations![0].cards.flatMap((card) => card.entries);
   assert.deepEqual(entries.map((entry) => entry.withheld ? `███ ×${entry.count}` : `${entry.source}:${entry.name}`), ["███ ×1", "███ ×1", "virus:open-strain", "catalog:OS 1", "pathogen:Open Path", "catalog:Plague", "pathogen:парегория"]);
   const top = redactContentForViewer(content, 5, slotOf).combinations![0].cards[0].entries;
   assert.equal(top[1].name, "Kraken", "a viewer who sees «Kraken» sees its name");
