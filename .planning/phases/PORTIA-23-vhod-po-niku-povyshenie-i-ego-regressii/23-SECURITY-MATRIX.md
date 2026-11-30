@@ -47,6 +47,9 @@
 
 | Маршрут | Методы | Проверка прав | no-store | Находки | Последний коммит |
 |---|---|---|---|---|---|
+| `app/api/bot/jobs/route.ts` | GET, POST | только `PORTIA_BOT_TOKEN` (2026-11-30, см. 25-SECURITY-MATRIX.md) | да | RLS25-72 | `bc5c02b` |
+| `app/api/bot/status/route.ts` | GET | только `PORTIA_BOT_TOKEN` (2026-11-30, см. 25-SECURITY-MATRIX.md) | да | RLS25-79 | `2dfa0fb` |
+| `app/api/bot/settings/route.ts` | GET, PUT | сессия; изменение только владелец (2026-11-30, см. 25-SECURITY-MATRIX.md) | да | RLS25-78 | `2dfa0fb` |
 | `app/api/access/route.ts` | GET | `getUser()` + `getEditorAccess`; сбой auth или RPC даёт 503, не `canEdit:false` | да | — | `e0f89ef` |
 | `app/api/access/editor-request/route.ts` | GET, POST | authenticated editor, own request token and auth.uid | yes | RLS23-02 | `465a1b9` |
 | `app/api/access/request/route.ts` | POST | signed guest sheet request, current device; every unauthorized reply logs one constant alert line (no secret, signature, nickname, token hash or IP bucket), reply unchanged (23-12) | yes | RLS23-01, T-23-37 | `7cb8702` |
