@@ -91,8 +91,14 @@ begin
   select * into request from public.portia_promo_requests where id = p_request_id for update;
   if not found then return jsonb_build_object('code', 'not-found'); end if;
   if request.status <> 'awaiting-sheet-change' then return jsonb_build_object('code', 'not-ready'); end if;
+  -- Review 2026-11-30 (M3): as every other reviewer action, only the reviewer of this request (or the owner).
+  if request.reviewer_id is distinct from auth.uid() and not public.portia_is_owner() then raise exception 'forbidden'; end if;
   if exists (select 1 from public.portia_bot_jobs j where j.request_id = request.id and j.kind = 'promote' and j.status in ('queued', 'claimed')) then
     return jsonb_build_object('code', 'already-queued');
+  end if;
+  -- Review 2026-11-30 (H1c): a request the bot promoted once is never promoted again (the sheet then moves it on).
+  if exists (select 1 from public.portia_bot_jobs j where j.request_id = request.id and j.kind = 'promote' and j.status = 'done') then
+    return jsonb_build_object('code', 'already-done');
   end if;
   insert into public.portia_bot_jobs (kind, payload, request_id, created_by)
   values ('promote', jsonb_build_object('nickname', request.nickname, 'titleId', request.title_id, 'targetTitleId', request.target_title_id), request.id, auth.uid());
@@ -180,7 +186,8 @@ begin
     or (p_topic <> 'promotion-request' and not coalesce(settings.notify_access, true)) then
     return jsonb_build_object('code', 'off');
   end if;
-  if (select count(*) from public.portia_bot_jobs where kind = 'notice' and created_at > now() - interval '1 minute') >= 20 then
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('bot:notice:' || p_topic, 0));
+  if (select count(*) from public.portia_bot_jobs where kind = 'notice' and payload ->> 'topic' = p_topic and created_at > now() - interval '1 minute') >= 20 then
     return jsonb_build_object('code', 'throttled');
   end if;
   insert into public.portia_bot_jobs (kind, payload) values ('notice', jsonb_build_object('topic', p_topic, 'nickname', p_nickname, 'detail', p_detail));
@@ -203,19 +210,22 @@ declare
   taken jsonb;
 begin
   if not public.portia_bot_signed('claim', '', p_issued_at, p_signature) then return jsonb_build_object('code', 'unauthorized'); end if;
-  update public.portia_bot_jobs set status = 'failed', finished_at = now(), result = jsonb_build_object('error', 'Бот не ответил пять раз.')
-    where status = 'claimed' and claimed_at < now() - interval '5 minutes' and attempts >= 5;
+  -- Review 2026-11-30 (H1b): a promotion the bot took and did not answer is never given again (it may have been done): it fails and asks a human.
+  update public.portia_bot_jobs set status = 'failed', finished_at = now(), result = jsonb_build_object('error', 'Бот не ответил — проверьте звание в таблице.')
+    where status = 'claimed' and claimed_at < now() - interval '5 minutes' and (kind = 'promote' or attempts >= 5);
   update public.portia_bot_jobs set status = 'queued'
-    where status = 'claimed' and claimed_at < now() - interval '5 minutes';
+    where status = 'claimed' and claimed_at < now() - interval '5 minutes' and kind <> 'promote';
   -- Old finished jobs are kept 30 days.
   delete from public.portia_bot_jobs where status in ('done', 'failed') and finished_at < now() - interval '30 days';
+  -- Review 2026-11-30 (H1a): only the rows this very call claimed are returned.
   with picked as (
     select id from public.portia_bot_jobs where status = 'queued' order by created_at limit 10 for update skip locked
+  ), claimed as (
+    update public.portia_bot_jobs j set status = 'claimed', claimed_at = now(), attempts = j.attempts + 1
+      from picked where j.id = picked.id
+      returning j.id, j.kind, j.payload, j.created_at
   )
-  update public.portia_bot_jobs j set status = 'claimed', claimed_at = now(), attempts = j.attempts + 1
-    from picked where j.id = picked.id;
-  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'kind', kind, 'payload', payload) order by created_at), '[]'::jsonb) into taken
-    from public.portia_bot_jobs where status = 'claimed' and claimed_at > now() - interval '2 seconds';
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'kind', kind, 'payload', payload) order by created_at), '[]'::jsonb) into taken from claimed;
   select * into settings from public.portia_bot_settings where id = 'main';
   return jsonb_build_object('code', 'ok', 'jobs', taken, 'dmParticipants', coalesce(settings.dm_participants, true));
 end; $$;
@@ -237,13 +247,22 @@ begin
     return jsonb_build_object('code', 'unauthorized');
   end if;
   begin parsed := p_result::jsonb; exception when others then return jsonb_build_object('code', 'invalid'); end;
-  if jsonb_typeof(parsed) <> 'object' then return jsonb_build_object('code', 'invalid'); end if;
+  if jsonb_typeof(parsed) <> 'object' or pg_column_size(parsed) > 4096 then return jsonb_build_object('code', 'invalid'); end if;
   update public.portia_bot_jobs set status = case when p_ok then 'done' else 'failed' end, result = parsed, finished_at = now()
     where id = p_job_id and status = 'claimed';
   return jsonb_build_object('code', case when found then 'updated' else 'not-claimed' end);
 end; $$;
 revoke all on function public.portia_bot_finish(uuid, boolean, text, bigint, text) from public, anon, authenticated;
 grant execute on function public.portia_bot_finish(uuid, boolean, text, bigint, text) to anon, authenticated;
+
+-- l0. The watch of people admitted from the sheet and seen missing from it (review 2026-11-30, M2).
+create table if not exists public.portia_access_sheet_missing (
+  nickname_key text primary key check (length(nickname_key) between 1 and 64),
+  first_missing_at timestamptz not null default now(),
+  last_missing_at timestamptz not null default now()
+);
+alter table public.portia_access_sheet_missing enable row level security;
+revoke all on table public.portia_access_sheet_missing from public, anon, authenticated;
 
 -- l. Automatic revocation (signed through the site server, which read the sheet): only an active person admitted «из таблицы»; the
 -- request rows follow as in portia_access_revoke; the journal says 'auto-revoke' with the zero uuid as the actor.
@@ -265,6 +284,15 @@ begin
   if not found then return jsonb_build_object('code', 'not-found'); end if;
   if person.status <> 'active' then return jsonb_build_object('code', 'not-active'); end if;
   if person.origin <> 'sheet' then return jsonb_build_object('code', 'not-sheet'); end if;
+  -- Review 2026-11-30 (M2): seen missing for the first time, or after a gap of an hour — the watch starts again; revoked only after 30 minutes.
+  insert into public.portia_access_sheet_missing as m (nickname_key) values (normalized_key)
+  on conflict (nickname_key) do update set
+    first_missing_at = case when m.last_missing_at < now() - interval '1 hour' then now() else m.first_missing_at end,
+    last_missing_at = now();
+  if (select first_missing_at from public.portia_access_sheet_missing where nickname_key = normalized_key) > now() - interval '30 minutes' then
+    return jsonb_build_object('code', 'watching');
+  end if;
+  delete from public.portia_access_sheet_missing where nickname_key = normalized_key;
   update public.portia_access_people set status = 'revoked', updated_at = now(), updated_by = '00000000-0000-0000-0000-000000000000' where id = person.id;
   update public.portia_access_requests set status = 'revoked', decided_at = now() where person_id = person.id and status = 'approved';
   insert into public.portia_access_journal (event_type, actor_id, nickname_key, person_id, details)
@@ -273,3 +301,20 @@ begin
 end; $$;
 revoke all on function public.portia_access_auto_revoke(text, bigint, text) from public, anon, authenticated;
 grant execute on function public.portia_access_auto_revoke(text, bigint, text) to anon, authenticated;
+
+-- m. A person admitted from the sheet was seen in it: the watch of m. ends (signed through the site server).
+create or replace function public.portia_access_sheet_seen(p_nickname_key text, p_issued_at bigint, p_signature text)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  if p_nickname_key is null or length(p_nickname_key) not between 1 and 64 then return jsonb_build_object('code', 'invalid'); end if;
+  if not public.portia_bot_signed('sheet-seen', p_nickname_key, p_issued_at, p_signature) then return jsonb_build_object('code', 'unauthorized'); end if;
+  delete from public.portia_access_sheet_missing where nickname_key = p_nickname_key;
+  return jsonb_build_object('code', 'cleared');
+end; $$;
+revoke all on function public.portia_access_sheet_seen(text, bigint, text) from public, anon, authenticated;
+grant execute on function public.portia_access_sheet_seen(text, bigint, text) to anon, authenticated;

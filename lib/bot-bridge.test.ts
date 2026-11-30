@@ -75,21 +75,42 @@ const gateClient = (state: Record<string, unknown>): AccessRpcClient => ({ rpc(f
   return Promise.resolve({ data: state, error: null });
 } });
 
-test("owner 2026-11-30: a person admitted «из таблицы» who vanished from the sheet is refused and revoked; anything uncertain keeps them in", async () => {
-  const revoked: string[] = [];
-  const base = { sessionSecret, editorAccess: async () => ({ canEdit: false }), autoRevoke: async (nickname: string) => { revoked.push(nickname); } };
+test("owner 2026-11-30: a person admitted «из таблицы» who vanished from the sheet is refused once the database revoked them; anything uncertain keeps them in", async () => {
+  const asked: string[] = [];
+  let answer = true;
+  const base = { sessionSecret, editorAccess: async () => ({ canEdit: false }), autoRevoke: async (nickname: string) => { asked.push(nickname); return answer; } };
   const sheet = { state: "approved", nickname: "Agent_K", level: 2, origin: "sheet" };
   const gone = await resolveGate(headers, { ...base, client: gateClient(sheet), sheetPresence: async () => "missing" });
   assert.equal(gone.mode === "closed" && gone.allowed, false);
   assert.deepEqual(gone.state, { state: "revoked", nickname: "Agent_K", retryAt: null });
-  assert.deepEqual(revoked, ["Agent_K"]);
+  assert.deepEqual(asked, ["Agent_K"]);
+  // Review 2026-11-30 (M2): the database watches 30 minutes first; while it watches, the person keeps the site.
+  answer = false;
+  const watched = await resolveGate(headers, { ...base, client: gateClient(sheet), sheetPresence: async () => "missing" });
+  assert.equal(watched.mode === "closed" && watched.allowed, true, "watching, not revoked yet");
+  answer = true;
   for (const presence of ["present", "unknown"] as const) {
     const kept = await resolveGate(headers, { ...base, client: gateClient(sheet), sheetPresence: async () => presence });
     assert.equal(kept.mode === "closed" && kept.allowed, true, presence);
   }
   const outside = await resolveGate(headers, { ...base, client: gateClient({ ...sheet, origin: "outside" }), sheetPresence: async () => "missing" });
   assert.equal(outside.mode === "closed" && outside.allowed, true, "a person admitted from outside the sheet is never checked against it");
-  assert.equal(revoked.length, 1);
+  assert.equal(asked.length, 2);
+  const sql = readFileSync(new URL("../supabase/migrations/20261130000000_portia_bot_bridge.sql", import.meta.url), "utf8");
+  assert.match(sql, /first_missing_at from public\.portia_access_sheet_missing where nickname_key = normalized_key\) > now\(\) - interval '30 minutes'/u);
+});
+
+test("review 2026-11-30: a promotion is never handed to the bot twice; the token is not the signing secret; a result fits the database", () => {
+  const sql = readFileSync(new URL("../supabase/migrations/20261130000000_portia_bot_bridge.sql", import.meta.url), "utf8");
+  assert.match(sql, /returning j\.id, j\.kind, j\.payload, j\.created_at/u, "claim returns only the rows it claimed");
+  assert.match(sql, /and kind <> 'promote';/u, "an unanswered promotion is not queued again");
+  assert.match(sql, /return jsonb_build_object\('code', 'already-done'\)/u);
+  assert.match(sql, /request\.reviewer_id is distinct from auth\.uid\(\) and not public\.portia_is_owner\(\)/u);
+  assert.equal(botTokenValid(bearer(token), { PORTIA_BOT_TOKEN: token, PORTIA_BOT_SIGNING_SECRET: token }), false);
+  const long = parseBotFinish({ id: "11111111-1111-4111-8111-111111111111", ok: false, result: { a: "я".repeat(500), b: "я".repeat(500), c: "я".repeat(500), d: "😀".repeat(500) } })!;
+  const total = Object.values(long.result).reduce<number>((sum, value) => sum + Array.from(String(value)).length, 0);
+  assert.ok(total <= 1200, `${total}`);
+  assert.ok(!/[\ud800-\udbff](?![\udc00-\udfff])/u.test(JSON.stringify(long.result)) && !JSON.stringify(long.result).includes("\\ud"), "no lone surrogate");
 });
 
 test("/статус: the title, the next one and the line of the window's rule; no record — not found", () => {

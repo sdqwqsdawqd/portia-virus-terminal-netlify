@@ -241,8 +241,8 @@ test("table set in the matrix equals the effective create table if not exists pu
   const diff = diffSets(matrix.tables.map((table: { name: string }) => table.name), effectiveTableNames);
   assert.deepEqual(diff, { missing: [], extra: [] }, `tables without a decision: ${diff.missing.join("; ")}; unknown entries: ${diff.extra.join("; ")}`);
   // 20 baseline + portia_access_people, _requests, _journal, _settings, _secrets; portia_editor_notes is created and dropped.
-  // Owner 2026-11-30: + portia_bot_jobs, portia_bot_settings (the bridge of the Discord bot).
-  assert.equal(effectiveTableNames.length, 27);
+  // Owner 2026-11-30: + portia_bot_jobs, portia_bot_settings, portia_access_sheet_missing (the bridge of the Discord bot).
+  assert.equal(effectiveTableNames.length, 28);
   assert.ok(!effectiveTableNames.includes("portia_editor_notes"), "a created-then-dropped table is not part of the effective schema");
   assert.equal(new Set(matrix.tables.map((table: { name: string }) => table.name)).size, matrix.tables.length, "duplicate table entries");
 });
@@ -317,8 +317,9 @@ test("table cells agree with the effective grant statements of all migrations", 
 
 test("RPC-only tables (portia_promo_*, portia_access_*): RLS on, every privilege revoked, no grant and no policy, so every role gets 42501", () => {
   const rpcOnly = matrix.tables.filter((table: { name: string }) => table.name.startsWith("portia_promo_") || table.name.startsWith("portia_access_"));
-  assert.equal(rpcOnly.length, 21);
-  assert.equal(rpcOnly.filter((table: { name: string }) => table.name.startsWith("portia_access_")).length, 5);
+  // Owner 2026-11-30: + portia_access_sheet_missing (the watch of the automatic revocation).
+  assert.equal(rpcOnly.length, 22);
+  assert.equal(rpcOnly.filter((table: { name: string }) => table.name.startsWith("portia_access_")).length, 6);
   const allSql = [...migrationTexts.values()].join("\n");
   for (const table of rpcOnly) {
     const created = effectiveTables.get(table.name);

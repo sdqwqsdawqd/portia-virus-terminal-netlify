@@ -2,7 +2,7 @@ import { isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supaba
 import { accessSessionSecret } from "./access-session.ts";
 import { resolveGate, type GateDependencies } from "./access-gate.ts";
 import { getEditorAccess } from "./editor-access.ts";
-import { autoRevokeAccess, MIN_ROSTER_FOR_REVOKE } from "./bot-bridge.ts";
+import { autoRevokeAccess, markSheetSeen, MIN_ROSTER_FOR_REVOKE } from "./bot-bridge.ts";
 import { nicknameKey } from "./nickname.ts";
 import { loadUsersRoster } from "./users-roster.ts";
 
@@ -24,24 +24,37 @@ export function editorAccessFor(client: SupabaseClient): GateDependencies["edito
 
 // Throws when the session secret is not configured: the route answers 503 (fail closed).
 export function gateDependencies(client: SupabaseClient): GateDependencies {
-  return { client, sessionSecret: accessSessionSecret(), editorAccess: editorAccessFor(client), sheetPresence, autoRevoke: (nickname) => autoRevoke(client, nickname) };
+  return { client, sessionSecret: accessSessionSecret(), editorAccess: editorAccessFor(client), sheetPresence: (nickname) => sheetPresence(nickname, client), autoRevoke: (nickname) => autoRevoke(client, nickname) };
 }
 
 // Owner 2026-11-30: «пропали из таблицы — доступ убирается». The sheet of «Пользователи» (lib/users-roster.ts, cached 20 s); a sheet that did not
 // load, or holds fewer than MIN_ROSTER_FOR_REVOKE people, says "unknown".
-export async function sheetPresence(nickname: string): Promise<"present" | "missing" | "unknown"> {
+// Review 2026-11-30 (L4): a sheet that did not load is not asked again for 20 s (no 8-second wait on every gate call while Google is down).
+let sheetDownUntil = 0;
+// Review 2026-11-30 (M2): a person seen in the sheet ends the watch in the database, at most once in 10 minutes per server.
+const seenAt = new Map<string, number>();
+
+export async function sheetPresence(nickname: string, client?: SupabaseClient): Promise<"present" | "missing" | "unknown"> {
   const key = nicknameKey(nickname);
-  if (key === null) return "unknown";
+  if (key === null || Date.now() < sheetDownUntil) return "unknown";
   const roster = await loadUsersRoster();
-  if (roster.status !== "ok" || roster.keys.size < MIN_ROSTER_FOR_REVOKE) return "unknown";
-  return roster.keys.has(key) ? "present" : "missing";
+  if (roster.status !== "ok") { sheetDownUntil = Date.now() + 20_000; return "unknown"; }
+  if (roster.keys.size < MIN_ROSTER_FOR_REVOKE) return "unknown";
+  if (!roster.keys.has(key)) return "missing";
+  if (client && Date.now() - (seenAt.get(key) ?? 0) > 10 * 60_000) {
+    if (seenAt.size > 500) seenAt.clear();
+    seenAt.set(key, Date.now());
+    await markSheetSeen(client, key);
+  }
+  return "present";
 }
 
-async function autoRevoke(client: SupabaseClient, nickname: string): Promise<void> {
+async function autoRevoke(client: SupabaseClient, nickname: string): Promise<boolean> {
   const key = nicknameKey(nickname);
-  if (key === null) return;
+  if (key === null) return false;
   const code = await autoRevokeAccess(client, key);
-  if (code !== "revoked") console.warn("PORTIA auto-revoke", code);
+  if (code !== "revoked" && code !== "watching") console.warn("PORTIA auto-revoke", code);
+  return code === "revoked";
 }
 
 export async function resolveGateFor(request: Request, client: SupabaseClient) {

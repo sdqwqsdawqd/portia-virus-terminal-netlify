@@ -81,11 +81,15 @@ async function commandReviewer(request: Request): Promise<Response> {
 
   // Owner 2026-11-30: «ПОВЫСИТЬ» queues the promotion for the Discord bot; the database takes the nickname and the titles from the request itself.
   if (command.action === "promote") {
+    // Review 2026-11-30 (H1c): as for «Зачесть задания» — the title in the sheet must still be the one the request was made from.
+    const roster = await rosterStillMatches(await reviewerState(supabase), command.kind, command.requestId);
+    if (roster === "unavailable") return Response.json({ error: "Список участников временно недоступен." }, { status: 503, headers: noStoreHeaders });
+    if (roster === "changed") return Response.json({ error: "Звание в таблице уже изменилось. Обновите запрос." }, { status: 409, headers: noStoreHeaders });
     const { data, error } = await supabase.rpc("portia_bot_enqueue_promote", { p_request_id: command.requestId });
     if (error) return Response.json({ error: error.code === "42883" || error.code === "PGRST202" ? "Связь с ботом заработает после применения SQL." : "Команда не выполнена.", code: error.code === "42883" || error.code === "PGRST202" ? "pending-database" : "command-failed" }, { status: error.code === "42883" || error.code === "PGRST202" ? 503 : 403, headers: noStoreHeaders });
     const code = data && typeof data === "object" && !Array.isArray(data) ? (data as { code?: unknown }).code : null;
     if (code === "queued") return Response.json({ ok: true, state: await reviewerState(supabase) }, { headers: noStoreHeaders });
-    const message = code === "already-queued" ? "Повышение уже передано боту." : code === "not-ready" ? "Сначала зачтите задания." : "Запрос не найден.";
+    const message = code === "already-queued" ? "Повышение уже передано боту." : code === "already-done" ? "Бот уже повысил по этому запросу." : code === "not-ready" ? "Сначала зачтите задания." : "Запрос не найден.";
     return Response.json({ error: message, code: typeof code === "string" ? code : "not-found", state: await reviewerState(supabase) }, { status: 409, headers: noStoreHeaders });
   }
 

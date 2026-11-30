@@ -19,8 +19,11 @@ export type GateDependencies = {
    * nothing changes.
    */
   sheetPresence?: (nickname: string) => Promise<"present" | "missing" | "unknown">;
-  /** Revokes that one person in the database (signed, lib/bot-bridge.ts autoRevokeAccess). Its failure does not open the site: the gate already refuses. */
-  autoRevoke?: (nickname: string) => Promise<void>;
+  /**
+   * Asks the database to revoke that one person (signed, lib/bot-bridge.ts autoRevokeAccess); true only when it did. Review 2026-11-30 (M2): the
+   * database revokes only after 30 minutes of the person being seen missing, so a sort or a half-saved edit of the sheet never locks anyone out.
+   */
+  autoRevoke?: (nickname: string) => Promise<boolean>;
 };
 
 // The closure RPC name (accessRpc.closureEnabled) as a whole identifier: a schema-qualified name or one followed by
@@ -89,8 +92,8 @@ export async function resolveGate(headers: Headers, dependencies: GateDependenci
     ? await resolveAccess(dependencies.client, accessTokenDigest(token, dependencies.sessionSecret))
     : { state: "none" } as const;
   if (state.state === "approved") {
-    if (state.origin === "sheet" && dependencies.sheetPresence && await dependencies.sheetPresence(state.nickname) === "missing") {
-      await dependencies.autoRevoke?.(state.nickname);
+    if (state.origin === "sheet" && dependencies.sheetPresence && dependencies.autoRevoke && await dependencies.sheetPresence(state.nickname) === "missing"
+      && await dependencies.autoRevoke(state.nickname)) {
       return { mode: "closed", state: { state: "revoked", nickname: state.nickname, retryAt: null }, allowed: false, level: null, editor: false };
     }
     return { mode: "closed", state, allowed: true, level: state.level, editor: false };

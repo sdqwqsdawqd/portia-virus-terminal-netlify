@@ -2453,7 +2453,7 @@
         "kind": "f",
         "returns": "jsonb",
         "secdef": true,
-        "src_sha256": "a1893cadc2093a92ae3c306fab39e9fd84cd1848cc22741bfa34fbb7457c3533",
+        "src_sha256": "d1fb0f4a11f97e0b57ceadae9d1773982457f0adb101b1d9622060e2e9e29775",
         "volatility": "v"
       },
       "public.portia_access_bulk_candidates()": {
@@ -2677,6 +2677,20 @@
         "src_sha256": "0626c25872d2c0d5eb2cd6b507996ef1c41b2c184fc0e42d6ac1c3803421bd5a",
         "volatility": "v"
       },
+      "public.portia_access_sheet_seen(p_nickname_key text, p_issued_at bigint, p_signature text)": {
+        "acl": [
+          "anon:EXECUTE",
+          "authenticated:EXECUTE"
+        ],
+        "config": [
+          "search_path=\"\""
+        ],
+        "kind": "f",
+        "returns": "jsonb",
+        "secdef": true,
+        "src_sha256": "aea6e10cdc39b97fc94e002f869c4b2fb3edc145a0b5a28f3c3723f5cf17ab4f",
+        "volatility": "v"
+      },
       "public.portia_access_submit_request(p_nickname text, p_origin text, p_token_hash text, p_ip_bucket text, p_issued_at bigint, p_signature text)": {
         "acl": [
           "anon:EXECUTE",
@@ -2716,7 +2730,7 @@
         "kind": "f",
         "returns": "jsonb",
         "secdef": true,
-        "src_sha256": "477c3a472e25ccdd74b289fea615619e6a281216f51a944499b496295cbf1987",
+        "src_sha256": "ab0ddaf79f67d1256530d0c902caa2ac4b53142cc1b970854ecda5d2bb091993",
         "volatility": "v"
       },
       "public.portia_bot_enqueue_promote(p_request_id uuid)": {
@@ -2729,7 +2743,7 @@
         "kind": "f",
         "returns": "jsonb",
         "secdef": true,
-        "src_sha256": "8843f3c7f4c0afd85731a4501b3caa6b501c413bb6bec137465d696e844c38cc",
+        "src_sha256": "c43b3eee7915ba2be8c4fa21b6fc6f5e66642ad25e987a16b1281f6f5a80646b",
         "volatility": "v"
       },
       "public.portia_bot_finish(p_job_id uuid, p_ok boolean, p_result text, p_issued_at bigint, p_signature text)": {
@@ -2743,7 +2757,7 @@
         "kind": "f",
         "returns": "jsonb",
         "secdef": true,
-        "src_sha256": "05ca9624e6ed8071b9d8963741fc83c1bc68b4b4434bb081ddfe047a98c77ea4",
+        "src_sha256": "2e09f9673e43c454b680cbafcd06c94d8b2d04663fd56fd53b5b916d32a5be76",
         "volatility": "v"
       },
       "public.portia_bot_notice(p_topic text, p_nickname text, p_detail text, p_issued_at bigint, p_signature text)": {
@@ -2757,7 +2771,7 @@
         "kind": "f",
         "returns": "jsonb",
         "secdef": true,
-        "src_sha256": "264c27ffe8d3d548f0d7c2ab0d8ce105f73e706cf3eb4552faa3af36363a72d0",
+        "src_sha256": "36e8faf87c77fa0389520939ea956686ae7164af8e8bc58b695fd3c30d6003e4",
         "volatility": "v"
       },
       "public.portia_bot_promotion_jobs()": {

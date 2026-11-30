@@ -22,6 +22,8 @@ export function botSigningSecret(env: Env = process.env): string | null {
 export function botTokenValid(headers: Headers, env: Env = process.env): boolean {
   const expected = env[BOT_TOKEN_ENV]?.trim() ?? "";
   if (expected.length < MIN_SECRET) return false;
+  // Review 2026-11-30 (L5): the bot's token must never be the signing secret (the bot would then sign database calls itself).
+  if (expected === env[BOT_SIGNING_SECRET_ENV]?.trim()) return false;
   const header = headers.get("authorization") ?? "";
   const match = /^Bearer ([\x21-\x7e]{1,256})$/u.exec(header);
   if (!match) return false;
@@ -76,12 +78,20 @@ export async function claimBotJobs(client: BotRpcClient, secret = botSigningSecr
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
+/** Review 2026-11-30 (M1): the whole result keeps within what the database stores — at most 1200 characters of text in all, cut by code points. */
+const RESULT_TEXT_BUDGET = 1200;
+
 /** The bot's answer for one job: { id, ok, result } with a small object of strings, numbers and booleans. */
 export function parseBotFinish(value: unknown): { id: string; ok: boolean; result: Record<string, string | number | boolean> } | null {
   if (!isRecord(value) || typeof value.id !== "string" || !uuidPattern.test(value.id) || typeof value.ok !== "boolean" || !isRecord(value.result)) return null;
-  const entries = Object.entries(value.result).slice(0, 12).flatMap(([key, item]): [string, string | number | boolean][] => {
+  let budget = RESULT_TEXT_BUDGET;
+  const entries = Object.entries(value.result).slice(0, 8).flatMap(([key, item]): [string, string | number | boolean][] => {
     if (!/^[a-zA-Z]{1,32}$/u.test(key)) return [];
-    if (typeof item === "string") return [[key, item.slice(0, 400)]];
+    if (typeof item === "string") {
+      const text = Array.from(item).slice(0, Math.max(0, Math.min(400, budget))).join("");
+      budget -= Array.from(text).length;
+      return [[key, text]];
+    }
     if ((typeof item === "number" && Number.isFinite(item)) || typeof item === "boolean") return [[key, item]];
     return [];
   });
@@ -104,6 +114,19 @@ export async function autoRevokeAccess(client: BotRpcClient, nicknameKey: string
   try {
     const issuedAt = nowSeconds();
     const { data, error } = await client.rpc("portia_access_auto_revoke", { p_nickname_key: nicknameKey, p_issued_at: issuedAt, p_signature: signBot("auto-revoke", nicknameKey, issuedAt, secret) });
+    if (error || !isRecord(data) || typeof data.code !== "string") return "error";
+    return data.code;
+  } catch {
+    return "error";
+  }
+}
+
+/** Review 2026-11-30 (M2): a person seen in the sheet again — the watch of the database ends (signed; best effort). */
+export async function markSheetSeen(client: BotRpcClient, nicknameKey: string, secret = botSigningSecret()): Promise<string> {
+  if (!secret) return "off";
+  try {
+    const issuedAt = nowSeconds();
+    const { data, error } = await client.rpc("portia_access_sheet_seen", { p_nickname_key: nicknameKey, p_issued_at: issuedAt, p_signature: signBot("sheet-seen", nicknameKey, issuedAt, secret) });
     if (error || !isRecord(data) || typeof data.code !== "string") return "error";
     return data.code;
   } catch {
