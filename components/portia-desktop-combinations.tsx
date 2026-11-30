@@ -10,7 +10,8 @@ import { normalizeSearch } from "@/lib/search-index";
 import { PortiaIllustration } from "@/components/portia-icons";
 import type { Virus } from "@/lib/portia-content";
 import { virusNameKey } from "@/lib/virus-catalog";
-import { calcParamUnits, hpText, numberText, type VirusCalc } from "@/lib/virus-calc";
+import { CALC_PARAMS, calcParamLabels, calcParamUnits, numberText, spanText, type VirusCalc } from "@/lib/virus-calc";
+import { calculateCombination, calcVerdictLabels } from "@/lib/combination-calc";
 import { addCardEntry, addCombinationCard, cardRoom, cardTotal, ARCHIVE_SECTIONS, archiveSectionLabels, archiveWords, combinationNames, combinationSequenceLine, combinationSlots, filledCardCount, moveCardEntry, phraseChoices, removeCardEntry, setCardEntry, virusSourceLabels, type ArchiveSection, type CombinationChoice, type PhraseSide, type VirusSource } from "@/lib/virus-combinations";
 
 // Owner 2026-11-29: «База вирусов» — the sections «Вирусы · Патогены · Комбинации» as the one tab style of a window, and the visitor's view of
@@ -193,15 +194,58 @@ function statsLookup(records: readonly Virus[] | undefined): (name: string) => V
   return (name) => byKey.get(virusNameKey(name));
 }
 
-/** Owner 2026-11-29 (round 4, «чтобы они все учитывались»): the basic numbers of an entry from «База вирусов» — «ХП 1000–2000 · 16 ст/с · 7,5 ст». */
+/** Owner 2026-11-29 (round 4, «чтобы они все учитывались»): the numbers of an entry from «База вирусов» — «ХП 1000–2000 · 16 ст/с · 7,5 ст». */
 function EntryStats({ calc }: { calc: VirusCalc | undefined }) {
   if (!calc) return null;
   const parts = [
-    calc.hpMin !== null || calc.hpMax !== null ? `ХП ${hpText(calc)}` : "",
-    calc.speed !== null ? `${numberText(calc.speed)} ${calcParamUnits.speed}` : "",
-    calc.height !== null ? `${numberText(calc.height)} ${calcParamUnits.height}` : "",
+    calc.stats.hp.length ? `ХП ${spanText(calc.stats.hp)}` : "",
+    calc.stats.speed.length ? `${spanText(calc.stats.speed)} ${calcParamUnits.speed}` : "",
+    calc.stats.height.length ? `${spanText(calc.stats.height)} ${calcParamUnits.height}` : "",
   ].filter(Boolean);
   return parts.length ? <small className="combo-entry-stats">{parts.join(" · ")}</small> : null;
+}
+
+const calcWords = {
+  title: "РАСЧЁТ",
+  estimate: "ОЦЕНКА",
+  survival: (value: number) => `выживание носителя ${value} %`,
+  counted: (counted: number, total: number) => `Учтено ${counted} из ${total} · среднее по ×N`,
+  none: "Нет данных для расчёта.",
+  abilities: "СПОСОБНОСТИ СМЕСИ",
+  minuses: "МИНУСЫ",
+  noMinuses: "Минусов по данным нет",
+} as const;
+
+/**
+ * Owner 2026-11-30 (round 5): the calculator of the combination (lib/combination-calc.ts) — the estimate, the numbers of the mix, its abilities with
+ * the virus each comes from, and the minuses; every entry with no data, and what is closed to the viewer, is said, never guessed.
+ */
+function CombinationCalcView({ combination, statsOf }: { combination: VirusCombination; statsOf: (name: string) => VirusCalc | undefined }) {
+  const result = calculateCombination(combination, statsOf);
+  if (!result.total) return null;
+  if (!result.counted) return <p className="combo-calc-empty">{calcWords.none}{result.closed ? " Часть данных закрыта допуском." : ""}</p>;
+  return <div className="combo-calc">
+    <div className={`combo-calc-verdict is-${result.verdict}`}>
+      <span>{calcWords.estimate}</span>
+      <strong>{calcVerdictLabels[result.verdict]}</strong>
+      <small>{result.score} % · {calcWords.survival(result.survival)}</small>
+    </div>
+    <div className="calc-tiles">
+      {CALC_PARAMS.map((param) => { const span = result.stats[param]; return <section key={param} className="calc-tile">
+        <h4>{calcParamLabels[param]}</h4>
+        <strong className="calc-tile-value">{span ? (span.min === span.max ? numberText(span.min) : `${numberText(span.min)}–${numberText(span.max)}`) : "—"}{span && (param === "speed" || param === "height") && <small> {calcParamUnits[param]}</small>}</strong>
+      </section>; })}
+    </div>
+    {result.abilities.length > 0 && <div className="calc-block">
+      <h4>{calcWords.abilities}</h4>
+      <ul className="combo-calc-abilities">{result.abilities.map((ability) => <li key={ability.name}><b>{ability.name}</b><span>{ability.from}{ability.cooldown !== null ? ` · КД ${numberText(ability.cooldown)} с` : ""}{ability.duration !== null ? ` · ${numberText(ability.duration)} с` : ""}</span></li>)}</ul>
+    </div>}
+    <div className="calc-block">
+      <h4>{calcWords.minuses}</h4>
+      {result.minuses.length ? <ul className="combo-phrases is-cons">{result.minuses.map((line) => <li key={line}><span className="combo-phrase-mark" aria-hidden="true">−</span>{line}</li>)}</ul> : <p className="combo-phrases-empty">{calcWords.noMinuses}</p>}
+    </div>
+    <p className="combo-calc-note">{calcWords.counted(result.counted, result.total)}</p>
+  </div>;
 }
 
 export function CombinationRecord({ combination, edit, statsOf = () => undefined }: { combination: VirusCombination; edit?: CombinationEdit; statsOf?: (name: string) => VirusCalc | undefined }) {
@@ -291,7 +335,8 @@ export function CombinationRecord({ combination, edit, statsOf = () => undefined
           </div>)}
         </div>
       </section>
-      {(edit || combination.notes.trim()) && <DossierSection index="05" title={combinationCopy.notes}>
+      <DossierSection index="05" title={calcWords.title}><CombinationCalcView combination={combination} statsOf={statsOf} /></DossierSection>
+      {(edit || combination.notes.trim()) && <DossierSection index="06" title={combinationCopy.notes}>
         {edit ? edit.text({ value: combination.notes, label: combinationCopy.notesLabel, multiline: true, className: "lead-copy combo-notes", placeholder: combinationCopy.notesPlaceholder, onCommit: (text) => change((item) => { item.notes = text; }) }) : <p className="lead-copy combo-notes">{combination.notes}</p>}
       </DossierSection>}
       <footer className="record-footer"><span>{combinationCopy.footer}</span><span>{combinationSequenceLine(combination)}</span></footer>

@@ -1,16 +1,16 @@
 "use client";
 
-import { calcHasDetails, calcParamLabels, calcParamUnits, hpText, numberText, type CalcParam, type VirusCalc } from "@/lib/virus-calc";
+import { CALC_PARAMS, calcHasDetails, calcHasNumbers, calcParamLabels, calcParamUnits, calcResetLabels, numberText, spanText, type CalcParam, type CalcVariant, type VirusCalc } from "@/lib/virus-calc";
 
-// Owner 2026-11-29 (round 4): «Данные для расчёта» in the dossier of a virus or a pathogen — the visitor reads the numbers (HP, speed and height in
-// studs, damage), then the details (values that change with a condition, the abilities with their cooldown and duration, the risks); a part closed by
-// the viewer's level says from which level it opens. Pure: the card (shared with «Шаблон») draws it; the editor's form is components/portia-virus-calc.tsx.
+// Owner 2026-11-29 (round 4), 2026-11-30 (round 5): «Данные для расчёта» in the dossier of a virus or a pathogen. Four plates (HP, speed and height in
+// studs, damage), each with its span and its variants smallest first, a label under a value; then the abilities as cards, the risks and what the virus
+// does to the next card. A part closed by the viewer's level says from which level it opens. Pure: the card (shared with «Шаблон») draws it; the
+// editor's form is components/portia-virus-calc.tsx.
 
 export const calcCopy = {
   title: "ДАННЫЕ ДЛЯ РАСЧЁТА",
-  basic: "ОСНОВНЫЕ ЧИСЛА",
+  numbers: "ЧИСЛА",
   details: "ПОДРОБНОСТИ",
-  changes: "МЕНЯЕТСЯ",
   abilities: "СПОСОБНОСТИ",
   risks: "РИСКИ",
   closed: (level: number) => `Закрыто допуском · уровень ${level}`,
@@ -20,37 +20,48 @@ export const calcCopy = {
   infection: "Заражение окружающих",
   death: "Гибель носителя",
   deathFrom: (threshold: number) => `от ${threshold} шт.`,
+  deathAfter: (seconds: string) => `через ${seconds} с`,
   nextCard: "Следующая карта",
+  resets: "сбрасывает",
   // the editor's words
-  from: "от",
-  to: "до",
-  changeAdd: "+ ИЗМЕНЕНИЕ",
+  variantAdd: "+ значение",
+  variantLabel: "подпись",
   abilityAdd: "+ СПОСОБНОСТЬ",
   remove: "Убрать",
-  condition: "Условие, например «в ярости»",
-  abilityName: "Название",
+  abilityName: "Название способности",
   abilityDescription: "В чём суть",
-  deathNote: "Заметка",
-  nextCardPlaceholder: "Например: сбрасывает ХП следующей карты",
+  deathNote: "Заметка о гибели",
+  nextCardNote: "Заметка о следующей карте",
+  numbersLevel: "Числа",
+  detailsLevel: "Подробности",
 } as const;
 
-const unitText = (param: CalcParam, value: number | null) => (value === null ? "—" : `${numberText(value)} ${calcParamUnits[param]}`);
+export const unitOf = (param: CalcParam) => (param === "hp" || param === "damage" ? "" : calcParamUnits[param]);
+
+function VariantList({ variants }: { variants: readonly CalcVariant[] }) {
+  if (variants.length < 2 && !variants.some((variant) => variant.label)) return null;
+  return <ul className="calc-variants">{variants.map((variant, index) => <li key={index}><b>{numberText(variant.value)}</b>{variant.label && <span>{variant.label}</span>}</li>)}</ul>;
+}
 
 /** The visitor's panel; null when the record has no data at all. */
 export function VirusCalcPanel({ calc }: { calc: VirusCalc | undefined }) {
   if (!calc) return null;
-  const numbers = calc.hpMin !== null || calc.hpMax !== null || calc.speed !== null || calc.height !== null || calc.damage !== null;
+  const numbers = calcHasNumbers(calc);
   const details = calcHasDetails(calc);
   if (!numbers && !details && !calc.withheld) return null;
+  const death = calc.hostDeath;
+  const deathText = [death.chance !== null ? `${death.chance} %` : "", death.threshold !== null ? calcCopy.deathFrom(death.threshold) : "", death.delay !== null ? calcCopy.deathAfter(numberText(death.delay)) : "", death.note].filter(Boolean).join(" · ");
+  const nextText = [calc.nextCard.resets.length ? `${calcCopy.resets} ${calc.nextCard.resets.map((reset) => calcResetLabels[reset]).join(", ")}` : "", calc.nextCard.note].filter(Boolean).join(" · ");
   return <div className="calc-panel">
     <div className="calc-panel-head"><span>{calcCopy.title}</span></div>
-    {calc.withheld?.basic !== undefined ? <p className="calc-locked">{calcCopy.basic} · {calcCopy.closed(calc.withheld.basic)}</p>
-      : numbers && <dl className="calc-stats">
-        <div><dt>{calcParamLabels.hp}</dt><dd>{hpText(calc)}</dd></div>
-        <div><dt>{calcParamLabels.speed}</dt><dd>{unitText("speed", calc.speed)}</dd></div>
-        <div><dt>{calcParamLabels.height}</dt><dd>{unitText("height", calc.height)}</dd></div>
-        <div><dt>{calcParamLabels.damage}</dt><dd>{numberText(calc.damage)}</dd></div>
-      </dl>}
+    {calc.withheld?.basic !== undefined ? <p className="calc-locked">{calcCopy.numbers} · {calcCopy.closed(calc.withheld.basic)}</p>
+      : numbers && <div className="calc-tiles">
+        {CALC_PARAMS.map((param) => <section key={param} className="calc-tile">
+          <h4>{calcParamLabels[param]}</h4>
+          <strong className="calc-tile-value">{spanText(calc.stats[param])}{calc.stats[param].length > 0 && unitOf(param) && <small> {unitOf(param)}</small>}</strong>
+          <VariantList variants={calc.stats[param]} />
+        </section>)}
+      </div>}
     {calc.abilities.length > 0 && <section className="calc-block">
       <h4>{calcCopy.abilities}</h4>
       <ul className="calc-abilities">{calc.abilities.map((ability, index) => <li key={`${index}:${ability.name}`}>
@@ -62,19 +73,14 @@ export function VirusCalcPanel({ calc }: { calc: VirusCalc | undefined }) {
         {ability.description && <p>{ability.description}</p>}
       </li>)}</ul>
     </section>}
-    {calc.changes.length > 0 && <section className="calc-block">
-      <h4>{calcCopy.changes}</h4>
-      <ul className="calc-changes">{calc.changes.map((change, index) => <li key={index}><b>{calcParamLabels[change.param]} {change.param === "hp" ? `${change.value} ХП` : change.param === "damage" ? numberText(change.value) : unitText(change.param, change.value)}</b>{change.condition && <span> — {change.condition}</span>}</li>)}</ul>
-    </section>}
-    {(calc.infectionRisk !== null || calc.hostDeath.chance !== null || calc.hostDeath.threshold !== null || calc.hostDeath.note || calc.nextCard) && <section className="calc-block">
+    {(calc.infectionRisk !== null || deathText || nextText) && <section className="calc-block">
       <h4>{calcCopy.risks}</h4>
       <ul className="calc-risks">
         {calc.infectionRisk !== null && <li><span>{calcCopy.infection}</span><b>{calc.infectionRisk} %</b></li>}
-        {(calc.hostDeath.chance !== null || calc.hostDeath.threshold !== null || calc.hostDeath.note) && <li><span>{calcCopy.death}</span><b>{[calc.hostDeath.chance !== null ? `${calc.hostDeath.chance} %` : "", calc.hostDeath.threshold !== null ? calcCopy.deathFrom(calc.hostDeath.threshold) : "", calc.hostDeath.note].filter(Boolean).join(" · ")}</b></li>}
-        {calc.nextCard && <li><span>{calcCopy.nextCard}</span><b>{calc.nextCard}</b></li>}
+        {deathText && <li><span>{calcCopy.death}</span><b>{deathText}</b></li>}
+        {nextText && <li><span>{calcCopy.nextCard}</span><b>{nextText}</b></li>}
       </ul>
     </section>}
     {calc.withheld?.detail !== undefined && <p className="calc-locked">{calcCopy.details} · {calcCopy.closed(calc.withheld.detail)}</p>}
   </div>;
 }
-
