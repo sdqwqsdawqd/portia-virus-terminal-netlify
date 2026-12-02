@@ -1215,9 +1215,13 @@ html[data-row-drag="true"], html[data-row-drag="true"] *, .info-table-head > [da
 .image-framing-preview .portia-image img { object-fit: cover; }
 .image-framing-preview.natural .portia-image img { object-fit: contain; }
 .image-framing-dialog { margin: auto; width: min(560px, calc(100vw - 24px)); max-height: calc(100svh - 24px); }
+/* The window never spills past the screen: its body keeps the same cap and the stage above gives way. */
+.image-framing-dialog > div { box-sizing: border-box; max-height: calc(100svh - 24px); }
 .image-framing-dialog-head { display: grid; gap: 2px; min-width: 0; }
 .image-framing-dialog-head p { font-size: 12px; overflow-wrap: anywhere; }
-.image-framing-stage { position: relative; width: 100%; height: min(340px, 60vh); overflow: hidden; border: 1px solid var(--line); background: #050a09; box-sizing: border-box; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+/* Owner 2026-12-02 (the window did not fit the screen): the stage gives way first — it never grows past what is left under the head and above the
+   zoom and the buttons, so «Применить» is always on screen. */
+.image-framing-stage { position: relative; width: 100%; height: max(150px, min(340px, 60svh, calc(100svh - 310px))); overflow: hidden; border: 1px solid var(--line); background: #050a09; box-sizing: border-box; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 .image-framing-stage:active { cursor: grabbing; }
 /* Owner 2026-11-26 (batch 11): the pointer shows which ways the picture can go at this zoom; the line under the stage says how to free the other. */
 .image-framing-stage[data-moves="x"] { cursor: ew-resize; }
@@ -1258,7 +1262,7 @@ html[data-row-drag="true"], html[data-row-drag="true"] *, .info-table-head > [da
 @media (max-width: 900px) {
   .image-framing-change { min-height: 44px; min-width: 44px; }
   .image-framing-dialog { width: calc(100vw - 16px); max-height: calc(100svh - 16px); }
-  .image-framing-stage { height: min(55svh, 360px); }
+  .image-framing-stage { height: max(140px, min(55svh, 360px, calc(100svh - 300px))); }
   .image-framing-zoom input[type="range"] { min-height: 44px; }
   .image-framing-actions button { min-height: 44px; min-width: 44px; }
 }
@@ -1430,9 +1434,12 @@ html[data-motion="full"] .boot-lines p { clip-path: inset(0 100% 0 0); animation
 .portia-image, .portia-image img, .embedded-rich-media { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
 .subject-media { position: relative; min-width: 0; margin: 0; border: 1px solid #bdb7a9; background: #ddd9ce; overflow: hidden; }
 .subject-media .portia-image img { display: block; width: 100%; height: auto; max-height: min(64vh, 620px); object-fit: contain; background: oklch(.218 calc(.018 * var(--accent-chroma)) var(--accent-hue)); }
-/* Owner 2026-12-02 («картинка слишком большая — раньше помещалась во весь экран»): a dossier photo takes the whole width of its column; only its
-   height is capped, so a tall picture does not push the dossier. The old 540px cap left a wide picture small with empty space beside it. */
-.record-hero > .subject-media .portia-image img { max-width: 100%; max-height: min(78svh, 900px); margin: 0 auto; }
+/* Owner 2026-12-02 («картинка слишком большая — раньше помещалась во весь экран»): a dossier photo is as big as the dossier allows — its width up to
+   the column, its height up to --subject-cap — and the figure hugs it, so a tall picture never lies in a wide box with dark bands beside it. The box
+   the picture is shown in is then the picture itself, which is what «Видимая часть» measures: at 100% its frame holds the whole picture. */
+.record-hero > .subject-media .portia-image img { max-width: 100%; max-height: var(--subject-cap, min(78svh, 900px)); margin: 0 auto; }
+.record-hero .subject-media[data-ratio], .record-hero .subject-media[data-ratio] .portia-image, .record-hero .subject-media[data-ratio] .portia-image.is-loaded { width: fit-content; max-width: 100%; }
+.record-hero .subject-media[data-ratio] .portia-image img { display: block; width: auto; height: auto; max-width: 100%; max-height: var(--subject-cap); margin: 0; }
 .subject-media figcaption { padding: 9px 12px; border-top: 1px solid #c5bfb2; color: oklch(.492 calc(.016 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--sans); letter-spacing: .07em; }
 .media-empty { aspect-ratio: 4 / 5; display: grid; place-items: center; min-height: 300px; background: linear-gradient(140deg, oklch(.185 calc(.015 * var(--accent-chroma)) var(--accent-hue)), oklch(.24 calc(.024 * var(--accent-chroma)) var(--accent-hue))); color: oklch(.72 calc(.025 * var(--accent-chroma)) var(--accent-hue)); }
 .media-empty::after { content: ""; position: absolute; inset: 12px; border: 1px solid oklch(.549 calc(.06 * var(--accent-chroma)) var(--accent-hue) / .26); pointer-events: none; }
@@ -4202,7 +4209,8 @@ button.info-video-thumb { cursor: pointer; }
   .record-hero > .live-image:has(> .subject-media[data-ratio]) { justify-self: center; width: fit-content; max-width: 100%; }
   .record-hero .subject-media[data-ratio] .portia-image img { max-width: none; max-height: none; }
 }
-.subject-media[data-ratio] { --subject-cap: min(64vh, 620px); }
+/* Owner 2026-12-02: the cap of the dossier photo's height — it used to stop at 620px, far short of the screen. */
+.subject-media[data-ratio] { --subject-cap: min(78svh, 900px); }
 @media (max-width: 900px) {
   .subject-media[data-ratio] { --subject-cap: 72svh; }
 }
