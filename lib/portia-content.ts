@@ -14,8 +14,13 @@ export type Mutation = {
    * danger, and when it appears. No field is «not worked out yet», which is what most of them are.
    */
   calc?: VirusCalc;
-  /** One of classificationOptions.danger; an empty value is no danger told. */
+  /** One of classificationOptions.danger; an empty value is no danger told. Kept for the records written before `marks`. */
   danger?: string;
+  /**
+   * Owner 2026-12-02 (round 16, «вместо опасности можно было выбрать иконку Протея, Абраксаса, Риска, Обливиума, Полиморфа, Инфернара»): the marks
+   * of a variation — canonical classification values of any axis, by name, in the order of the axes. Compact icons the reader understands at once.
+   */
+  marks?: string[];
   /** «Вариация» (no field) or «Порождение» — what the virus makes in the carrier, a creature of its own that helps it. */
   kind?: MutationKind;
   /** When the variation appears: the chance, after how long (seconds), and a line for what is not a number. */
@@ -32,6 +37,11 @@ export type MutationTrigger = { chance: number | null; note: string };
 export const MUTATION_KINDS = ["variation", "spawn"] as const;
 export type MutationKind = (typeof MUTATION_KINDS)[number];
 export const mutationKindLabels: Record<MutationKind, string> = { variation: "Вариация", spawn: "Порождение" };
+/** Owner 2026-12-02 (round 16): what each kind means, shown when the pointer rests on its chip. */
+export const mutationKindHints: Record<MutationKind, string> = {
+  variation: "Во что носитель может превратиться сам, с таким шансом",
+  spawn: "Кого вирус создаёт в придачу к носителю: помощника, который ему служит",
+};
 
 export type RichTextStyle = {
   color?: string;
@@ -116,6 +126,14 @@ export const legacyClassificationNames: Readonly<Record<string, string>> = Objec
   "Фобус": "Стабилар", "Ареус": "Импульсар", "Селенус": "Инфернар",
   "Нюктея": "Изоморф", "Морфея": "Полиморф", "Дедалея": "Ксеноморф",
 });
+
+/**
+ * Owner 2026-12-02 (round 16): the values a variation may be marked with — every classification axis but the routes of transmission (those say how a
+ * virus travels, not what a variation is). The order is the order of the axes, so marks always read the same way round.
+ */
+export const MUTATION_MARK_VALUES: readonly string[] = Object.freeze(
+  (["danger", "spread", "escapeRisk", "mind", "appearance", "behavior"] as const).flatMap((axis) => classificationOptions[axis].map((option) => option.value)),
+);
 
 // The accent mark U+0301 belongs only to the text of the «Классификация» section (D-37); a class value never keeps it.
 // Own keys only (Object.hasOwn), so "__proto__" or "constructor" never resolve to a prototype member; unknown values stay as they are.

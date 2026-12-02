@@ -16,6 +16,7 @@ import {
   type RichTextDocument,
   type RichTextStyle,
   MUTATION_KINDS,
+  MUTATION_MARK_VALUES,
   type Mutation,
   type Virus,
   virusStatusText,
@@ -499,7 +500,12 @@ export function normalizeMutationExtra(value: Record<string, unknown>): Partial<
   const trigger = { chance: percent(source.chance), note: typeof source.note === "string" ? source.note.replace(/\s+/g, " ").trim().slice(0, 300) : "" };
   const hasTrigger = trigger.chance !== null || trigger.note !== "";
   const kind = MUTATION_KINDS.find((name) => name === value.kind && name !== "variation");
-  return { ...(calc ? { calc } : {}), ...(known ? { danger } : {}), ...(kind ? { kind } : {}), ...(hasTrigger ? { trigger } : {}) };
+  // Owner 2026-12-02 (round 16): the marks are canonical classification values of any axis, each once, in the order the axes are listed; a danger
+  // written before this round becomes the first mark, so nothing already chosen is lost.
+  const picked = new Set((Array.isArray(value.marks) ? value.marks : []).filter((item): item is string => typeof item === "string").map((item) => canonicalClassificationName(item.trim())));
+  if (known) picked.add(danger);
+  const marks = MUTATION_MARK_VALUES.filter((name) => picked.has(name));
+  return { ...(calc ? { calc } : {}), ...(kind ? { kind } : {}), ...(marks.length ? { marks } : {}), ...(hasTrigger ? { trigger } : {}) };
 }
 
 function normalizeCombinationCard(card: Record<string, unknown>, sourceOf: (name: string) => VirusSource): CombinationCard {

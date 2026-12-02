@@ -9,7 +9,8 @@ import { levelCopy } from "@/lib/level-copy";
 const LEVEL_DIGITS = [1, 2, 3, 4, 5] as const;
 import { calcCopy, unitOf, type CalcNotes } from "@/components/portia-virus-calc-panel";
 export { calcCopy };
-import { MUTATION_KINDS, mutationKindLabels, type Mutation, type MutationTrigger } from "@/lib/portia-content";
+import { MUTATION_KINDS, mutationKindHints, mutationKindLabels, type Mutation, type MutationTrigger } from "@/lib/portia-content";
+import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import {
   CALC_CATEGORIES, CALC_PARAMS, calcCategoryLabels, calcLevelOf, calcParamLabels, calcShows, emptyVirusCalc, MAX_CALC_ABILITIES, MAX_CALC_VARIANTS,
   MAX_HP, MAX_STUDS, normalizeVirusCalc, countOf, paramValue, percent, tenths, MAX_SECONDS, type CalcCategory, type CalcParam, type VirusCalc,
@@ -290,7 +291,7 @@ export function VirusCalcEditor({ calc, notes, recordId, recordLevel, onChange }
  * named field («Что это», «Опасность», «Появляется»), so the form reads as a form; the window it opens is told whose numbers it holds (the variation's
  * name and place, the name of its virus) and carries the variation's own description.
  */
-export function MutationCalcEditor({ mutation, index, virusName, recordId, recordLevel, dangers, description, onChange, onDuplicate }: {
+export function MutationCalcEditor({ mutation, index, virusName, recordId, recordLevel, marks, description, onChange, onDuplicate }: {
   mutation: Mutation;
   /** The place of the variation in its virus's list, so the window says M-01 as the card does. */
   index?: number;
@@ -298,7 +299,8 @@ export function MutationCalcEditor({ mutation, index, virusName, recordId, recor
   virusName?: string;
   recordId: string;
   recordLevel: unknown;
-  dangers: readonly string[];
+  /** The classification values a variation may be marked with (lib/portia-content.ts, MUTATION_MARK_VALUES). */
+  marks: readonly string[];
   /** The variation's description, shown and edited in the window (the editor's own field; the card shows it while the window is shut). */
   description?: ReactNode;
   onChange: (update: (draft: Mutation) => void) => void;
@@ -310,21 +312,36 @@ export function MutationCalcEditor({ mutation, index, virusName, recordId, recor
     update(next);
     if (next.chance === null && !next.note) delete draft.trigger; else draft.trigger = next;
   });
+  const hintId = useId();
   const kindLabel = mutationKindLabels[mutation.kind ?? "variation"];
   return <div className="mutation-calc">
     <div className="mutation-calc-row">
       <span className="calc-field" role="group" aria-label={calcCopy.mutationKind}>
         <small>{calcCopy.mutationKind}</small>
         <span className="calc-chips">
+          {/* Owner 2026-12-02 (round 16): the chip tells what its word means while the pointer rests on it. */}
           {MUTATION_KINDS.map((kind) => <button key={kind} type="button" className="calc-chip is-pick" aria-pressed={(mutation.kind ?? "variation") === kind}
+            title={mutationKindHints[kind]} aria-describedby={`${hintId}-${kind}`}
             onClick={() => onChange((draft) => { if (kind === "variation") delete draft.kind; else draft.kind = kind; })}>{mutationKindLabels[kind]}</button>)}
+          {MUTATION_KINDS.map((kind) => <span key={`hint-${kind}`} id={`${hintId}-${kind}`} className="sr-only">{mutationKindHints[kind]}</span>)}
         </span>
       </span>
-      <span className="calc-field is-wide" role="group" aria-label={calcCopy.mutationDanger}>
-        <small>{calcCopy.mutationDanger}</small>
-        <span className="calc-chips">
-          {dangers.map((name) => <button key={name} type="button" className="calc-chip" aria-pressed={mutation.danger === name}
-            onClick={() => onChange((draft) => { if (draft.danger === name) delete draft.danger; else draft.danger = name; })}>{name}</button>)}
+      {/* Owner 2026-12-02 (round 16): marks are icons, not words — a reader tells them apart at a glance, and the name rises under the pointer. */}
+      <span className="calc-field is-wide" role="group" aria-label={calcCopy.mutationMarks}>
+        <small>{calcCopy.mutationMarks}</small>
+        <span className="mutation-marks">
+          {marks.map((name) => {
+            const icon = classificationIconFor(name);
+            return <button key={name} type="button" className="mutation-mark" aria-pressed={!!mutation.marks?.includes(name)} aria-label={name} title={name}
+              onClick={() => onChange((draft) => {
+                const current = draft.marks ?? [];
+                const next = marks.filter((item) => (item === name ? !current.includes(name) : current.includes(item)));
+                if (next.length) draft.marks = next; else delete draft.marks;
+              })}>
+              {icon && <PortiaIcon name={icon} aria-hidden="true" />}
+              <span className="mutation-mark-name" aria-hidden="true">{name}</span>
+            </button>;
+          })}
         </span>
       </span>
       <span className="calc-field is-trigger">

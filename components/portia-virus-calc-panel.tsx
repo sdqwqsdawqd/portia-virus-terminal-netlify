@@ -36,6 +36,7 @@ export const calcCopy = {
   infectionWays: "Как заражает",
   // the words of a variation (round 10)
   mutationDanger: "Опасность",
+  mutationMarks: "Метки",
   mutationKind: "Что это",
   mutationTrigger: "Появляется",
   mutationChance: "шанс",

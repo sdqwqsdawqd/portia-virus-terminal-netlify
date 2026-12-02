@@ -30,7 +30,7 @@ import { richLinkValue } from "@/lib/rich-link";
 import { copyInfoSection, copyInfoSubsection } from "@/lib/info-copy";
 import { filterInfoIndex, infoPageLevels, levelChipText } from "@/lib/info-index-filter";
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
-import { classificationOptions, findGuide, findInfo, MAX_DERIVED_FROM, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type RichTextDocument, type Virus, type VirusCombination } from "@/lib/portia-content";
+import { MUTATION_MARK_VALUES, classificationOptions, findGuide, findInfo, MAX_DERIVED_FROM, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type RichTextDocument, type Virus, type VirusCombination } from "@/lib/portia-content";
 import { ArchiveEmpty, ArchiveSectionTabs, CombinationsBrowser, VirusPicker, type CombinationEdit } from "@/components/portia-desktop-combinations";
 import { catalogNames, MAX_VIRUS_CATALOG_NAME_LENGTH, pathogenCatalogNames, virusNameKey } from "@/lib/virus-catalog";
 import { addCatalogName, addCombination, addCombinationPhrase, archiveWords, removeCatalogName, renameCatalogName, combinationSourcedChoices, findCombination, moveCombination, moveCombinationCard, removeCombination, sectionViruses, type ArchiveSection, type CatalogKind } from "@/lib/virus-combinations";
@@ -1228,7 +1228,7 @@ export function createLiveApi(app: LiveApp, bridge: LiveEditorBridge, hooks: Liv
       description={description}
       recordId={`${virus.id}-m${index}`}
       recordLevel={virus.level}
-      dangers={classificationOptions.danger.map((option) => option.value)}
+      marks={MUTATION_MARK_VALUES}
       onChange={(update) => bridge.changeDraft((draft) => {
         const target = [...draft.viruses, ...draft.recycledViruses].find((item) => item.id === virus.id)?.mutations[index];
         if (target) update(target);

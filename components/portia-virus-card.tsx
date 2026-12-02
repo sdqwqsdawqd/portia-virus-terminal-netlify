@@ -283,7 +283,9 @@ function MutationCard({ mutation, index, order, live, picture, virus, plain, tex
       <h4>
         {live ? live.text({ kind: "mutation-name", virusId: virus.id, index }, mutation.name) : plain(mutation.name)}
         {!live && mutation.kind === "spawn" && <span className="mutation-kind">{mutationKindLabels.spawn}</span>}
-        {!live && mutation.danger && <span className="mutation-danger">{classificationIconFor(mutation.danger) && <PortiaIcon name={classificationIconFor(mutation.danger)!} className="class-badge" />}{mutation.danger}</span>}
+        {!live && !!mutationMarksOf(mutation).length && <span className="mutation-danger">
+          {mutationMarksOf(mutation).map((name) => { const icon = classificationIconFor(name); return <span key={name} className="mutation-mark is-still" title={name}>{icon && <PortiaIcon name={icon} aria-hidden="true" />}<span className="mutation-mark-name">{name}</span></span>; })}
+        </span>}
       </h4>
       <button type="button" className="mutation-toggle" aria-expanded={open} onClick={() => setOpen((was) => !was)}>
         <span className="mutation-summary">{summary}</span>
@@ -294,6 +296,9 @@ function MutationCard({ mutation, index, order, live, picture, virus, plain, tex
     {live && live.remove({ kind: "mutation", virusId: virus.id, index }, mutation.name)}
   </section>;
 }
+
+/** The marks of a variation, with the danger of a record written before round 16 read as the first of them. */
+export const mutationMarksOf = (mutation: Mutation): string[] => (mutation.marks?.length ? mutation.marks : mutation.danger ? [mutation.danger] : []);
 
 /** One line a closed variation shows: its numbers, how many abilities it has, when it appears — enough to tell it from its neighbours. */
 export function mutationSummary(mutation: Mutation): string {

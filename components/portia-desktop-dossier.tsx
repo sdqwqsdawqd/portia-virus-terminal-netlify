@@ -4,6 +4,7 @@ import { useState } from "react";
 import { normalizeImageFraming, type ImageFraming } from "@/lib/image-framing";
 import { mediaBox, subjectBlurStyle } from "@/lib/media-box";
 import { scientistLogPlainText, type PortiaContent, type RichTextDocument, type ScientistLog, type Virus } from "@/lib/portia-content";
+import { classificationLevel } from "@/components/portia-virus-card";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import { PortiaImage } from "@/components/portia-desktop-media";
 import { levelCopy } from "@/lib/level-copy";
@@ -14,10 +15,11 @@ export { DossierSection, FormattedText };
 
 // In the archive list the badges stand alone, so each one names its term for screen readers and on hover (the live mode of the editor draws the same row).
 export function RowBadges({ virus }: { virus: Virus }) {
-  const terms = [virus.classification.danger, virus.classification.spread, virus.classification.escapeRisk];
-  const badges = terms.flatMap((term) => { const icon = classificationIconFor(term); return icon ? [{ term, icon }] : []; });
+  // Owner 2026-12-02 (round 16): a badge of the list keeps a hint of the colour its level has in the dossier — quieter there, but still read.
+  const terms = [["danger", virus.classification.danger], ["spread", virus.classification.spread], ["escapeRisk", virus.classification.escapeRisk]] as const;
+  const badges = terms.flatMap(([axis, term]) => { const icon = classificationIconFor(term); return icon ? [{ term, icon, level: classificationLevel(axis, term) }] : []; });
   if (!badges.length) return null;
-  return <span className="row-badges">{badges.map(({ term, icon }) => <span className="row-badge" key={term} title={term}><PortiaIcon name={icon} role="img" aria-hidden={false} aria-label={term} /></span>)}</span>;
+  return <span className="row-badges">{badges.map(({ term, icon, level }) => <span className={`row-badge${level ? ` level-${level}` : ""}`} key={term} title={term}><PortiaIcon name={icon} role="img" aria-hidden={false} aria-label={term} /></span>)}</span>;
 }
 
 // viewerLevel is the level the visitor really has (shownViewerLevel: 5 for the editor). A record is closed only by the server mark `withheld`, never by comparing levels here (D-12).

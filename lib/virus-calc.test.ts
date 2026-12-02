@@ -127,7 +127,7 @@ test("owner 2026-12-02 (round 10): a variation's own data is cut by the same lev
   })!;
   const slot = (id: string) => `slot-${id}`;
   const stored = normalizePortiaContent(content)!.viruses[0].mutations[0];
-  assert.equal(stored.danger, "Протей");
+  assert.deepEqual(stored.marks, ["Протей"], "owner 2026-12-02 (round 16): a danger written before the marks reads as the first mark");
   assert.deepEqual(stored.trigger, { chance: 25, note: "после боя" }, "owner 2026-12-02 (round 12): no «через сколько»");
   const two = redactContentForViewer(content, 2, slot).viruses[0].mutations[0];
   assert.deepEqual(two.calc!.stats.hp, [{ value: 300, label: "" }], "the numbers open at the record's own level");
@@ -138,7 +138,7 @@ test("owner 2026-12-02 (round 10): a variation's own data is cut by the same lev
   assert.equal(five.calc!.abilities[0].description, "секрет мутации");
   const visitorCopy = normalizePortiaContent(redactContentForViewer(content, 2, slot))!;
   assert.ok(isViewerShapedContent({ ...visitorCopy, redaction: undefined }), "a copy closed only inside a variation is still a viewer's copy");
-  assert.equal(normalizePortiaContent({ ...emptyPortiaContent, viruses: [virus("v2", { mutations: [{ name: "X", description: "", image: "", danger: "Чужое", trigger: { chance: "x" } }] } as never)] })!.viruses[0].mutations[0].danger, undefined, "an unknown danger is no field");
+  assert.equal(normalizePortiaContent({ ...emptyPortiaContent, viruses: [virus("v2", { mutations: [{ name: "X", description: "", image: "", danger: "Чужое", trigger: { chance: "x" } }] } as never)] })!.viruses[0].mutations[0].marks, undefined, "an unknown mark is no field");
 });
 
 test("the visitor's words: the span of the variants, a decimal comma", () => {
