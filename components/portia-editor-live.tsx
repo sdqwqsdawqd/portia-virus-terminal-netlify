@@ -1630,6 +1630,9 @@ export function LiveImage({ bridge, target, value, framing, children, label, fie
     observer.observe(box);
     return () => observer.disconnect();
   }, [open, value, target.kind]);
+  // Owner 2026-12-02 (the frame held only the middle of a tall photo): a place that shows the picture whole (object-fit: contain — a dossier photo, a
+  // mutation, an «Информация» picture, a file of the bin) is framed in the picture's OWN proportion, not in the box's: that box is wider than the
+  // picture, and its proportion would cut the top and the bottom away. Only a place that crops what does not fit (a tile, a band) is measured.
   // Owner 2026-11-26 (batch 11): every picture place has the one picture control of the editor (PhotoControl): «ФОТО ▾» / «ЗАМЕНИТЬ ▾» in the
   // look of «ВИДЯТ ВСЕ ▾», opening the compact panel; «Убрать фото» is in the panel (no second quick × on a dossier picture).
   const tools = <div ref={toolsRef} className={`live-tools live-image-tools${compact ? " is-compact" : ""}`}>
@@ -1646,7 +1649,7 @@ export function LiveImage({ bridge, target, value, framing, children, label, fie
         uploadMessage={bridge.uploadMessage}
         framing={framing}
         framingBox={frameBoxOf[target.kind]}
-        framingAspect={placeAspect}
+        framingAspect={frameBoxOf[target.kind] === "natural" ? undefined : placeAspect}
         onFramingChange={(frame) => bridge.changeDraft((next) => { applyLiveFraming(next, target, frame); })}
         onChange={write}
         onUpload={(file) => { void bridge.uploadImage(file, write); }}

@@ -1434,12 +1434,9 @@ html[data-motion="full"] .boot-lines p { clip-path: inset(0 100% 0 0); animation
 .portia-image, .portia-image img, .embedded-rich-media { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
 .subject-media { position: relative; min-width: 0; margin: 0; border: 1px solid #bdb7a9; background: #ddd9ce; overflow: hidden; }
 .subject-media .portia-image img { display: block; width: 100%; height: auto; max-height: min(64vh, 620px); object-fit: contain; background: oklch(.218 calc(.018 * var(--accent-chroma)) var(--accent-hue)); }
-/* Owner 2026-12-02 («картинка слишком большая — раньше помещалась во весь экран»): a dossier photo is as big as the dossier allows — its width up to
-   the column, its height up to --subject-cap — and the figure hugs it, so a tall picture never lies in a wide box with dark bands beside it. The box
-   the picture is shown in is then the picture itself, which is what «Видимая часть» measures: at 100% its frame holds the whole picture. */
+/* Owner 2026-12-02 («картинка слишком большая — раньше помещалась во весь экран»): a dossier photo is as tall as the dossier allows (was 620px). The
+   place letterboxes it (object-fit: contain), so «Видимая часть» frames the picture's own proportion, not the box's — see dossierFramesPicture. */
 .record-hero > .subject-media .portia-image img { max-width: 100%; max-height: var(--subject-cap, min(78svh, 900px)); margin: 0 auto; }
-.record-hero .subject-media[data-ratio], .record-hero .subject-media[data-ratio] .portia-image, .record-hero .subject-media[data-ratio] .portia-image.is-loaded { width: fit-content; max-width: 100%; }
-.record-hero .subject-media[data-ratio] .portia-image img { display: block; width: auto; height: auto; max-width: 100%; max-height: var(--subject-cap); margin: 0; }
 .subject-media figcaption { padding: 9px 12px; border-top: 1px solid #c5bfb2; color: oklch(.492 calc(.016 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--sans); letter-spacing: .07em; }
 .media-empty { aspect-ratio: 4 / 5; display: grid; place-items: center; min-height: 300px; background: linear-gradient(140deg, oklch(.185 calc(.015 * var(--accent-chroma)) var(--accent-hue)), oklch(.24 calc(.024 * var(--accent-chroma)) var(--accent-hue))); color: oklch(.72 calc(.025 * var(--accent-chroma)) var(--accent-hue)); }
 .media-empty::after { content: ""; position: absolute; inset: 12px; border: 1px solid oklch(.549 calc(.06 * var(--accent-chroma)) var(--accent-hue) / .26); pointer-events: none; }
