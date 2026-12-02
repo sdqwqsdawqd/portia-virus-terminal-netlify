@@ -50,6 +50,16 @@ test("the death of the host: always, or from a threshold of that virus in the ch
   assert.equal(above.verdict, "fit");
 });
 
+test("owner 2026-12-02 (plan step 2): an entry that names a variation is counted by the variation's own numbers", () => {
+  const variation = normalizeVirusCalc({ stats: { hp: [900], speed: [30] } })!;
+  const withVariation = (name: string, mutation?: string) => (mutation === "вариация 3" ? variation : of(name));
+  const plain = calculateCombination({ cards: [card(["Z", 1])] }, withVariation);
+  const picked = calculateCombination({ cards: [{ entries: [{ source: "catalog" as const, name: "Z", count: 1, mutation: "вариация 3" }] }] }, withVariation);
+  assert.deepEqual(plain.stats.hp, { min: 75, max: 800 }, "the virus itself");
+  assert.deepEqual(picked.stats.hp, { min: 900, max: 900 }, "its variation");
+  assert.deepEqual(picked.stats.speed, { min: 30, max: 30 });
+});
+
 test("no data and closed data are listed, never guessed", () => {
   const result = calculateCombination({ cards: [{ entries: [{ source: "catalog", name: "", count: 2, withheld: true }, { source: "catalog", name: "Ghost", count: 1 }] }, card(["Z", 1])] }, (name) => (name === "Z" ? { ...data.Z, withheld: { abilities: 4 as const } } : undefined));
   assert.deepEqual(result.missing, ["Ghost"]);

@@ -241,6 +241,11 @@ export type CombinationEntry = {
   name: string;
   /** How many of it, a whole number 1..MAX_COMBINATION_COUNT. */
   count: number;
+  /**
+   * Owner 2026-12-02 (plan 26.2-NEXT-PLAN, step 2): the variation of that record this entry stands for, by its name — «Гу вирус (вариация 3)».
+   * The calculator then reads the numbers of the variation, not of the virus. No field is the virus itself.
+   */
+  mutation?: string;
   /** Set only by the server redaction when the name is that of a record closed to the visitor (the name is then ""). Never stored. */
   withheld?: true;
 };

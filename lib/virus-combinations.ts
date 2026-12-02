@@ -130,7 +130,10 @@ export function combinationChoicesOf(content: Pick<PortiaContent, "viruses" | "v
 }
 
 /** Owner 2026-11-29 (round 3): a choice of the picker of an entry — a name and where it comes from. */
-export type CombinationChoice = { name: string; source: VirusSource };
+export type CombinationChoice = { name: string; source: VirusSource; mutation?: string };
+
+/** «Гу вирус (вариация 3)» — how a choice and an entry of a variation read. */
+export const combinationEntryLabel = (name: string, mutation?: string) => (mutation ? `${name} (${mutation})` : name);
 
 /**
  * The choices of the picker: every name of combinationChoicesOf with its source (a record of the base wins over the catalog by name), then the owner's
@@ -141,6 +144,11 @@ export function combinationSourcedChoices(content: Pick<PortiaContent, "viruses"
   const choices: CombinationChoice[] = combinationChoicesOf(content).map((name) => ({ name, source: sourceOf(name) ?? "catalog" }));
   const seen = new Set(choices.map((choice) => virusNameKey(choice.name)));
   for (const name of pathogenCatalogNames(content.pathogenCatalog)) if (!seen.has(virusNameKey(name))) { seen.add(virusNameKey(name)); choices.push({ name, source: "pathogen" }); }
+  // Owner 2026-12-02 (plan step 2): after a record of the base come its variations, each a choice of its own — the calculator counts their numbers.
+  for (const record of content.viruses) {
+    const source: VirusSource = record.kind === "pathogen" ? "pathogen" : "virus";
+    for (const mutation of record.mutations) if (mutation.name.trim()) choices.push({ name: record.name, source, mutation: mutation.name.trim() });
+  }
   // Owner 2026-11-29 (round 4, «сперва каталоги, потом база, потом патогенные»): the names in groups by source, each group in its own order.
   const rank: Record<VirusSource, number> = { catalog: 0, virus: 1, pathogen: 2 };
   return choices.map((choice, index) => ({ choice, index })).sort((a, b) => rank[a.choice.source] - rank[b.choice.source] || a.index - b.index).map(({ choice }) => choice);
@@ -244,7 +252,7 @@ export function addCardEntry(combination: VirusCombination, index: number, choic
   if (!card || card.entries.length >= MAX_CARD_ENTRIES) return false;
   const room = cardRoom(card);
   if (room <= 0) return false;
-  card.entries.push({ source: choice.source, name, count: Math.min(room, combinationCount(count)) });
+  card.entries.push({ source: choice.source, name, count: Math.min(room, combinationCount(count)), ...(choice.mutation ? { mutation: choice.mutation } : {}) });
   return true;
 }
 
@@ -257,6 +265,8 @@ export function setCardEntry(combination: VirusCombination, index: number, at: n
     if (!name) return false;
     entry.name = name;
     entry.source = patch.choice.source;
+    // Owner 2026-12-02 (plan step 2): picking the virus itself clears the variation the entry stood for.
+    if (patch.choice.mutation) entry.mutation = patch.choice.mutation; else delete entry.mutation;
     delete entry.withheld;
   }
   if (patch.count !== undefined) entry.count = Math.max(1, Math.min(cardRoom(combination.cards[index], at), combinationCount(patch.count)));

@@ -477,7 +477,9 @@ function normalizeCombinationEntry(entry: Record<string, unknown>, nameField: "n
   const withheld = "withheld" in entry;
   if (!name && !withheld) return null;
   const source = typeof entry.source === "string" && (VIRUS_SOURCES as readonly string[]).includes(entry.source) ? entry.source as VirusSource : sourceOf(name);
-  return { source, name, count: countOf(entry.count), ...(withheld ? { withheld: true as const } : {}) };
+  // The name of a variation is cut like the name of a record; it is kept as written, and the reader decides whether such a variation exists.
+  const mutation = textOf(entry.mutation).replace(/\s+/g, " ").trim().slice(0, MAX_VIRUS_CATALOG_NAME_LENGTH).trim();
+  return { source, name, count: countOf(entry.count), ...(mutation ? { mutation } : {}), ...(withheld ? { withheld: true as const } : {}) };
 }
 /** Owner 2026-11-29 (round 4): the counts of a card add up to at most MAX_CARD_TOTAL — an entry takes what is left, an entry past the full card is dropped. */
 function capCardTotal(entries: CombinationEntry[]): CombinationEntry[] {

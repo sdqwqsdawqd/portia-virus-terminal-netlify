@@ -45,7 +45,8 @@ export type CombinationCalcResult = {
 const round1 = (value: number) => Math.round(value * 10) / 10;
 const cardName = (index: number) => `Карта ${String(index + 1).padStart(2, "0")}`;
 
-export function calculateCombination(combination: Pick<VirusCombination, "cards">, dataOf: (name: string) => VirusCalc | undefined): CombinationCalcResult {
+// Owner 2026-12-02 (plan step 2): an entry may name a variation of its record, and then the numbers counted are the variation's own.
+export function calculateCombination(combination: Pick<VirusCombination, "cards">, dataOf: (name: string, mutation?: string) => VirusCalc | undefined): CombinationCalcResult {
   const sums = Object.fromEntries(CALC_PARAMS.map((param) => [param, { weight: 0, min: 0, max: 0 }])) as Record<CalcParam, { weight: number; min: number; max: number }>;
   const abilities: CalcResultAbility[] = [];
   const deathsRaw: { from: string; chance: number; threshold: number | null; delay: number | null; note: string }[] = [];
@@ -64,7 +65,7 @@ export function calculateCombination(combination: Pick<VirusCombination, "cards"
     for (const entry of card.entries) {
       total += entry.count;
       if (entry.withheld) { closed = true; continue; }
-      const data = dataOf(entry.name);
+      const data = dataOf(entry.name, entry.mutation);
       if (!data) { if (!missing.includes(entry.name)) missing.push(entry.name); continue; }
       if (data.withheld) closed = true;
       counted += entry.count;

@@ -578,3 +578,27 @@ test("security L-2: a card entry name is cut to the catalog name length; a legac
   assert.deepEqual(combination.cards[1].entries, [{ source: "catalog", name: "Plague", count: 2 }], "a stored card { virus, count } is a card of one entry");
   assert.deepEqual(normalizeCombinations(normalizeCombinations([{ id: "c", cards: [{ virus: "Plague", count: 2 }] }])), normalizeCombinations([{ id: "c", cards: [{ virus: "Plague", count: 2 }] }]), "idempotent");
 });
+
+test("owner 2026-12-02 (plan step 2): a card keeps its resets for the visitor, and the variation of an open entry travels — of a closed one, never", () => {
+  const content = normalizePortiaContent({
+    ...emptyPortiaContent,
+    viruses: [
+      virus("open", "Открытый", { mutations: [{ name: "вариация 3", description: "", image: "" }] }),
+      virus("shut", "Закрытый", { level: 5 }),
+    ],
+    combinations: [{
+      id: "c1", name: "Цепочка", image: "", pros: [], cons: [], notes: "",
+      cards: [
+        { entries: [{ source: "virus", name: "Открытый", count: 1, mutation: "вариация 3" }], resets: ["hp"], resetNote: "сброс" },
+        { entries: [{ source: "virus", name: "Закрытый", count: 1, mutation: "тайная вариация" }] },
+      ],
+    }],
+  } as never)!;
+  const seen = redactContentForViewer(content, 1, (id) => `slot-${id}`).combinations![0];
+  assert.deepEqual(seen.cards[0].resets, ["hp"], "the resets of a card reach the visitor");
+  assert.equal(seen.cards[0].resetNote, "сброс");
+  assert.equal(seen.cards[0].entries[0].mutation, "вариация 3", "the variation of an open record is as public as the record");
+  assert.equal(seen.cards[1].entries[0].withheld, true);
+  assert.equal(seen.cards[1].entries[0].mutation, undefined, "the variation of a closed record never leaves the server");
+  assert.ok(!JSON.stringify(seen).includes("тайная вариация"));
+});

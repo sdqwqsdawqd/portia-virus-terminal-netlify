@@ -12,7 +12,7 @@ import type { Virus } from "@/lib/portia-content";
 import { virusNameKey } from "@/lib/virus-catalog";
 import { CALC_PARAMS, CALC_RESETS, calcParamLabels, calcParamUnits, calcResetLabels, numberText, spanText, type VirusCalc } from "@/lib/virus-calc";
 import { calculateCombination, calcVerdictLabels } from "@/lib/combination-calc";
-import { addCardEntry, addCombinationCard, cardRoom, cardTotal, ARCHIVE_SECTIONS, archiveSectionLabels, archiveWords, combinationNames, combinationSequenceLine, combinationSlots, filledCardCount, moveCardEntry, phraseChoices, removeCardEntry, setCardEntry, virusSourceLabels, type ArchiveSection, type CombinationChoice, type PhraseSide, type VirusSource } from "@/lib/virus-combinations";
+import { combinationEntryLabel, addCardEntry, addCombinationCard, cardRoom, cardTotal, ARCHIVE_SECTIONS, archiveSectionLabels, archiveWords, combinationNames, combinationSequenceLine, combinationSlots, filledCardCount, moveCardEntry, phraseChoices, removeCardEntry, setCardEntry, virusSourceLabels, type ArchiveSection, type CombinationChoice, type PhraseSide, type VirusSource } from "@/lib/virus-combinations";
 
 // Owner 2026-11-29: «База вирусов» — the sections «Вирусы · Патогены · Комбинации» as the one tab style of a window, and the visitor's view of
 // «Комбинации» (a list beside the record: the sequence of five places, the photo of the result, the pros and the cons). The editor draws the same
@@ -191,10 +191,20 @@ function SequenceLine({ combination }: { combination: Pick<VirusCombination, "ca
 }
 
 /** The data of a record by its name or code (the first record that carries it), for the numbers of a card's entry. */
-function statsLookup(records: readonly Virus[] | undefined): (name: string) => VirusCalc | undefined {
+function statsLookup(records: readonly Virus[] | undefined): (name: string, mutation?: string) => VirusCalc | undefined {
   const byKey = new Map<string, VirusCalc>();
-  for (const virus of records ?? []) if (virus.calc) for (const key of [virusNameKey(virus.name), virusNameKey(virus.code)]) if (key && !byKey.has(key)) byKey.set(key, virus.calc);
-  return (name) => byKey.get(virusNameKey(name));
+  for (const virus of records ?? []) {
+    for (const key of [virusNameKey(virus.name), virusNameKey(virus.code)]) {
+      if (!key) continue;
+      if (virus.calc && !byKey.has(key)) byKey.set(key, virus.calc);
+      // Owner 2026-12-02 (plan step 2): a variation keeps its own numbers under its own key, so a card naming it counts those and not the virus's.
+      for (const mutation of virus.mutations) {
+        const own = `${key}\u0000${virusNameKey(mutation.name)}`;
+        if (mutation.calc && !byKey.has(own)) byKey.set(own, mutation.calc);
+      }
+    }
+  }
+  return (name, mutation) => byKey.get(mutation ? `${virusNameKey(name)}\u0000${virusNameKey(mutation)}` : virusNameKey(name));
 }
 
 /** Owner 2026-11-29 (round 4, «чтобы они все учитывались»): the numbers of an entry from «База вирусов» — «ХП 1000–2000 · 16 ст/с · 7,5 ст». */
@@ -223,7 +233,7 @@ const calcWords = {
  * Owner 2026-11-30 (round 5): the calculator of the combination (lib/combination-calc.ts) — the estimate, the numbers of the mix, its abilities with
  * the virus each comes from, and the minuses; every entry with no data, and what is closed to the viewer, is said, never guessed.
  */
-function CombinationCalcView({ combination, statsOf }: { combination: VirusCombination; statsOf: (name: string) => VirusCalc | undefined }) {
+function CombinationCalcView({ combination, statsOf }: { combination: VirusCombination; statsOf: (name: string, mutation?: string) => VirusCalc | undefined }) {
   const result = calculateCombination(combination, statsOf);
   if (!result.total) return null;
   if (!result.counted) return <p className="combo-calc-empty">{calcWords.none}{result.closed ? " Часть данных закрыта допуском." : ""}</p>;
@@ -251,7 +261,7 @@ function CombinationCalcView({ combination, statsOf }: { combination: VirusCombi
   </div>;
 }
 
-export function CombinationRecord({ combination, edit, statsOf = () => undefined }: { combination: VirusCombination; edit?: CombinationEdit; statsOf?: (name: string) => VirusCalc | undefined }) {
+export function CombinationRecord({ combination, edit, statsOf = () => undefined }: { combination: VirusCombination; edit?: CombinationEdit; statsOf?: (name: string, mutation?: string) => VirusCalc | undefined }) {
   const change = (update: (item: VirusCombination) => void) => edit?.change(combination.id, update);
   const picture = <MediaBlock src={combination.image} framing={combination.imageFraming} alt={combination.name || combinationCopy.resultLabel} label={combinationCopy.resultLabel} recordId={`${combination.id}:result`} priority="hero" />;
   const slots = combinationSlots(combination);
@@ -291,7 +301,7 @@ export function CombinationRecord({ combination, edit, statsOf = () => undefined
               {entries.length > 0 && <ul className="combo-entries" aria-label={combinationCopy.entries(number)}>
                 {entries.map((entry, at) => <li key={at} className={`combo-entry${entry.withheld ? " is-withheld" : ""}`} data-source={entry.withheld ? undefined : entry.source}>
                   {edit ? <>
-                    <VirusPicker value={entry.withheld ? "" : entry.name} source={entry.withheld ? undefined : entry.source} choices={edit.choices} onPick={(choice) => change((item) => { setCardEntry(item, index, at, { choice }); })} />
+                    <VirusPicker value={entry.withheld ? "" : combinationEntryLabel(entry.name, entry.mutation)} source={entry.withheld ? undefined : entry.source} choices={edit.choices} onPick={(choice) => change((item) => { setCardEntry(item, index, at, { choice }); })} />
                     <span className="combo-entry-tools">
                       <CountField value={entry.count} max={Math.max(1, cardRoom(card, at))} onChange={(count) => change((item) => { setCardEntry(item, index, at, { count }); })} />
                       {entries.length > 1 && <>
@@ -300,11 +310,11 @@ export function CombinationRecord({ combination, edit, statsOf = () => undefined
                       </>}
                       <button type="button" className="combo-slot-remove combo-entry-remove" aria-label={`${combinationCopy.entryRemove}: ${entry.withheld ? combinationCopy.withheld : entry.name}`} title={combinationCopy.entryRemove} onClick={() => change((item) => { removeCardEntry(item, index, at); })}><span aria-hidden="true">×</span></button>
                     </span>
-                    {!entry.withheld && <EntryStats calc={statsOf(entry.name)} />}
+                    {!entry.withheld && <EntryStats calc={statsOf(entry.name, entry.mutation)} />}
                   </> : <>
-                    <strong className="combo-slot-name">{!entry.withheld && <SourceMark source={entry.source} />}{entry.withheld ? combinationCopy.withheld : entry.name}</strong>
+                    <strong className="combo-slot-name">{!entry.withheld && <SourceMark source={entry.source} />}{entry.withheld ? combinationCopy.withheld : combinationEntryLabel(entry.name, entry.mutation)}</strong>
                     <span className="combo-slot-count">×{entry.count}</span>
-                    {!entry.withheld && <EntryStats calc={statsOf(entry.name)} />}
+                    {!entry.withheld && <EntryStats calc={statsOf(entry.name, entry.mutation)} />}
                   </>}
                 </li>)}
               </ul>}
@@ -381,7 +391,7 @@ export function VirusPicker({ value, source, choices, onPick, adding, addingLabe
   const listId = useId();
   const box = useRef<HTMLSpanElement>(null);
   const needle = normalizeSearch(query.trim());
-  const names = choices.filter((choice) => typeof choice?.name === "string" && normalizeSearch(choice.name).includes(needle));
+  const names = choices.filter((choice) => typeof choice?.name === "string" && normalizeSearch(combinationEntryLabel(choice.name, choice.mutation)).includes(needle));
   const litAt = Math.min(lit, names.length - 1);
   const close = () => { setOpen(false); setQuery(""); setLit(0); };
   const pick = (choice: CombinationChoice) => { onPick(choice); close(); };
@@ -408,8 +418,8 @@ export function VirusPicker({ value, source, choices, onPick, adding, addingLabe
     {open && <span className="combo-picker-panel" id={listId}>
       <input type="search" autoFocus value={query} onChange={(event) => { setQuery(event.target.value); setLit(0); }} placeholder={combinationCopy.virusSearch} aria-label={combinationCopy.virusSearch} />
       <span className="combo-picker-list" role="listbox" aria-label={combinationCopy.virusPick}>
-        {names.map((choice, index) => <button key={`${choice.source}:${choice.name}`} type="button" role="option" tabIndex={-1} aria-selected={choice.name === value && choice.source === source} className={index === litAt ? "is-lit" : undefined}
-          onMouseDown={(event) => event.preventDefault()} onPointerEnter={() => setLit(index)} onClick={() => pick(choice)}><SourceMark source={choice.source} />{choice.name}</button>)}
+        {names.map((choice, index) => <button key={`${choice.source}:${choice.name}:${choice.mutation ?? ""}`} type="button" role="option" tabIndex={-1} aria-selected={combinationEntryLabel(choice.name, choice.mutation) === value && choice.source === source} className={index === litAt ? "is-lit" : undefined}
+          onMouseDown={(event) => event.preventDefault()} onPointerEnter={() => setLit(index)} onClick={() => pick(choice)}><SourceMark source={choice.source} />{combinationEntryLabel(choice.name, choice.mutation)}</button>)}
         {!names.length && <span className="combo-picker-empty">{combinationCopy.virusNoMatch}</span>}
       </span>
       <SourceLegend />

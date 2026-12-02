@@ -273,9 +273,17 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
       return { source: "catalog", name: "", count: entry.count, withheld: true };
     }
     const source = entry.source === "pathogen" && (openPathogenNames.has(key) || isCatalogVirusName(entry.name, pathogenCatalog)) ? "pathogen" : entry.source === "virus" && openBaseNames.has(key) ? "virus" : "catalog";
-    return { source, name: entry.name, count: entry.count };
+    // Owner 2026-12-02 (plan step 2): the variation an entry names travels with it, but only here — a closed entry above returns before this line,
+    // so the name of a variation of a record the viewer may not see never leaves the server.
+    return { source, name: entry.name, count: entry.count, ...(entry.mutation ? { mutation: entry.mutation } : {}) };
   };
-  const cardFor = (card: CombinationCard): CombinationCard => ({ entries: card.entries.map(entryFor) });
+  // Owner 2026-12-02: what a card resets in the next one reaches the visitor too. Built by name, never spread (D-04): a field added to a card later
+  // does not travel until it is placed here on purpose.
+  const cardFor = (card: CombinationCard): CombinationCard => ({
+    entries: card.entries.map(entryFor),
+    ...(card.resets?.length ? { resets: [...card.resets] } : {}),
+    ...(card.resetNote ? { resetNote: card.resetNote } : {}),
+  });
   // Owner 2026-11-29 (round 3): «Получен из» of an open pathogen is checked name by name with the same allow-list: a name that is not public to the
   // viewer is dropped; nothing left is no field.
   const derivedFor = (virus: Virus): Virus => {
