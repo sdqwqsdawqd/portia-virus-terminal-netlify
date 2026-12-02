@@ -239,7 +239,7 @@ const cardClasses: ReadonlySet<string> = new Set([
   // OWN-03: the routes of transmission of the card (components/portia-virus-card.tsx) travel into the file with their look.
   "route-list", "route-item", "route-description", "is-still",
   "danger", "spread", "escape", "transmission", "mind", "appearance", "behavior", "level-1", "level-2", "level-3",
-  "section-kicker", "dossier-section", "lead-copy", "metric-grid", "mutation-grid", "mutation-card", "mutation-index", "mutation-copy",
+  "section-kicker", "dossier-section", "lead-copy", "calc-note", "mutation-grid", "mutation-card", "mutation-index", "mutation-copy",
   "subject-media", "has-blur", "template-media-blur", "is-whole", "media-empty", "portia-image", "is-loaded", "is-fill", "formatted-content", "formatted-empty", "rich-list-item",
   "template-card-preview", "template-export-card", "template-export",
   // Owner 2026-11-29: the research report of «Шаблон» (components/portia-template-report.tsx) is the same paper card with these parts of its own.

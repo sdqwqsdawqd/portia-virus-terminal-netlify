@@ -1,5 +1,5 @@
 import type { VirusCombination } from "./portia-content.ts";
-import { CALC_PARAMS, paramValue, type CalcAbility, type CalcParam, type CalcReset, type VirusCalc } from "./virus-calc.ts";
+import { CALC_PARAMS, calcResetLabels, paramValue, type CalcAbility, type CalcParam, type CalcReset, type VirusCalc } from "./virus-calc.ts";
 
 // Owner 2026-11-30 (round 5): «калькулятор, чтобы именно расчёт работал хорошо». The calculator of a combination, from «Данные для расчёта» of «База
 // вирусов» (the viewer's own copy: what is closed to them is not counted, and the result says so). Transparent rules, each step shown:
@@ -97,7 +97,7 @@ export function calculateCombination(combination: Pick<VirusCombination, "cards"
   const minuses: string[] = [];
   for (const death of deaths) if (death.active && death.chance > 0) minuses.push(`Носитель может погибнуть от ${death.from}: ${death.chance} %${death.delay !== null ? ` через ${String(death.delay).replace(".", ",")} с` : ""}`);
   if (infectionRisk) minuses.push(`Риск заражения окружающих: ${infectionRisk} %`);
-  for (const reset of resets) minuses.push(`${reset.by} сбрасывает у карты ${String(reset.card).padStart(2, "0")}: ${reset.what.map((what) => ({ hp: "ХП", speed: "скорость", height: "рост", damage: "урон", abilities: "способности" })[what]).join(", ")}`);
+  for (const reset of resets) minuses.push(`${reset.by} сбрасывает у карты ${String(reset.card).padStart(2, "0")}: ${reset.what.map((what) => calcResetLabels[what]).join(", ")}`);
   if (missing.length) minuses.push(`Нет данных: ${missing.join(", ")}`);
   if (closed) minuses.push("Часть данных закрыта допуском");
   return { total, counted, stats, abilities, infectionRisk, survival, deaths, resets, missing, closed, score, verdict, minuses };

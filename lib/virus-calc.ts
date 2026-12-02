@@ -9,16 +9,17 @@ import { requiredLevelOf, type AccessLevel } from "./access-levels.ts";
 // Two levels (owner decision): the numbers from `basicLevel`, the details (the labels of the variants among them) from `detailLevel`; neither below the
 // record's own level. The server sends a viewer only what their level opens (redactVirusCalc), the rest is a marker «closed from level N».
 
-export const CALC_PARAMS = ["hp", "speed", "height", "damage"] as const;
+// Owner 2026-12-02 (round 8): «прыжок» is a parameter of its own — the owner's own examples give it («прыжок 9-10 стадов»), in Roblox studs.
+export const CALC_PARAMS = ["hp", "speed", "jump", "height", "damage"] as const;
 export type CalcParam = (typeof CALC_PARAMS)[number];
-export const calcParamLabels: Record<CalcParam, string> = { hp: "ХП", speed: "Скорость", height: "Рост", damage: "Урон" };
+export const calcParamLabels: Record<CalcParam, string> = { hp: "ХП", speed: "Скорость", jump: "Прыжок", height: "Рост", damage: "Урон" };
 /** The unit written after a number of the parameter. */
-export const calcParamUnits: Record<CalcParam, string> = { hp: "ХП", speed: "ст/с", height: "ст", damage: "ед." };
+export const calcParamUnits: Record<CalcParam, string> = { hp: "ХП", speed: "ст/с", jump: "ст", height: "ст", damage: "ед." };
 
 /** What a virus can reset in the next card of a combination. */
-export const CALC_RESETS = ["hp", "speed", "height", "damage", "abilities"] as const;
+export const CALC_RESETS = ["hp", "speed", "jump", "height", "damage", "abilities"] as const;
 export type CalcReset = (typeof CALC_RESETS)[number];
-export const calcResetLabels: Record<CalcReset, string> = { hp: "ХП", speed: "скорость", height: "рост", damage: "урон", abilities: "способности" };
+export const calcResetLabels: Record<CalcReset, string> = { hp: "ХП", speed: "скорость", jump: "прыжок", height: "рост", damage: "урон", abilities: "способности" };
 
 export type CalcVariant = { value: number; label: string };
 export type CalcAbility = { name: string; cooldown: number | null; duration: number | null; description: string };
@@ -102,7 +103,7 @@ const textOf = (value: unknown, max: number) => (typeof value === "string" ? val
 const lineOf = (value: unknown, max: number) => textOf(value, max).replace(/\s+/g, " ");
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 
-const emptyStats = (): Record<CalcParam, CalcVariant[]> => ({ hp: [], speed: [], height: [], damage: [] });
+const emptyStats = (): Record<CalcParam, CalcVariant[]> => ({ hp: [], speed: [], jump: [], height: [], damage: [] });
 export const emptyVirusCalc = (): VirusCalc => ({ stats: emptyStats(), abilities: [], infectionRisk: null, hostDeath: { chance: null, threshold: null, delay: null, note: "" }, nextCard: { resets: [], note: "" } });
 
 /** The variants of a parameter as stored: valid numbers, smallest first, one per (value, label), capped. */
@@ -130,7 +131,7 @@ export function calcIsEmpty(calc: VirusCalc) {
 
 /** The data stored before round 5 (hpMin/hpMax, one speed, height and damage, `changes`) read as variants. */
 function legacyStats(value: Record<string, unknown>): Record<CalcParam, unknown[]> {
-  const stats: Record<CalcParam, unknown[]> = { hp: [value.hpMin, value.hpMax], speed: [value.speed], height: [value.height], damage: [value.damage] };
+  const stats: Record<CalcParam, unknown[]> = { hp: [value.hpMin, value.hpMax], speed: [value.speed], jump: [value.jump], height: [value.height], damage: [value.damage] };
   for (const change of Array.isArray(value.changes) ? value.changes.filter(isRecord) : []) {
     if ((CALC_PARAMS as readonly unknown[]).includes(change.param)) stats[change.param as CalcParam].push({ value: change.value, label: change.condition });
   }

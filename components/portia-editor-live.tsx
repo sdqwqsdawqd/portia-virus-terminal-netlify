@@ -1207,7 +1207,7 @@ export function createLiveApi(app: LiveApp, bridge: LiveEditorBridge, hooks: Liv
     remove: (item, title) => <LiveRemove bridge={bridge} item={item} title={title} />,
     derivedFrom: (virus) => <LiveDerivedFrom bridge={bridge} virus={virus} />,
     // Owner 2026-11-29 (round 4): «Данные для расчёта» — one change of the form is one undo step; no data left is no field.
-    calc: (virus) => <VirusCalcEditor calc={virus.calc} recordId={virus.id} recordLevel={virus.level} onChange={(next) => bridge.changeDraft((draft) => {
+    calc: (virus, notes) => <VirusCalcEditor calc={virus.calc} notes={notes} recordId={virus.id} recordLevel={virus.level} onChange={(next) => bridge.changeDraft((draft) => {
       const target = [...draft.viruses, ...draft.recycledViruses].find((item) => item.id === virus.id);
       if (!target) return;
       if (next) target.calc = next; else delete target.calc;

@@ -2,7 +2,7 @@
 
 import { useState, type KeyboardEvent } from "react";
 import { LevelPicker } from "@/components/portia-level-picker";
-import { calcCopy, unitOf } from "@/components/portia-virus-calc-panel";
+import { calcCopy, unitOf, type CalcNotes } from "@/components/portia-virus-calc-panel";
 import {
   CALC_PARAMS, CALC_RESETS, calcLevels, calcParamLabels, calcResetLabels, emptyVirusCalc, MAX_CALC_ABILITIES, MAX_CALC_VARIANTS, normalizeVirusCalc,
   countOf, paramValue, percent, tenths, MAX_SECONDS, type CalcParam, type VirusCalc,
@@ -52,7 +52,7 @@ function VariantAdder({ param, onAdd }: { param: CalcParam; onAdd: (value: numbe
   </div>;
 }
 
-export function VirusCalcEditor({ calc, recordId, recordLevel, onChange }: { calc: VirusCalc | undefined; recordId: string; recordLevel: unknown; onChange: (next: VirusCalc | undefined) => void }) {
+export function VirusCalcEditor({ calc, notes, recordId, recordLevel, onChange }: { calc: VirusCalc | undefined; notes?: CalcNotes; recordId: string; recordLevel: unknown; onChange: (next: VirusCalc | undefined) => void }) {
   const value = calc ?? emptyVirusCalc();
   const write = (update: (draft: VirusCalc) => void) => {
     const draft = structuredClone(value);
@@ -79,10 +79,14 @@ export function VirusCalcEditor({ calc, recordId, recordLevel, onChange }: { cal
           {remove(`${calcParamLabels[param]} ${variant.value}`, () => write((draft) => { draft.stats[param].splice(index, 1); }))}
         </li>)}</ul>}
         {value.stats[param].length < MAX_CALC_VARIANTS && <VariantAdder param={param} onAdd={(number, label) => write((draft) => { draft.stats[param].push({ value: number, label }); })} />}
+        {/* Owner 2026-12-02 (round 8): the words of PPU are written here, under their own number — one block, nothing in two places. */}
+        {param === "hp" && notes?.hp !== undefined && <div className="calc-note">{notes.hp}</div>}
+        {param === "speed" && notes?.speed !== undefined && <div className="calc-note">{notes.speed}</div>}
       </section>)}
     </div>
     <section className="calc-block">
       <h4>{calcCopy.abilities}</h4>
+      {notes?.abilities !== undefined && <div className="calc-note">{notes.abilities}</div>}
       <ul className="calc-abilities is-edit">
         {value.abilities.map((ability, index) => <li key={index}>
           <div className="calc-ability-head">

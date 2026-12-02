@@ -44,7 +44,8 @@ test("lead field ink and background equal the dossier rules", () => {
 
 // area, native surface, site rule whose colour is the ink, optional site rule whose background is the field's.
 const pairs: [string, "light" | "dark", string, string?][] = [
-  ["metric", "light", ".metric-grid > div > .formatted-content", ".record-view"],
+  // Owner 2026-12-02 (round 8): the words of PPU moved under their numbers, into .calc-note of the merged «ХАРАКТЕРИСТИКИ» block.
+  ["metric", "light", ".calc-note", ".record-view"],
   ["mutation", "light", ".mutation-copy > .formatted-content"],
   ["scientist", "light", ".scientist-rich-text", ".archive-document-paper"],
   ["trash", "light", ".trash-formatted-text", ".trash-text-document"],
