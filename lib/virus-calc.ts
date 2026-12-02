@@ -253,7 +253,9 @@ export function calcLevelOf(calc: Pick<VirusCalc, "levels">, category: CalcCateg
  */
 export function calcShows(calc: VirusCalc | undefined, category: CalcCategory): boolean {
   if (!calc) return CALC_DEFAULT_CATEGORIES.includes(category);
-  if (calc.shown) return calc.shown.includes(category) || calcCategoryHas(calc, category);
+  // Owner 2026-12-02 (round 13, «не можешь убрать заражение окружающих, пока не уберёшь "не заражает"»): a list the editor wrote says exactly what
+  // this record shows — a category left out of it goes even when something is written in it, and the writing itself is kept, not thrown away.
+  if (calc.shown) return calc.shown.includes(category);
   return CALC_DEFAULT_CATEGORIES.includes(category) || calcCategoryHas(calc, category);
 }
 

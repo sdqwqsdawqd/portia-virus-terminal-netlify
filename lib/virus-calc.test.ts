@@ -112,8 +112,12 @@ test("security (round 9): a viewer gets only the categories their level opens, e
   assert.equal(redactVirusCalc(normalizeVirusCalc({ stats: { hp: [50] } })!, 1, 1)!.withheld, undefined, "everything open — nothing is said closed");
   const narrowed = redactVirusCalc(normalizeVirusCalc({ stats: { hp: [50] }, shown: ["hp"], levels: { death: 5, speed: 5 } })!, 1, 1)!;
   assert.equal(narrowed.withheld, undefined, "a category the record leaves out and never filled in is absent, not withheld");
-  const kept = redactVirusCalc(normalizeVirusCalc({ stats: { hp: [50] }, shown: ["hp"], hostDeath: { chance: 50 }, levels: { death: 5 } })!, 1, 1)!;
-  assert.deepEqual(kept.withheld, { death: 5 }, "a category that holds data is shown whatever the list says, so its level still closes it");
+  // Owner 2026-12-02 (round 13): a category left out of the list goes even when it holds data — and the data itself stays in the record.
+  const dropped = normalizeVirusCalc({ stats: { hp: [50] }, shown: ["hp"], hostDeath: { chance: 50 }, levels: { death: 5 } })!;
+  assert.equal(dropped.hostDeath.chance, 50, "what was written is kept");
+  const kept = redactVirusCalc(dropped, 1, 1)!;
+  assert.equal(kept.withheld, undefined, "it is simply not sent, and nothing is said about its level");
+  assert.equal(kept.hostDeath.chance, null);
 });
 
 test("owner 2026-12-02 (round 10): a variation's own data is cut by the same levels, and its marker makes the copy a viewer's", () => {
