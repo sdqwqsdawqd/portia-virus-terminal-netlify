@@ -7,7 +7,7 @@ import { coverFractions, frameAspectFor, frameFromHandle, framingFromDrag, frami
 
 // D-66/D-67 (20-56, replaces the three sliders of D-63 / 20-53): under a picture field of the editor stands a compact block «Видимая часть»: a small preview of what the site
 // shows, in a frame of the proportions of its place, and the button «Изменить». The button opens the dialog «Видимая часть» (a native <dialog> in the top layer, like ConfirmDialog):
-// the whole picture dimmed, a light frame with the proportions of the place, the picture bright inside the frame, one slider «Масштаб», «Сбросить», «Отмена», «Применить».
+// the whole picture dimmed, a light frame with the proportions of the place, the picture bright inside the frame, one slider «Масштаб», «Во весь кадр», «Как было», «Отмена», «Применить».
 // The picture is moved under the frame by the pointer or by the arrow keys of the element «Положение картинки» (steps of 5). The preview is the picture of the site (the same `.portia-image`
 // frame and the same imageFramingStyles); it does not import PortiaImage: the template builder shares the editor's picture field, and its import graph may hold no desktop module
 // (portia-template-builder.test). Geometry lives in lib/image-framing-crop.ts. Every value that leaves the dialog goes through normalizeImageFraming: the default frame is never stored.
@@ -193,6 +193,10 @@ function FramingDialog({ src, label, box, fixedAspect, initial, natural, onSize,
   useEffect(() => { if (imageRef.current?.complete && imageRef.current.naturalWidth) onSize({ width: imageRef.current.naturalWidth, height: imageRef.current.naturalHeight }); }, [onSize]);
   useEffect(() => () => stopDragRef.current?.(), []);
 
+  // «Как было» is off while the draft still holds the frame the window opened with (a missing frame counts as the whole picture).
+  const start = initial ?? defaultImageFraming;
+  const unchanged = draft.x === start.x && draft.y === start.y && draft.zoom === start.zoom && draft.ratio === start.ratio;
+
   const setZoom = (zoom: number) => setDraft((previous) => keepRatio(cover ? framingWithZoom(previous, zoom, cover) : { ...previous, zoom }, previous.ratio));
   const apply = () => onApply(normalizeImageFraming(keepRatio(cover ? settleFraming(draft, cover) : draft, draft.ratio)));
 
@@ -325,7 +329,10 @@ function FramingDialog({ src, label, box, fixedAspect, initial, natural, onSize,
         <output className="image-framing-zoom-value" aria-hidden="true">{draft.zoom} %</output>
       </div>
       <div className="portia-dialog-actions image-framing-actions">
-        <button type="button" className="secondary-control image-framing-reset" onClick={() => setDraft({ ...defaultImageFraming })}>Сбросить</button>
+        {/* Owner 2026-12-02 («не можешь вернуться к тому, что было ранее»): two ways back, both plain. «Во весь кадр» shows the whole picture
+            (the frame of the old «Сбросить»); «Как было» returns the frame the picture had when the window opened, and is off while nothing moved. */}
+        <button type="button" className="secondary-control image-framing-reset" onClick={() => setDraft({ ...defaultImageFraming, ...(draft.ratio !== undefined ? { ratio: draft.ratio } : {}) })}>Во весь кадр</button>
+        <button type="button" className="secondary-control image-framing-revert" aria-disabled={unchanged || undefined} onClick={() => { if (!unchanged) setDraft(initial ?? { ...defaultImageFraming }); }}>Как было</button>
         <button type="button" className="secondary-control" onClick={onCancel}>Отмена</button>
         <button type="button" className="primary-control" onClick={apply}>Применить</button>
       </div>

@@ -218,7 +218,9 @@ const realEnv: SourceEnv = {
 // Owner 2026-11-26 («Справочник» is the site itself): the hint, the band hint and the empty-section line of the guide form left with that form.
 // Owner 2026-11-26 («Информация» is the site itself): the hint, the empty line, the photo width, the empty table and the YouTube hint of its form left with it.
 // Owner 2026-11-26 (batch 11): the big dropzone of a picture field and its long hint left with it — one picture control, its panel says «Или перетащите файл».
-const retiredWithVirusForm = new Set(["h-37", "h-41", "h-42", "h-43", "h-38", "h-39", "h-40", "h-69", "h-70", "h-23", "h-24"]);
+// Owner 2026-12-02 («картинка слишком большая — раньше помещалась во весь экран»): the dossier photo takes the whole width of its column, so its hint
+// no longer names the 540 × 620 px cap (h-26).
+const retiredWithVirusForm = new Set(["h-37", "h-41", "h-42", "h-43", "h-38", "h-39", "h-40", "h-69", "h-70", "h-23", "h-24", "h-26"]);
 
 const registry = () => parseRegistry(readFileSync(`${root}${registryPath}`, "utf8"));
 

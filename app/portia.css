@@ -1251,7 +1251,10 @@ html[data-row-drag="true"], html[data-row-drag="true"] *, .info-table-head > [da
 .image-framing-zoom-icon.small { width: 16px; height: 16px; }
 .image-framing-zoom-icon.large { width: 24px; height: 24px; }
 .image-framing-zoom-value { color: oklch(.751 calc(.027 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--sans); font-variant-numeric: tabular-nums; text-align: right; }
-.image-framing-actions .image-framing-reset { margin-right: auto; }
+/* Owner 2026-12-02: the two ways back stand together on the left, «Отмена» and «Применить» on the right; the row wraps on a narrow window. */
+.image-framing-actions { flex-wrap: wrap; }
+.image-framing-actions .image-framing-revert { margin-right: auto; }
+.image-framing-actions .image-framing-revert[aria-disabled="true"] { opacity: .5; cursor: default; }
 @media (max-width: 900px) {
   .image-framing-change { min-height: 44px; min-width: 44px; }
   .image-framing-dialog { width: calc(100vw - 16px); max-height: calc(100svh - 16px); }
@@ -1427,7 +1430,9 @@ html[data-motion="full"] .boot-lines p { clip-path: inset(0 100% 0 0); animation
 .portia-image, .portia-image img, .embedded-rich-media { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
 .subject-media { position: relative; min-width: 0; margin: 0; border: 1px solid #bdb7a9; background: #ddd9ce; overflow: hidden; }
 .subject-media .portia-image img { display: block; width: 100%; height: auto; max-height: min(64vh, 620px); object-fit: contain; background: oklch(.218 calc(.018 * var(--accent-chroma)) var(--accent-hue)); }
-.record-hero > .subject-media .portia-image img { max-width: 540px; max-height: 620px; margin: 0 auto; }
+/* Owner 2026-12-02 («картинка слишком большая — раньше помещалась во весь экран»): a dossier photo takes the whole width of its column; only its
+   height is capped, so a tall picture does not push the dossier. The old 540px cap left a wide picture small with empty space beside it. */
+.record-hero > .subject-media .portia-image img { max-width: 100%; max-height: min(78svh, 900px); margin: 0 auto; }
 .subject-media figcaption { padding: 9px 12px; border-top: 1px solid #c5bfb2; color: oklch(.492 calc(.016 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--sans); letter-spacing: .07em; }
 .media-empty { aspect-ratio: 4 / 5; display: grid; place-items: center; min-height: 300px; background: linear-gradient(140deg, oklch(.185 calc(.015 * var(--accent-chroma)) var(--accent-hue)), oklch(.24 calc(.024 * var(--accent-chroma)) var(--accent-hue))); color: oklch(.72 calc(.025 * var(--accent-chroma)) var(--accent-hue)); }
 .media-empty::after { content: ""; position: absolute; inset: 12px; border: 1px solid oklch(.549 calc(.06 * var(--accent-chroma)) var(--accent-hue) / .26); pointer-events: none; }
