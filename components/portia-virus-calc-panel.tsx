@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { CALC_PARAMS, calcCategoryLabels, calcIsHidden, calcParamLabels, calcParamUnits, numberText, spanText, type CalcCategory, type CalcParam, type CalcVariant, type VirusCalc } from "@/lib/virus-calc";
+import { CALC_PARAMS, calcCategoryLabels, calcParamLabels, calcParamUnits, calcShows, numberText, spanText, type CalcCategory, type CalcParam, type CalcVariant, type VirusCalc } from "@/lib/virus-calc";
 
 // Owner 2026-11-29 (round 4), 2026-11-30 (round 5): «Данные для расчёта» in the dossier of a virus or a pathogen. Five plates (HP, speed, jump and
 // height in studs, damage), each with its span and its variants smallest first, a label under a value; then the abilities as cards, the risks and what
@@ -28,6 +28,7 @@ export const calcCopy = {
   damage: "Урон",
   // the editor's words of round 9
   shownCategories: "Что показывать",
+  infectionWays: "Как заражает",
   // the words of a variation (round 10)
   mutationDanger: "Опасность",
   mutationTrigger: "Появляется",
@@ -51,6 +52,9 @@ export const calcCopy = {
 
 /** The card module reads numbers only through here, so its import list stays the pure one (lib/portia-template-builder.test.ts D-55). */
 export const calcNumberText = numberText;
+export const calcSpanText = spanText;
+export const calcParams = CALC_PARAMS;
+export { calcParamLabels };
 
 export const unitOf = (param: CalcParam) => (param === "hp" || param === "damage" ? "" : calcParamUnits[param]);
 
@@ -78,7 +82,7 @@ export function VirusCalcPanel({ calc, notes }: { calc: VirusCalc | undefined; n
     {param === "hp" ? noteOf(notes, "hp") : param === "speed" ? noteOf(notes, "speed") : null}
   </section>)}</div>{notes?.abilities !== undefined && <section className="calc-block"><h4>{calcCopy.abilities}</h4>{noteOf(notes, "abilities")}</section>}</div>;
   // Owner 2026-12-02 (round 9): a category the record leaves out is not drawn; one the level closes says from which level it opens.
-  const shows = (category: CalcCategory) => !calcIsHidden(calc, category);
+  const shows = (category: CalcCategory) => calcShows(calc, category);
   const params = CALC_PARAMS.filter(shows);
   const death = calc.hostDeath;
   const deathText = [death.chance !== null ? `${death.chance} %` : "", death.threshold !== null ? calcCopy.deathFrom(death.threshold) : "", death.delay !== null ? calcCopy.deathAfter(numberText(death.delay)) : "", death.note].filter(Boolean).join(" · ");
@@ -109,10 +113,11 @@ export function VirusCalcPanel({ calc, notes }: { calc: VirusCalc | undefined; n
         {ability.description && <p>{ability.description}</p>}
       </li>)}</ul>
     </section>}
-    {(calc.infectionRisk !== null || deathText || calc.withheld?.infection !== undefined || calc.withheld?.death !== undefined) && <section className="calc-block">
+    {(calc.infectionRisk !== null || calc.infectionRoutes?.length || deathText || calc.withheld?.infection !== undefined || calc.withheld?.death !== undefined) && <section className="calc-block">
       <h4>{calcCopy.risks}</h4>
       <ul className="calc-risks">
-        {shows("infection") && calc.infectionRisk !== null && <li><span>{calcCopy.infection}</span><b>{calc.infectionRisk} %</b></li>}
+        {/* Owner 2026-12-02 (round 11): how it infects those around, not only how often — the routes beside the percent. */}
+        {shows("infection") && (calc.infectionRisk !== null || calc.infectionRoutes?.length) && <li><span>{calcCopy.infection}</span><b>{[calc.infectionRisk !== null ? `${calc.infectionRisk} %` : "", (calc.infectionRoutes ?? []).join(", ")].filter(Boolean).join(" · ")}</b></li>}
         {shows("death") && deathText && <li><span>{calcCopy.death}</span><b>{deathText}</b></li>}
       </ul>
       <CalcClosed calc={calc} category="infection" />

@@ -4,7 +4,7 @@ import { normalizePortiaContent } from "./portia-content-normalize.ts";
 import { emptyPortiaContent, type Virus } from "./portia-content.ts";
 import { redactContentForViewer, withoutViewerMarkers } from "./level-redact.ts";
 import { isViewerShapedContent } from "./level-placeholders.ts";
-import { calcIsHidden, calcLevelOf, normalizeVirusCalc, numberText, redactVirusCalc, snapHp, spanText, MAX_CALC_ABILITIES, MAX_CALC_VARIANTS } from "./virus-calc.ts";
+import { calcLevelOf, calcShows, normalizeVirusCalc, numberText, redactVirusCalc, snapHp, spanText, MAX_CALC_ABILITIES, MAX_CALC_VARIANTS } from "./virus-calc.ts";
 
 test("owner 2026-11-29 (round 4): HP is a number on the detailed grid — 5 to 100, 25 to 1000, 100 to 5000, 500 above", () => {
   assert.equal(snapHp(77), 75);
@@ -24,7 +24,7 @@ test("owner 2026-11-30 (round 5): every number is a list of variants, smallest f
     stats: { hp: [{ value: 810, label: " крупный " }, 75, { value: 300 }, { value: 75 }, { value: "x" }], speed: ["16,25", { value: 24, label: "в  ярости" }], height: [5.55], damage: [-3], mana: [1] },
     junk: 1,
     abilities: [{ name: " Рывок ", cooldown: 12, duration: "3,5", description: "Бросок вперёд", extra: true }, { name: "  " }],
-    infectionRisk: 140, hostDeath: { chance: 12.6, threshold: 0, delay: "10", note: "через 10 с" }, levels: { hp: 2, abilities: "x", mana: 3 }, hidden: ["height", "mana"],
+    infectionRisk: 140, hostDeath: { chance: 12.6, threshold: 0, delay: "10", note: "через 10 с" }, levels: { hp: 2, abilities: "x", mana: 3 }, shown: ["speed", "hp", "mana"],
   })!;
   assert.deepEqual(calc.stats.hp, [{ value: 75, label: "" }, { value: 300, label: "" }, { value: 800, label: "крупный" }], "sorted, on the grid, one per value and label");
   assert.deepEqual(calc.stats.speed, [{ value: 16.3, label: "" }, { value: 24, label: "в ярости" }]);
@@ -36,7 +36,7 @@ test("owner 2026-11-30 (round 5): every number is a list of variants, smallest f
   assert.deepEqual(calc.hostDeath, { chance: 13, threshold: 1, delay: 10, note: "через 10 с" });
   assert.ok(!("nextCard" in calc), "owner 2026-12-02: what the next card loses belongs to the combination's card, not here");
   assert.deepEqual(calc.levels, { hp: 2, abilities: 5 }, "a level per category; a damaged one is the highest and an unknown name is dropped");
-  assert.deepEqual(calc.hidden, ["height"], "a category the record leaves out, by name");
+  assert.deepEqual(calc.shown, ["hp", "speed"], "the categories the record shows, by name and in their order");
   assert.equal(normalizeVirusCalc({ stats: { hp: Array.from({ length: 40 }, (_, index) => index * 5) } })!.stats.hp.length, MAX_CALC_VARIANTS);
   assert.equal(normalizeVirusCalc({}), undefined);
   assert.equal(normalizeVirusCalc({ stats: { hp: [""] }, abilities: [{ name: "" }] }), undefined);
@@ -61,9 +61,14 @@ test("owner 2026-12-02 (round 9): a category's level is its own but never below 
   assert.equal(calcLevelOf({ levels: { hp: 2 } }, "hp", 4), 4);
   assert.equal(calcLevelOf({ levels: { hp: 4 } }, "hp", 1), 4);
   assert.equal(calcLevelOf({ levels: { hp: 4 } }, "death", 1), 1, "one category's level says nothing about another");
-  assert.equal(calcIsHidden({ hidden: ["death"] }, "death"), true);
-  assert.equal(calcIsHidden({ hidden: ["death"] }, "hp"), false);
-  assert.equal(calcIsHidden(undefined, "hp"), false);
+  const base = normalizeVirusCalc({ stats: { hp: [100] } })!;
+  assert.equal(calcShows(base, "hp"), true);
+  assert.equal(calcShows(base, "speed"), true, "owner 2026-12-02 (round 11): ХП, скорость и способности — the default three");
+  assert.equal(calcShows(base, "abilities"), true);
+  assert.equal(calcShows(base, "height"), false, "the rest is asked for only when it is wanted");
+  assert.equal(calcShows(normalizeVirusCalc({ stats: { height: [5] } })!, "height"), true, "a category that already holds something is never hidden by a default");
+  assert.equal(calcShows(normalizeVirusCalc({ stats: { hp: [100] }, shown: ["hp"] })!, "speed"), false, "an explicit list wins over the default");
+  assert.equal(calcShows(undefined, "hp"), true);
 });
 
 const virus = (id: string, extra: Partial<Virus> = {}) => ({ id, code: id.toUpperCase(), name: `Name ${id}`, status: "", infectedImage: "", external: "", ppu: { health: "", speed: "", abilities: "" }, physiology: "", mutations: [], classification: { danger: "", spread: "", transmission: "", escapeRisk: "", mind: "", appearance: "", behavior: "" }, scientistLogs: [], ...extra });
@@ -98,9 +103,10 @@ test("security (round 9): a viewer gets only the categories their level opens, e
   assert.deepEqual(normalizeVirusCalc({ withheld: "junk" })!.withheld, { hp: 5, speed: 5, jump: 5, height: 5, damage: 5, abilities: 5, infection: 5, death: 5 }, "a damaged marker fails closed");
   assert.equal(redactVirusCalc(undefined, 1, 5), undefined, "a record with no data stays without it");
   assert.equal(redactVirusCalc(normalizeVirusCalc({ stats: { hp: [50] } })!, 1, 1)!.withheld, undefined, "everything open — nothing is said closed");
-  const hidden = redactVirusCalc(normalizeVirusCalc({ stats: { hp: [50] }, hidden: ["death"], levels: { death: 5 } })!, 1, 1)!;
-  assert.equal(hidden.withheld, undefined, "a category the record leaves out is absent, not withheld");
-  assert.deepEqual(hidden.hidden, ["death"]);
+  const narrowed = redactVirusCalc(normalizeVirusCalc({ stats: { hp: [50] }, shown: ["hp"], levels: { death: 5, speed: 5 } })!, 1, 1)!;
+  assert.equal(narrowed.withheld, undefined, "a category the record leaves out and never filled in is absent, not withheld");
+  const kept = redactVirusCalc(normalizeVirusCalc({ stats: { hp: [50] }, shown: ["hp"], hostDeath: { chance: 50 }, levels: { death: 5 } })!, 1, 1)!;
+  assert.deepEqual(kept.withheld, { death: 5 }, "a category that holds data is shown whatever the list says, so its level still closes it");
 });
 
 test("owner 2026-12-02 (round 10): a variation's own data is cut by the same levels, and its marker makes the copy a viewer's", () => {

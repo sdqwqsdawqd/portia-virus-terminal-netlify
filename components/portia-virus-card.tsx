@@ -1,6 +1,6 @@
 "use client";
 
-import { VirusCalcPanel, calcNumberText } from "@/components/portia-virus-calc-panel";
+import { VirusCalcPanel, calcNumberText, calcParamLabels, calcParams, calcSpanText } from "@/components/portia-virus-calc-panel";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { classificationOptions, portiaTextKey, type Mutation, type PortiaContent, type RichTextDocument, type Virus } from "@/lib/portia-content";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
@@ -235,11 +235,63 @@ export function VirusCardBody({ virus, formattedText, media, embedMedia = true, 
         // A name typed in place must not remount the card (the key of a visitor's card holds the name), so the live card is keyed by its position.
         // Owner 2026-11-27 (batch 13): in the editor a mutation is a row of its virus's order, held to move like the other lists.
         const order = live ? live.order({ kind: "mutations", virusId: virus.id }, index, mutation.name) : null;
-        return <section className="mutation-card" key={live ? index : `${mutation.name}-${index}`} {...order?.rowProps}>{order?.handle}<div className="mutation-index">M-{String(index + 1).padStart(2, "0")}</div>{live ? live.image({ kind: "mutation-image", virusId: virus.id, index }, { value: mutation.image, framing: mutation.imageFraming, children: picture }) : picture}<div className="mutation-copy"><h4>{live ? live.text({ kind: "mutation-name", virusId: virus.id, index }, mutation.name) : plain(mutation.name)}{!live && mutation.danger && <span className="mutation-danger">{classificationIconFor(mutation.danger) && <PortiaIcon name={classificationIconFor(mutation.danger)!} className="class-badge" />}{mutation.danger}</span>}</h4>{live ? live.rich({ kind: "mutation-description", virusId: virus.id, index }, { text: mutation.description, document: formattedText[portiaTextKey.mutation(virus.id, index)] }) : <FormattedText text={mutation.description} document={formattedText[portiaTextKey.mutation(virus.id, index)]} {...text} />}{!live && mutationTriggerText(mutation) && <p className="mutation-trigger">{mutationTriggerText(mutation)}</p>}{live?.mutationCalc ? live.mutationCalc(virus, index) : <VirusCalcPanel calc={mutation.calc} />}</div>{live && live.remove({ kind: "mutation", virusId: virus.id, index }, mutation.name)}</section>;
+        return <MutationCard key={live ? index : `${mutation.name}-${index}`} mutation={mutation} index={index} order={order} live={live} picture={picture} virus={virus} plain={plain} text={text} formattedText={formattedText} />;
       })}</div></DossierSection>
       {after}
       {live && live.addBar({ kind: "virus", virusId: virus.id })}
       <footer className="record-footer"><span>{footer[0]}</span><span>{footer[1]}</span></footer>
     </div>
   </div>;
+}
+
+/**
+ * Owner 2026-12-02 (round 11, «мутации… сейчас сделана очень плохо, ведь пытается всё вместить воедино»): a variation shows its name, its danger and
+ * one line of numbers; the description, when it appears and its own data open on a press and close again. Closed by default, so a dossier of eight
+ * variations is a list, not a wall.
+ */
+function MutationCard({ mutation, index, order, live, picture, virus, plain, text, formattedText }: {
+  mutation: Mutation;
+  index: number;
+  order: { rowProps?: Record<string, unknown>; handle?: ReactNode } | null;
+  live: LiveEditApi | null;
+  picture: ReactNode;
+  virus: Virus;
+  plain: (value: string) => ReactNode;
+  text: { embedMedia?: boolean; emptyText?: string };
+  formattedText: Record<string, RichTextDocument | undefined>;
+}) {
+  const [open, setOpen] = useState(false);
+  const summary = mutationSummary(mutation);
+  const body = <>
+    {live ? live.rich({ kind: "mutation-description", virusId: virus.id, index }, { text: mutation.description, document: formattedText[portiaTextKey.mutation(virus.id, index)] }) : <FormattedText text={mutation.description} document={formattedText[portiaTextKey.mutation(virus.id, index)]} {...text} />}
+    {!live && mutationTriggerText(mutation) && <p className="mutation-trigger">{mutationTriggerText(mutation)}</p>}
+    {live?.mutationCalc ? live.mutationCalc(virus, index) : <VirusCalcPanel calc={mutation.calc} />}
+  </>;
+  return <section className={`mutation-card${open ? " is-open" : ""}`} {...order?.rowProps}>
+    {order?.handle}
+    <div className="mutation-index">M-{String(index + 1).padStart(2, "0")}</div>
+    {live ? live.image({ kind: "mutation-image", virusId: virus.id, index }, { value: mutation.image, framing: mutation.imageFraming, children: picture }) : picture}
+    <div className="mutation-copy">
+      <h4>
+        {live ? live.text({ kind: "mutation-name", virusId: virus.id, index }, mutation.name) : plain(mutation.name)}
+        {!live && mutation.danger && <span className="mutation-danger">{classificationIconFor(mutation.danger) && <PortiaIcon name={classificationIconFor(mutation.danger)!} className="class-badge" />}{mutation.danger}</span>}
+      </h4>
+      <button type="button" className="mutation-toggle" aria-expanded={open} onClick={() => setOpen((was) => !was)}>
+        <span className="mutation-summary">{summary}</span>
+        <span className="mutation-toggle-mark" aria-hidden="true">{open ? "СВЕРНУТЬ ▴" : "ПОДРОБНЕЕ ▾"}</span>
+      </button>
+      {open && <div className="mutation-body">{body}</div>}
+    </div>
+    {live && live.remove({ kind: "mutation", virusId: virus.id, index }, mutation.name)}
+  </section>;
+}
+
+/** One line a closed variation shows: its numbers, how many abilities it has, when it appears — enough to tell it from its neighbours. */
+export function mutationSummary(mutation: Mutation): string {
+  const calc = mutation.calc;
+  const parts: string[] = [];
+  if (calc) for (const param of calcParams) if (calc.stats[param].length) parts.push(`${calcParamLabels[param]} ${calcSpanText(calc.stats[param])}`);
+  if (calc?.abilities.length) parts.push(`способностей ${calc.abilities.length}`);
+  if (mutation.trigger?.chance !== null && mutation.trigger?.chance !== undefined) parts.push(`шанс ${mutation.trigger.chance} %`);
+  return parts.length ? parts.join(" · ") : "нет данных";
 }

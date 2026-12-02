@@ -1,4 +1,5 @@
 import { requiredLevelOf, type AccessLevel } from "./access-levels.ts";
+import { TRANSMISSION_ROUTES } from "./transmission-routes.ts";
 
 // Owner 2026-11-29 (round 4, 26.2-VIRUS-CALCULATOR-PLAN.md stage (a)): «Данные для расчёта» of a virus or a pathogen — numbers the bioweapon calculator
 // reads, kept in «База вирусов» so they are changed in one place.
@@ -32,6 +33,13 @@ export const CALC_CATEGORIES = [...CALC_PARAMS, "abilities", "infection", "death
 export type CalcCategory = (typeof CALC_CATEGORIES)[number];
 export const calcCategoryLabels: Record<CalcCategory, string> = { ...calcParamLabels, abilities: "Способности", infection: "Заражение окружающих", death: "Гибель носителя" };
 
+/**
+ * Owner 2026-12-02 (round 11, «чтобы данные для расчёта не были на всех поставлены… сперва ХП, скорость и способности»): a record that has not said
+ * otherwise asks for these three only. The rest appears when the editor presses its chip, or by itself once it holds something, so nothing already
+ * written ever disappears.
+ */
+export const CALC_DEFAULT_CATEGORIES: readonly CalcCategory[] = Object.freeze(["hp", "speed", "abilities"]);
+
 export type CalcVariant = { value: number; label: string };
 /** Owner 2026-12-02 (round 9): «урон не отдельный от способностей» — an ability says how much damage it deals; the plate «Урон» stays for the rest. */
 export type CalcAbility = { name: string; cooldown: number | null; duration: number | null; damage: number | null; description: string };
@@ -44,8 +52,10 @@ export type VirusCalc = {
   hostDeath: CalcHostDeath;
   /** The level each category needs, when it is above the record's own. */
   levels?: Partial<Record<CalcCategory, AccessLevel>>;
-  /** Categories this record leaves out: the editor does not ask for them and the dossier does not show them. */
-  hidden?: CalcCategory[];
+  /** The categories this record shows, when it is not the default three. No field means the default (plus whatever already holds something). */
+  shown?: CalcCategory[];
+  /** Owner 2026-12-02 (round 11): how the carrier infects those around — the routes of lib/transmission-routes.ts by name, beside the percent. */
+  infectionRoutes?: string[];
   /** Set only by the server's redaction for a viewer: the level that opens each category it closed. Never stored. */
   withheld?: Partial<Record<CalcCategory, AccessLevel>>;
 };
@@ -137,7 +147,7 @@ export function normalizeVariants(param: CalcParam, value: unknown): CalcVariant
 export function calcIsEmpty(calc: VirusCalc) {
   return CALC_PARAMS.every((param) => !calc.stats[param].length) && !calc.abilities.length && calc.infectionRisk === null
     && calc.hostDeath.chance === null && calc.hostDeath.threshold === null && calc.hostDeath.delay === null && !calc.hostDeath.note
-    && calc.levels === undefined && calc.hidden === undefined && calc.withheld === undefined;
+    && !calc.infectionRoutes?.length && calc.levels === undefined && calc.shown === undefined && calc.withheld === undefined;
 }
 
 /** The data stored before round 5 (hpMin/hpMax, one speed, height and damage, `changes`) read as variants. */
@@ -157,6 +167,8 @@ export function normalizeVirusCalc(value: unknown): VirusCalc | undefined {
   if (!isRecord(value)) return undefined;
   const sourceStats: Record<string, unknown> = isRecord(value.stats) ? value.stats : legacyStats(value);
   const death = isRecord(value.hostDeath) ? value.hostDeath : {};
+  // Owner 2026-12-02 (round 11): the ways the carrier infects those around are the routes of the classification, by name and in their own order.
+  const routes = TRANSMISSION_ROUTES.map((route) => route.name).filter((name) => Array.isArray(value.infectionRoutes) && value.infectionRoutes.includes(name));
   const calc: VirusCalc = {
     stats: Object.fromEntries(CALC_PARAMS.map((param) => [param, normalizeVariants(param, sourceStats[param])])) as Record<CalcParam, CalcVariant[]>,
     abilities: (Array.isArray(value.abilities) ? value.abilities : []).filter(isRecord).flatMap((ability): CalcAbility[] => {
@@ -165,8 +177,9 @@ export function normalizeVirusCalc(value: unknown): VirusCalc | undefined {
     }).slice(0, MAX_CALC_ABILITIES),
     infectionRisk: percent(value.infectionRisk),
     hostDeath: { chance: percent(death.chance), threshold: countOf(death.threshold), delay: tenths(death.delay, MAX_SECONDS), note: textOf(death.note, MAX_NOTE) },
+    ...(routes.length ? { infectionRoutes: routes } : {}),
     ...levelsOf(value),
-    ...hiddenOf(value),
+    ...shownOf(value),
     // The viewer's marker is kept (the visitor's own copy reads it to say what is closed), as the marker of a scientist record: a copy carrying it is a
     // viewer's copy, and the server refuses to save it (lib/level-placeholders.ts isViewerShapedContent). A damaged marker fails closed.
     ...(value.withheld !== undefined ? { withheld: withheldOf(value.withheld) } : {}),
@@ -191,11 +204,11 @@ function levelsOf(value: Record<string, unknown>): Pick<VirusCalc, "levels"> {
   return Object.keys(levels).length ? { levels } : {};
 }
 
-/** The categories this record leaves out, by name and in their own order, each once. */
-function hiddenOf(value: Record<string, unknown>): Pick<VirusCalc, "hidden"> {
-  const source = Array.isArray(value.hidden) ? value.hidden : [];
-  const list = CALC_CATEGORIES.filter((category) => source.includes(category));
-  return list.length ? { hidden: [...list] } : {};
+/** The categories this record shows, by name and in their own order. An empty list is a field too: a record may show nothing at all. */
+function shownOf(value: Record<string, unknown>): Pick<VirusCalc, "shown"> {
+  const source = value.shown;
+  if (!Array.isArray(source)) return {};
+  return { shown: CALC_CATEGORIES.filter((category) => source.includes(category)) };
 }
 
 /** The level a category needs: its own, never below the record's own. */
@@ -204,8 +217,15 @@ export function calcLevelOf(calc: Pick<VirusCalc, "levels">, category: CalcCateg
   return Math.max(record, calc.levels?.[category] ?? record) as AccessLevel;
 }
 
-/** True when the record leaves this category out (owner 2026-12-02: «некоторые аспекты можно убирать либо оставлять»). */
-export const calcIsHidden = (calc: Pick<VirusCalc, "hidden"> | undefined, category: CalcCategory) => !!calc?.hidden?.includes(category);
+/**
+ * True when the record shows this category (owner 2026-12-02: «некоторые аспекты можно убирать либо оставлять»). With no list of its own a record
+ * shows the default three, and any category that already holds something — data written once is never hidden by a default.
+ */
+export function calcShows(calc: VirusCalc | undefined, category: CalcCategory): boolean {
+  if (!calc) return CALC_DEFAULT_CATEGORIES.includes(category);
+  if (calc.shown) return calc.shown.includes(category) || calcCategoryHas(calc, category);
+  return CALC_DEFAULT_CATEGORIES.includes(category) || calcCategoryHas(calc, category);
+}
 
 export const calcHasNumbers = (calc: VirusCalc) => CALC_PARAMS.some((param) => calc.stats[param].length > 0);
 
@@ -216,7 +236,7 @@ export const calcHasDetails = (calc: VirusCalc) => calc.abilities.length > 0 || 
 /** True when the category holds anything at all. */
 export function calcCategoryHas(calc: VirusCalc, category: CalcCategory): boolean {
   if (category === "abilities") return calc.abilities.length > 0;
-  if (category === "infection") return calc.infectionRisk !== null;
+  if (category === "infection") return calc.infectionRisk !== null || !!calc.infectionRoutes?.length;
   if (category === "death") return calc.hostDeath.chance !== null || calc.hostDeath.threshold !== null || calc.hostDeath.delay !== null || calc.hostDeath.note !== "";
   return calc.stats[category].length > 0;
 }
@@ -231,18 +251,18 @@ export function redactVirusCalc(calc: VirusCalc | undefined, recordLevel: unknow
   const out = emptyVirusCalc();
   const withheld: NonNullable<VirusCalc["withheld"]> = {};
   for (const category of CALC_CATEGORIES) {
-    if (calcIsHidden(calc, category)) continue;
+    if (!calcShows(calc, category)) continue;
     const needed = calcLevelOf(calc, category, recordLevel);
     if (needed > level) {
       if (calcCategoryHas(calc, category)) withheld[category] = needed;
       continue;
     }
     if (category === "abilities") out.abilities = calc.abilities.map((ability) => ({ ...ability }));
-    else if (category === "infection") out.infectionRisk = calc.infectionRisk;
+    else if (category === "infection") { out.infectionRisk = calc.infectionRisk; if (calc.infectionRoutes?.length) out.infectionRoutes = [...calc.infectionRoutes]; }
     else if (category === "death") out.hostDeath = { ...calc.hostDeath };
     else out.stats[category] = calc.stats[category].map((variant) => ({ ...variant }));
   }
-  if (calc.hidden) out.hidden = [...calc.hidden];
+  if (calc.shown) out.shown = [...calc.shown];
   return Object.keys(withheld).length ? { ...out, withheld } : out;
 }
 

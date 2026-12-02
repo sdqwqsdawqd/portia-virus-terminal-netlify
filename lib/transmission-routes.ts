@@ -75,11 +75,12 @@ export function parseTransmissionRoutes(value: string): string[] {
   return result.length === 0 && none ? [TRANSMISSION_NONE.name] : result;
 }
 
-// Owner 2026-12-02 (replaces O22-05): nothing chosen is nothing shown — an empty list. The visitor's card then leaves the «Способ
-// распространения» cell out altogether, and the editor's drop-down and the live mode say «Не указан» and wait to be filled. Only the shown
-// list: the stored value is never rewritten here (an empty value stays empty). Everything else is the parser's own list, with its guards.
+// Owner 2026-12-02 (round 11, «если не ставится нигде, значит не распространяется»): nothing chosen READS as «Не распространяется» — the cell of the
+// card shows it with its stop sign, as «Неизвестно» used to be shown before it was retired. Only the shown list: the stored value is never rewritten
+// here (an empty value stays empty, and the editor's own field still says «Не указан», so the editor sees what is not filled in).
 export function shownTransmissionRoutes(value: string): string[] {
-  return parseTransmissionRoutes(value);
+  const routes = parseTransmissionRoutes(value);
+  return routes.length ? routes : [TRANSMISSION_NONE.name];
 }
 
 export function formatTransmissionRoutes(routes: readonly string[]): string {

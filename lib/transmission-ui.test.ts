@@ -46,7 +46,7 @@ test("OWN-03 the route picker is a compact drop-down: one button with the chosen
   assert.match(field, /checked=\{shown\.includes\(choice\.name\)\}/, "owner 2026-12-02: an empty value checks nothing");
   assert.match(field, /<PortiaIcon name=\{icon\} className="route-icon"/);
   assert.match(field, /transmissionDescription\(/, "the description is the model's text, shown in the shared hint line");
-  assert.match(field, /const shown = shownTransmissionRoutes\(value\);/, "O22-05: the button and the boxes are drawn from the shown list");
+  assert.match(field, /const shown = parseTransmissionRoutes\(value\);/, "owner 2026-12-02: the editor sees what is stored, not the card's reading of it");
   assert.match(field, /\{shown\.map\(\(name\) => \{/, "the button shows the chosen routes");
   assert.match(field, /shown\.length === 0 && <span className="route-dropdown-empty">Не указан<\/span>/, "owner 2026-12-02: an unfilled field says «Не указан»");
   assert.match(field, /<span className="route-dropdown-chosen" key=\{name\}>/, "every chosen route is shown whole: icon and name");
@@ -285,17 +285,18 @@ test("OWN-03 the long texts live in the model, not in the components: the picker
   assert.match(cell, /\{description\}/, "the opened paragraph shows the model's text");
 });
 
-// Owner 2026-12-02 (replaces O22-05 (а)): «Неизвестно» is retired, so nothing chosen is an empty list and the visitor's cell is left out
-// altogether. The stored value is never rewritten: an empty value stays empty.
-test("owner 2026-12-02 shownTransmissionRoutes: nothing chosen is an empty list; real routes and unknown words read as parseTransmissionRoutes", () => {
-  for (const empty of ["", "   ", ",", " , ,, ", "\n,\t"]) assert.deepEqual(shownTransmissionRoutes(empty), [], JSON.stringify(empty));
-  assert.deepEqual(shownTransmissionRoutes("Неизвестно"), [], "the retired name is no route");
-  assert.deepEqual(shownTransmissionRoutes("неизвестно"), []);
+// Owner 2026-12-02 (round 11, replaces O22-05 (а)): «Неизвестно» is retired, and nothing chosen READS as «Не распространяется» on the card. The
+// stored value is never rewritten: an empty value stays empty, and the editor's own field says «Не указан».
+test("owner 2026-12-02 (round 11) shownTransmissionRoutes: nothing chosen reads as «Не распространяется»; everything else as parseTransmissionRoutes", () => {
+  for (const empty of ["", "   ", ",", " , ,, ", "\n,\t"]) assert.deepEqual(shownTransmissionRoutes(empty), ["Не распространяется"], JSON.stringify(empty));
+  assert.deepEqual(shownTransmissionRoutes("Неизвестно"), ["Не распространяется"], "the retired name is no route, so it reads as nothing chosen");
+  assert.deepEqual(shownTransmissionRoutes("неизвестно"), ["Не распространяется"]);
   for (const value of ["Аэрозольный, Половой путь", "Половой путь, Аэрозольный", "Воздушно-капельный", "Неизвестно, Половой", "Слюна грызунов", "Аэрозольный, Слюна грызунов"]) {
     assert.deepEqual(shownTransmissionRoutes(value), parseTransmissionRoutes(value), value);
   }
   assert.deepEqual(shownTransmissionRoutes("Аэрозольный, Половой путь"), ["Аэрозольный", "Половой путь"]);
   assert.deepEqual(shownTransmissionRoutes("Слюна грызунов"), ["Слюна грызунов"], "an unknown word without routes is shown as itself");
+  assert.equal(canonicalTransmission(""), "", "the stored value is never rewritten");
   // T-26.2-09: the garbage guards of the parser hold (12 values at most, 120 characters each).
   const garbage = Array.from({ length: 40 }, (_, index) => `x${index}${"я".repeat(300)}`).join(",");
   const shown = shownTransmissionRoutes(garbage);
@@ -308,12 +309,12 @@ test("owner 2026-12-02 the live mode: with no route chosen the transmission axis
   const live = read("../components/portia-editor-live.tsx");
   const choice = sliceOf(live, /export function LiveChoice\(/, /\n\}\n/);
   // Owner 2026-11-26: the routes are read once (each drawn with its icon, as the visitor's), their names joined for the button's label.
-  assert.match(choice, /const routes = target\.kind === "virus-class" && target\.axis === "transmission" \? shownTransmissionRoutes\(value\) : null;/);
+  assert.match(choice, /const routes = target\.kind === "virus-class" && target\.axis === "transmission" \? parseTransmissionRoutes\(value\) : null;/);
   assert.match(choice, /routes\?\.length\s*\? routes\.join\(TRANSMISSION_SEPARATOR\)/);
   assert.match(choice, /<span className="route-item is-still" key=\{name\}>\{icon && <PortiaIcon name=\{icon\} className="class-badge" \/>\}\{name\}<\/span>/, "the visitor's still route in place");
   assert.match(choice, /\(value \|\| liveCopy\.choiceEmpty\)/, "every other choice is unchanged");
   assert.match(live, /choiceEmpty: "Не указан",/);
-  assert.match(live, /import \{[^}]*\bshownTransmissionRoutes\b[^}]*\} from "@\/lib\/transmission-routes"/);
+  assert.match(live, /import \{[^}]*\bparseTransmissionRoutes\b[^}]*\} from "@\/lib\/transmission-routes"/);
 });
 
 test("owner 2026-11-22: in live mode a press in the routes panel reaches its checkbox and does not close the live popover", () => {

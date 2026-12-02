@@ -53,9 +53,9 @@ export const combinationCopy = {
   /** Owner 2026-11-29 (round 4): five viruses and pathogens in a card at most, the counts summed. */
   fill: (total: number) => `В карте ${total} из ${MAX_CARD_TOTAL}`,
   cardAdd: "+ КАРТА",
-  /** Owner 2026-12-02 (round 9): what this card resets in the next one — set on the card, because it is the state of this chain. */
-  resets: "Сбрасывает у следующей карты",
-  resetNote: "Заметка",
+  /** Owner 2026-12-02 (rounds 9 and 11): what a card takes away from the next one — kept on the card, shown under the row, never inside the card. */
+  resetsFrom: (from: string, to: string) => `Карта ${from} → карта ${to}: сбрасывает`,
+  resetsNone: "ничего",
   cardAddLabel: "Добавить карту в конец последовательности",
   cardRemove: "Убрать карту",
   phraseAdd: { pros: "Новый плюс", cons: "Новый минус" } satisfies Record<PhraseSide, string>,
@@ -309,15 +309,6 @@ export function CombinationRecord({ combination, edit, statsOf = () => undefined
                 </li>)}
               </ul>}
               {adder ?? (!entries.length && <span className="combo-slot-empty">{combinationCopy.emptySlot}</span>)}
-              {/* Owner 2026-12-02 (round 9): the resets live here, on the card, and only where there is a next card to reset. */}
-              {edit && stored && index < combination.cards.length - 1 && <span className="combo-card-resets">
-                <small>{combinationCopy.resets}</small>
-                <span className="calc-chips" role="group" aria-label={`${combinationCopy.slot(number)}: ${combinationCopy.resets}`}>
-                  {CALC_RESETS.map((reset) => <button key={reset} type="button" className="calc-chip" aria-pressed={!!card?.resets?.includes(reset)}
-                    onClick={() => change((item) => { const target = item.cards[index]; if (!target) return; const list = target.resets ? [...target.resets] : []; const at = list.indexOf(reset); if (at >= 0) list.splice(at, 1); else list.push(reset); if (list.length) target.resets = CALC_RESETS.filter((one) => list.includes(one)); else delete target.resets; })}>{calcResetLabels[reset]}</button>)}
-                </span>
-              </span>}
-              {!edit && card?.resets?.length && index < combination.cards.length - 1 ? <span className="combo-card-resets is-still"><small>{combinationCopy.resets}</small><b>{card.resets.map((reset) => calcResetLabels[reset]).join(", ")}</b></span> : null}
               <span className="combo-card-mark" aria-hidden="true">{number}</span>
               <span className="combo-card-foot">
                 <span className="combo-card-pips" role="img" aria-label={combinationCopy.fill(total)} title={combinationCopy.fill(total)}>{Array.from({ length: MAX_CARD_TOTAL }, (_, pip) => <i key={pip} className={pip < total ? "is-on" : undefined} />)}</span>
@@ -330,6 +321,17 @@ export function CombinationRecord({ combination, edit, statsOf = () => undefined
             <button type="button" className="combo-slot-add combo-card-add" aria-label={combinationCopy.cardAddLabel} onClick={() => change((item) => { addCombinationCard(item); })}>{combinationCopy.cardAdd}</button>
           </li>}
         </ol>
+        {/* Owner 2026-12-02 (round 11, «сбрасывать у следующей карты — не в самой карте»): the resets stand under the row, one line per passage
+            from a card to the next; the card itself keeps only its viruses. */}
+        {combination.cards.length > 1 && <ul className="combo-resets">
+          {combination.cards.slice(0, -1).map((card, index) => <li key={index} className="combo-reset-row">
+            <span className="combo-reset-label">{combinationCopy.resetsFrom(two(index + 1), two(index + 2))}</span>
+            {edit ? <span className="calc-chips" role="group" aria-label={combinationCopy.resetsFrom(two(index + 1), two(index + 2))}>
+              {CALC_RESETS.map((reset) => <button key={reset} type="button" className="calc-chip" aria-pressed={!!card.resets?.includes(reset)}
+                onClick={() => change((item) => { const target = item.cards[index]; if (!target) return; const list = target.resets ? [...target.resets] : []; const at = list.indexOf(reset); if (at >= 0) list.splice(at, 1); else list.push(reset); if (list.length) target.resets = CALC_RESETS.filter((one) => list.includes(one)); else delete target.resets; })}>{calcResetLabels[reset]}</button>)}
+            </span> : <b>{card.resets?.length ? card.resets.map((reset) => calcResetLabels[reset]).join(", ") : combinationCopy.resetsNone}</b>}
+          </li>)}
+        </ul>}
       </DossierSection>
       <section className="combo-outcome">
         <div className="combo-result">

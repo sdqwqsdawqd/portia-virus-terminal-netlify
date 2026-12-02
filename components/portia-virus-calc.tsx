@@ -5,9 +5,10 @@ import { LevelPicker } from "@/components/portia-level-picker";
 import { calcCopy, unitOf, type CalcNotes } from "@/components/portia-virus-calc-panel";
 import type { Mutation, MutationTrigger } from "@/lib/portia-content";
 import {
-  CALC_CATEGORIES, CALC_PARAMS, calcCategoryLabels, calcIsHidden, calcLevelOf, calcParamLabels, emptyVirusCalc, MAX_CALC_ABILITIES, MAX_CALC_VARIANTS,
+  CALC_CATEGORIES, CALC_PARAMS, calcCategoryLabels, calcLevelOf, calcParamLabels, calcShows, emptyVirusCalc, MAX_CALC_ABILITIES, MAX_CALC_VARIANTS,
   MAX_HP, normalizeVirusCalc, countOf, paramValue, percent, tenths, MAX_SECONDS, type CalcCategory, type CalcParam, type VirusCalc,
 } from "@/lib/virus-calc";
+import { TRANSMISSION_ROUTES } from "@/lib/transmission-routes";
 
 // Owner 2026-11-30 (round 5, «уродливо выглядят … сделай интерфейс намного удобнее»): the editor's form of «Данные для расчёта» in the place of the
 // visitor's panel, built like it — five plates, each a list of variants (a number and an optional label, smallest first) with a field that adds the next
@@ -63,12 +64,11 @@ export function VirusCalcEditor({ calc, notes, recordId, recordLevel, onChange }
     onChange(normalizeVirusCalc(draft));
   };
   const seconds = (raw: string) => tenths(raw, MAX_SECONDS);
-  const shows = (category: CalcCategory) => !calcIsHidden(value, category);
+  const shows = (category: CalcCategory) => calcShows(value, category);
+  // Owner 2026-12-02 (round 11): a chip writes the whole list the record shows, so the default three are the default only until they are touched.
   const toggleCategory = (category: CalcCategory) => write((draft) => {
-    const list = draft.hidden ? [...draft.hidden] : [];
-    const at = list.indexOf(category);
-    if (at >= 0) list.splice(at, 1); else list.push(category);
-    if (list.length) draft.hidden = CALC_CATEGORIES.filter((item) => list.includes(item)); else delete draft.hidden;
+    const current = CALC_CATEGORIES.filter((item) => calcShows(draft, item));
+    draft.shown = current.includes(category) ? current.filter((item) => item !== category) : CALC_CATEGORIES.filter((item) => current.includes(item) || item === category);
   });
   const levelPicker = (category: CalcCategory) => <LevelPicker name={`calc-${category}-${recordId}`} min={calcLevelOf({}, category, recordLevel)} value={calcLevelOf(value, category, recordLevel)}
     onChange={(level) => write((draft) => { draft.levels = { ...draft.levels, [category]: level }; })} />;
@@ -122,6 +122,15 @@ export function VirusCalcEditor({ calc, notes, recordId, recordLevel, onChange }
         {shows("infection") && <div className="calc-risk">
           <span className="calc-risk-title">{calcCopy.infection}<span className="calc-level" title={calcCopy.levelOf(calcCopy.infection)}>{levelPicker("infection")}</span></span>
           <NumberField value={value.infectionRisk} label={calcCopy.infection} unit="%" clean={(raw) => percent(raw)} onCommit={(next) => write((draft) => { draft.infectionRisk = next; })} />
+          {/* Owner 2026-12-02 (round 11): «ставь именно способы самих этих заражений» — the six routes of the classification, one press each. */}
+          <div className="calc-chips" role="group" aria-label={calcCopy.infectionWays}>
+            {TRANSMISSION_ROUTES.map((route) => <button key={route.name} type="button" className="calc-chip" aria-pressed={!!value.infectionRoutes?.includes(route.name)}
+              onClick={() => write((draft) => {
+                const list = draft.infectionRoutes ?? [];
+                const next = list.includes(route.name) ? list.filter((name) => name !== route.name) : [...list, route.name];
+                if (next.length) draft.infectionRoutes = next; else delete draft.infectionRoutes;
+              })}>{route.name}</button>)}
+          </div>
         </div>}
         {shows("death") && <div className="calc-risk">
           <span className="calc-risk-title">{calcCopy.death}<span className="calc-level" title={calcCopy.levelOf(calcCopy.death)}>{levelPicker("death")}</span></span>

@@ -4525,9 +4525,18 @@ button.info-video-thumb { cursor: pointer; }
 .mutation-paste { display: grid; gap: 6px; }
 .mutation-paste-tools { display: flex; flex-wrap: wrap; gap: 6px; }
 /* Owner 2026-12-02 (round 9): a card of a combination says what it resets in the next card. */
-.combo-card-resets { display: grid; gap: 4px; margin-top: 8px; }
-.combo-card-resets > small { color: #6f695d; font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; }
-.combo-card-resets.is-still > b { color: var(--ink); font: 600 12px var(--sans); }
+.combo-resets { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.combo-reset-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.combo-reset-label { color: #6f695d; font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; }
+.combo-reset-row > b { color: var(--ink); font: 600 12px var(--sans); }
+/* Owner 2026-12-02 (round 11): a variation is a row that opens — the name, one line of numbers, and «ПОДРОБНЕЕ» for the rest. */
+.mutation-toggle { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; width: 100%; margin-top: 6px; padding: 6px 0; border: 0; border-top: 1px solid #d7d1c3; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.mutation-summary { min-width: 0; color: #6f695d; font: 12px/1.5 var(--mono); overflow-wrap: anywhere; }
+.mutation-toggle-mark { margin-left: auto; color: var(--teal-dim); font: 700 11px var(--sans); letter-spacing: .08em; white-space: nowrap; }
+@media (hover: hover) { .mutation-toggle:hover .mutation-toggle-mark { color: var(--teal); } }
+.mutation-toggle:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.mutation-body { display: grid; gap: 8px; margin-top: 8px; }
+@media (max-width: 900px) { .mutation-toggle { min-height: var(--tap-target); } }
 .calc-level { display: inline-flex; align-items: center; gap: 6px; }
 .calc-level > small { color: #6f695d; font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; }
 .calc-level .access-level-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

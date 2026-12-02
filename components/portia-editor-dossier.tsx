@@ -16,7 +16,7 @@ import { dropPlaces, dropSlot, edgeMarker, edgeScroll, moveTarget, sameLine, typ
 import { HOLD_MS, hasPlaceToGo, holdStep, holdTargetAllowed, idleHold, type HoldState, type HoldTarget } from "@/lib/hold-gesture";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import { CardTabs, cardTabsCopy, useCardTabSelection } from "@/components/portia-editor-card-tabs";
-import { TRANSMISSION_CHOICES, formatTransmissionRoutes, parseTransmissionRoutes, shownTransmissionRoutes, toggleTransmissionRoute, transmissionDescription } from "@/lib/transmission-routes";
+import { TRANSMISSION_CHOICES, formatTransmissionRoutes, parseTransmissionRoutes, toggleTransmissionRoute, transmissionDescription } from "@/lib/transmission-routes";
 import { ROUTE_PANEL_WIDTH, routeAnchorVisible, routePanelPlacement, type RoutePanelPlace } from "@/lib/route-dropdown-position";
 import { usePopoverFit } from "@/components/portia-popover-fit";
 
@@ -523,7 +523,8 @@ export function TransmissionRoutesField({ label, value, onChange }: { label: str
   const selected = parseTransmissionRoutes(value);
   // Owner 2026-12-02: nothing chosen is nothing checked; the button says «Не указан». The value itself stays as it is, and a stored «Неизвестно»
   // of the old list reads as nothing (lib/transmission-routes.ts).
-  const shown = shownTransmissionRoutes(value);
+  // Owner 2026-12-02 (round 11): the editor sees what is actually stored — an unfilled field says «Не указан», while the card reads it as «Не распространяется».
+  const shown = parseTransmissionRoutes(value);
   const known = new Set(TRANSMISSION_CHOICES.map((choice) => choice.name));
   const extras = selected.filter((item) => !known.has(item));
   // The button and the panel are one drop-down for the press and the focus, though the panel lives elsewhere in the page.
