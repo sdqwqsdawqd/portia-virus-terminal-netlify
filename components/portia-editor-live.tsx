@@ -1216,7 +1216,9 @@ export function createLiveApi(app: LiveApp, bridge: LiveEditorBridge, hooks: Liv
           <div className="calc-note">{notes[key]}</div>
         </section>)}
       </div>
-      <CalcWindow title={calcCopy.window} subtitle={virus.name} filled={!!virus.calc}>
+      {/* Owner 2026-12-02 (round 14): the window says whose numbers it holds — the kind of the record, its code and its name. The description of a
+          virus stays in «ОПИСАНИЕ» of the dossier (the stored `physiology`), so the window of a virus carries no description of its own. */}
+      <CalcWindow title={calcCopy.window} subtitle={virus.name} code={virus.code} kind={calcCopy.windowKind[virus.kind === "pathogen" ? "pathogen" : "virus"]} filled={!!virus.calc}>
         <VirusCalcEditor calc={virus.calc} recordId={virus.id} recordLevel={virus.level} onChange={(next) => bridge.changeDraft((draft) => {
           const target = [...draft.viruses, ...draft.recycledViruses].find((item) => item.id === virus.id);
           if (!target) return;
@@ -1225,8 +1227,11 @@ export function createLiveApi(app: LiveApp, bridge: LiveEditorBridge, hooks: Liv
       </CalcWindow>
     </div>,
     // Owner 2026-12-02 (round 10): the same form for a variation, plus «Дублировать» — eight near-identical variations are written by copying one.
-    mutationCalc: (virus, index) => <MutationCalcEditor
+    mutationCalc: (virus, index, description) => <MutationCalcEditor
       mutation={virus.mutations[index]}
+      index={index}
+      virusName={virus.name}
+      description={description}
       recordId={`${virus.id}-m${index}`}
       recordLevel={virus.level}
       dangers={classificationOptions.danger.map((option) => option.value)}

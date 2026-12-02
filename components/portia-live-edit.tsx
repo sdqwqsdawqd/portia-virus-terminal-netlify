@@ -51,7 +51,9 @@ export type LiveEditApi = {
   /** Owner 2026-12-02 (round 8): the form of «ХАРАКТЕРИСТИКИ»; the words of PPU come with it, each shown under its own number. */
   calc?: (virus: Virus, notes: CalcNotes) => ReactNode;
   /** Owner 2026-12-02 (round 10): the same form for a variation — its own numbers, danger and when it appears, plus «Дублировать». */
-  mutationCalc?: (virus: Virus, index: number) => ReactNode;
+  /** Owner 2026-12-02 (round 14): `description` is the variation's own description, drawn by the card; the form keeps it with the numbers, so the
+   *  window of «Данные для расчёта» shows and edits it instead of leaving the editor guessing whose numbers it holds. */
+  mutationCalc?: (virus: Virus, index: number, description?: ReactNode) => ReactNode;
   /** «Справочник»: the section a card lies in (its page's eyebrow `title`), a choice that moves the card to another section. */
   cardSection: (cardId: string, title: string) => ReactNode;
   /** «Справочник»: the last tile of a section's grid, which adds a card there. */

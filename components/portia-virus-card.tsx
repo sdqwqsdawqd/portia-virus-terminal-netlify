@@ -265,10 +265,15 @@ function MutationCard({ mutation, index, order, live, picture, virus, plain, tex
 }) {
   const [open, setOpen] = useState(false);
   const summary = mutationSummary(mutation);
+  // Owner 2026-12-02 (round 14): in the editor the description travels with the numbers — the form puts it under the row while the window of
+  // «Данные для расчёта» is shut and inside the window while it stands open, so it is written in one place and never mounted twice.
+  const description = live
+    ? live.rich({ kind: "mutation-description", virusId: virus.id, index }, { text: mutation.description, document: formattedText[portiaTextKey.mutation(virus.id, index)] })
+    : <FormattedText text={mutation.description} document={formattedText[portiaTextKey.mutation(virus.id, index)]} {...text} />;
   const body = <>
-    {live ? live.rich({ kind: "mutation-description", virusId: virus.id, index }, { text: mutation.description, document: formattedText[portiaTextKey.mutation(virus.id, index)] }) : <FormattedText text={mutation.description} document={formattedText[portiaTextKey.mutation(virus.id, index)]} {...text} />}
+    {!live?.mutationCalc && description}
     {!live && mutationTriggerText(mutation) && <p className="mutation-trigger">{mutationTriggerText(mutation)}</p>}
-    {live?.mutationCalc ? live.mutationCalc(virus, index) : <VirusCalcPanel calc={mutation.calc} />}
+    {live?.mutationCalc ? live.mutationCalc(virus, index, description) : <VirusCalcPanel calc={mutation.calc} />}
   </>;
   return <section className={`mutation-card${open ? " is-open" : ""}`} {...order?.rowProps}>
     {order?.handle}

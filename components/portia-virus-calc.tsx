@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { levelCopy } from "@/lib/level-copy";
 
@@ -25,32 +25,93 @@ import { CONTAGION_WAYS, normalizeContagionWays } from "@/lib/contagion-ways";
 // category its own level. What the virus does to the next card left for the card of the combination.
 
 /**
+ * Tab and Shift+Tab go round the stops of the window: past the last one the browser would hand the focus to its own interface, so the window takes it
+ * back to the first, and the other way round. The page behind a modal dialog is inert, so nothing outside can take the focus. The same device as the
+ * framing dialog of D-66 (components/portia-image-framing.tsx, keepFocusInside); a field of formatted text is a stop too, hence contenteditable.
+ */
+function keepFocusInside(event: KeyboardEvent<HTMLDialogElement>) {
+  const dialog = event.currentTarget;
+  const stops = Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex="0"]'));
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  if (!first || !last) return;
+  const active = document.activeElement;
+  const inside = !!active && dialog.contains(active);
+  if (event.shiftKey ? !inside || active === first : !inside || active === last) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  }
+}
+
+/**
  * Owner 2026-12-02 (round 12, «при нажатии появится в отдельном окне… в полный экран, где будет подробнее всё рассказываться»): the numbers are no
  * longer spread over the page of the editor. A button opens them in a window that fills the screen; the words of the dossier stay where they are.
  * A modal in the top layer, marked as a floating layer so a press inside it does not close the live popover it was opened from (as the framing
  * dialog of D-66 does).
+ *
+ * Owner 2026-12-02 (round 14, «выглядит крайне убогим… появляется нижняя полоса, где не рассказывается про вирус… нужно, чтобы описание появлялось»):
+ * the head of the window now says WHOSE numbers these are — the kind of the record, its code, its name, and for a variation the name of the virus it
+ * belongs to — and the body is paper, as the dossier is, so the plates of the data read like the plates of the dossier instead of grey boxes on a dark
+ * panel. `description` is the record's own description: the window shows it above the data, and while the window is shut the same node stands on the
+ * page under the button (one mounting at a time, so the editor's field of formatted text and its format panel stay one field).
  */
-export function CalcWindow({ title, subtitle, filled, children }: { title: string; subtitle?: string; filled: boolean; children: ReactNode }) {
+export function CalcWindow({ title, subtitle, kind, owner, code, description, filled, children }: {
+  title: string;
+  /** The record's own name, the big line of the head. */
+  subtitle?: string;
+  /** What kind of record it is: «Вирус», «Патоген», «Вариация», «Порождение». */
+  kind?: string;
+  /** For a variation: the line «вариация вируса «…»», so the window never leaves it unclear whose numbers these are. */
+  owner?: string;
+  /** The code of the virus, or the place of a variation in its list (M-01). */
+  code?: string;
+  /** The record's description, shown and edited in the window; without it the window holds the data alone. */
+  description?: ReactNode;
+  filled: boolean;
+  children: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const attach = (node: HTMLDialogElement | null) => {
-    dialogRef.current = node;
-    if (node && !node.open) node.showModal();
-  };
+  const titleId = useId();
+  const nameId = useId();
+  const openRef = useRef<HTMLButtonElement | null>(null);
+  const attach = (node: HTMLDialogElement | null) => { if (node && !node.open) node.showModal(); };
+  // The focus goes back to the button that opened the window once it is gone (while it stands the page behind it is inert).
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) openRef.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
+  const name = subtitle && subtitle.trim() ? subtitle : calcCopy.windowNoName;
+  const state = filled ? calcCopy.windowFilled : calcCopy.windowEmpty;
+  const head = <header className="calc-window-head">
+    <div className="calc-window-who">
+      <span className="calc-window-kicker"><span id={titleId}>{title}</span>{kind && <b>{kind}</b>}</span>
+      <h2 id={nameId}>{code && <span className="calc-window-code">{code}</span>}{name}</h2>
+      {owner && <p className="calc-window-owner">{owner}</p>}
+    </div>
+    <button type="button" className="secondary-control calc-window-close" onClick={() => setOpen(false)}>{calcCopy.windowClose}</button>
+  </header>;
   return <>
-    <button type="button" className="secondary-control calc-open" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-      {title}{filled ? "" : ` · ${calcCopy.windowEmpty}`} <span aria-hidden="true">▸</span>
+    {/* While the window is shut the description stays on the page, where the format panel of the editor reaches it. */}
+    {description !== undefined && !open && <div className="calc-subject-about">{description}</div>}
+    <button ref={openRef} type="button" className="secondary-control calc-open" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      {title} <span className="calc-open-state" data-filled={filled ? "true" : undefined}>{state}</span> <span aria-hidden="true">▸</span>
     </button>
-    {open && createPortal(<dialog ref={attach} className="portia-dialog calc-window" data-floating-layer="" aria-modal="true" aria-label={title}
+    {open && createPortal(<dialog ref={attach} className="portia-dialog calc-window" data-floating-layer="" aria-modal="true" aria-labelledby={`${titleId} ${nameId}`}
       onCancel={(event) => { event.preventDefault(); setOpen(false); }}
-      onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setOpen(false); } }}>
+      onKeyDown={(event) => {
+        if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setOpen(false); }
+        else if (event.key === "Tab") keepFocusInside(event);
+      }}>
       <div>
-        <div className="calc-window-head">
-          <h2>{title}</h2>
-          {subtitle && <p>{subtitle}</p>}
-          <button type="button" className="secondary-control calc-window-close" onClick={() => setOpen(false)}>{calcCopy.windowClose}</button>
+        {head}
+        <div className="calc-window-body">
+          {description !== undefined && <section className="calc-window-about">
+            <h3>{calcCopy.windowDescription}</h3>
+            <div className="calc-window-description">{description}</div>
+          </section>}
+          {children}
         </div>
-        <div className="calc-window-body">{children}</div>
       </div>
     </dialog>, document.body)}
   </>;
@@ -122,15 +183,19 @@ export function VirusCalcEditor({ calc, notes, recordId, recordLevel, onChange }
   };
   const remove = (label: string, action: () => void) => <button type="button" className="calc-icon-button is-remove" aria-label={`${calcCopy.remove}: ${label}`} title={calcCopy.remove} onClick={action}><span aria-hidden="true">×</span></button>;
   return <div className="calc-panel is-edit">
+    {/* Owner 2026-12-02 (round 9): the record keeps only the categories it needs — a press leaves one out or brings it back.
+        Owner 2026-12-02 (round 14): the row stands on a line of its own and fills the width, with its caption and a word of what a press does; the
+        chips of «Что показывать» are a choice, not a danger, so they light up teal (`is-pick`) and not in the red of «Опасность». */}
     <div className="calc-panel-head">
-      <span>{calcCopy.title}</span>
-      {/* Owner 2026-12-02 (round 9): the record keeps only the categories it needs — a press leaves one out or brings it back. */}
       <span className="calc-shown" role="group" aria-label={calcCopy.shownCategories}>
         <small>{calcCopy.shownCategories}</small>
-        {CALC_CATEGORIES.map((category) => <button key={category} type="button" className="calc-chip" aria-pressed={shows(category)} onClick={() => toggleCategory(category)}>{calcCategoryLabels[category]}</button>)}
+        {CALC_CATEGORIES.map((category) => <button key={category} type="button" className="calc-chip is-pick" aria-pressed={shows(category)} onClick={() => toggleCategory(category)}>{calcCategoryLabels[category]}</button>)}
       </span>
+      <em>{calcCopy.shownHint}</em>
     </div>
-    <div className="calc-tiles">
+    {/* Owner 2026-12-02 (round 14): a part the record does not show leaves no empty grid behind it; with nothing shown at all the panel says so. */}
+    {!CALC_CATEGORIES.some(shows) && <p className="calc-empty">{calcCopy.nothingHere}</p>}
+    {CALC_PARAMS.some(shows) && <div className="calc-tiles">
       {CALC_PARAMS.filter(shows).map((param) => <section key={param} className="calc-tile is-edit">
         <h4>{calcParamLabels[param]}{unitOf(param) && <small> {unitOf(param)}</small>}<span className="calc-level" title={calcCopy.levelOf(calcParamLabels[param])}>{levelPicker(param)}</span></h4>
         {value.stats[param].length > 0 && <ul className="calc-variant-rows">{value.stats[param].map((variant, index) => <li key={`${variant.value}:${variant.label}`}>
@@ -143,11 +208,14 @@ export function VirusCalcEditor({ calc, notes, recordId, recordLevel, onChange }
         {param === "hp" && notes?.hp !== undefined && <div className="calc-note">{notes.hp}</div>}
         {param === "speed" && notes?.speed !== undefined && <div className="calc-note">{notes.speed}</div>}
       </section>)}
-    </div>
+    </div>}
     {shows("abilities") && <section className="calc-block">
       <h4>{calcCopy.abilities}<span className="calc-level" title={calcCopy.levelOf(calcCopy.abilities)}>{levelPicker("abilities")}</span></h4>
       {notes?.abilities !== undefined && <div className="calc-note">{notes.abilities}</div>}
-      <ul className="calc-abilities is-edit">
+      {/* Owner 2026-12-02 (round 14, «появляется нижняя полоса»): with no ability written the block said nothing and left a dashed strip the height of
+          a card across the window. Now it says one quiet line, and «+ СПОСОБНОСТЬ» is a compact control under the list, not a card inside it. */}
+      {value.abilities.length === 0 && <p className="calc-empty">{calcCopy.abilitiesNone}</p>}
+      {value.abilities.length > 0 && <ul className="calc-abilities is-edit">
         {value.abilities.map((ability, index) => <li key={index}>
           <div className="calc-ability-head">
             <TextField className="is-name" value={ability.name} label={calcCopy.abilityName} onCommit={(text) => write((draft) => { if (text) draft.abilities[index].name = text; else draft.abilities.splice(index, 1); })} />
@@ -173,8 +241,8 @@ export function VirusCalcEditor({ calc, notes, recordId, recordLevel, onChange }
             <span>{calcCopy.reach}</span><NumberField value={ability.reach ?? null} label={`${calcCopy.abilityWays}: ${calcCopy.reach}`} unit={calcCopy.studs} clean={(raw) => tenths(raw, MAX_STUDS)} onCommit={(next) => write((draft) => { draft.abilities[index].reach = next; })} />
           </div>}
         </li>)}
-        {value.abilities.length < MAX_CALC_ABILITIES && <li className="calc-ability-add"><AbilityAdder onAdd={(name) => write((draft) => { draft.abilities.push({ name, cooldown: null, duration: null, damage: null, description: "" }); })} /></li>}
-      </ul>
+      </ul>}
+      {value.abilities.length < MAX_CALC_ABILITIES && <AbilityAdder onAdd={(name) => write((draft) => { draft.abilities.push({ name, cooldown: null, duration: null, damage: null, description: "" }); })} />}
     </section>}
     {(shows("infection") || shows("death")) && <section className="calc-block">
       <h4>{calcCopy.risks}</h4>
@@ -217,12 +285,22 @@ export function VirusCalcEditor({ calc, notes, recordId, recordLevel, onChange }
  * Owner 2026-12-02 (round 10): the form of one variation under its description — its danger in chips, when it appears, and the same «Данные для
  * расчёта» the virus has (its own categories and its own levels). «Дублировать» is the way eight near-identical variations get written: copy, then
  * change the one number that differs.
+ *
+ * Owner 2026-12-02 (round 14, «особенно для мутации вируса»): the two rows of bare chips said nothing about themselves — each group now stands in a
+ * named field («Что это», «Опасность», «Появляется»), so the form reads as a form; the window it opens is told whose numbers it holds (the variation's
+ * name and place, the name of its virus) and carries the variation's own description.
  */
-export function MutationCalcEditor({ mutation, recordId, recordLevel, dangers, onChange, onDuplicate }: {
+export function MutationCalcEditor({ mutation, index, virusName, recordId, recordLevel, dangers, description, onChange, onDuplicate }: {
   mutation: Mutation;
+  /** The place of the variation in its virus's list, so the window says M-01 as the card does. */
+  index?: number;
+  /** The name of the virus the variation belongs to, for the head of the window. */
+  virusName?: string;
   recordId: string;
   recordLevel: unknown;
   dangers: readonly string[];
+  /** The variation's description, shown and edited in the window (the editor's own field; the card shows it while the window is shut). */
+  description?: ReactNode;
   onChange: (update: (draft: Mutation) => void) => void;
   onDuplicate: () => void;
 }) {
@@ -232,22 +310,34 @@ export function MutationCalcEditor({ mutation, recordId, recordLevel, dangers, o
     update(next);
     if (next.chance === null && !next.note) delete draft.trigger; else draft.trigger = next;
   });
+  const kindLabel = mutationKindLabels[mutation.kind ?? "variation"];
   return <div className="mutation-calc">
-    {/* Owner 2026-12-02 (round 12): one quiet line — what kind it is, how dangerous, with what chance — instead of three rows of plates. */}
     <div className="mutation-calc-row">
-      <span className="calc-chips" role="group" aria-label={calcCopy.mutationKind}>
-        {MUTATION_KINDS.map((kind) => <button key={kind} type="button" className="calc-chip" aria-pressed={(mutation.kind ?? "variation") === kind}
-          onClick={() => onChange((draft) => { if (kind === "variation") delete draft.kind; else draft.kind = kind; })}>{mutationKindLabels[kind]}</button>)}
+      <span className="calc-field" role="group" aria-label={calcCopy.mutationKind}>
+        <small>{calcCopy.mutationKind}</small>
+        <span className="calc-chips">
+          {MUTATION_KINDS.map((kind) => <button key={kind} type="button" className="calc-chip is-pick" aria-pressed={(mutation.kind ?? "variation") === kind}
+            onClick={() => onChange((draft) => { if (kind === "variation") delete draft.kind; else draft.kind = kind; })}>{mutationKindLabels[kind]}</button>)}
+        </span>
       </span>
-      <span className="calc-chips" role="group" aria-label={calcCopy.mutationDanger}>
-        {dangers.map((name) => <button key={name} type="button" className="calc-chip" aria-pressed={mutation.danger === name}
-          onClick={() => onChange((draft) => { if (draft.danger === name) delete draft.danger; else draft.danger = name; })}>{name}</button>)}
+      <span className="calc-field is-wide" role="group" aria-label={calcCopy.mutationDanger}>
+        <small>{calcCopy.mutationDanger}</small>
+        <span className="calc-chips">
+          {dangers.map((name) => <button key={name} type="button" className="calc-chip" aria-pressed={mutation.danger === name}
+            onClick={() => onChange((draft) => { if (draft.danger === name) delete draft.danger; else draft.danger = name; })}>{name}</button>)}
+        </span>
       </span>
-      <span className="mutation-chance">{calcCopy.mutationChance}<NumberField value={trigger.chance} label={`${calcCopy.mutationTrigger}: ${calcCopy.mutationChance}`} unit="%" clean={(raw) => percent(raw)} onCommit={(next) => writeTrigger((draft) => { draft.chance = next; })} /></span>
+      <span className="calc-field is-trigger">
+        <small>{calcCopy.mutationTrigger}</small>
+        <span className="calc-trigger-row">
+          <span className="mutation-chance">{calcCopy.mutationChance}<NumberField value={trigger.chance} label={`${calcCopy.mutationTrigger}: ${calcCopy.mutationChance}`} unit="%" clean={(raw) => percent(raw)} onCommit={(next) => writeTrigger((draft) => { draft.chance = next; })} /></span>
+          <TextField value={trigger.note} label={`${calcCopy.mutationTrigger}: ${calcCopy.mutationNote}`} placeholder={calcCopy.mutationNote} onCommit={(text) => writeTrigger((draft) => { draft.note = text; })} />
+        </span>
+      </span>
       <button type="button" className="secondary-control mutation-duplicate" onClick={onDuplicate}>{calcCopy.mutationDuplicate}</button>
     </div>
-    <TextField value={trigger.note} label={`${calcCopy.mutationTrigger}: ${calcCopy.mutationNote}`} placeholder={calcCopy.mutationNote} onCommit={(text) => writeTrigger((draft) => { draft.note = text; })} />
-    <CalcWindow title={calcCopy.window} subtitle={mutation.name} filled={!!mutation.calc}>
+    <CalcWindow title={calcCopy.window} subtitle={mutation.name} kind={kindLabel} code={index === undefined ? undefined : `M-${String(index + 1).padStart(2, "0")}`}
+      owner={virusName ? calcCopy.windowOfVirus(virusName) : undefined} description={description} filled={!!mutation.calc}>
       <VirusCalcEditor calc={mutation.calc} recordId={recordId} recordLevel={recordLevel} onChange={(next) => onChange((draft) => { if (next) draft.calc = next; else delete draft.calc; })} />
     </CalcWindow>
   </div>;
@@ -278,6 +368,9 @@ function AbilityAdder({ onAdd }: { onAdd: (name: string) => void }) {
   const [typed, setTyped] = useState("");
   const done = () => { const name = typed.trim(); if (name) onAdd(name); setTyped(""); setOpen(false); };
   if (!open) return <button type="button" className="calc-add-card" onClick={() => setOpen(true)}>{calcCopy.abilityAdd}</button>;
-  return <input className="calc-text is-name" autoFocus value={typed} placeholder={calcCopy.abilityName} aria-label={calcCopy.abilityName} onChange={(event) => setTyped(event.target.value)} onBlur={done}
-    onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); done(); } if (event.key === "Escape") { setTyped(""); setOpen(false); } }} />;
+  // Owner 2026-12-02 (round 14): the field of the name stands in its own dashed row under the list, so it is not a card-sized hole in the grid.
+  return <div className="calc-add-row">
+    <input className="calc-text is-name" autoFocus value={typed} placeholder={calcCopy.abilityName} aria-label={calcCopy.abilityName} onChange={(event) => setTyped(event.target.value)} onBlur={done}
+      onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); done(); } if (event.key === "Escape") { setTyped(""); setOpen(false); } }} />
+  </div>;
 }

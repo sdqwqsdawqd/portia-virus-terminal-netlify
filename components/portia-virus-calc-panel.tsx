@@ -45,10 +45,16 @@ export const calcCopy = {
   mutationPaste: "Вставить списком",
   mutationPasteHint: "Строка на вариацию: 1500 Крупный",
   mutationPasteAdd: "Добавить",
-  // the window of round 12
+  // the window of round 12, reworked in round 14 (owner 2026-12-02: «появляется нижняя полоса, где не рассказывается про вирус»,
+  // «нужно, чтобы описание появлялось»): the window names the record it belongs to and carries its description.
   window: "ДАННЫЕ ДЛЯ РАСЧЁТА",
   windowEmpty: "пусто",
+  windowFilled: "заполнено",
   windowClose: "Закрыть",
+  windowNoName: "Без названия",
+  windowDescription: "Описание",
+  windowKind: { virus: "Вирус", pathogen: "Патоген" } as const,
+  windowOfVirus: (name: string) => `вариация вируса «${name}»`,
   levelOf: (name: string) => `Допуск: ${name}`,
   // the editor's words
   variantAdd: "+ значение",
@@ -58,6 +64,10 @@ export const calcCopy = {
   abilityName: "Название способности",
   abilityDescription: "В чём суть",
   deathNote: "Заметка о гибели",
+  // Owner 2026-12-02 (round 14): a part with nothing in it says so in one quiet line instead of leaving an empty strip.
+  nothingHere: "Пока ничего не записано",
+  abilitiesNone: "Ни одной способности",
+  shownHint: "Чипом убирают или возвращают часть расчёта",
 } as const;
 
 /** The card module reads numbers only through here, so its import list stays the pure one (lib/portia-template-builder.test.ts D-55). */
