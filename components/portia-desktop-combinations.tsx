@@ -10,7 +10,7 @@ import { normalizeSearch } from "@/lib/search-index";
 import { PortiaIllustration } from "@/components/portia-icons";
 import type { Virus } from "@/lib/portia-content";
 import { virusNameKey } from "@/lib/virus-catalog";
-import { CALC_PARAMS, calcParamLabels, calcParamUnits, numberText, spanText, type VirusCalc } from "@/lib/virus-calc";
+import { CALC_PARAMS, CALC_RESETS, calcParamLabels, calcParamUnits, calcResetLabels, numberText, spanText, type VirusCalc } from "@/lib/virus-calc";
 import { calculateCombination, calcVerdictLabels } from "@/lib/combination-calc";
 import { addCardEntry, addCombinationCard, cardRoom, cardTotal, ARCHIVE_SECTIONS, archiveSectionLabels, archiveWords, combinationNames, combinationSequenceLine, combinationSlots, filledCardCount, moveCardEntry, phraseChoices, removeCardEntry, setCardEntry, virusSourceLabels, type ArchiveSection, type CombinationChoice, type PhraseSide, type VirusSource } from "@/lib/virus-combinations";
 
@@ -53,6 +53,9 @@ export const combinationCopy = {
   /** Owner 2026-11-29 (round 4): five viruses and pathogens in a card at most, the counts summed. */
   fill: (total: number) => `В карте ${total} из ${MAX_CARD_TOTAL}`,
   cardAdd: "+ КАРТА",
+  /** Owner 2026-12-02 (round 9): what this card resets in the next one — set on the card, because it is the state of this chain. */
+  resets: "Сбрасывает у следующей карты",
+  resetNote: "Заметка",
   cardAddLabel: "Добавить карту в конец последовательности",
   cardRemove: "Убрать карту",
   phraseAdd: { pros: "Новый плюс", cons: "Новый минус" } satisfies Record<PhraseSide, string>,
@@ -306,6 +309,15 @@ export function CombinationRecord({ combination, edit, statsOf = () => undefined
                 </li>)}
               </ul>}
               {adder ?? (!entries.length && <span className="combo-slot-empty">{combinationCopy.emptySlot}</span>)}
+              {/* Owner 2026-12-02 (round 9): the resets live here, on the card, and only where there is a next card to reset. */}
+              {edit && stored && index < combination.cards.length - 1 && <span className="combo-card-resets">
+                <small>{combinationCopy.resets}</small>
+                <span className="calc-chips" role="group" aria-label={`${combinationCopy.slot(number)}: ${combinationCopy.resets}`}>
+                  {CALC_RESETS.map((reset) => <button key={reset} type="button" className="calc-chip" aria-pressed={!!card?.resets?.includes(reset)}
+                    onClick={() => change((item) => { const target = item.cards[index]; if (!target) return; const list = target.resets ? [...target.resets] : []; const at = list.indexOf(reset); if (at >= 0) list.splice(at, 1); else list.push(reset); if (list.length) target.resets = CALC_RESETS.filter((one) => list.includes(one)); else delete target.resets; })}>{calcResetLabels[reset]}</button>)}
+                </span>
+              </span>}
+              {!edit && card?.resets?.length && index < combination.cards.length - 1 ? <span className="combo-card-resets is-still"><small>{combinationCopy.resets}</small><b>{card.resets.map((reset) => calcResetLabels[reset]).join(", ")}</b></span> : null}
               <span className="combo-card-mark" aria-hidden="true">{number}</span>
               <span className="combo-card-foot">
                 <span className="combo-card-pips" role="img" aria-label={combinationCopy.fill(total)} title={combinationCopy.fill(total)}>{Array.from({ length: MAX_CARD_TOTAL }, (_, pip) => <i key={pip} className={pip < total ? "is-on" : undefined} />)}</span>

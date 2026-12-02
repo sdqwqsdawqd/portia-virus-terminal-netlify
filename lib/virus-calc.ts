@@ -4,10 +4,12 @@ import { requiredLevelOf, type AccessLevel } from "./access-levels.ts";
 // reads, kept in «База вирусов» so they are changed in one place.
 // Owner 2026-11-30 (round 5): every number has VARIANTS, not «от–до»: «ХП бывает 3 вариации, 4 вариации — с малого до большого». Each parameter is a
 // list of values (smallest first), each with an optional label («мелкий», «в ярости»). HP is on the detailed grid (5 to 100, 25 to 1000, 100 to 5000,
-// 500 above), speed and height are numbers in Roblox studs. Then the details: abilities with their cooldown and duration, the risk of infecting those
-// around, the death of the host (chance, from how many, after how long, a note), what the virus does to the NEXT card (resets of its parameters).
-// Two levels (owner decision): the numbers from `basicLevel`, the details (the labels of the variants among them) from `detailLevel`; neither below the
-// record's own level. The server sends a viewer only what their level opens (redactVirusCalc), the rest is a marker «closed from level N».
+// 500 above), speed, jump and height are numbers in Roblox studs. Then the abilities (cooldown, how long it lasts, the damage it deals), the risk of
+// infecting those around and the death of the host (chance, from how many, after how long, a note).
+// Owner 2026-12-02 (round 9): a level PER CATEGORY, not two for the whole («выбирать для каждой категории уровни допуска»), never below the record's
+// own; and a record may leave a category out altogether («некоторые аспекты можно убирать либо оставлять»). What the virus does to the NEXT card is
+// gone from here: it is the state of a chain, so it belongs to the combination's card. The server sends a viewer only what their level opens
+// (redactVirusCalc), the rest is a marker «closed from level N».
 
 // Owner 2026-12-02 (round 8): «прыжок» is a parameter of its own — the owner's own examples give it («прыжок 9-10 стадов»), in Roblox studs.
 export const CALC_PARAMS = ["hp", "speed", "jump", "height", "damage"] as const;
@@ -16,26 +18,36 @@ export const calcParamLabels: Record<CalcParam, string> = { hp: "ХП", speed: "
 /** The unit written after a number of the parameter. */
 export const calcParamUnits: Record<CalcParam, string> = { hp: "ХП", speed: "ст/с", jump: "ст", height: "ст", damage: "ед." };
 
-/** What a virus can reset in the next card of a combination. */
+/** What a card of a combination can reset in the NEXT card. Owner 2026-12-02 (round 9): this belongs to the combination, not to the virus — it is
+ *  the state of the chain, so it is set on the card (lib/portia-content.ts, CombinationCard.resets), never in the dossier. */
 export const CALC_RESETS = ["hp", "speed", "jump", "height", "damage", "abilities"] as const;
 export type CalcReset = (typeof CALC_RESETS)[number];
 export const calcResetLabels: Record<CalcReset, string> = { hp: "ХП", speed: "скорость", jump: "прыжок", height: "рост", damage: "урон", abilities: "способности" };
 
+/**
+ * Owner 2026-12-02 (round 9, «выбирать для каждой категории уровни допуска» and «некоторые аспекты можно убирать либо оставлять»): the parts of the
+ * data, each with a level of its own and each one the editor may leave out of this record altogether.
+ */
+export const CALC_CATEGORIES = [...CALC_PARAMS, "abilities", "infection", "death"] as const;
+export type CalcCategory = (typeof CALC_CATEGORIES)[number];
+export const calcCategoryLabels: Record<CalcCategory, string> = { ...calcParamLabels, abilities: "Способности", infection: "Заражение окружающих", death: "Гибель носителя" };
+
 export type CalcVariant = { value: number; label: string };
-export type CalcAbility = { name: string; cooldown: number | null; duration: number | null; description: string };
+/** Owner 2026-12-02 (round 9): «урон не отдельный от способностей» — an ability says how much damage it deals; the plate «Урон» stays for the rest. */
+export type CalcAbility = { name: string; cooldown: number | null; duration: number | null; damage: number | null; description: string };
 export type CalcHostDeath = { chance: number | null; threshold: number | null; delay: number | null; note: string };
-export type CalcNextCard = { resets: CalcReset[]; note: string };
 
 export type VirusCalc = {
   stats: Record<CalcParam, CalcVariant[]>;
   abilities: CalcAbility[];
   infectionRisk: number | null;
   hostDeath: CalcHostDeath;
-  nextCard: CalcNextCard;
-  basicLevel?: AccessLevel;
-  detailLevel?: AccessLevel;
-  /** Set only by the server's redaction for a viewer: the level that opens the numbers, the details. Never stored. */
-  withheld?: { basic?: AccessLevel; detail?: AccessLevel };
+  /** The level each category needs, when it is above the record's own. */
+  levels?: Partial<Record<CalcCategory, AccessLevel>>;
+  /** Categories this record leaves out: the editor does not ask for them and the dossier does not show them. */
+  hidden?: CalcCategory[];
+  /** Set only by the server's redaction for a viewer: the level that opens each category it closed. Never stored. */
+  withheld?: Partial<Record<CalcCategory, AccessLevel>>;
 };
 
 export const MAX_CALC_VARIANTS = 12;
@@ -104,7 +116,7 @@ const lineOf = (value: unknown, max: number) => textOf(value, max).replace(/\s+/
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 
 const emptyStats = (): Record<CalcParam, CalcVariant[]> => ({ hp: [], speed: [], jump: [], height: [], damage: [] });
-export const emptyVirusCalc = (): VirusCalc => ({ stats: emptyStats(), abilities: [], infectionRisk: null, hostDeath: { chance: null, threshold: null, delay: null, note: "" }, nextCard: { resets: [], note: "" } });
+export const emptyVirusCalc = (): VirusCalc => ({ stats: emptyStats(), abilities: [], infectionRisk: null, hostDeath: { chance: null, threshold: null, delay: null, note: "" } });
 
 /** The variants of a parameter as stored: valid numbers, smallest first, one per (value, label), capped. */
 export function normalizeVariants(param: CalcParam, value: unknown): CalcVariant[] {
@@ -121,12 +133,11 @@ export function normalizeVariants(param: CalcParam, value: unknown): CalcVariant
   }).sort((a, b) => a.value - b.value).slice(0, MAX_CALC_VARIANTS);
 }
 
-/** True when the data carries nothing (no number, no line, no level): no field is stored then. */
+/** True when the data carries nothing (no number, no line, no level, no hidden category): no field is stored then. */
 export function calcIsEmpty(calc: VirusCalc) {
   return CALC_PARAMS.every((param) => !calc.stats[param].length) && !calc.abilities.length && calc.infectionRisk === null
     && calc.hostDeath.chance === null && calc.hostDeath.threshold === null && calc.hostDeath.delay === null && !calc.hostDeath.note
-    && !calc.nextCard.resets.length && !calc.nextCard.note
-    && calc.basicLevel === undefined && calc.detailLevel === undefined && calc.withheld === undefined;
+    && calc.levels === undefined && calc.hidden === undefined && calc.withheld === undefined;
 }
 
 /** The data stored before round 5 (hpMin/hpMax, one speed, height and damage, `changes`) read as variants. */
@@ -146,18 +157,16 @@ export function normalizeVirusCalc(value: unknown): VirusCalc | undefined {
   if (!isRecord(value)) return undefined;
   const sourceStats: Record<string, unknown> = isRecord(value.stats) ? value.stats : legacyStats(value);
   const death = isRecord(value.hostDeath) ? value.hostDeath : {};
-  const next = isRecord(value.nextCard) ? value.nextCard : { note: value.nextCard };
   const calc: VirusCalc = {
     stats: Object.fromEntries(CALC_PARAMS.map((param) => [param, normalizeVariants(param, sourceStats[param])])) as Record<CalcParam, CalcVariant[]>,
     abilities: (Array.isArray(value.abilities) ? value.abilities : []).filter(isRecord).flatMap((ability): CalcAbility[] => {
       const name = lineOf(ability.name, MAX_ABILITY_NAME);
-      return name ? [{ name, cooldown: tenths(ability.cooldown, MAX_SECONDS), duration: tenths(ability.duration, MAX_SECONDS), description: textOf(ability.description, MAX_DESCRIPTION) }] : [];
+      return name ? [{ name, cooldown: tenths(ability.cooldown, MAX_SECONDS), duration: tenths(ability.duration, MAX_SECONDS), damage: tenths(ability.damage, MAX_HP), description: textOf(ability.description, MAX_DESCRIPTION) }] : [];
     }).slice(0, MAX_CALC_ABILITIES),
     infectionRisk: percent(value.infectionRisk),
     hostDeath: { chance: percent(death.chance), threshold: countOf(death.threshold), delay: tenths(death.delay, MAX_SECONDS), note: textOf(death.note, MAX_NOTE) },
-    nextCard: { resets: CALC_RESETS.filter((reset) => Array.isArray(next.resets) && next.resets.includes(reset)), note: textOf(next.note, MAX_NOTE) },
-    ...(value.basicLevel !== undefined ? { basicLevel: requiredLevelOf(value.basicLevel) } : {}),
-    ...(value.detailLevel !== undefined ? { detailLevel: requiredLevelOf(value.detailLevel) } : {}),
+    ...levelsOf(value),
+    ...hiddenOf(value),
     // The viewer's marker is kept (the visitor's own copy reads it to say what is closed), as the marker of a scientist record: a copy carrying it is a
     // viewer's copy, and the server refuses to save it (lib/level-placeholders.ts isViewerShapedContent). A damaged marker fails closed.
     ...(value.withheld !== undefined ? { withheld: withheldOf(value.withheld) } : {}),
@@ -168,44 +177,73 @@ export function normalizeVirusCalc(value: unknown): VirusCalc | undefined {
 function withheldOf(value: unknown): NonNullable<VirusCalc["withheld"]> {
   const marker = isRecord(value) ? value : {};
   const out: NonNullable<VirusCalc["withheld"]> = {};
-  if (marker.basic !== undefined) out.basic = requiredLevelOf(marker.basic);
-  if (marker.detail !== undefined) out.detail = requiredLevelOf(marker.detail);
-  return out.basic === undefined && out.detail === undefined ? { basic: 5 } : out;
+  for (const category of CALC_CATEGORIES) if (marker[category] !== undefined) out[category] = requiredLevelOf(marker[category]);
+  // A damaged marker fails closed: every category is then treated as closed at the highest level.
+  return Object.keys(out).length ? out : Object.fromEntries(CALC_CATEGORIES.map((category) => [category, 5 as AccessLevel]));
 }
 
-/** The levels in force: the numbers never below the record, the details never below the numbers. */
-export function calcLevels(calc: Pick<VirusCalc, "basicLevel" | "detailLevel">, recordLevel: unknown) {
-  const record = requiredLevelOf(recordLevel);
-  const basic = Math.max(record, calc.basicLevel ?? record) as AccessLevel;
-  const detail = Math.max(basic, calc.detailLevel ?? basic) as AccessLevel;
-  return { basic, detail };
+/** The level of each category as stored. The data of rounds 4-8 carried two: `basicLevel` for the numbers, `detailLevel` for everything else. */
+function levelsOf(value: Record<string, unknown>): Pick<VirusCalc, "levels"> {
+  const source: Record<string, unknown> = isRecord(value.levels) ? value.levels
+    : { ...Object.fromEntries(CALC_PARAMS.map((param) => [param, value.basicLevel])), abilities: value.detailLevel, infection: value.detailLevel, death: value.detailLevel };
+  const levels: NonNullable<VirusCalc["levels"]> = {};
+  for (const category of CALC_CATEGORIES) if (source[category] !== undefined) levels[category] = requiredLevelOf(source[category]);
+  return Object.keys(levels).length ? { levels } : {};
 }
+
+/** The categories this record leaves out, by name and in their own order, each once. */
+function hiddenOf(value: Record<string, unknown>): Pick<VirusCalc, "hidden"> {
+  const source = Array.isArray(value.hidden) ? value.hidden : [];
+  const list = CALC_CATEGORIES.filter((category) => source.includes(category));
+  return list.length ? { hidden: [...list] } : {};
+}
+
+/** The level a category needs: its own, never below the record's own. */
+export function calcLevelOf(calc: Pick<VirusCalc, "levels">, category: CalcCategory, recordLevel: unknown): AccessLevel {
+  const record = requiredLevelOf(recordLevel);
+  return Math.max(record, calc.levels?.[category] ?? record) as AccessLevel;
+}
+
+/** True when the record leaves this category out (owner 2026-12-02: «некоторые аспекты можно убирать либо оставлять»). */
+export const calcIsHidden = (calc: Pick<VirusCalc, "hidden"> | undefined, category: CalcCategory) => !!calc?.hidden?.includes(category);
 
 export const calcHasNumbers = (calc: VirusCalc) => CALC_PARAMS.some((param) => calc.stats[param].length > 0);
 
-/** True when the details hold anything (a label of a variant counts). */
+/** True when anything outside the five numbers holds something. */
 export const calcHasDetails = (calc: VirusCalc) => calc.abilities.length > 0 || calc.infectionRisk !== null
-  || calc.hostDeath.chance !== null || calc.hostDeath.threshold !== null || calc.hostDeath.delay !== null || calc.hostDeath.note !== ""
-  || calc.nextCard.resets.length > 0 || calc.nextCard.note !== "" || CALC_PARAMS.some((param) => calc.stats[param].some((variant) => variant.label !== ""));
+  || calc.hostDeath.chance !== null || calc.hostDeath.threshold !== null || calc.hostDeath.delay !== null || calc.hostDeath.note !== "";
+
+/** True when the category holds anything at all. */
+export function calcCategoryHas(calc: VirusCalc, category: CalcCategory): boolean {
+  if (category === "abilities") return calc.abilities.length > 0;
+  if (category === "infection") return calc.infectionRisk !== null;
+  if (category === "death") return calc.hostDeath.chance !== null || calc.hostDeath.threshold !== null || calc.hostDeath.delay !== null || calc.hostDeath.note !== "";
+  return calc.stats[category].length > 0;
+}
 
 /**
- * The viewer's copy of the data of an open record: what the viewer's level opens, the rest emptied with the level that opens it. Below the details the
- * numbers go without their labels (the same value once). The levels themselves are not sent. A record with no data stays without it.
+ * Owner 2026-12-02 (round 9): the viewer's copy, category by category. A category the viewer's level opens is copied whole; one it does not is left
+ * empty and its level written in `withheld`, so the dossier says from which level it opens and the calculator says it counted without it. A category
+ * the record leaves out is simply absent, and its absence is no withholding. The levels themselves are never sent.
  */
 export function redactVirusCalc(calc: VirusCalc | undefined, recordLevel: unknown, level: AccessLevel): VirusCalc | undefined {
   if (!calc) return undefined;
-  const levels = calcLevels(calc, recordLevel);
   const out = emptyVirusCalc();
   const withheld: NonNullable<VirusCalc["withheld"]> = {};
-  const details = levels.detail <= level;
-  if (levels.basic <= level) {
-    for (const param of CALC_PARAMS) {
-      out.stats[param] = details ? calc.stats[param].map((variant) => ({ ...variant })) : [...new Set(calc.stats[param].map((variant) => variant.value))].map((value) => ({ value, label: "" }));
+  for (const category of CALC_CATEGORIES) {
+    if (calcIsHidden(calc, category)) continue;
+    const needed = calcLevelOf(calc, category, recordLevel);
+    if (needed > level) {
+      if (calcCategoryHas(calc, category)) withheld[category] = needed;
+      continue;
     }
-  } else withheld.basic = levels.basic;
-  if (details) Object.assign(out, { abilities: calc.abilities.map((ability) => ({ ...ability })), infectionRisk: calc.infectionRisk, hostDeath: { ...calc.hostDeath }, nextCard: { resets: [...calc.nextCard.resets], note: calc.nextCard.note } });
-  else if (calcHasDetails(calc)) withheld.detail = levels.detail;
-  return withheld.basic !== undefined || withheld.detail !== undefined ? { ...out, withheld } : out;
+    if (category === "abilities") out.abilities = calc.abilities.map((ability) => ({ ...ability }));
+    else if (category === "infection") out.infectionRisk = calc.infectionRisk;
+    else if (category === "death") out.hostDeath = { ...calc.hostDeath };
+    else out.stats[category] = calc.stats[category].map((variant) => ({ ...variant }));
+  }
+  if (calc.hidden) out.hidden = [...calc.hidden];
+  return Object.keys(withheld).length ? { ...out, withheld } : out;
 }
 
 /** «75–800», «1500», «—»: the span of a parameter's variants. */

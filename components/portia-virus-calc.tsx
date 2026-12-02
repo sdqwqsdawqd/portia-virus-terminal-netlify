@@ -4,14 +4,16 @@ import { useState, type KeyboardEvent } from "react";
 import { LevelPicker } from "@/components/portia-level-picker";
 import { calcCopy, unitOf, type CalcNotes } from "@/components/portia-virus-calc-panel";
 import {
-  CALC_PARAMS, CALC_RESETS, calcLevels, calcParamLabels, calcResetLabels, emptyVirusCalc, MAX_CALC_ABILITIES, MAX_CALC_VARIANTS, normalizeVirusCalc,
-  countOf, paramValue, percent, tenths, MAX_SECONDS, type CalcParam, type VirusCalc,
+  CALC_CATEGORIES, CALC_PARAMS, calcCategoryLabels, calcIsHidden, calcLevelOf, calcParamLabels, emptyVirusCalc, MAX_CALC_ABILITIES, MAX_CALC_VARIANTS,
+  MAX_HP, normalizeVirusCalc, countOf, paramValue, percent, tenths, MAX_SECONDS, type CalcCategory, type CalcParam, type VirusCalc,
 } from "@/lib/virus-calc";
 
 // Owner 2026-11-30 (round 5, «уродливо выглядят … сделай интерфейс намного удобнее»): the editor's form of «Данные для расчёта» in the place of the
-// visitor's panel, built like it — four plates, each a list of variants (a number and an optional label, smallest first) with a field that adds the next
-// one on Enter; the abilities as cards; the risks in one row; what the virus does to the next card as switches. Every change is one undo step of the
-// editor and goes through the normalizer, so the draft holds only what the server keeps (the variants are sorted at once).
+// visitor's panel, built like it — five plates, each a list of variants (a number and an optional label, smallest first) with a field that adds the next
+// one on Enter; the abilities as cards; the risks in one row. Every change is one undo step of the editor and goes through the normalizer, so the draft
+// holds only what the server keeps (the variants are sorted at once).
+// Owner 2026-12-02 (round 9): the head is the row «Что показывать» — a chip per category, pressed in when the record shows it, and beside each shown
+// category its own level. What the virus does to the next card left for the card of the combination.
 
 /** A number typed freely and written on leaving the field (or Enter), through `clean`; empty is no value. */
 function NumberField({ value, label, unit, clean, onCommit }: { value: number | null; label: string; unit?: string; clean: (raw: string) => number | null; onCommit: (value: number | null) => void }) {
@@ -59,20 +61,29 @@ export function VirusCalcEditor({ calc, notes, recordId, recordLevel, onChange }
     update(draft);
     onChange(normalizeVirusCalc(draft));
   };
-  const levels = calcLevels(value, recordLevel);
   const seconds = (raw: string) => tenths(raw, MAX_SECONDS);
+  const shows = (category: CalcCategory) => !calcIsHidden(value, category);
+  const toggleCategory = (category: CalcCategory) => write((draft) => {
+    const list = draft.hidden ? [...draft.hidden] : [];
+    const at = list.indexOf(category);
+    if (at >= 0) list.splice(at, 1); else list.push(category);
+    if (list.length) draft.hidden = CALC_CATEGORIES.filter((item) => list.includes(item)); else delete draft.hidden;
+  });
+  const levelPicker = (category: CalcCategory) => <LevelPicker name={`calc-${category}-${recordId}`} min={calcLevelOf({}, category, recordLevel)} value={calcLevelOf(value, category, recordLevel)}
+    onChange={(level) => write((draft) => { draft.levels = { ...draft.levels, [category]: level }; })} />;
   const remove = (label: string, action: () => void) => <button type="button" className="calc-icon-button is-remove" aria-label={`${calcCopy.remove}: ${label}`} title={calcCopy.remove} onClick={action}><span aria-hidden="true">×</span></button>;
   return <div className="calc-panel is-edit">
     <div className="calc-panel-head">
       <span>{calcCopy.title}</span>
-      <span className="calc-levels">
-        <span className="calc-level"><small>{calcCopy.numbersLevel}</small><LevelPicker name={`calc-basic-${recordId}`} min={calcLevels({}, recordLevel).basic} value={levels.basic} onChange={(level) => write((draft) => { draft.basicLevel = level; if (draft.detailLevel !== undefined && draft.detailLevel < level) draft.detailLevel = level; })} /></span>
-        <span className="calc-level"><small>{calcCopy.detailsLevel}</small><LevelPicker name={`calc-detail-${recordId}`} min={levels.basic} value={levels.detail} onChange={(level) => write((draft) => { draft.detailLevel = level; })} /></span>
+      {/* Owner 2026-12-02 (round 9): the record keeps only the categories it needs — a press leaves one out or brings it back. */}
+      <span className="calc-shown" role="group" aria-label={calcCopy.shownCategories}>
+        <small>{calcCopy.shownCategories}</small>
+        {CALC_CATEGORIES.map((category) => <button key={category} type="button" className="calc-chip" aria-pressed={shows(category)} onClick={() => toggleCategory(category)}>{calcCategoryLabels[category]}</button>)}
       </span>
     </div>
     <div className="calc-tiles">
-      {CALC_PARAMS.map((param) => <section key={param} className="calc-tile is-edit">
-        <h4>{calcParamLabels[param]}{unitOf(param) && <small> {unitOf(param)}</small>}</h4>
+      {CALC_PARAMS.filter(shows).map((param) => <section key={param} className="calc-tile is-edit">
+        <h4>{calcParamLabels[param]}{unitOf(param) && <small> {unitOf(param)}</small>}<span className="calc-level" title={calcCopy.levelOf(calcParamLabels[param])}>{levelPicker(param)}</span></h4>
         {value.stats[param].length > 0 && <ul className="calc-variant-rows">{value.stats[param].map((variant, index) => <li key={`${variant.value}:${variant.label}`}>
           <NumberField value={variant.value} label={`${calcParamLabels[param]} ${index + 1}`} clean={(raw) => paramValue(param, raw)} onCommit={(next) => write((draft) => { if (next === null) draft.stats[param].splice(index, 1); else draft.stats[param][index].value = next; })} />
           <TextField value={variant.label} label={`${calcParamLabels[param]} ${index + 1}: ${calcCopy.variantLabel}`} placeholder={calcCopy.variantLabel} onCommit={(text) => write((draft) => { draft.stats[param][index].label = text; })} />
@@ -84,8 +95,8 @@ export function VirusCalcEditor({ calc, notes, recordId, recordLevel, onChange }
         {param === "speed" && notes?.speed !== undefined && <div className="calc-note">{notes.speed}</div>}
       </section>)}
     </div>
-    <section className="calc-block">
-      <h4>{calcCopy.abilities}</h4>
+    {shows("abilities") && <section className="calc-block">
+      <h4>{calcCopy.abilities}<span className="calc-level" title={calcCopy.levelOf(calcCopy.abilities)}>{levelPicker("abilities")}</span></h4>
       {notes?.abilities !== undefined && <div className="calc-note">{notes.abilities}</div>}
       <ul className="calc-abilities is-edit">
         {value.abilities.map((ability, index) => <li key={index}>
@@ -96,37 +107,32 @@ export function VirusCalcEditor({ calc, notes, recordId, recordLevel, onChange }
           <div className="calc-ability-times">
             <span>{calcCopy.cooldown}</span><NumberField value={ability.cooldown} label={`${calcCopy.cooldown}: ${ability.name}`} unit={calcCopy.seconds} clean={seconds} onCommit={(next) => write((draft) => { draft.abilities[index].cooldown = next; })} />
             <span>{calcCopy.duration}</span><NumberField value={ability.duration} label={`${calcCopy.duration}: ${ability.name}`} unit={calcCopy.seconds} clean={seconds} onCommit={(next) => write((draft) => { draft.abilities[index].duration = next; })} />
+            {/* Owner 2026-12-02 (round 9): the damage an ability deals is written on the ability itself. */}
+            <span>{calcCopy.damage}</span><NumberField value={ability.damage} label={`${calcCopy.damage}: ${ability.name}`} clean={(raw) => tenths(raw, MAX_HP)} onCommit={(next) => write((draft) => { draft.abilities[index].damage = next; })} />
           </div>
           <TextField multiline value={ability.description} label={`${calcCopy.abilityDescription}: ${ability.name}`} placeholder={calcCopy.abilityDescription} onCommit={(text) => write((draft) => { draft.abilities[index].description = text; })} />
         </li>)}
-        {value.abilities.length < MAX_CALC_ABILITIES && <li className="calc-ability-add"><AbilityAdder onAdd={(name) => write((draft) => { draft.abilities.push({ name, cooldown: null, duration: null, description: "" }); })} /></li>}
+        {value.abilities.length < MAX_CALC_ABILITIES && <li className="calc-ability-add"><AbilityAdder onAdd={(name) => write((draft) => { draft.abilities.push({ name, cooldown: null, duration: null, damage: null, description: "" }); })} /></li>}
       </ul>
-    </section>
-    <section className="calc-block">
+    </section>}
+    {(shows("infection") || shows("death")) && <section className="calc-block">
       <h4>{calcCopy.risks}</h4>
       <div className="calc-risk-grid">
-        <div className="calc-risk">
-          <span className="calc-risk-title">{calcCopy.infection}</span>
+        {shows("infection") && <div className="calc-risk">
+          <span className="calc-risk-title">{calcCopy.infection}<span className="calc-level" title={calcCopy.levelOf(calcCopy.infection)}>{levelPicker("infection")}</span></span>
           <NumberField value={value.infectionRisk} label={calcCopy.infection} unit="%" clean={(raw) => percent(raw)} onCommit={(next) => write((draft) => { draft.infectionRisk = next; })} />
-        </div>
-        <div className="calc-risk">
-          <span className="calc-risk-title">{calcCopy.death}</span>
+        </div>}
+        {shows("death") && <div className="calc-risk">
+          <span className="calc-risk-title">{calcCopy.death}<span className="calc-level" title={calcCopy.levelOf(calcCopy.death)}>{levelPicker("death")}</span></span>
           <div className="calc-risk-row">
             <span>шанс</span><NumberField value={value.hostDeath.chance} label={`${calcCopy.death}: шанс`} unit="%" clean={(raw) => percent(raw)} onCommit={(next) => write((draft) => { draft.hostDeath.chance = next; })} />
             <span>от</span><NumberField value={value.hostDeath.threshold} label={`${calcCopy.death}: от количества`} unit="шт." clean={(raw) => countOf(raw)} onCommit={(next) => write((draft) => { draft.hostDeath.threshold = next; })} />
             <span>через</span><NumberField value={value.hostDeath.delay} label={`${calcCopy.death}: через сколько секунд`} unit={calcCopy.seconds} clean={seconds} onCommit={(next) => write((draft) => { draft.hostDeath.delay = next; })} />
           </div>
           <TextField value={value.hostDeath.note} label={calcCopy.deathNote} onCommit={(text) => write((draft) => { draft.hostDeath.note = text; })} />
-        </div>
-        <div className="calc-risk">
-          <span className="calc-risk-title">{calcCopy.nextCard}: {calcCopy.resets}</span>
-          <div className="calc-chips" role="group" aria-label={`${calcCopy.nextCard}: ${calcCopy.resets}`}>
-            {CALC_RESETS.map((reset) => <button key={reset} type="button" className="calc-chip" aria-pressed={value.nextCard.resets.includes(reset)} onClick={() => write((draft) => { const list = draft.nextCard.resets; const at = list.indexOf(reset); if (at >= 0) list.splice(at, 1); else list.push(reset); })}>{calcResetLabels[reset]}</button>)}
-          </div>
-          <TextField value={value.nextCard.note} label={calcCopy.nextCardNote} onCommit={(text) => write((draft) => { draft.nextCard.note = text; })} />
-        </div>
+        </div>}
       </div>
-    </section>
+    </section>}
   </div>;
 }
 

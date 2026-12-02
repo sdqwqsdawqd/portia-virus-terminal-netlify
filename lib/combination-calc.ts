@@ -3,8 +3,9 @@ import { CALC_PARAMS, calcResetLabels, paramValue, type CalcAbility, type CalcPa
 
 // Owner 2026-11-30 (round 5): «калькулятор, чтобы именно расчёт работал хорошо». The calculator of a combination, from «Данные для расчёта» of «База
 // вирусов» (the viewer's own copy: what is closed to them is not counted, and the result says so). Transparent rules, each step shown:
-//   1. The chain goes card by card. A virus that resets parameters of the NEXT card (its «Следующая карта») takes those parameters of every entry of
-//      the next card out of the count (owner: «некоторые вирусы сбрасывают параметры следующей карты»; the first card is not the main one).
+//   1. The chain goes card by card. A card may reset parameters of the NEXT card (its own «Сбрасывает у следующей карты»): those parameters of every
+//      entry of the next card are then out of the count (owner: «некоторые вирусы сбрасывают параметры следующей карты»; the first card is not the
+//      main one). Owner 2026-12-02 (round 9): this is set on the card of the combination, never in a virus's dossier — it is the state of this chain.
 //   2. A parameter is the average of the entries that count, weighted by their count (×N): the smallest variants give «от», the largest «до».
 //   3. Abilities: every ability of an entry that counts (once by name), with the virus it comes from.
 //   4. Risk of infecting those around: 1 − Π(1 − p)^count over the entries. Death of the host: an entry's chance applies when the chain holds at least
@@ -40,6 +41,7 @@ export type CombinationCalcResult = {
 };
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
+const cardName = (index: number) => `Карта ${String(index + 1).padStart(2, "0")}`;
 
 export function calculateCombination(combination: Pick<VirusCombination, "cards">, dataOf: (name: string) => VirusCalc | undefined): CombinationCalcResult {
   const sums = Object.fromEntries(CALC_PARAMS.map((param) => [param, { weight: 0, min: 0, max: 0 }])) as Record<CalcParam, { weight: number; min: number; max: number }>;
@@ -75,10 +77,10 @@ export function calculateCombination(combination: Pick<VirusCombination, "cards"
       if (!resetHere.has("abilities")) for (const ability of data.abilities) if (!abilities.some((item) => item.name.toLocaleLowerCase("ru") === ability.name.toLocaleLowerCase("ru"))) abilities.push({ ...ability, from: entry.name });
       if (data.infectionRisk !== null) { infectionKnown = true; infectionKeep *= (1 - data.infectionRisk / 100) ** entry.count; }
       if (data.hostDeath.chance !== null && !deathsRaw.some((death) => death.from === entry.name)) deathsRaw.push({ from: entry.name, chance: data.hostDeath.chance, threshold: data.hostDeath.threshold, delay: data.hostDeath.delay, note: data.hostDeath.note });
-      if (data.nextCard.resets.length && cardIndex < combination.cards.length - 1) {
-        resets.push({ card: cardIndex + 2, by: entry.name, what: [...data.nextCard.resets] });
-        for (const reset of data.nextCard.resets) next.add(reset);
-      }
+    }
+    if (card.resets?.length && cardIndex < combination.cards.length - 1) {
+      resets.push({ card: cardIndex + 2, by: cardName(cardIndex), what: [...card.resets] });
+      for (const reset of card.resets) next.add(reset);
     }
     carried = next;
   });

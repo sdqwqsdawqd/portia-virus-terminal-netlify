@@ -29,6 +29,7 @@ import {
   MAX_COMBINATION_COUNT,
   VIRUS_SOURCES,
 } from "./portia-content.ts";
+import { CALC_RESETS } from "./virus-calc.ts";
 import { normalizeVirusCalc, type VirusCalc } from "./virus-calc.ts";
 import { MAX_SCIENTIST_LOGS } from "./content-limits.ts";
 import { normalizeOutlineSections, normalizeRecommendationSections } from "./editor-outline.ts";
@@ -486,11 +487,15 @@ function capCardTotal(entries: CombinationEntry[]): CombinationEntry[] {
   });
 }
 function normalizeCombinationCard(card: Record<string, unknown>, sourceOf: (name: string) => VirusSource): CombinationCard {
+  // Owner 2026-12-02 (round 9): the resets of the next card, by name and in their own order; an empty list and an empty line are no field.
+  const resets = Array.isArray(card.resets) ? CALC_RESETS.filter((reset) => (card.resets as unknown[]).includes(reset)) : [];
+  const resetNote = typeof card.resetNote === "string" ? card.resetNote.replace(/\r\n?/g, "\n").replace(/\s+/g, " ").trim().slice(0, 300) : "";
+  const extra = { ...(resets.length ? { resets: [...resets] } : {}), ...(resetNote ? { resetNote } : {}) };
   if (Array.isArray(card.entries)) {
-    return { entries: capCardTotal(card.entries.filter(isRecord).flatMap((entry) => normalizeCombinationEntry(entry, "name", sourceOf) ?? []).slice(0, MAX_CARD_ENTRIES)) };
+    return { entries: capCardTotal(card.entries.filter(isRecord).flatMap((entry) => normalizeCombinationEntry(entry, "name", sourceOf) ?? []).slice(0, MAX_CARD_ENTRIES)), ...extra };
   }
   const legacy = normalizeCombinationEntry(card, "virus", sourceOf);
-  return { entries: legacy ? [legacy] : [] };
+  return { entries: legacy ? [legacy] : [], ...extra };
 }
 
 /** The source a name has in the records of the base: a pathogen, a virus, else the catalog (a name the base does not carry). */

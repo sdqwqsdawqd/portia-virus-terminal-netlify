@@ -4509,6 +4509,16 @@ button.info-video-thumb { cursor: pointer; }
 .calc-panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; color: oklch(.509 calc(.089 * var(--accent-chroma)) var(--accent-hue)); font: 700 11px var(--sans); letter-spacing: .1em; user-select: none; }
 .calc-panel:not(.is-edit) .calc-panel-head::after { content: ""; flex: 1; height: 1px; background: #d6cfbf; }
 .calc-levels { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-left: auto; letter-spacing: 0; }
+/* Owner 2026-12-02 (round 9): «Что показывать» — a chip per category in the head of the form, and each shown category keeps its own level beside
+   its own heading, so the level is read where the data is written. */
+.calc-shown { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; margin-left: auto; letter-spacing: 0; }
+.calc-shown > small { color: #6f695d; font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; }
+.calc-tile.is-edit > h4, .calc-panel.is-edit .calc-block > h4, .calc-panel.is-edit .calc-risk-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.calc-tile.is-edit > h4 > .calc-level, .calc-panel.is-edit .calc-block > h4 > .calc-level, .calc-risk-title > .calc-level { margin-left: auto; }
+/* Owner 2026-12-02 (round 9): a card of a combination says what it resets in the next card. */
+.combo-card-resets { display: grid; gap: 4px; margin-top: 8px; }
+.combo-card-resets > small { color: #6f695d; font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; }
+.combo-card-resets.is-still > b { color: var(--ink); font: 600 12px var(--sans); }
 .calc-level { display: inline-flex; align-items: center; gap: 6px; }
 .calc-level > small { color: #6f695d; font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; }
 .calc-level .access-level-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

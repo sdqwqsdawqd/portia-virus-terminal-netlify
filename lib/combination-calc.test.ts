@@ -6,7 +6,7 @@ import { normalizeVirusCalc, type VirusCalc } from "./virus-calc.ts";
 const data: Record<string, VirusCalc> = {
   Z: normalizeVirusCalc({ stats: { hp: [{ value: 75, label: "мелкий" }, { value: 300 }, { value: 800, label: "крупный" }], speed: [16, 20] }, abilities: [{ name: "Ярость", cooldown: 30 }] })!,
   Parasite: normalizeVirusCalc({ stats: { hp: [300, 700], speed: [12] }, infectionRisk: 20 })!,
-  Cold: normalizeVirusCalc({ stats: { hp: [50, 100], speed: [10] }, nextCard: { resets: ["hp", "abilities"] } })!,
+  Cold: normalizeVirusCalc({ stats: { hp: [50, 100], speed: [10] } })!,
   X: normalizeVirusCalc({ stats: { hp: [80, 100] }, hostDeath: { chance: 100, delay: 10 } })!,
   Pact: normalizeVirusCalc({ stats: { hp: [500] }, hostDeath: { chance: 50, threshold: 3 } })!,
 };
@@ -27,15 +27,16 @@ test("owner 2026-11-30 (round 5): every parameter is the average of the entries 
   assert.equal(result.total, 3);
 });
 
-test("a virus that resets the next card takes those parameters of the next card out of the count", () => {
-  const result = calculateCombination({ cards: [card(["Cold", 1]), card(["Z", 1]), card(["Parasite", 1])] }, of);
-  // Card 2 (Z): its HP and abilities are reset by Cold; its speed counts.
+test("owner 2026-12-02 (round 9): a CARD of the combination resets the next card — the rule lives on the card, not in a virus's dossier", () => {
+  const result = calculateCombination({ cards: [{ ...card(["Cold", 1]), resets: ["hp", "abilities"] as const }, card(["Z", 1]), card(["Parasite", 1])] }, of);
+  // Card 2 (Z): its HP and abilities are out of the count; its speed counts.
   assert.deepEqual(result.stats.hp, { min: 175, max: 400 }, "(50 + 300) / 2, (100 + 700) / 2");
   assert.deepEqual(result.abilities, []);
-  assert.deepEqual(result.resets, [{ card: 2, by: "Cold", what: ["hp", "abilities"] }]);
-  assert.ok(result.minuses.some((line) => line.startsWith("Cold сбрасывает у карты 02")));
-  const last = calculateCombination({ cards: [card(["Z", 1]), card(["Cold", 1])] }, of);
+  assert.deepEqual(result.resets, [{ card: 2, by: "Карта 01", what: ["hp", "abilities"] }]);
+  assert.ok(result.minuses.some((line) => line.startsWith("Карта 01 сбрасывает у карты 02")));
+  const last = calculateCombination({ cards: [card(["Z", 1]), { ...card(["Cold", 1]), resets: ["hp"] as const }] }, of);
   assert.deepEqual(last.resets, [], "the last card resets nothing");
+  assert.deepEqual(calculateCombination({ cards: [card(["Cold", 1]), card(["Z", 1])] }, of).resets, [], "no rule on the card — no reset");
 });
 
 test("the death of the host: always, or from a threshold of that virus in the chain; survival and the verdict", () => {
@@ -50,7 +51,7 @@ test("the death of the host: always, or from a threshold of that virus in the ch
 });
 
 test("no data and closed data are listed, never guessed", () => {
-  const result = calculateCombination({ cards: [{ entries: [{ source: "catalog", name: "", count: 2, withheld: true }, { source: "catalog", name: "Ghost", count: 1 }] }, card(["Z", 1])] }, (name) => (name === "Z" ? { ...data.Z, withheld: { detail: 4 } } : undefined));
+  const result = calculateCombination({ cards: [{ entries: [{ source: "catalog", name: "", count: 2, withheld: true }, { source: "catalog", name: "Ghost", count: 1 }] }, card(["Z", 1])] }, (name) => (name === "Z" ? { ...data.Z, withheld: { abilities: 4 as const } } : undefined));
   assert.deepEqual(result.missing, ["Ghost"]);
   assert.equal(result.closed, true);
   assert.equal(result.total, 4);

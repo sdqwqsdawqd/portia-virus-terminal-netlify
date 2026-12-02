@@ -1,6 +1,6 @@
 import type { AccessLevel } from "./access-levels.ts";
 import type { ImageFraming } from "./image-framing.ts";
-import type { VirusCalc } from "./virus-calc.ts";
+import type { CalcReset, VirusCalc } from "./virus-calc.ts";
 
 export type Mutation = {
   name: string;
@@ -194,6 +194,13 @@ export type CombinationEntry = {
 export type CombinationCard = {
   /** The entries of the card in their order; an empty list is an empty card. */
   entries: CombinationEntry[];
+  /**
+   * Owner 2026-12-02 (round 9, «упоминание про карту нужно сделать только в комбинации»): what this card resets in the NEXT card of the chain. It is
+   * the state of this chain, not a property of a virus, so it is set here and nowhere else; the calculator reads it (lib/combination-calc.ts).
+   */
+  resets?: CalcReset[];
+  /** A line of the editor beside those switches. */
+  resetNote?: string;
 };
 
 export type VirusCombination = {
