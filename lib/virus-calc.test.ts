@@ -24,7 +24,7 @@ test("owner 2026-11-30 (round 5): every number is a list of variants, smallest f
     stats: { hp: [{ value: 810, label: " крупный " }, 75, { value: 300 }, { value: 75 }, { value: "x" }], speed: ["16,25", { value: 24, label: "в  ярости" }], height: [5.55], damage: [-3], mana: [1] },
     junk: 1,
     abilities: [{ name: " Рывок ", cooldown: 12, duration: "3,5", description: "Бросок вперёд", extra: true }, { name: "  " }],
-    infectionRisk: 140, hostDeath: { chance: 12.6, threshold: 0, delay: "10", note: "через 10 с" }, levels: { hp: 2, abilities: "x", mana: 3 }, shown: ["speed", "hp", "mana"],
+    infects: "yes", infectionReach: 18.44, infectionRoutes: ["Аэрозольный", "Чужое"], hostDeath: { chance: 12.6, threshold: 0, delay: "10", note: "через 10 с" }, levels: { hp: 2, abilities: "x", mana: 3 }, shown: ["speed", "hp", "mana"],
   })!;
   assert.deepEqual(calc.stats.hp, [{ value: 75, label: "" }, { value: 300, label: "" }, { value: 800, label: "крупный" }], "sorted, on the grid, one per value and label");
   assert.deepEqual(calc.stats.speed, [{ value: 16.3, label: "" }, { value: 24, label: "в ярости" }]);
@@ -32,7 +32,9 @@ test("owner 2026-11-30 (round 5): every number is a list of variants, smallest f
   assert.deepEqual(calc.stats.damage, [{ value: 0, label: "" }]);
   assert.ok(!("mana" in calc.stats) && !("junk" in calc));
   assert.deepEqual(calc.abilities, [{ name: "Рывок", cooldown: 12, duration: 3.5, damage: null, description: "Бросок вперёд" }]);
-  assert.equal(calc.infectionRisk, 100);
+  assert.equal(calc.infects, "yes");
+  assert.equal(calc.infectionReach, 18.4);
+  assert.deepEqual(calc.infectionRoutes, ["Аэрозольный"], "only the routes of the classification, by name");
   assert.deepEqual(calc.hostDeath, { chance: 13, threshold: 1, delay: 10, note: "через 10 с" });
   assert.ok(!("nextCard" in calc), "owner 2026-12-02: what the next card loses belongs to the combination's card, not here");
   assert.deepEqual(calc.levels, { hp: 2, abilities: 5 }, "a level per category; a damaged one is the highest and an unknown name is dropped");
@@ -76,7 +78,7 @@ const virus = (id: string, extra: Partial<Virus> = {}) => ({ id, code: id.toUppe
 test("security (round 9): a viewer gets only the categories their level opens, each said closed by name; the marker is never stored", () => {
   const content = normalizePortiaContent({
     ...emptyPortiaContent,
-    viruses: [virus("v1", { calc: { stats: { hp: [{ value: 1000, label: "" }, { value: 3000, label: "секретная ярость" }], speed: [{ value: 16, label: "" }] }, abilities: [{ name: "Рывок", cooldown: 12, duration: 3, damage: 40, description: "секрет" }], infectionRisk: 30, hostDeath: { chance: 50, threshold: 3, delay: null, note: "" }, levels: { hp: 2, speed: 2, abilities: 4, infection: 4, death: 4 } } as never })],
+    viruses: [virus("v1", { calc: { stats: { hp: [{ value: 1000, label: "" }, { value: 3000, label: "секретная ярость" }], speed: [{ value: 16, label: "" }] }, abilities: [{ name: "Рывок", cooldown: 12, duration: 3, damage: 40, description: "секрет" }], infects: "yes", hostDeath: { chance: 50, threshold: 3, delay: null, note: "" }, levels: { hp: 2, speed: 2, abilities: 4, infection: 4, death: 4 } } as never })],
   })!;
   const slot = (id: string) => `slot-${id}`;
   const one = redactContentForViewer(content, 1, slot).viruses[0].calc!;
@@ -87,7 +89,7 @@ test("security (round 9): a viewer gets only the categories their level opens, e
   const three = redactContentForViewer(content, 3, slot).viruses[0].calc!;
   assert.deepEqual(three.stats.hp, [{ value: 1000, label: "" }, { value: 3000, label: "секретная ярость" }], "an open category comes whole");
   assert.deepEqual(three.abilities, [], "a closed one stays empty");
-  assert.equal(three.infectionRisk, null);
+  assert.equal(three.infects, undefined);
   assert.deepEqual(three.withheld, { abilities: 4, infection: 4, death: 4 });
   assert.ok(!JSON.stringify(three.abilities).includes("секрет"), "the closed ability does not travel; the open label of ХП does");
   assert.ok(!("levels" in three), "the levels are not sent");
@@ -112,12 +114,12 @@ test("security (round 9): a viewer gets only the categories their level opens, e
 test("owner 2026-12-02 (round 10): a variation's own data is cut by the same levels, and its marker makes the copy a viewer's", () => {
   const content = normalizePortiaContent({
     ...emptyPortiaContent,
-    viruses: [virus("v1", { level: 2, mutations: [{ name: "Призрак", description: "", image: "", danger: "Протей", trigger: { chance: 25, delay: null, note: "после боя" }, calc: { stats: { hp: [{ value: 300, label: "" }] }, abilities: [{ name: "Прозрачность", description: "секрет мутации" }], levels: { abilities: 4 } } }] } as never)],
+    viruses: [virus("v1", { level: 2, mutations: [{ name: "Призрак", description: "", image: "", danger: "Протей", trigger: { chance: 25, delay: 9, note: "после боя" }, calc: { stats: { hp: [{ value: 300, label: "" }] }, abilities: [{ name: "Прозрачность", description: "секрет мутации" }], levels: { abilities: 4 } } }] } as never)],
   })!;
   const slot = (id: string) => `slot-${id}`;
   const stored = normalizePortiaContent(content)!.viruses[0].mutations[0];
   assert.equal(stored.danger, "Протей");
-  assert.deepEqual(stored.trigger, { chance: 25, delay: null, note: "после боя" });
+  assert.deepEqual(stored.trigger, { chance: 25, note: "после боя" }, "owner 2026-12-02 (round 12): no «через сколько»");
   const two = redactContentForViewer(content, 2, slot).viruses[0].mutations[0];
   assert.deepEqual(two.calc!.stats.hp, [{ value: 300, label: "" }], "the numbers open at the record's own level");
   assert.deepEqual(two.calc!.abilities, []);

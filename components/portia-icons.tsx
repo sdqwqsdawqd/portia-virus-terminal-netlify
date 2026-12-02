@@ -144,7 +144,7 @@ export const classificationIcon: Record<string, PortiaIconName> = {
   "Изоморф": "class-isomorph", "Полиморф": "class-polymorph", "Ксеноморф": "class-xenomorph",
   "Стабилар": "class-stabilar", "Импульсар": "class-impulsar", "Инфернар": "class-infernar",
   "Аэрозольный": "route-dust","Контактно-бытовой": "route-contact", "Фекально-оральный": "route-oral",
-  "Трансмиссивный": "route-vector", "Гемоконтактный": "route-blood", "Половой путь": "route-sexual", "Не распространяется": "route-none",
+  "Трансмиссивный": "route-vector", "Гемоконтактный": "route-blood", "Половой путь": "route-sexual", "Не распространяется": "route-none", "Неизвестно": "route-unknown",
 };
 
 // Content values are editor input: own keys only, so "constructor" or "__proto__" never resolve to a prototype member.

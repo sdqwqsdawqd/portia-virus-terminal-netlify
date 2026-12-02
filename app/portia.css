@@ -4515,6 +4515,33 @@ button.info-video-thumb { cursor: pointer; }
 .calc-shown > small { color: #6f695d; font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; }
 .calc-tile.is-edit > h4, .calc-panel.is-edit .calc-block > h4, .calc-panel.is-edit .calc-risk-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .calc-tile.is-edit > h4 > .calc-level, .calc-panel.is-edit .calc-block > h4 > .calc-level, .calc-risk-title > .calc-level { margin-left: auto; }
+/* Owner 2026-12-02 (round 12): the numbers open in a window of their own, so the page of the editor stays short. */
+.calc-open { font: 700 11px var(--sans); letter-spacing: .08em; }
+.calc-window { margin: auto; width: min(1180px, calc(100vw - 24px)); max-width: none; max-height: calc(100svh - 24px); }
+.calc-window > div { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; box-sizing: border-box; max-height: calc(100svh - 24px); }
+.calc-window-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.calc-window-head h2 { margin: 0; }
+.calc-window-head p { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
+.calc-window-close { margin-left: auto; }
+.calc-window-body { min-height: 0; overflow: auto; }
+.calc-window-body .calc-panel { margin: 0; border: 0; background: transparent; padding: 0; }
+/* The words of the dossier stay on the page beside the button that opens the numbers. */
+.calc-edit-inline { display: grid; gap: 10px; }
+.calc-notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.calc-note-block { min-width: 0; display: grid; align-content: start; gap: 6px; }
+.calc-note-block h4 { margin: 0; color: #6f695d; font: 700 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; }
+@container (max-width: 760px) { .calc-notes { grid-template-columns: minmax(0, 1fr); } }
+/* Owner 2026-12-02 (round 12): the level beside a heading is five digits, the open one marked. */
+.calc-level-digits { display: inline-flex; gap: 2px; margin-left: auto; }
+.calc-level-digit { min-width: 20px; min-height: 20px; padding: 0; border: 1px solid #d0cabd; border-radius: var(--radius-control); background: transparent; color: #6f695d; font: 600 11px var(--mono); cursor: pointer; }
+.calc-level-digit[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
+.calc-level-digit:disabled { opacity: .35; cursor: default; }
+@media (hover: hover) { .calc-level-digit:not(:disabled):hover { border-color: var(--teal-dim); } }
+.mutation-chance { display: inline-flex; align-items: center; gap: 6px; color: #6f695d; font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; }
+.mutation-kind { margin-left: 10px; color: var(--teal); font: 700 11px var(--sans); letter-spacing: .06em; }
+/* Owner 2026-12-02 (round 12, «занимаем слишком много места»): a variation's picture is a thumbnail, not half the page. */
+.mutation-card { grid-template-columns: minmax(96px, 18%) 1fr; }
+.mutation-card .subject-media .portia-image img { max-height: 200px; }
 /* Owner 2026-12-02 (round 10): a variation is almost a virus — its danger, when it appears and its own numbers stand under its description. */
 .mutation-danger { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; color: oklch(.509 calc(.089 * var(--accent-chroma)) var(--accent-hue)); font: 700 11px var(--sans); letter-spacing: .06em; }
 .mutation-trigger { margin: 6px 0 0; color: #6f695d; font: 12px/1.5 var(--sans); }

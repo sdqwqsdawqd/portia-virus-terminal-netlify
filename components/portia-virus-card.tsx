@@ -2,7 +2,7 @@
 
 import { VirusCalcPanel, calcNumberText, calcParamLabels, calcParams, calcSpanText } from "@/components/portia-virus-calc-panel";
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { classificationOptions, portiaTextKey, type Mutation, type PortiaContent, type RichTextDocument, type Virus } from "@/lib/portia-content";
+import { classificationOptions, mutationKindLabels, portiaTextKey, type Mutation, type PortiaContent, type RichTextDocument, type Virus } from "@/lib/portia-content";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import { useLiveEdit, type LiveEditApi, type LiveVirusField } from "@/components/portia-live-edit";
 import { splitEmbeddedMedia } from "@/lib/rich-text-media";
@@ -157,7 +157,7 @@ export type VirusCardBodyProps = {
 export function mutationTriggerText(mutation: Mutation): string {
   const trigger = mutation.trigger;
   if (!trigger) return "";
-  const parts = [trigger.chance !== null ? `шанс ${trigger.chance} %` : "", trigger.delay !== null ? `через ${calcNumberText(trigger.delay)} с` : "", trigger.note];
+  const parts = [trigger.chance !== null ? `шанс ${trigger.chance} %` : "", trigger.note];
   const line = parts.filter(Boolean).join(" · ");
   return line ? `Появляется: ${line}` : "";
 }
@@ -277,6 +277,7 @@ function MutationCard({ mutation, index, order, live, picture, virus, plain, tex
     <div className="mutation-copy">
       <h4>
         {live ? live.text({ kind: "mutation-name", virusId: virus.id, index }, mutation.name) : plain(mutation.name)}
+        {!live && mutation.kind === "spawn" && <span className="mutation-kind">{mutationKindLabels.spawn}</span>}
         {!live && mutation.danger && <span className="mutation-danger">{classificationIconFor(mutation.danger) && <PortiaIcon name={classificationIconFor(mutation.danger)!} className="class-badge" />}{mutation.danger}</span>}
       </h4>
       <button type="button" className="mutation-toggle" aria-expanded={open} onClick={() => setOpen((was) => !was)}>
@@ -296,5 +297,10 @@ export function mutationSummary(mutation: Mutation): string {
   if (calc) for (const param of calcParams) if (calc.stats[param].length) parts.push(`${calcParamLabels[param]} ${calcSpanText(calc.stats[param])}`);
   if (calc?.abilities.length) parts.push(`способностей ${calc.abilities.length}`);
   if (mutation.trigger?.chance !== null && mutation.trigger?.chance !== undefined) parts.push(`шанс ${mutation.trigger.chance} %`);
-  return parts.length ? parts.join(" · ") : "нет данных";
+  // Owner 2026-12-02 (round 12, «показывается нет данных, хотя она появляется»): with no numbers the line is the start of the description.
+  if (!parts.length) {
+    const text = mutation.description.replace(/\s+/g, " ").trim();
+    return text ? (text.length > 120 ? `${text.slice(0, 119)}…` : text) : "нет данных";
+  }
+  return parts.join(" · ");
 }

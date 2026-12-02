@@ -1,7 +1,8 @@
 "use client";
 
 import { BotSettingsPanel } from "@/components/portia-bot-settings";
-import { MutationCalcEditor, MutationPaste, VirusCalcEditor } from "@/components/portia-virus-calc";
+import { CalcWindow, MutationCalcEditor, MutationPaste, VirusCalcEditor, calcCopy } from "@/components/portia-virus-calc";
+import { emptyVirusCalc } from "@/lib/virus-calc";
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type UIEvent } from "react";
 import { createPortal } from "react-dom";
 import { AccessGateScreen, type AccessGateFormState } from "@/components/portia-access-gate-screen";
@@ -1207,11 +1208,22 @@ export function createLiveApi(app: LiveApp, bridge: LiveEditorBridge, hooks: Liv
     remove: (item, title) => <LiveRemove bridge={bridge} item={item} title={title} />,
     derivedFrom: (virus) => <LiveDerivedFrom bridge={bridge} virus={virus} />,
     // Owner 2026-11-29 (round 4): «Данные для расчёта» — one change of the form is one undo step; no data left is no field.
-    calc: (virus, notes) => <VirusCalcEditor calc={virus.calc} notes={notes} recordId={virus.id} recordLevel={virus.level} onChange={(next) => bridge.changeDraft((draft) => {
-      const target = [...draft.viruses, ...draft.recycledViruses].find((item) => item.id === virus.id);
-      if (!target) return;
-      if (next) target.calc = next; else delete target.calc;
-    })} />,
+    // Owner 2026-12-02 (round 12): the words of the dossier stay on the page; the numbers open in a window of their own.
+    calc: (virus, notes) => <div className="calc-edit-inline">
+      <div className="calc-notes">
+        {([["hp", "ХП"], ["speed", "Скорость"], ["abilities", "Способности"]] as const).map(([key, label]) => <section key={key} className="calc-note-block">
+          <h4>{label}</h4>
+          <div className="calc-note">{notes[key]}</div>
+        </section>)}
+      </div>
+      <CalcWindow title={calcCopy.window} subtitle={virus.name} filled={!!virus.calc}>
+        <VirusCalcEditor calc={virus.calc} recordId={virus.id} recordLevel={virus.level} onChange={(next) => bridge.changeDraft((draft) => {
+          const target = [...draft.viruses, ...draft.recycledViruses].find((item) => item.id === virus.id);
+          if (!target) return;
+          if (next) target.calc = next; else delete target.calc;
+        })} />
+      </CalcWindow>
+    </div>,
     // Owner 2026-12-02 (round 10): the same form for a variation, plus «Дублировать» — eight near-identical variations are written by copying one.
     mutationCalc: (virus, index) => <MutationCalcEditor
       mutation={virus.mutations[index]}
@@ -1811,7 +1823,7 @@ export function LiveAddBar({ bridge, container, onAdded, onClose }: { bridge: Li
     {container.kind === "virus" && <MutationPaste onAdd={(rows) => bridge.changeDraft((next) => {
       const target = [...next.viruses, ...next.recycledViruses].find((item) => item.id === container.virusId);
       if (!target) return;
-      for (const row of rows) target.mutations.push({ name: row.name, description: "", image: "", ...(row.hp === null ? {} : { calc: { stats: { hp: [{ value: row.hp, label: "" }], speed: [], jump: [], height: [], damage: [] }, abilities: [], infectionRisk: null, hostDeath: { chance: null, threshold: null, delay: null, note: "" } } }) });
+      for (const row of rows) target.mutations.push({ name: row.name, description: "", image: "", ...(row.hp === null ? {} : { calc: { ...emptyVirusCalc(), stats: { hp: [{ value: row.hp, label: "" }], speed: [], jump: [], height: [], damage: [] } } }) });
     })} />}
     {drop.status}
     {onClose && <button type="button" className="secondary-control live-button" onClick={onClose}>{liveCopy.slotClose}</button>}

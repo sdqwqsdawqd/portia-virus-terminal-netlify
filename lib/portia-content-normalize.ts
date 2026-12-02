@@ -15,6 +15,7 @@ import {
   type RecycleFile,
   type RichTextDocument,
   type RichTextStyle,
+  MUTATION_KINDS,
   type Mutation,
   type Virus,
   virusStatusText,
@@ -490,14 +491,15 @@ function capCardTotal(entries: CombinationEntry[]): CombinationEntry[] {
  * Owner 2026-12-02 (round 10): the extra of a variation — its own data for the calculator, its danger (a known name only) and when it appears.
  * Each piece is a field only when it holds something, so an untouched mutation stays exactly as it was stored.
  */
-export function normalizeMutationExtra(value: Record<string, unknown>): Partial<Pick<Mutation, "calc" | "danger" | "trigger">> {
+export function normalizeMutationExtra(value: Record<string, unknown>): Partial<Pick<Mutation, "calc" | "danger" | "kind" | "trigger">> {
   const calc = normalizeVirusCalc(value.calc);
   const danger = typeof value.danger === "string" ? canonicalClassificationName(value.danger.trim()) : "";
   const known = classificationOptions.danger.some((option) => option.value === danger);
   const source = value.trigger && typeof value.trigger === "object" && !Array.isArray(value.trigger) ? value.trigger as Record<string, unknown> : {};
-  const trigger = { chance: percent(source.chance), delay: tenths(source.delay, MAX_SECONDS), note: typeof source.note === "string" ? source.note.replace(/\s+/g, " ").trim().slice(0, 300) : "" };
-  const hasTrigger = trigger.chance !== null || trigger.delay !== null || trigger.note !== "";
-  return { ...(calc ? { calc } : {}), ...(known ? { danger } : {}), ...(hasTrigger ? { trigger } : {}) };
+  const trigger = { chance: percent(source.chance), note: typeof source.note === "string" ? source.note.replace(/\s+/g, " ").trim().slice(0, 300) : "" };
+  const hasTrigger = trigger.chance !== null || trigger.note !== "";
+  const kind = MUTATION_KINDS.find((name) => name === value.kind && name !== "variation");
+  return { ...(calc ? { calc } : {}), ...(known ? { danger } : {}), ...(kind ? { kind } : {}), ...(hasTrigger ? { trigger } : {}) };
 }
 
 function normalizeCombinationCard(card: Record<string, unknown>, sourceOf: (name: string) => VirusSource): CombinationCard {
@@ -612,7 +614,7 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
             const mutation = isRecord(item) ? item : {};
             const image = normalizeMediaUrl(mutation.image);
             // Owner 2026-12-02 (round 10): the data of a variation is built by name like the virus's own, so an unknown key never passes.
-            return { ...withoutKeys(withoutNote(mutation), ["imageFraming", "calc", "danger", "trigger"]), name: textOf(mutation.name), description: textOf(mutation.description), image, ...framingEntry("imageFraming", image, mutation.imageFraming), ...normalizeMutationExtra(mutation) };
+            return { ...withoutKeys(withoutNote(mutation), ["imageFraming", "calc", "danger", "kind", "trigger"]), name: textOf(mutation.name), description: textOf(mutation.description), image, ...framingEntry("imageFraming", image, mutation.imageFraming), ...normalizeMutationExtra(mutation) };
           })
         : [],
       scientistLogs: Array.isArray(virus.scientistLogs)

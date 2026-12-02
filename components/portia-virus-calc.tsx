@@ -1,12 +1,18 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
-import { LevelPicker } from "@/components/portia-level-picker";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { levelCopy } from "@/lib/level-copy";
+
+// The five levels as digits. The list is written here, not imported: this file belongs to the visitor's card family, which never reaches an
+// editor access module (lib/access-foundation.test.ts); lib/virus-calc.ts holds the type and the clamping.
+const LEVEL_DIGITS = [1, 2, 3, 4, 5] as const;
 import { calcCopy, unitOf, type CalcNotes } from "@/components/portia-virus-calc-panel";
-import type { Mutation, MutationTrigger } from "@/lib/portia-content";
+export { calcCopy };
+import { MUTATION_KINDS, mutationKindLabels, type Mutation, type MutationTrigger } from "@/lib/portia-content";
 import {
   CALC_CATEGORIES, CALC_PARAMS, calcCategoryLabels, calcLevelOf, calcParamLabels, calcShows, emptyVirusCalc, MAX_CALC_ABILITIES, MAX_CALC_VARIANTS,
-  MAX_HP, normalizeVirusCalc, countOf, paramValue, percent, tenths, MAX_SECONDS, type CalcCategory, type CalcParam, type VirusCalc,
+  MAX_HP, MAX_STUDS, normalizeVirusCalc, countOf, paramValue, percent, tenths, MAX_SECONDS, type CalcCategory, type CalcParam, type VirusCalc,
 } from "@/lib/virus-calc";
 import { TRANSMISSION_ROUTES } from "@/lib/transmission-routes";
 
@@ -16,6 +22,38 @@ import { TRANSMISSION_ROUTES } from "@/lib/transmission-routes";
 // holds only what the server keeps (the variants are sorted at once).
 // Owner 2026-12-02 (round 9): the head is the row «Что показывать» — a chip per category, pressed in when the record shows it, and beside each shown
 // category its own level. What the virus does to the next card left for the card of the combination.
+
+/**
+ * Owner 2026-12-02 (round 12, «при нажатии появится в отдельном окне… в полный экран, где будет подробнее всё рассказываться»): the numbers are no
+ * longer spread over the page of the editor. A button opens them in a window that fills the screen; the words of the dossier stay where they are.
+ * A modal in the top layer, marked as a floating layer so a press inside it does not close the live popover it was opened from (as the framing
+ * dialog of D-66 does).
+ */
+export function CalcWindow({ title, subtitle, filled, children }: { title: string; subtitle?: string; filled: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const attach = (node: HTMLDialogElement | null) => {
+    dialogRef.current = node;
+    if (node && !node.open) node.showModal();
+  };
+  return <>
+    <button type="button" className="secondary-control calc-open" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      {title}{filled ? "" : ` · ${calcCopy.windowEmpty}`} <span aria-hidden="true">▸</span>
+    </button>
+    {open && createPortal(<dialog ref={attach} className="portia-dialog calc-window" data-floating-layer="" aria-modal="true" aria-label={title}
+      onCancel={(event) => { event.preventDefault(); setOpen(false); }}
+      onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setOpen(false); } }}>
+      <div>
+        <div className="calc-window-head">
+          <h2>{title}</h2>
+          {subtitle && <p>{subtitle}</p>}
+          <button type="button" className="secondary-control calc-window-close" onClick={() => setOpen(false)}>{calcCopy.windowClose}</button>
+        </div>
+        <div className="calc-window-body">{children}</div>
+      </div>
+    </dialog>, document.body)}
+  </>;
+}
 
 /** A number typed freely and written on leaving the field (or Enter), through `clean`; empty is no value. */
 function NumberField({ value, label, unit, clean, onCommit }: { value: number | null; label: string; unit?: string; clean: (raw: string) => number | null; onCommit: (value: number | null) => void }) {
@@ -70,8 +108,17 @@ export function VirusCalcEditor({ calc, notes, recordId, recordLevel, onChange }
     const current = CALC_CATEGORIES.filter((item) => calcShows(draft, item));
     draft.shown = current.includes(category) ? current.filter((item) => item !== category) : CALC_CATEGORIES.filter((item) => current.includes(item) || item === category);
   });
-  const levelPicker = (category: CalcCategory) => <LevelPicker name={`calc-${category}-${recordId}`} min={calcLevelOf({}, category, recordLevel)} value={calcLevelOf(value, category, recordLevel)}
-    onChange={(level) => write((draft) => { draft.levels = { ...draft.levels, [category]: level }; })} />;
+  // Owner 2026-12-02 (round 12, «уменьшить кнопку "Видят все" и просто нажать 1, 2, 3…»): beside a heading the level is five small digits, the
+  // open one marked; the full «ВИДЯТ ВСЕ ▾» control stays everywhere else in the editor.
+  const levelPicker = (category: CalcCategory) => {
+    const min = calcLevelOf({}, category, recordLevel);
+    const now = calcLevelOf(value, category, recordLevel);
+    return <span className="calc-level-digits" role="group" aria-label={`${calcCopy.levelOf(calcCategoryLabels[category])}: ${now}`}>
+      {LEVEL_DIGITS.map((level) => <button key={level} type="button" className="calc-level-digit" aria-pressed={level === now} disabled={level < min}
+        title={levelCopy.pickerSummary(level)} aria-label={levelCopy.pickerSummary(level)}
+        onClick={() => write((draft) => { draft.levels = { ...draft.levels, [category]: level }; })}>{level}</button>)}
+    </span>;
+  };
   const remove = (label: string, action: () => void) => <button type="button" className="calc-icon-button is-remove" aria-label={`${calcCopy.remove}: ${label}`} title={calcCopy.remove} onClick={action}><span aria-hidden="true">×</span></button>;
   return <div className="calc-panel is-edit">
     <div className="calc-panel-head">
@@ -121,16 +168,23 @@ export function VirusCalcEditor({ calc, notes, recordId, recordLevel, onChange }
       <div className="calc-risk-grid">
         {shows("infection") && <div className="calc-risk">
           <span className="calc-risk-title">{calcCopy.infection}<span className="calc-level" title={calcCopy.levelOf(calcCopy.infection)}>{levelPicker("infection")}</span></span>
-          <NumberField value={value.infectionRisk} label={calcCopy.infection} unit="%" clean={(raw) => percent(raw)} onCommit={(next) => write((draft) => { draft.infectionRisk = next; })} />
+          {/* Owner 2026-12-02 (round 12): does it infect those around at all, by which routes, and from how far — no percent. */}
+          <div className="calc-chips" role="group" aria-label={calcCopy.infection}>
+            <button type="button" className="calc-chip" aria-pressed={value.infects === "yes"} onClick={() => write((draft) => { if (draft.infects === "yes") delete draft.infects; else draft.infects = "yes"; })}>{calcCopy.infectsYes}</button>
+            <button type="button" className="calc-chip" aria-pressed={value.infects === "no"} onClick={() => write((draft) => { if (draft.infects === "no") delete draft.infects; else { draft.infects = "no"; delete draft.infectionRoutes; draft.infectionReach = null; } })}>{calcCopy.infectsNo}</button>
+          </div>
+          {value.infects !== "no" && <div className="calc-risk-row">
+            <span>{calcCopy.reach}</span><NumberField value={value.infectionReach} label={`${calcCopy.infection}: ${calcCopy.reach}`} unit={calcCopy.studs} clean={(raw) => tenths(raw, MAX_STUDS)} onCommit={(next) => write((draft) => { draft.infectionReach = next; })} />
+          </div>}
           {/* Owner 2026-12-02 (round 11): «ставь именно способы самих этих заражений» — the six routes of the classification, one press each. */}
-          <div className="calc-chips" role="group" aria-label={calcCopy.infectionWays}>
+          {value.infects !== "no" && <div className="calc-chips" role="group" aria-label={calcCopy.infectionWays}>
             {TRANSMISSION_ROUTES.map((route) => <button key={route.name} type="button" className="calc-chip" aria-pressed={!!value.infectionRoutes?.includes(route.name)}
               onClick={() => write((draft) => {
                 const list = draft.infectionRoutes ?? [];
                 const next = list.includes(route.name) ? list.filter((name) => name !== route.name) : [...list, route.name];
                 if (next.length) draft.infectionRoutes = next; else delete draft.infectionRoutes;
               })}>{route.name}</button>)}
-          </div>
+          </div>}
         </div>}
         {shows("death") && <div className="calc-risk">
           <span className="calc-risk-title">{calcCopy.death}<span className="calc-level" title={calcCopy.levelOf(calcCopy.death)}>{levelPicker("death")}</span></span>
@@ -159,30 +213,30 @@ export function MutationCalcEditor({ mutation, recordId, recordLevel, dangers, o
   onChange: (update: (draft: Mutation) => void) => void;
   onDuplicate: () => void;
 }) {
-  const trigger = mutation.trigger ?? { chance: null, delay: null, note: "" };
+  const trigger = mutation.trigger ?? { chance: null, note: "" };
   const writeTrigger = (update: (draft: MutationTrigger) => void) => onChange((draft) => {
-    const next = { ...(draft.trigger ?? { chance: null, delay: null, note: "" }) };
+    const next = { ...(draft.trigger ?? { chance: null, note: "" }) };
     update(next);
-    if (next.chance === null && next.delay === null && !next.note) delete draft.trigger; else draft.trigger = next;
+    if (next.chance === null && !next.note) delete draft.trigger; else draft.trigger = next;
   });
   return <div className="mutation-calc">
+    {/* Owner 2026-12-02 (round 12): one quiet line — what kind it is, how dangerous, with what chance — instead of three rows of plates. */}
     <div className="mutation-calc-row">
-      <span className="calc-risk-title">{calcCopy.mutationDanger}</span>
-      <div className="calc-chips" role="group" aria-label={calcCopy.mutationDanger}>
+      <span className="calc-chips" role="group" aria-label={calcCopy.mutationKind}>
+        {MUTATION_KINDS.map((kind) => <button key={kind} type="button" className="calc-chip" aria-pressed={(mutation.kind ?? "variation") === kind}
+          onClick={() => onChange((draft) => { if (kind === "variation") delete draft.kind; else draft.kind = kind; })}>{mutationKindLabels[kind]}</button>)}
+      </span>
+      <span className="calc-chips" role="group" aria-label={calcCopy.mutationDanger}>
         {dangers.map((name) => <button key={name} type="button" className="calc-chip" aria-pressed={mutation.danger === name}
           onClick={() => onChange((draft) => { if (draft.danger === name) delete draft.danger; else draft.danger = name; })}>{name}</button>)}
-      </div>
+      </span>
+      <span className="mutation-chance">{calcCopy.mutationChance}<NumberField value={trigger.chance} label={`${calcCopy.mutationTrigger}: ${calcCopy.mutationChance}`} unit="%" clean={(raw) => percent(raw)} onCommit={(next) => writeTrigger((draft) => { draft.chance = next; })} /></span>
       <button type="button" className="secondary-control mutation-duplicate" onClick={onDuplicate}>{calcCopy.mutationDuplicate}</button>
     </div>
-    <div className="mutation-calc-row">
-      <span className="calc-risk-title">{calcCopy.mutationTrigger}</span>
-      <div className="calc-risk-row">
-        <span>{calcCopy.mutationChance}</span><NumberField value={trigger.chance} label={`${calcCopy.mutationTrigger}: ${calcCopy.mutationChance}`} unit="%" clean={(raw) => percent(raw)} onCommit={(next) => writeTrigger((draft) => { draft.chance = next; })} />
-        <span>{calcCopy.mutationDelay}</span><NumberField value={trigger.delay} label={`${calcCopy.mutationTrigger}: ${calcCopy.mutationDelay}`} unit={calcCopy.seconds} clean={(raw) => tenths(raw, MAX_SECONDS)} onCommit={(next) => writeTrigger((draft) => { draft.delay = next; })} />
-      </div>
-      <TextField value={trigger.note} label={`${calcCopy.mutationTrigger}: ${calcCopy.mutationNote}`} placeholder={calcCopy.mutationNote} onCommit={(text) => writeTrigger((draft) => { draft.note = text; })} />
-    </div>
-    <VirusCalcEditor calc={mutation.calc} recordId={recordId} recordLevel={recordLevel} onChange={(next) => onChange((draft) => { if (next) draft.calc = next; else delete draft.calc; })} />
+    <TextField value={trigger.note} label={`${calcCopy.mutationTrigger}: ${calcCopy.mutationNote}`} placeholder={calcCopy.mutationNote} onCommit={(text) => writeTrigger((draft) => { draft.note = text; })} />
+    <CalcWindow title={calcCopy.window} subtitle={mutation.name} filled={!!mutation.calc}>
+      <VirusCalcEditor calc={mutation.calc} recordId={recordId} recordLevel={recordLevel} onChange={(next) => onChange((draft) => { if (next) draft.calc = next; else delete draft.calc; })} />
+    </CalcWindow>
   </div>;
 }
 

@@ -48,7 +48,12 @@ export type CalcHostDeath = { chance: number | null; threshold: number | null; d
 export type VirusCalc = {
   stats: Record<CalcParam, CalcVariant[]>;
   abilities: CalcAbility[];
-  infectionRisk: number | null;
+  /**
+   * Owner 2026-12-02 (round 12, «лучше поменять не на проценты, а на то, как он именно заражает окружающих, либо вообще заражает ли он»): no percent
+   * any more. The record says whether it infects at all, by which routes, and from how far (Roblox studs; nothing is contact only).
+   */
+  infects?: "yes" | "no";
+  infectionReach: number | null;
   hostDeath: CalcHostDeath;
   /** The level each category needs, when it is above the record's own. */
   levels?: Partial<Record<CalcCategory, AccessLevel>>;
@@ -126,7 +131,7 @@ const lineOf = (value: unknown, max: number) => textOf(value, max).replace(/\s+/
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 
 const emptyStats = (): Record<CalcParam, CalcVariant[]> => ({ hp: [], speed: [], jump: [], height: [], damage: [] });
-export const emptyVirusCalc = (): VirusCalc => ({ stats: emptyStats(), abilities: [], infectionRisk: null, hostDeath: { chance: null, threshold: null, delay: null, note: "" } });
+export const emptyVirusCalc = (): VirusCalc => ({ stats: emptyStats(), abilities: [], infectionReach: null, hostDeath: { chance: null, threshold: null, delay: null, note: "" } });
 
 /** The variants of a parameter as stored: valid numbers, smallest first, one per (value, label), capped. */
 export function normalizeVariants(param: CalcParam, value: unknown): CalcVariant[] {
@@ -145,7 +150,7 @@ export function normalizeVariants(param: CalcParam, value: unknown): CalcVariant
 
 /** True when the data carries nothing (no number, no line, no level, no hidden category): no field is stored then. */
 export function calcIsEmpty(calc: VirusCalc) {
-  return CALC_PARAMS.every((param) => !calc.stats[param].length) && !calc.abilities.length && calc.infectionRisk === null
+  return CALC_PARAMS.every((param) => !calc.stats[param].length) && !calc.abilities.length && calc.infects === undefined && calc.infectionReach === null
     && calc.hostDeath.chance === null && calc.hostDeath.threshold === null && calc.hostDeath.delay === null && !calc.hostDeath.note
     && !calc.infectionRoutes?.length && calc.levels === undefined && calc.shown === undefined && calc.withheld === undefined;
 }
@@ -175,7 +180,8 @@ export function normalizeVirusCalc(value: unknown): VirusCalc | undefined {
       const name = lineOf(ability.name, MAX_ABILITY_NAME);
       return name ? [{ name, cooldown: tenths(ability.cooldown, MAX_SECONDS), duration: tenths(ability.duration, MAX_SECONDS), damage: tenths(ability.damage, MAX_HP), description: textOf(ability.description, MAX_DESCRIPTION) }] : [];
     }).slice(0, MAX_CALC_ABILITIES),
-    infectionRisk: percent(value.infectionRisk),
+    ...(value.infects === "yes" || value.infects === "no" ? { infects: value.infects } : {}),
+    infectionReach: tenths(value.infectionReach, MAX_STUDS),
     hostDeath: { chance: percent(death.chance), threshold: countOf(death.threshold), delay: tenths(death.delay, MAX_SECONDS), note: textOf(death.note, MAX_NOTE) },
     ...(routes.length ? { infectionRoutes: routes } : {}),
     ...levelsOf(value),
@@ -230,13 +236,13 @@ export function calcShows(calc: VirusCalc | undefined, category: CalcCategory): 
 export const calcHasNumbers = (calc: VirusCalc) => CALC_PARAMS.some((param) => calc.stats[param].length > 0);
 
 /** True when anything outside the five numbers holds something. */
-export const calcHasDetails = (calc: VirusCalc) => calc.abilities.length > 0 || calc.infectionRisk !== null
+export const calcHasDetails = (calc: VirusCalc) => calc.abilities.length > 0 || calc.infects !== undefined || calc.infectionReach !== null
   || calc.hostDeath.chance !== null || calc.hostDeath.threshold !== null || calc.hostDeath.delay !== null || calc.hostDeath.note !== "";
 
 /** True when the category holds anything at all. */
 export function calcCategoryHas(calc: VirusCalc, category: CalcCategory): boolean {
   if (category === "abilities") return calc.abilities.length > 0;
-  if (category === "infection") return calc.infectionRisk !== null || !!calc.infectionRoutes?.length;
+  if (category === "infection") return calc.infects !== undefined || calc.infectionReach !== null || !!calc.infectionRoutes?.length;
   if (category === "death") return calc.hostDeath.chance !== null || calc.hostDeath.threshold !== null || calc.hostDeath.delay !== null || calc.hostDeath.note !== "";
   return calc.stats[category].length > 0;
 }
@@ -258,7 +264,7 @@ export function redactVirusCalc(calc: VirusCalc | undefined, recordLevel: unknow
       continue;
     }
     if (category === "abilities") out.abilities = calc.abilities.map((ability) => ({ ...ability }));
-    else if (category === "infection") { out.infectionRisk = calc.infectionRisk; if (calc.infectionRoutes?.length) out.infectionRoutes = [...calc.infectionRoutes]; }
+    else if (category === "infection") { if (calc.infects) out.infects = calc.infects; out.infectionReach = calc.infectionReach; if (calc.infectionRoutes?.length) out.infectionRoutes = [...calc.infectionRoutes]; }
     else if (category === "death") out.hostDeath = { ...calc.hostDeath };
     else out.stats[category] = calc.stats[category].map((variant) => ({ ...variant }));
   }

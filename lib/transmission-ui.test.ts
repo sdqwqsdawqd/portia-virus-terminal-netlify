@@ -287,10 +287,11 @@ test("OWN-03 the long texts live in the model, not in the components: the picker
 
 // Owner 2026-12-02 (round 11, replaces O22-05 (а)): «Неизвестно» is retired, and nothing chosen READS as «Не распространяется» on the card. The
 // stored value is never rewritten: an empty value stays empty, and the editor's own field says «Не указан».
-test("owner 2026-12-02 (round 11) shownTransmissionRoutes: nothing chosen reads as «Не распространяется»; everything else as parseTransmissionRoutes", () => {
-  for (const empty of ["", "   ", ",", " , ,, ", "\n,\t"]) assert.deepEqual(shownTransmissionRoutes(empty), ["Не распространяется"], JSON.stringify(empty));
-  assert.deepEqual(shownTransmissionRoutes("Неизвестно"), ["Не распространяется"], "the retired name is no route, so it reads as nothing chosen");
-  assert.deepEqual(shownTransmissionRoutes("неизвестно"), ["Не распространяется"]);
+test("owner 2026-12-02 (round 12) shownTransmissionRoutes: nothing chosen reads as «Неизвестно», which is shown but never chosen", () => {
+  for (const empty of ["", "   ", ",", " , ,, ", "\n,\t"]) assert.deepEqual(shownTransmissionRoutes(empty), ["Неизвестно"], JSON.stringify(empty));
+  assert.deepEqual(shownTransmissionRoutes("Неизвестно"), ["Неизвестно"], "a stored one is dropped, so it reads as nothing chosen");
+  assert.deepEqual(shownTransmissionRoutes("неизвестно"), ["Неизвестно"]);
+  assert.equal(TRANSMISSION_CHOICES.some((choice) => choice.name === "Неизвестно"), false, "it is no choice of the editor");
   for (const value of ["Аэрозольный, Половой путь", "Половой путь, Аэрозольный", "Воздушно-капельный", "Неизвестно, Половой", "Слюна грызунов", "Аэрозольный, Слюна грызунов"]) {
     assert.deepEqual(shownTransmissionRoutes(value), parseTransmissionRoutes(value), value);
   }

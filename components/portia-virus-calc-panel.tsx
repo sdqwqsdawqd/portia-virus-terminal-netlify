@@ -22,6 +22,10 @@ export const calcCopy = {
   duration: "Длится",
   seconds: "с",
   infection: "Заражение окружающих",
+  infectsYes: "Заражает",
+  infectsNo: "Не заражает",
+  reach: "до",
+  studs: "ст",
   death: "Гибель носителя",
   deathFrom: (threshold: number) => `от ${threshold} шт.`,
   deathAfter: (seconds: string) => `через ${seconds} с`,
@@ -31,6 +35,7 @@ export const calcCopy = {
   infectionWays: "Как заражает",
   // the words of a variation (round 10)
   mutationDanger: "Опасность",
+  mutationKind: "Что это",
   mutationTrigger: "Появляется",
   mutationChance: "шанс",
   mutationDelay: "через",
@@ -39,6 +44,10 @@ export const calcCopy = {
   mutationPaste: "Вставить списком",
   mutationPasteHint: "Строка на вариацию: 1500 Крупный",
   mutationPasteAdd: "Добавить",
+  // the window of round 12
+  window: "ДАННЫЕ ДЛЯ РАСЧЁТА",
+  windowEmpty: "пусто",
+  windowClose: "Закрыть",
   levelOf: (name: string) => `Допуск: ${name}`,
   // the editor's words
   variantAdd: "+ значение",
@@ -85,6 +94,8 @@ export function VirusCalcPanel({ calc, notes }: { calc: VirusCalc | undefined; n
   const shows = (category: CalcCategory) => calcShows(calc, category);
   const params = CALC_PARAMS.filter(shows);
   const death = calc.hostDeath;
+  const infectionText = calc.infects === "no" ? calcCopy.infectsNo
+    : [calc.infects === "yes" ? calcCopy.infectsYes : "", (calc.infectionRoutes ?? []).join(", "), calc.infectionReach !== null ? `${calcCopy.reach} ${numberText(calc.infectionReach)} ${calcCopy.studs}` : ""].filter(Boolean).join(" · ");
   const deathText = [death.chance !== null ? `${death.chance} %` : "", death.threshold !== null ? calcCopy.deathFrom(death.threshold) : "", death.delay !== null ? calcCopy.deathAfter(numberText(death.delay)) : "", death.note].filter(Boolean).join(" · ");
   return <div className="calc-panel">
     {!notes && <div className="calc-panel-head"><span>{calcCopy.title}</span></div>}
@@ -113,11 +124,11 @@ export function VirusCalcPanel({ calc, notes }: { calc: VirusCalc | undefined; n
         {ability.description && <p>{ability.description}</p>}
       </li>)}</ul>
     </section>}
-    {(calc.infectionRisk !== null || calc.infectionRoutes?.length || deathText || calc.withheld?.infection !== undefined || calc.withheld?.death !== undefined) && <section className="calc-block">
+    {(infectionText || deathText || calc.withheld?.infection !== undefined || calc.withheld?.death !== undefined) && <section className="calc-block">
       <h4>{calcCopy.risks}</h4>
       <ul className="calc-risks">
-        {/* Owner 2026-12-02 (round 11): how it infects those around, not only how often — the routes beside the percent. */}
-        {shows("infection") && (calc.infectionRisk !== null || calc.infectionRoutes?.length) && <li><span>{calcCopy.infection}</span><b>{[calc.infectionRisk !== null ? `${calc.infectionRisk} %` : "", (calc.infectionRoutes ?? []).join(", ")].filter(Boolean).join(" · ")}</b></li>}
+        {/* Owner 2026-12-02 (round 12): whether it infects those around at all, by which routes and from how far — no percent. */}
+        {shows("infection") && infectionText && <li><span>{calcCopy.infection}</span><b>{infectionText}</b></li>}
         {shows("death") && deathText && <li><span>{calcCopy.death}</span><b>{deathText}</b></li>}
       </ul>
       <CalcClosed calc={calc} category="infection" />

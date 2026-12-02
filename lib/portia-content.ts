@@ -16,11 +16,22 @@ export type Mutation = {
   calc?: VirusCalc;
   /** One of classificationOptions.danger; an empty value is no danger told. */
   danger?: string;
+  /** «Вариация» (no field) or «Порождение» — what the virus makes in the carrier, a creature of its own that helps it. */
+  kind?: MutationKind;
   /** When the variation appears: the chance, after how long (seconds), and a line for what is not a number. */
   trigger?: MutationTrigger;
 };
 
-export type MutationTrigger = { chance: number | null; delay: number | null; note: string };
+/** Owner 2026-12-02 (round 12): no «через сколько» — the owner has no such number and does not want the field. */
+export type MutationTrigger = { chance: number | null; note: string };
+
+/**
+ * Owner 2026-12-02 (round 12): «есть мутации именно самого вируса, и есть… пешки, которые ему помогают — результат самого вируса, что он
+ * производит». A record of this list is therefore either a VARIATION of the virus (the carrier itself becomes it) or a SPAWN it makes.
+ */
+export const MUTATION_KINDS = ["variation", "spawn"] as const;
+export type MutationKind = (typeof MUTATION_KINDS)[number];
+export const mutationKindLabels: Record<MutationKind, string> = { variation: "Вариация", spawn: "Порождение" };
 
 export type RichTextStyle = {
   color?: string;

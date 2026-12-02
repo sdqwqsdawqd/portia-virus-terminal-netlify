@@ -17,6 +17,7 @@ export type CalcSpan = { min: number; max: number };
 export type CalcResultAbility = CalcAbility & { from: string };
 export type CalcResultDeath = { from: string; chance: number; threshold: number | null; delay: number | null; note: string; active: boolean };
 export type CalcResultReset = { card: number; by: string; what: CalcReset[] };
+export type CalcResultInfection = { from: string; routes: string[]; reach: number | null };
 export type CalcVerdict = "fail" | "risky" | "fit" | "reliable";
 export const calcVerdictLabels: Record<CalcVerdict, string> = { fail: "Провал", risky: "Рискованно", fit: "Пригодно", reliable: "Надёжно" };
 
@@ -26,7 +27,8 @@ export type CombinationCalcResult = {
   counted: number;
   stats: Record<CalcParam, CalcSpan | null>;
   abilities: CalcResultAbility[];
-  infectionRisk: number | null;
+  infects: CalcResultInfection[];
+  infectionKnown: boolean;
   survival: number;
   deaths: CalcResultDeath[];
   resets: CalcResultReset[];
@@ -50,7 +52,7 @@ export function calculateCombination(combination: Pick<VirusCombination, "cards"
   const resets: CalcResultReset[] = [];
   const missing: string[] = [];
   const countsByName = new Map<string, number>();
-  let infectionKeep = 1;
+  const infects: CalcResultInfection[] = [];
   let infectionKnown = false;
   let total = 0;
   let counted = 0;
@@ -75,7 +77,8 @@ export function calculateCombination(combination: Pick<VirusCombination, "cards"
         sums[param].max += entry.count * variants[variants.length - 1].value;
       }
       if (!resetHere.has("abilities")) for (const ability of data.abilities) if (!abilities.some((item) => item.name.toLocaleLowerCase("ru") === ability.name.toLocaleLowerCase("ru"))) abilities.push({ ...ability, from: entry.name });
-      if (data.infectionRisk !== null) { infectionKnown = true; infectionKeep *= (1 - data.infectionRisk / 100) ** entry.count; }
+      // Owner 2026-12-02 (round 12): the risk is no longer a percent — an entry that infects those around is a minus of the mixture, by its routes.
+      if (data.infects) { infectionKnown = true; if (data.infects === "yes") infects.push({ from: entry.name, routes: data.infectionRoutes ?? [], reach: data.infectionReach }); }
       if (data.hostDeath.chance !== null && !deathsRaw.some((death) => death.from === entry.name)) deathsRaw.push({ from: entry.name, chance: data.hostDeath.chance, threshold: data.hostDeath.threshold, delay: data.hostDeath.delay, note: data.hostDeath.note });
     }
     if (card.resets?.length && cardIndex < combination.cards.length - 1) {
@@ -92,15 +95,16 @@ export function calculateCombination(combination: Pick<VirusCombination, "cards"
   })) as Record<CalcParam, CalcSpan | null>;
   const deaths = deathsRaw.map((death) => ({ ...death, active: death.threshold === null || (countsByName.get(death.from) ?? 0) >= death.threshold }));
   const survivalKeep = deaths.reduce((keep, death) => (death.active ? keep * (1 - death.chance / 100) : keep), 1);
-  const infectionRisk = infectionKnown ? Math.round((1 - infectionKeep) * 100) : null;
   const survival = Math.round(survivalKeep * 100);
-  const score = Math.round(survivalKeep * (infectionKnown ? infectionKeep : 1) * 100);
+  // A mixture that infects those around is worth less as a bioweapon: each entry that does takes a fifth off, down to a half.
+  const infectionKeep = Math.max(0.5, 1 - 0.2 * infects.length);
+  const score = Math.round(survivalKeep * infectionKeep * 100);
   const verdict: CalcVerdict = survival === 0 || score < 25 ? "fail" : score < 50 ? "risky" : score < 75 ? "fit" : "reliable";
   const minuses: string[] = [];
   for (const death of deaths) if (death.active && death.chance > 0) minuses.push(`Носитель может погибнуть от ${death.from}: ${death.chance} %${death.delay !== null ? ` через ${String(death.delay).replace(".", ",")} с` : ""}`);
-  if (infectionRisk) minuses.push(`Риск заражения окружающих: ${infectionRisk} %`);
+  for (const item of infects) minuses.push(`${item.from} заражает окружающих${item.routes.length ? `: ${item.routes.join(", ")}` : ""}${item.reach !== null ? ` · до ${String(item.reach).replace(".", ",")} ст` : ""}`);
   for (const reset of resets) minuses.push(`${reset.by} сбрасывает у карты ${String(reset.card).padStart(2, "0")}: ${reset.what.map((what) => calcResetLabels[what]).join(", ")}`);
   if (missing.length) minuses.push(`Нет данных: ${missing.join(", ")}`);
   if (closed) minuses.push("Часть данных закрыта допуском");
-  return { total, counted, stats, abilities, infectionRisk, survival, deaths, resets, missing, closed, score, verdict, minuses };
+  return { total, counted, stats, abilities, infects, infectionKnown, survival, deaths, resets, missing, closed, score, verdict, minuses };
 }

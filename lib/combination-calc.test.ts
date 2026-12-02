@@ -5,7 +5,7 @@ import { normalizeVirusCalc, type VirusCalc } from "./virus-calc.ts";
 
 const data: Record<string, VirusCalc> = {
   Z: normalizeVirusCalc({ stats: { hp: [{ value: 75, label: "мелкий" }, { value: 300 }, { value: 800, label: "крупный" }], speed: [16, 20] }, abilities: [{ name: "Ярость", cooldown: 30 }] })!,
-  Parasite: normalizeVirusCalc({ stats: { hp: [300, 700], speed: [12] }, infectionRisk: 20 })!,
+  Parasite: normalizeVirusCalc({ stats: { hp: [300, 700], speed: [12] }, infects: "yes", infectionRoutes: ["Аэрозольный"] })!,
   Cold: normalizeVirusCalc({ stats: { hp: [50, 100], speed: [10] } })!,
   X: normalizeVirusCalc({ stats: { hp: [80, 100] }, hostDeath: { chance: 100, delay: 10 } })!,
   Pact: normalizeVirusCalc({ stats: { hp: [500] }, hostDeath: { chance: 50, threshold: 3 } })!,
@@ -20,7 +20,7 @@ test("owner 2026-11-30 (round 5): every parameter is the average of the entries 
   assert.deepEqual(result.stats.speed, { min: 14.7, max: 17.3 });
   assert.equal(result.stats.height, null, "no data — no number");
   assert.deepEqual(result.abilities.map((ability) => [ability.name, ability.from]), [["Ярость", "Z"]]);
-  assert.equal(result.infectionRisk, 20);
+  assert.deepEqual(result.infects.map((item) => [item.from, item.routes]), [["Parasite", ["Аэрозольный"]]]);
   assert.equal(result.survival, 100);
   assert.equal(result.score, 80);
   assert.equal(result.verdict, "reliable");

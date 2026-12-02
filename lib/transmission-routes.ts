@@ -17,9 +17,10 @@ export const TRANSMISSION_ROUTES: readonly TransmissionRoute[] = Object.freeze([
   { name: "Половой путь", description: "Контакт со слизистыми оболочками и биологическими жидкостями при интимной близости." },
 ].map((route) => Object.freeze(route)));
 
-// Owner 2026-12-02: the retired «Неизвестно». It is no choice any more, and a stored value that still holds it reads as nothing — it is dropped
-// here, not kept as unknown text. Nothing else in the code names it.
+// Owner 2026-12-02: «Неизвестно» is no CHOICE — it cannot be picked and is never stored; a stored value that still holds it reads as nothing.
+// Owner 2026-12-02 (round 12): it is what the card SHOWS for a route nobody filled in, so the word lives here and nowhere else.
 const RETIRED_UNKNOWN = "Неизвестно";
+export const UNFILLED_TRANSMISSION = RETIRED_UNKNOWN;
 
 // Owner 2026-11-29 (round 3): «Не распространяется» — a virus or a pathogen that does not pass from carrier to carrier. A choice that excludes the
 // routes (a real route wins over it). Its short description is ours, not the owner's.
@@ -75,12 +76,12 @@ export function parseTransmissionRoutes(value: string): string[] {
   return result.length === 0 && none ? [TRANSMISSION_NONE.name] : result;
 }
 
-// Owner 2026-12-02 (round 11, «если не ставится нигде, значит не распространяется»): nothing chosen READS as «Не распространяется» — the cell of the
-// card shows it with its stop sign, as «Неизвестно» used to be shown before it was retired. Only the shown list: the stored value is never rewritten
-// here (an empty value stays empty, and the editor's own field still says «Не указан», so the editor sees what is not filled in).
+// Owner 2026-12-02 (round 12, «если не указано — вернуть неизвестно, но не давать выбор его»): nothing chosen READS as «Неизвестно» on the card,
+// but «Неизвестно» is no choice: the editor offers the six routes and «Не распространяется» only, and writes nothing of its own. The stored value is
+// never rewritten here (an empty value stays empty, and the editor's own field says «Не указан», so the editor sees what is not filled in).
 export function shownTransmissionRoutes(value: string): string[] {
   const routes = parseTransmissionRoutes(value);
-  return routes.length ? routes : [TRANSMISSION_NONE.name];
+  return routes.length ? routes : [UNFILLED_TRANSMISSION];
 }
 
 export function formatTransmissionRoutes(routes: readonly string[]): string {
