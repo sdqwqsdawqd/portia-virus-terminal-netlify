@@ -343,25 +343,6 @@ export function MutationCalcEditor({ mutation, index, virusName, recordId, recor
   </div>;
 }
 
-/** Owner 2026-12-02 (round 10): «Вставить списком» — one line per variation, «1500 Крупный» or just a name; eight variations in one go. */
-export function MutationPaste({ onAdd }: { onAdd: (rows: { name: string; hp: number | null }[]) => void }) {
-  const [open, setOpen] = useState(false);
-  const [typed, setTyped] = useState("");
-  const rows = typed.split("\n").map((line) => line.trim()).filter(Boolean).map((line) => {
-    const match = /^([\d\s.,]+)\s+(.+)$/.exec(line);
-    return match ? { name: match[2].trim(), hp: paramValue("hp", match[1]) } : { name: line, hp: null };
-  });
-  if (!open) return <button type="button" className="calc-add-card" onClick={() => setOpen(true)}>{calcCopy.mutationPaste}</button>;
-  return <div className="mutation-paste">
-    <textarea className="calc-text" rows={4} autoFocus value={typed} placeholder={calcCopy.mutationPasteHint} aria-label={calcCopy.mutationPaste} onChange={(event) => setTyped(event.target.value)}
-      onKeyDown={(event) => { if (event.key === "Escape") { setTyped(""); setOpen(false); } }} />
-    <div className="mutation-paste-tools">
-      <button type="button" className="primary-control" disabled={!rows.length} onClick={() => { if (rows.length) onAdd(rows); setTyped(""); setOpen(false); }}>{calcCopy.mutationPasteAdd}{rows.length ? ` (${rows.length})` : ""}</button>
-      <button type="button" className="secondary-control" onClick={() => { setTyped(""); setOpen(false); }}>{calcCopy.remove}</button>
-    </div>
-  </div>;
-}
-
 /** «+ СПОСОБНОСТЬ»: a press turns into a field for the name; Enter or leaving it adds the ability. */
 function AbilityAdder({ onAdd }: { onAdd: (name: string) => void }) {
   const [open, setOpen] = useState(false);

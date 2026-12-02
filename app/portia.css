@@ -4558,10 +4558,6 @@ button.info-video-thumb { cursor: pointer; }
 .calc-window .live-rich-edit .formatted-rich-input:focus, .calc-window .live-rich-edit .formatted-rich-input.is-editor-active { border: 0; box-shadow: none; outline: 1px dashed var(--teal); outline-offset: 2px; }
 /* The words of the dossier stay on the page beside the button that opens the numbers. */
 .calc-edit-inline { display: grid; gap: 10px; }
-.calc-notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.calc-note-block { min-width: 0; display: grid; align-content: start; gap: 6px; }
-.calc-note-block h4 { margin: 0; color: #6f695d; font: 700 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; }
-@container (max-width: 760px) { .calc-notes { grid-template-columns: minmax(0, 1fr); } }
 /* Owner 2026-12-02 (round 12): the level beside a heading is five digits, the open one marked. */
 .calc-level-digits { display: inline-flex; flex-wrap: wrap; gap: 2px; margin-left: auto; }
 .calc-level-digit { min-width: 20px; min-height: 20px; padding: 0; border: 1px solid #d0cabd; border-radius: var(--radius-control); background: transparent; color: #6f695d; font: 600 11px var(--mono); cursor: pointer; }
@@ -4591,8 +4587,6 @@ button.info-video-thumb { cursor: pointer; }
 .mutation-calc-row { display: flex; flex-wrap: wrap; align-items: start; gap: 10px 16px; padding: 10px 12px; border: 1px solid #d0cabd; border-radius: var(--radius-card); background: rgba(255, 255, 255, .5); }
 .mutation-calc-row > .calc-risk-title { margin: 0; }
 .mutation-duplicate { margin-left: auto; align-self: end; }
-.mutation-paste { display: grid; gap: 6px; }
-.mutation-paste-tools { display: flex; flex-wrap: wrap; gap: 6px; }
 /* Owner 2026-12-02 (round 9): a card of a combination says what it resets in the next card. */
 .combo-resets { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
 .combo-reset-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }

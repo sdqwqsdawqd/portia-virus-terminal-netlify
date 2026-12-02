@@ -42,9 +42,6 @@ export const calcCopy = {
   mutationDelay: "через",
   mutationNote: "условие",
   mutationDuplicate: "Дублировать",
-  mutationPaste: "Вставить списком",
-  mutationPasteHint: "Строка на вариацию: 1500 Крупный",
-  mutationPasteAdd: "Добавить",
   // the window of round 12, reworked in round 14 (owner 2026-12-02: «появляется нижняя полоса, где не рассказывается про вирус»,
   // «нужно, чтобы описание появлялось»): the window names the record it belongs to and carries its description.
   window: "ДАННЫЕ ДЛЯ РАСЧЁТА",
