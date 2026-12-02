@@ -289,10 +289,21 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
   for (const virus of [...openViruses, ...openRecycled]) for (const name of virus.derivedFrom ?? []) if (!publicName(name)) withheldNames.push(name);
   // Owner 2026-11-29 (round 4): «Данные для расчёта» of an open record — the basic numbers and the details each only from their own level (never below
   // the record's); the rest is emptied with the level that opens it, the levels themselves are not sent.
+  // Owner 2026-12-02 (round 10): a variation carries data of its own, redacted by the same rule and at the record's own level.
   const calcFor = (virus: Virus): Virus => {
-    if (!virus.calc) return virus;
-    const calc = redactVirusCalc(virus.calc, virus.level, level);
-    const rest = { ...virus };
+    const mutations = virus.mutations.some((mutation) => mutation.calc)
+      ? virus.mutations.map((mutation) => {
+          if (!mutation.calc) return mutation;
+          const calc = redactVirusCalc(mutation.calc, virus.level, level);
+          const rest = { ...mutation };
+          delete rest.calc;
+          return calc ? { ...rest, calc } : rest;
+        })
+      : virus.mutations;
+    const withMutations = mutations === virus.mutations ? virus : { ...virus, mutations };
+    if (!withMutations.calc) return withMutations;
+    const calc = redactVirusCalc(withMutations.calc, virus.level, level);
+    const rest = { ...withMutations };
     delete rest.calc;
     return calc ? { ...rest, calc } : rest;
   };

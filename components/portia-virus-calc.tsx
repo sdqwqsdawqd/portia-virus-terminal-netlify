@@ -3,6 +3,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { LevelPicker } from "@/components/portia-level-picker";
 import { calcCopy, unitOf, type CalcNotes } from "@/components/portia-virus-calc-panel";
+import type { Mutation, MutationTrigger } from "@/lib/portia-content";
 import {
   CALC_CATEGORIES, CALC_PARAMS, calcCategoryLabels, calcIsHidden, calcLevelOf, calcParamLabels, emptyVirusCalc, MAX_CALC_ABILITIES, MAX_CALC_VARIANTS,
   MAX_HP, normalizeVirusCalc, countOf, paramValue, percent, tenths, MAX_SECONDS, type CalcCategory, type CalcParam, type VirusCalc,
@@ -133,6 +134,65 @@ export function VirusCalcEditor({ calc, notes, recordId, recordLevel, onChange }
         </div>}
       </div>
     </section>}
+  </div>;
+}
+
+/**
+ * Owner 2026-12-02 (round 10): the form of one variation under its description — its danger in chips, when it appears, and the same «Данные для
+ * расчёта» the virus has (its own categories and its own levels). «Дублировать» is the way eight near-identical variations get written: copy, then
+ * change the one number that differs.
+ */
+export function MutationCalcEditor({ mutation, recordId, recordLevel, dangers, onChange, onDuplicate }: {
+  mutation: Mutation;
+  recordId: string;
+  recordLevel: unknown;
+  dangers: readonly string[];
+  onChange: (update: (draft: Mutation) => void) => void;
+  onDuplicate: () => void;
+}) {
+  const trigger = mutation.trigger ?? { chance: null, delay: null, note: "" };
+  const writeTrigger = (update: (draft: MutationTrigger) => void) => onChange((draft) => {
+    const next = { ...(draft.trigger ?? { chance: null, delay: null, note: "" }) };
+    update(next);
+    if (next.chance === null && next.delay === null && !next.note) delete draft.trigger; else draft.trigger = next;
+  });
+  return <div className="mutation-calc">
+    <div className="mutation-calc-row">
+      <span className="calc-risk-title">{calcCopy.mutationDanger}</span>
+      <div className="calc-chips" role="group" aria-label={calcCopy.mutationDanger}>
+        {dangers.map((name) => <button key={name} type="button" className="calc-chip" aria-pressed={mutation.danger === name}
+          onClick={() => onChange((draft) => { if (draft.danger === name) delete draft.danger; else draft.danger = name; })}>{name}</button>)}
+      </div>
+      <button type="button" className="secondary-control mutation-duplicate" onClick={onDuplicate}>{calcCopy.mutationDuplicate}</button>
+    </div>
+    <div className="mutation-calc-row">
+      <span className="calc-risk-title">{calcCopy.mutationTrigger}</span>
+      <div className="calc-risk-row">
+        <span>{calcCopy.mutationChance}</span><NumberField value={trigger.chance} label={`${calcCopy.mutationTrigger}: ${calcCopy.mutationChance}`} unit="%" clean={(raw) => percent(raw)} onCommit={(next) => writeTrigger((draft) => { draft.chance = next; })} />
+        <span>{calcCopy.mutationDelay}</span><NumberField value={trigger.delay} label={`${calcCopy.mutationTrigger}: ${calcCopy.mutationDelay}`} unit={calcCopy.seconds} clean={(raw) => tenths(raw, MAX_SECONDS)} onCommit={(next) => writeTrigger((draft) => { draft.delay = next; })} />
+      </div>
+      <TextField value={trigger.note} label={`${calcCopy.mutationTrigger}: ${calcCopy.mutationNote}`} placeholder={calcCopy.mutationNote} onCommit={(text) => writeTrigger((draft) => { draft.note = text; })} />
+    </div>
+    <VirusCalcEditor calc={mutation.calc} recordId={recordId} recordLevel={recordLevel} onChange={(next) => onChange((draft) => { if (next) draft.calc = next; else delete draft.calc; })} />
+  </div>;
+}
+
+/** Owner 2026-12-02 (round 10): «Вставить списком» — one line per variation, «1500 Крупный» or just a name; eight variations in one go. */
+export function MutationPaste({ onAdd }: { onAdd: (rows: { name: string; hp: number | null }[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const rows = typed.split("\n").map((line) => line.trim()).filter(Boolean).map((line) => {
+    const match = /^([\d\s.,]+)\s+(.+)$/.exec(line);
+    return match ? { name: match[2].trim(), hp: paramValue("hp", match[1]) } : { name: line, hp: null };
+  });
+  if (!open) return <button type="button" className="calc-add-card" onClick={() => setOpen(true)}>{calcCopy.mutationPaste}</button>;
+  return <div className="mutation-paste">
+    <textarea className="calc-text" rows={4} autoFocus value={typed} placeholder={calcCopy.mutationPasteHint} aria-label={calcCopy.mutationPaste} onChange={(event) => setTyped(event.target.value)}
+      onKeyDown={(event) => { if (event.key === "Escape") { setTyped(""); setOpen(false); } }} />
+    <div className="mutation-paste-tools">
+      <button type="button" className="primary-control" disabled={!rows.length} onClick={() => { if (rows.length) onAdd(rows); setTyped(""); setOpen(false); }}>{calcCopy.mutationPasteAdd}{rows.length ? ` (${rows.length})` : ""}</button>
+      <button type="button" className="secondary-control" onClick={() => { setTyped(""); setOpen(false); }}>{calcCopy.remove}</button>
+    </div>
   </div>;
 }
 

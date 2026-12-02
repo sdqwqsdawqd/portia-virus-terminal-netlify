@@ -1,7 +1,7 @@
 "use client";
 
 import { BotSettingsPanel } from "@/components/portia-bot-settings";
-import { VirusCalcEditor } from "@/components/portia-virus-calc";
+import { MutationCalcEditor, MutationPaste, VirusCalcEditor } from "@/components/portia-virus-calc";
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type UIEvent } from "react";
 import { createPortal } from "react-dom";
 import { AccessGateScreen, type AccessGateFormState } from "@/components/portia-access-gate-screen";
@@ -30,7 +30,7 @@ import { richLinkValue } from "@/lib/rich-link";
 import { copyInfoSection, copyInfoSubsection } from "@/lib/info-copy";
 import { filterInfoIndex, infoPageLevels, levelChipText } from "@/lib/info-index-filter";
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
-import { findGuide, findInfo, MAX_DERIVED_FROM, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type RichTextDocument, type Virus, type VirusCombination } from "@/lib/portia-content";
+import { classificationOptions, findGuide, findInfo, MAX_DERIVED_FROM, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type RichTextDocument, type Virus, type VirusCombination } from "@/lib/portia-content";
 import { ArchiveEmpty, ArchiveSectionTabs, CombinationsBrowser, VirusPicker, type CombinationEdit } from "@/components/portia-desktop-combinations";
 import { catalogNames, MAX_VIRUS_CATALOG_NAME_LENGTH, pathogenCatalogNames, virusNameKey } from "@/lib/virus-catalog";
 import { addCatalogName, addCombination, addCombinationPhrase, archiveWords, removeCatalogName, renameCatalogName, combinationSourcedChoices, findCombination, moveCombination, moveCombinationCard, removeCombination, sectionViruses, type ArchiveSection, type CatalogKind } from "@/lib/virus-combinations";
@@ -1212,6 +1212,22 @@ export function createLiveApi(app: LiveApp, bridge: LiveEditorBridge, hooks: Liv
       if (!target) return;
       if (next) target.calc = next; else delete target.calc;
     })} />,
+    // Owner 2026-12-02 (round 10): the same form for a variation, plus «Дублировать» — eight near-identical variations are written by copying one.
+    mutationCalc: (virus, index) => <MutationCalcEditor
+      mutation={virus.mutations[index]}
+      recordId={`${virus.id}-m${index}`}
+      recordLevel={virus.level}
+      dangers={classificationOptions.danger.map((option) => option.value)}
+      onChange={(update) => bridge.changeDraft((draft) => {
+        const target = [...draft.viruses, ...draft.recycledViruses].find((item) => item.id === virus.id)?.mutations[index];
+        if (target) update(target);
+      })}
+      onDuplicate={() => bridge.changeDraft((draft) => {
+        const target = [...draft.viruses, ...draft.recycledViruses].find((item) => item.id === virus.id);
+        const source = target?.mutations[index];
+        if (target && source) target.mutations.splice(index + 1, 0, structuredClone(source));
+      })}
+    />,
     recordTools: (virus, status) => (app === "viruses" ? <LiveRecordTools bridge={bridge} virus={virus} status={status} /> : status),
     cardSection: (cardId, title) => <LiveCardSection bridge={bridge} cardId={cardId} title={title} />,
     addTile: (container) => <LiveAddTile bridge={bridge} container={container} onAdded={hooks.onAdded} />,
@@ -1791,6 +1807,12 @@ export function LiveAddBar({ bridge, container, onAdded, onClose }: { bridge: Li
       }}>{container.kind === "assistant-group" ? liveCopy.assistantAdd[container.group] : liveCopy.kinds[kind]}</button>;
     })}
     {container.kind === "info-table" && <button type="button" className="secondary-control live-button" onClick={() => bridge.changeDraft((next) => { applyLiveTableSwap(next, container.subsectionId, container.blockId); })}>{liveCopy.tableSwap}</button>}
+    {/* Owner 2026-12-02 (round 10): eight variations are written as eight lines, not eight presses of «Мутацию». */}
+    {container.kind === "virus" && <MutationPaste onAdd={(rows) => bridge.changeDraft((next) => {
+      const target = [...next.viruses, ...next.recycledViruses].find((item) => item.id === container.virusId);
+      if (!target) return;
+      for (const row of rows) target.mutations.push({ name: row.name, description: "", image: "", ...(row.hp === null ? {} : { calc: { stats: { hp: [{ value: row.hp, label: "" }], speed: [], jump: [], height: [], damage: [] }, abilities: [], infectionRisk: null, hostDeath: { chance: null, threshold: null, delay: null, note: "" } } }) });
+    })} />}
     {drop.status}
     {onClose && <button type="button" className="secondary-control live-button" onClick={onClose}>{liveCopy.slotClose}</button>}
   </div>;

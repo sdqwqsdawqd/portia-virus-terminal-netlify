@@ -8,7 +8,19 @@ export type Mutation = {
   image: string;
   // D-63: the visible part of the picture; absent means the whole picture as before.
   imageFraming?: ImageFraming;
+  /**
+   * Owner 2026-12-02 (round 10, «мутации должны быть как разновидность вирусов со своими уровнями опасности, уроном, скоростью»): a variation is
+   * almost a virus of its own — its own numbers, abilities and risks (the same shape and the same per-category levels as the virus's), its own
+   * danger, and when it appears. No field is «not worked out yet», which is what most of them are.
+   */
+  calc?: VirusCalc;
+  /** One of classificationOptions.danger; an empty value is no danger told. */
+  danger?: string;
+  /** When the variation appears: the chance, after how long (seconds), and a line for what is not a number. */
+  trigger?: MutationTrigger;
 };
+
+export type MutationTrigger = { chance: number | null; delay: number | null; note: string };
 
 export type RichTextStyle = {
   color?: string;

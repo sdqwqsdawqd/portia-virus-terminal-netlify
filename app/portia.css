@@ -4515,6 +4515,15 @@ button.info-video-thumb { cursor: pointer; }
 .calc-shown > small { color: #6f695d; font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; }
 .calc-tile.is-edit > h4, .calc-panel.is-edit .calc-block > h4, .calc-panel.is-edit .calc-risk-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .calc-tile.is-edit > h4 > .calc-level, .calc-panel.is-edit .calc-block > h4 > .calc-level, .calc-risk-title > .calc-level { margin-left: auto; }
+/* Owner 2026-12-02 (round 10): a variation is almost a virus — its danger, when it appears and its own numbers stand under its description. */
+.mutation-danger { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; color: oklch(.509 calc(.089 * var(--accent-chroma)) var(--accent-hue)); font: 700 11px var(--sans); letter-spacing: .06em; }
+.mutation-trigger { margin: 6px 0 0; color: #6f695d; font: 12px/1.5 var(--sans); }
+.mutation-calc { display: grid; gap: 10px; margin-top: 10px; }
+.mutation-calc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.mutation-calc-row > .calc-risk-title { margin: 0; }
+.mutation-duplicate { margin-left: auto; }
+.mutation-paste { display: grid; gap: 6px; }
+.mutation-paste-tools { display: flex; flex-wrap: wrap; gap: 6px; }
 /* Owner 2026-12-02 (round 9): a card of a combination says what it resets in the next card. */
 .combo-card-resets { display: grid; gap: 4px; margin-top: 8px; }
 .combo-card-resets > small { color: #6f695d; font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; }

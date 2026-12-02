@@ -1,8 +1,8 @@
 "use client";
 
-import { VirusCalcPanel } from "@/components/portia-virus-calc-panel";
+import { VirusCalcPanel, calcNumberText } from "@/components/portia-virus-calc-panel";
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { classificationOptions, portiaTextKey, type PortiaContent, type RichTextDocument, type Virus } from "@/lib/portia-content";
+import { classificationOptions, portiaTextKey, type Mutation, type PortiaContent, type RichTextDocument, type Virus } from "@/lib/portia-content";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import { useLiveEdit, type LiveEditApi, type LiveVirusField } from "@/components/portia-live-edit";
 import { splitEmbeddedMedia } from "@/lib/rich-text-media";
@@ -153,6 +153,15 @@ export type VirusCardBodyProps = {
   footer: readonly [ReactNode, ReactNode];
 };
 
+/** Owner 2026-12-02 (round 10): when a variation appears, in one line; empty when nothing of it is known. */
+export function mutationTriggerText(mutation: Mutation): string {
+  const trigger = mutation.trigger;
+  if (!trigger) return "";
+  const parts = [trigger.chance !== null ? `шанс ${trigger.chance} %` : "", trigger.delay !== null ? `через ${calcNumberText(trigger.delay)} с` : "", trigger.note];
+  const line = parts.filter(Boolean).join(" · ");
+  return line ? `Появляется: ${line}` : "";
+}
+
 // OWN-03 (owner 2026-11-20): a virus has several routes of transmission. Each is a line with its own icon; a press opens the owner's text for it.
 // Closed by default, so the captured card of the template file has no open description. A value the table does not know is plain text without an icon.
 function TransmissionCell({ value, still = false }: { value: string; still?: boolean }) {
@@ -226,7 +235,7 @@ export function VirusCardBody({ virus, formattedText, media, embedMedia = true, 
         // A name typed in place must not remount the card (the key of a visitor's card holds the name), so the live card is keyed by its position.
         // Owner 2026-11-27 (batch 13): in the editor a mutation is a row of its virus's order, held to move like the other lists.
         const order = live ? live.order({ kind: "mutations", virusId: virus.id }, index, mutation.name) : null;
-        return <section className="mutation-card" key={live ? index : `${mutation.name}-${index}`} {...order?.rowProps}>{order?.handle}<div className="mutation-index">M-{String(index + 1).padStart(2, "0")}</div>{live ? live.image({ kind: "mutation-image", virusId: virus.id, index }, { value: mutation.image, framing: mutation.imageFraming, children: picture }) : picture}<div className="mutation-copy"><h4>{live ? live.text({ kind: "mutation-name", virusId: virus.id, index }, mutation.name) : plain(mutation.name)}</h4>{live ? live.rich({ kind: "mutation-description", virusId: virus.id, index }, { text: mutation.description, document: formattedText[portiaTextKey.mutation(virus.id, index)] }) : <FormattedText text={mutation.description} document={formattedText[portiaTextKey.mutation(virus.id, index)]} {...text} />}</div>{live && live.remove({ kind: "mutation", virusId: virus.id, index }, mutation.name)}</section>;
+        return <section className="mutation-card" key={live ? index : `${mutation.name}-${index}`} {...order?.rowProps}>{order?.handle}<div className="mutation-index">M-{String(index + 1).padStart(2, "0")}</div>{live ? live.image({ kind: "mutation-image", virusId: virus.id, index }, { value: mutation.image, framing: mutation.imageFraming, children: picture }) : picture}<div className="mutation-copy"><h4>{live ? live.text({ kind: "mutation-name", virusId: virus.id, index }, mutation.name) : plain(mutation.name)}{!live && mutation.danger && <span className="mutation-danger">{classificationIconFor(mutation.danger) && <PortiaIcon name={classificationIconFor(mutation.danger)!} className="class-badge" />}{mutation.danger}</span>}</h4>{live ? live.rich({ kind: "mutation-description", virusId: virus.id, index }, { text: mutation.description, document: formattedText[portiaTextKey.mutation(virus.id, index)] }) : <FormattedText text={mutation.description} document={formattedText[portiaTextKey.mutation(virus.id, index)]} {...text} />}{!live && mutationTriggerText(mutation) && <p className="mutation-trigger">{mutationTriggerText(mutation)}</p>}{live?.mutationCalc ? live.mutationCalc(virus, index) : <VirusCalcPanel calc={mutation.calc} />}</div>{live && live.remove({ kind: "mutation", virusId: virus.id, index }, mutation.name)}</section>;
       })}</div></DossierSection>
       {after}
       {live && live.addBar({ kind: "virus", virusId: virus.id })}

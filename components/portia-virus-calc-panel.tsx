@@ -28,6 +28,16 @@ export const calcCopy = {
   damage: "Урон",
   // the editor's words of round 9
   shownCategories: "Что показывать",
+  // the words of a variation (round 10)
+  mutationDanger: "Опасность",
+  mutationTrigger: "Появляется",
+  mutationChance: "шанс",
+  mutationDelay: "через",
+  mutationNote: "условие",
+  mutationDuplicate: "Дублировать",
+  mutationPaste: "Вставить списком",
+  mutationPasteHint: "Строка на вариацию: 1500 Крупный",
+  mutationPasteAdd: "Добавить",
   levelOf: (name: string) => `Допуск: ${name}`,
   // the editor's words
   variantAdd: "+ значение",
@@ -38,6 +48,9 @@ export const calcCopy = {
   abilityDescription: "В чём суть",
   deathNote: "Заметка о гибели",
 } as const;
+
+/** The card module reads numbers only through here, so its import list stays the pure one (lib/portia-template-builder.test.ts D-55). */
+export const calcNumberText = numberText;
 
 export const unitOf = (param: CalcParam) => (param === "hp" || param === "damage" ? "" : calcParamUnits[param]);
 
