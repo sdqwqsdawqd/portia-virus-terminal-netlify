@@ -103,6 +103,27 @@ test("security (round 9): a viewer gets only the categories their level opens, e
   assert.deepEqual(hidden.hidden, ["death"]);
 });
 
+test("owner 2026-12-02 (round 10): a variation's own data is cut by the same levels, and its marker makes the copy a viewer's", () => {
+  const content = normalizePortiaContent({
+    ...emptyPortiaContent,
+    viruses: [virus("v1", { level: 2, mutations: [{ name: "Призрак", description: "", image: "", danger: "Протей", trigger: { chance: 25, delay: null, note: "после боя" }, calc: { stats: { hp: [{ value: 300, label: "" }] }, abilities: [{ name: "Прозрачность", description: "секрет мутации" }], levels: { abilities: 4 } } }] } as never)],
+  })!;
+  const slot = (id: string) => `slot-${id}`;
+  const stored = normalizePortiaContent(content)!.viruses[0].mutations[0];
+  assert.equal(stored.danger, "Протей");
+  assert.deepEqual(stored.trigger, { chance: 25, delay: null, note: "после боя" });
+  const two = redactContentForViewer(content, 2, slot).viruses[0].mutations[0];
+  assert.deepEqual(two.calc!.stats.hp, [{ value: 300, label: "" }], "the numbers open at the record's own level");
+  assert.deepEqual(two.calc!.abilities, []);
+  assert.deepEqual(two.calc!.withheld, { abilities: 4 });
+  assert.ok(!JSON.stringify(two).includes("секрет мутации"));
+  const five = redactContentForViewer(content, 5, slot).viruses[0].mutations[0];
+  assert.equal(five.calc!.abilities[0].description, "секрет мутации");
+  const visitorCopy = normalizePortiaContent(redactContentForViewer(content, 2, slot))!;
+  assert.ok(isViewerShapedContent({ ...visitorCopy, redaction: undefined }), "a copy closed only inside a variation is still a viewer's copy");
+  assert.equal(normalizePortiaContent({ ...emptyPortiaContent, viruses: [virus("v2", { mutations: [{ name: "X", description: "", image: "", danger: "Чужое", trigger: { chance: "x" } }] } as never)] })!.viruses[0].mutations[0].danger, undefined, "an unknown danger is no field");
+});
+
 test("the visitor's words: the span of the variants, a decimal comma", () => {
   assert.equal(spanText([{ value: 75, label: "" }, { value: 800, label: "" }]), "75–800");
   assert.equal(spanText([{ value: 1500, label: "" }]), "1500");
