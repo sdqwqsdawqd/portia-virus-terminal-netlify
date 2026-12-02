@@ -1,4 +1,5 @@
 import { requiredLevelOf, type AccessLevel } from "./access-levels.ts";
+import { normalizeContagionWays } from "./contagion-ways.ts";
 import { TRANSMISSION_ROUTES } from "./transmission-routes.ts";
 
 // Owner 2026-11-29 (round 4, 26.2-VIRUS-CALCULATOR-PLAN.md stage (a)): «Данные для расчёта» of a virus or a pathogen — numbers the bioweapon calculator
@@ -42,7 +43,19 @@ export const CALC_DEFAULT_CATEGORIES: readonly CalcCategory[] = Object.freeze(["
 
 export type CalcVariant = { value: number; label: string };
 /** Owner 2026-12-02 (round 9): «урон не отдельный от способностей» — an ability says how much damage it deals; the plate «Урон» stays for the rest. */
-export type CalcAbility = { name: string; cooldown: number | null; duration: number | null; damage: number | null; description: string };
+export type CalcAbility = {
+  name: string;
+  cooldown: number | null;
+  duration: number | null;
+  damage: number | null;
+  description: string;
+  /**
+   * Owner 2026-12-02 (round 13): an ability may itself spread the virus — a spit of stomach acid, a trail that infects whoever steps on it. The ways
+   * come from the one standard list (lib/contagion-ways.ts); `reach` is how far it carries, in Roblox studs. No way is an ability that infects nobody.
+   */
+  ways?: string[];
+  reach?: number | null;
+};
 export type CalcHostDeath = { chance: number | null; threshold: number | null; delay: number | null; note: string };
 
 export type VirusCalc = {
@@ -178,7 +191,18 @@ export function normalizeVirusCalc(value: unknown): VirusCalc | undefined {
     stats: Object.fromEntries(CALC_PARAMS.map((param) => [param, normalizeVariants(param, sourceStats[param])])) as Record<CalcParam, CalcVariant[]>,
     abilities: (Array.isArray(value.abilities) ? value.abilities : []).filter(isRecord).flatMap((ability): CalcAbility[] => {
       const name = lineOf(ability.name, MAX_ABILITY_NAME);
-      return name ? [{ name, cooldown: tenths(ability.cooldown, MAX_SECONDS), duration: tenths(ability.duration, MAX_SECONDS), damage: tenths(ability.damage, MAX_HP), description: textOf(ability.description, MAX_DESCRIPTION) }] : [];
+      if (!name) return [];
+      const ways = normalizeContagionWays(ability.ways);
+      const reach = tenths(ability.reach, MAX_STUDS);
+      return [{
+        name,
+        cooldown: tenths(ability.cooldown, MAX_SECONDS),
+        duration: tenths(ability.duration, MAX_SECONDS),
+        damage: tenths(ability.damage, MAX_HP),
+        description: textOf(ability.description, MAX_DESCRIPTION),
+        ...(ways.length ? { ways } : {}),
+        ...(reach === null ? {} : { reach }),
+      }];
     }).slice(0, MAX_CALC_ABILITIES),
     ...(value.infects === "yes" || value.infects === "no" ? { infects: value.infects } : {}),
     infectionReach: tenths(value.infectionReach, MAX_STUDS),

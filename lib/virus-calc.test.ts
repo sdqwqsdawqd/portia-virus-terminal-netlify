@@ -32,6 +32,11 @@ test("owner 2026-11-30 (round 5): every number is a list of variants, smallest f
   assert.deepEqual(calc.stats.damage, [{ value: 0, label: "" }]);
   assert.ok(!("mana" in calc.stats) && !("junk" in calc));
   assert.deepEqual(calc.abilities, [{ name: "Рывок", cooldown: 12, duration: 3.5, damage: null, description: "Бросок вперёд" }]);
+  // Owner 2026-12-02 (round 13): an ability may spread the virus itself — known ways only, in the order of the standard list.
+  const spitting = normalizeVirusCalc({ abilities: [{ name: "Плевок", ways: ["След", "Брызги", "Чужое", "Брызги"], reach: 12.34 }, { name: "Тихая", ways: [], reach: 5 }] })!;
+  assert.deepEqual(spitting.abilities[0].ways, ["Брызги", "След"]);
+  assert.equal(spitting.abilities[0].reach, 12.3);
+  assert.ok(!("ways" in spitting.abilities[1]), "no way is an ability that infects nobody");
   assert.equal(calc.infects, "yes");
   assert.equal(calc.infectionReach, 18.4);
   assert.deepEqual(calc.infectionRoutes, ["Аэрозольный"], "only the routes of the classification, by name");

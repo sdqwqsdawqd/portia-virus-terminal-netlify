@@ -4515,6 +4515,8 @@ button.info-video-thumb { cursor: pointer; }
 .calc-shown > small { color: #6f695d; font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; }
 .calc-tile.is-edit > h4, .calc-panel.is-edit .calc-block > h4, .calc-panel.is-edit .calc-risk-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .calc-tile.is-edit > h4 > .calc-level, .calc-panel.is-edit .calc-block > h4 > .calc-level, .calc-risk-title > .calc-level { margin-left: auto; }
+/* Owner 2026-12-02 (round 13): an ability that spreads the virus says how, under its times. */
+.calc-ability-ways { display: block; color: #6f695d; font: 11px var(--mono); overflow-wrap: anywhere; }
 /* Owner 2026-12-02 (round 12): the numbers open in a window of their own, so the page of the editor stays short. */
 .calc-open { font: 700 11px var(--sans); letter-spacing: .08em; }
 .calc-window { margin: auto; width: min(1180px, calc(100vw - 24px)); max-width: none; max-height: calc(100svh - 24px); }

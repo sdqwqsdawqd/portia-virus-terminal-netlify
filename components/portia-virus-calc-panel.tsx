@@ -23,6 +23,7 @@ export const calcCopy = {
   seconds: "с",
   infection: "Заражение окружающих",
   infectsYes: "Заражает",
+  abilityWays: "Заражает",
   infectsNo: "Не заражает",
   reach: "до",
   studs: "ст",
@@ -121,6 +122,8 @@ export function VirusCalcPanel({ calc, notes }: { calc: VirusCalc | undefined; n
           {/* Owner 2026-12-02 (round 9): «урон не отдельный от способностей» — the ability says how much it deals. */}
           {ability.damage !== null && <span>{calcCopy.damage} {numberText(ability.damage)}</span>}
         </span>}
+        {/* Owner 2026-12-02 (round 13): an ability that spreads the virus says how, and how far it carries. */}
+        {!!ability.ways?.length && <span className="calc-ability-ways">{calcCopy.abilityWays}: {ability.ways.join(", ")}{ability.reach !== null && ability.reach !== undefined ? ` · ${calcCopy.reach} ${numberText(ability.reach)} ${calcCopy.studs}` : ""}</span>}
         {ability.description && <p>{ability.description}</p>}
       </li>)}</ul>
     </section>}

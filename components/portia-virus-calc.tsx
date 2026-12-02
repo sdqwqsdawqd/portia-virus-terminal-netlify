@@ -15,6 +15,7 @@ import {
   MAX_HP, MAX_STUDS, normalizeVirusCalc, countOf, paramValue, percent, tenths, MAX_SECONDS, type CalcCategory, type CalcParam, type VirusCalc,
 } from "@/lib/virus-calc";
 import { TRANSMISSION_ROUTES } from "@/lib/transmission-routes";
+import { CONTAGION_WAYS, normalizeContagionWays } from "@/lib/contagion-ways";
 
 // Owner 2026-11-30 (round 5, «уродливо выглядят … сделай интерфейс намного удобнее»): the editor's form of «Данные для расчёта» in the place of the
 // visitor's panel, built like it — five plates, each a list of variants (a number and an optional label, smallest first) with a field that adds the next
@@ -159,6 +160,18 @@ export function VirusCalcEditor({ calc, notes, recordId, recordLevel, onChange }
             <span>{calcCopy.damage}</span><NumberField value={ability.damage} label={`${calcCopy.damage}: ${ability.name}`} clean={(raw) => tenths(raw, MAX_HP)} onCommit={(next) => write((draft) => { draft.abilities[index].damage = next; })} />
           </div>
           <TextField multiline value={ability.description} label={`${calcCopy.abilityDescription}: ${ability.name}`} placeholder={calcCopy.abilityDescription} onCommit={(text) => write((draft) => { draft.abilities[index].description = text; })} />
+          {/* Owner 2026-12-02 (round 13): how this ability spreads the virus — one standard list, one press each; «до» is how far it carries. */}
+          <div className="calc-chips" role="group" aria-label={`${calcCopy.abilityWays}: ${ability.name}`}>
+            {CONTAGION_WAYS.map((way) => <button key={way.name} type="button" className="calc-chip" title={way.description} aria-pressed={!!ability.ways?.includes(way.name)}
+              onClick={() => write((draft) => {
+                const current = draft.abilities[index].ways ?? [];
+                const next = normalizeContagionWays(current.includes(way.name) ? current.filter((name) => name !== way.name) : [...current, way.name]);
+                if (next.length) draft.abilities[index].ways = next; else { delete draft.abilities[index].ways; delete draft.abilities[index].reach; }
+              })}>{way.name}</button>)}
+          </div>
+          {!!ability.ways?.length && <div className="calc-risk-row">
+            <span>{calcCopy.reach}</span><NumberField value={ability.reach ?? null} label={`${calcCopy.abilityWays}: ${calcCopy.reach}`} unit={calcCopy.studs} clean={(raw) => tenths(raw, MAX_STUDS)} onCommit={(next) => write((draft) => { draft.abilities[index].reach = next; })} />
+          </div>}
         </li>)}
         {value.abilities.length < MAX_CALC_ABILITIES && <li className="calc-ability-add"><AbilityAdder onAdd={(name) => write((draft) => { draft.abilities.push({ name, cooldown: null, duration: null, damage: null, description: "" }); })} /></li>}
       </ul>
