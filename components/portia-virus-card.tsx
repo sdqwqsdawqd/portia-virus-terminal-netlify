@@ -229,8 +229,11 @@ export function VirusCardBody({ virus, formattedText, media, embedMedia = true, 
       {/* Owner 2026-12-02 (round 8): one block. The words of PPU stand under the numbers they describe, inside «ХАРАКТЕРИСТИКИ»; there is no grid of
           words of its own any more, and nothing is written in two places. */}
       <DossierSection index="03" title="ХАРАКТЕРИСТИКИ">{live?.calc ? live.calc(virus, ppuNotes) : <VirusCalcPanel calc={virus.calc} notes={ppuNotes} />}</DossierSection>
-      <DossierSection index="04" title="ФИЗИОЛОГИЯ">{live ? liveRich(live, "physiology", virus.physiology, "lead-copy") : <FormattedText className="lead-copy" text={virus.physiology} document={formattedText[portiaTextKey.virus(virus.id, "physiology")]} {...text} />}</DossierSection>
-      <DossierSection index="05" title={pathogen ? "МУТАЦИИ ПАТОГЕНА" : "МУТАЦИИ ВИРУСА"}><div className="mutation-grid">{virus.mutations.length === 0 && emptyText !== undefined && <p className="formatted-empty">{emptyText}</p>}{virus.mutations.map((mutation, index) => {
+      {/* Owner 2026-12-02 (round 11): «ФИЗИОЛОГИЯ» is now «ОПИСАНИЕ» (what the virus is), and «ПОСЛЕДСТВИЯ ЗАРАЖЕНИЯ» (what becomes of the
+          carrier) is a block of its own. The stored names are untouched, so nothing already written moved anywhere. */}
+      <DossierSection index="04" title="ОПИСАНИЕ">{live ? liveRich(live, "physiology", virus.physiology, "lead-copy") : <FormattedText className="lead-copy" text={virus.physiology} document={formattedText[portiaTextKey.virus(virus.id, "physiology")]} {...text} />}</DossierSection>
+      <DossierSection index="05" title="ПОСЛЕДСТВИЯ ЗАРАЖЕНИЯ">{live ? liveRich(live, "aftermath", virus.aftermath ?? "", "lead-copy") : <FormattedText className="lead-copy" text={virus.aftermath ?? ""} document={formattedText[portiaTextKey.virus(virus.id, "aftermath")]} {...text} />}</DossierSection>
+      <DossierSection index="06" title={pathogen ? "МУТАЦИИ ПАТОГЕНА" : "МУТАЦИИ ВИРУСА"}><div className="mutation-grid">{virus.mutations.length === 0 && emptyText !== undefined && <p className="formatted-empty">{emptyText}</p>}{virus.mutations.map((mutation, index) => {
         const picture = media({ kind: "mutation", index, alt: mutation.name, label: "Скриншот мутации", recordId: `${virus.id}:mutation:${index}`, priority: "lazy" });
         // A name typed in place must not remount the card (the key of a visitor's card holds the name), so the live card is keyed by its position.
         // Owner 2026-11-27 (batch 13): in the editor a mutation is a row of its virus's order, held to move like the other lists.

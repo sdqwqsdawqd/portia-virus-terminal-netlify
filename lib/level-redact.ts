@@ -143,7 +143,7 @@ function namesClosedRecord(line: string, terms: readonly string[]): boolean {
   return terms.some((term) => text.includes(term) || term.includes(text));
 }
 
-const VIRUS_TEXT_KEY = /^virus:(.+):(?:external|physiology|ppu-health|ppu-speed|ppu-abilities|mutation:\d+:description)$/;
+const VIRUS_TEXT_KEY = /^virus:(.+):(?:external|physiology|aftermath|ppu-health|ppu-speed|ppu-abilities|mutation:\d+:description)$/;
 const INFO_BODY_KEY = /^info:(.+):body$/;
 const INFO_BLOCK_KEY = /^info-block:(.+):text$/;
 const GUIDE_BLOCK_KEY = /^guide-block:(.+):text$/;

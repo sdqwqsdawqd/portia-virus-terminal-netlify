@@ -247,7 +247,7 @@ test("the builder's form has the live editor card's groups, labels, text areas, 
   // Owner 2026-11-26: the editor's card form left with «База вирусов» becoming the site; its features as they were (commit a862b3f9) stay the reference of the builder.
   const live = {
     groups: ["main: Основные данные", "text: Описание", "text: Характеристики PPU", "main: Классификация", "mutations: Мутации"],
-    labels: ["Название", "Код", "Статус", "Внешние характеристики", "Физиологические характеристики", "Название", "Описание"],
+    labels: ["Название", "Код", "Статус", "Внешние характеристики", "Описание", "Название", "Описание"],
     areas: ["lead", "lead", "metric", "mutation"],
     classification: ["danger=Общий уровень опасности", "spread=Распространение", "transmission=Способ распространения", "escapeRisk=Угроза и риск побега", "mind=Разум", "appearance=Вид / внешность", "behavior=Поведение"],
     ppu: ["Здоровье|Скорость|Способности"],

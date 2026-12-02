@@ -211,7 +211,7 @@ export function applyLivePhrase(draft: PortiaContent, target: Extract<LiveTarget
 }
 
 /** The five formatted texts of a virus card: section 02, section 04 and the three PPU metrics. */
-export type LiveVirusField = "external" | "physiology" | "ppu-health" | "ppu-speed" | "ppu-abilities";
+export type LiveVirusField = "external" | "physiology" | "aftermath" | "ppu-health" | "ppu-speed" | "ppu-abilities";
 
 /** The virus of the list or of the recycle bin with this id (the formatting keys are keyed by the id alone, so one lookup serves both). */
 export function findLiveVirus(draft: PortiaContent, virusId: string): Virus | undefined {
@@ -479,6 +479,7 @@ export function applyLiveText(draft: PortiaContent, target: LiveTarget, value: s
       const virus = findLiveVirus(draft, target.virusId);
       if (!virus) return false;
       if (target.field === "external" || target.field === "physiology") virus[target.field] = value;
+      else if (target.field === "aftermath") { if (value) virus.aftermath = value; else delete virus.aftermath; }
       else virus.ppu[target.field === "ppu-health" ? "health" : target.field === "ppu-speed" ? "speed" : "abilities"] = value;
       return true;
     }

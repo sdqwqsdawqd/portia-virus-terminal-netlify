@@ -127,7 +127,10 @@ export type Virus = {
   infectedImageFraming?: ImageFraming;
   external: string;
   ppu: { health: string; speed: string; abilities: string };
+  /** Owner 2026-12-02: shown as «ОПИСАНИЕ» — what the virus is. The stored name stays as it was, so nothing written is lost. */
   physiology: string;
+  /** Owner 2026-12-02 (round 11): «ПОСЛЕДСТВИЯ ЗАРАЖЕНИЯ» — what becomes of the carrier. No field means it was never written. */
+  aftermath?: string;
   mutations: Mutation[];
   classification: {
     danger: string;
@@ -423,7 +426,7 @@ export type PortiaContent = {
 };
 
 export const portiaTextKey = {
-  virus: (virusId: string, field: "external" | "physiology" | "ppu-health" | "ppu-speed" | "ppu-abilities") => `virus:${virusId}:${field}`,
+  virus: (virusId: string, field: "external" | "physiology" | "aftermath" | "ppu-health" | "ppu-speed" | "ppu-abilities") => `virus:${virusId}:${field}`,
   mutation: (virusId: string, index: number) => `virus:${virusId}:mutation:${index}:description`,
   info: (sectionId: string) => `info:${sectionId}:body`,
   infoBlock: (blockId: string) => `info-block:${blockId}:text`,

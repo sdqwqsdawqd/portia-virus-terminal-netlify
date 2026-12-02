@@ -74,7 +74,7 @@ export function parseRefusedSections(body: unknown): EditorSection[] | null {
 export type DraftEdit = { section: EditorSection; path: string; label: string; value: string };
 
 const fieldLabels: Record<string, string> = {
-  name: "Название", code: "Код", status: "Статус", title: "Заголовок", text: "Текст", body: "Текст", external: "Внешность", physiology: "Физиология",
+  name: "Название", code: "Код", status: "Статус", title: "Заголовок", text: "Текст", body: "Текст", external: "Внешность", physiology: "Описание", aftermath: "Последствия заражения",
   health: "Здоровье", speed: "Скорость", abilities: "Способности", description: "Описание", scientist: "Учёный", lockedLevel: "Уровень доступа",
   content: "Содержимое", caption: "Подпись", label: "Метка", key: "Признак", value: "Значение", url: "Ссылка", cover: "Обложка", photo: "Фото",
   conditions: "Условия", startsAt: "Начало", endsAt: "Конец", publishedAt: "Дата публикации", type: "Тип", location: "Расположение", kind: "Вид", image: "Изображение", infectedImage: "Изображение заражённого",

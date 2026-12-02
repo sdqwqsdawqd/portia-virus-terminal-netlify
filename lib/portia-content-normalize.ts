@@ -593,6 +593,8 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
       status: virusStatusText(textOf(virus.status)),
       external: textOf(virus.external),
       physiology: textOf(virus.physiology),
+      // Owner 2026-12-02 (round 11): «Последствия заражения»; a record that never had it keeps no field.
+      ...(textOf(virus.aftermath) ? { aftermath: textOf(virus.aftermath) } : {}),
       ppu: { health: textOf(ppu.health), speed: textOf(ppu.speed), abilities: textOf(ppu.abilities) },
       classification: Object.fromEntries(
         // OWN-03: the routes of transmission are a list; old names are translated and the list is put in the owner's order on every read and save.

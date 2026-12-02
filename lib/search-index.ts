@@ -75,7 +75,7 @@ export function recycleFileBody(file: Pick<RecycleFile, "kind" | "content" | "vi
     "ВНЕШНИЕ ХАРАКТЕРИСТИКИ:",
     virus.external,
     "",
-    "ФИЗИОЛОГИЯ:",
+    "ОПИСАНИЕ:",
     virus.physiology,
   ].join("\n");
   return file.content.trim() ? `${dossier}\n\n${file.content}` : dossier;

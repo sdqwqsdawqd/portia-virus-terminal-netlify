@@ -35,7 +35,7 @@ export function templateDossierMissing(dossier: TemplateDossier): TemplateMissin
   const classes = templateRequiredClasses.filter(([key]) => blank(virus.classification[key]));
   if (classes.length > 0) missing.push({ id: "classification", label: `классификация (${classes.length})`, tab: "main", field: classes[0][1] });
   if (blank(virus.external)) missing.push({ id: "external", label: "внешние характеристики", tab: "text", field: "Внешние характеристики" });
-  if (blank(virus.physiology)) missing.push({ id: "physiology", label: "физиологические характеристики", tab: "text", field: "Физиологические характеристики" });
+  if (blank(virus.physiology)) missing.push({ id: "physiology", label: "описание", tab: "text", field: "Описание" });
   return missing;
 }
 

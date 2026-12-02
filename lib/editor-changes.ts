@@ -191,13 +191,13 @@ export function changedDossierTabs(baseline: PortiaContent, draft: PortiaContent
 
   // Anything that is not text, mutations or logs falls into "main", so a future virus field still marks a tab.
   const slices = (virus: Virus, content: PortiaContent) => {
-    const { external, physiology, ppu, mutations, scientistLogs, ...main } = virus;
-    const parts: Record<DossierTab, unknown[]> = { main: [main], text: [external, physiology, ppu], mutations: [mutations], logs: [scientistLogs] };
+    const { external, physiology, aftermath, ppu, mutations, scientistLogs, ...main } = virus;
+    const parts: Record<DossierTab, unknown[]> = { main: [main], text: [external, physiology, aftermath, ppu], mutations: [mutations], logs: [scientistLogs] };
     const prefix = `virus:${virusId}:`;
     for (const key of Object.keys(content.formattedText ?? {}).sort()) {
       if (!key.startsWith(prefix)) continue;
       const rest = key.slice(prefix.length);
-      const tab: DossierTab = key.includes(":mutation:") ? "mutations" : rest === "external" || rest === "physiology" || rest.startsWith("ppu-") ? "text" : "main";
+      const tab: DossierTab = key.includes(":mutation:") ? "mutations" : rest === "external" || rest === "physiology" || rest === "aftermath" || rest.startsWith("ppu-") ? "text" : "main";
       parts[tab].push([key, content.formattedText[key]]);
     }
     return parts;

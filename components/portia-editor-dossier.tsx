@@ -410,7 +410,8 @@ export function ArchivedVirusEditor({ virus, uploadState, uploadMessage, onUploa
     </EditorGroup>}
     {dossierTab === "text" && <EditorGroup title="Описание" stack>
       <Field label="Внешние характеристики" wide><textarea value={virus.external} onChange={(event) => onChange((item) => { item.external = event.target.value; })} /></Field>
-      <Field label="Физиологические характеристики" wide><textarea value={virus.physiology} onChange={(event) => onChange((item) => { item.physiology = event.target.value; })} /></Field>
+      <Field label="Описание" wide><textarea value={virus.physiology} onChange={(event) => onChange((item) => { item.physiology = event.target.value; })} /></Field>
+      <Field label="Последствия заражения" wide><textarea value={virus.aftermath ?? ""} onChange={(event) => onChange((item) => { const text = event.target.value; if (text) item.aftermath = text; else delete item.aftermath; })} /></Field>
     </EditorGroup>}
     {dossierTab === "text" && <EditorGroup title="Характеристики PPU" stack>
       {(["health", "speed", "abilities"] as const).map((key) => <Field key={key} label={{ health: "Здоровье", speed: "Скорость", abilities: "Способности" }[key]} wide><textarea value={virus.ppu[key]} onChange={(event) => onChange((item) => { item.ppu[key] = event.target.value; })} /></Field>)}
