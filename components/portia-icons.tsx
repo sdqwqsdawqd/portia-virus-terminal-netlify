@@ -128,9 +128,9 @@ const iconPaths: Record<PortiaIconName, React.ReactNode> = {
   "route-unknown": <><circle cx="12" cy="12" r="8.5" strokeDasharray="2.2 2.6" /><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.9v.4" /><circle cx="12" cy="16.9" r=".9" fill="currentColor" /></>,
   "route-vector": <><g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="6.2" r="1.3" /><path d="M12 4.9V2.4" /><ellipse cx="12" cy="10.5" rx="2.2" ry="2.2" /><ellipse cx="12" cy="16.8" rx="1.7" ry="3.4" /><path d="M10 9.6C7 6.6 4.5 7 3.8 9C4.2 11 7.5 11.5 10 10.8" /><path d="M14 9.6C17 6.6 19.5 7 20.2 9C19.8 11 16.5 11.5 14 10.8" /><path d="M9.8 12.4L4.8 14.2" /><path d="M10.3 14.6L6.2 19.2" /><path d="M14.2 12.4L19.2 14.2" /><path d="M13.7 14.6L17.8 19.2" /></g></>,
   "route-blood": <><g transform="rotate(-45 12 12)"><path d="M2.5 12H7" /><rect x="7" y="9.6" width="10" height="4.8" rx="1" /><path d="M17 8.4v7.2M17 12h4M21 9.8v4.4" /><path d="M10 9.6v1.6M12.5 9.6v1.6M15 9.6v1.6" opacity=".55" /></g>{drop(5, 19.6, .65)}</>,
-  // Owner 2026-12-02 (round 7, «сделан крайне плохо»): «Не распространяется» — two carriers with a wall between them: the short stubs reach the wall
-  // and stop, so nothing passes from one to the other. Three plain shapes, legible at 16px, where the jar of round 6 turned to mush (no barred ring).
-  "route-none": <><circle cx="5.7" cy="12" r="2.9" /><circle cx="18.3" cy="12" r="2.9" /><path d="M12 4.3v15.4" /><path d="M9.1 12h1.3M13.6 12h1.3" opacity=".55" /></>,
+  // Owner 2026-12-02 (round 8, «просто знак "Стоп", вот и всё»): «Не распространяется» — the stop sign, one octagon. Nothing else: it reads at 16px,
+  // where the jar of round 6 and the wall of round 7 did not.
+  "route-none": <><path d="M8.5 3.4h7l5.1 5.1v7l-5.1 5.1h-7l-5.1-5.1v-7Z" /></>,
   "lock-open": <>{lockBody}<path d="M8 10.5V7.5a4 4 0 0 1 7.7-1.6" /></>,
   "lock-closed": <>{lockBody}<path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></>,
 };

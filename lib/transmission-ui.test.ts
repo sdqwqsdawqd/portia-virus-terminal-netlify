@@ -98,14 +98,13 @@ test("T-26.1-08 route values reach the screen as React text only; the icon is lo
   assert.match(field, /classificationIconFor\(choice\.name\)/);
 });
 
-test("OWN-03, owner 2026-12-02: the card draws a button per route with its icon and leaves the cell out when no route is chosen", () => {
+test("OWN-03, owner 2026-12-02: the card draws a button per route with its icon; the cell stands in every card and says «Не указан» when empty", () => {
   assert.match(card, /import \{[^}]*\bshownTransmissionRoutes\b[^}]*\} from "@\/lib\/transmission-routes"/);
   assert.match(cell, /const routes = shownTransmissionRoutes\(value\);/, "the routes come from the shown list");
-  assert.match(card, /if \(!live && shownTransmissionRoutes\(value\)\.length === 0\) return null;/, "owner 2026-12-02: no route chosen — no cell in the visitor's card");
+  assert.match(cell, /if \(!routes\.length\) return <strong className="route-list"><em className="formatted-empty">Не указан<\/em><\/strong>;/, "owner 2026-12-02: the cell stays and says «Не указан»");
   assert.match(cell, /className="route-list"/);
   assert.match(cell, /<button type="button" className="route-item"/);
   assert.match(cell, /<PortiaIcon name=\{icon\} className="class-badge"/);
-  assert.doesNotMatch(cell, /Не указан|formatted-empty/, "the cell itself has no empty line: it is not drawn at all");
   assert.match(card, /<TransmissionCell value=\{value\} still=\{staticRoutes\} \/>/, "the transmission cell of VirusCardBody is the new component");
   // Owner 2026-11-22: the template draws the routes as name and icon only, nothing to press.
   assert.match(cell, /<span className="route-item is-still"/);
