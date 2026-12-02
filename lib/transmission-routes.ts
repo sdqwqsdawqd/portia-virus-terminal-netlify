@@ -1,6 +1,7 @@
 // OWN-03 (owner 2026-11-20): the routes of transmission of a virus.
 // A virus may have several routes. They live in the existing string field `classification.transmission`, joined by ", " in the
-// owner's order, without repeats; «Неизвестно» is a seventh, separate choice that is stored alone (decision option-b of 26.1-03).
+// owner's order, without repeats. Owner 2026-12-02: «Неизвестно» is gone — «Не распространяется» covers what it was used for, and a virus whose
+// route nobody filled in simply shows no «Способ распространения» at all (the visitor's card drops the cell; the editor still offers the choices).
 // Nothing outside this file reads the string by hand: parse, format and canonicalTransmission are the only readers and writers.
 // This module is pure: it imports nothing, so lib/portia-content.ts, the normalizer and the editor can all use it.
 
@@ -16,20 +17,21 @@ export const TRANSMISSION_ROUTES: readonly TransmissionRoute[] = Object.freeze([
   { name: "Половой путь", description: "Контакт со слизистыми оболочками и биологическими жидкостями при интимной близости." },
 ].map((route) => Object.freeze(route)));
 
-// Option-b: the explicit «unknown» stays as a seventh choice that excludes the other six. Its short description is ours, not the owner's.
-export const TRANSMISSION_UNKNOWN: TransmissionRoute = Object.freeze({ name: "Неизвестно", description: "Путь передачи не установлен." });
+// Owner 2026-12-02: the retired «Неизвестно». It is no choice any more, and a stored value that still holds it reads as nothing — it is dropped
+// here, not kept as unknown text. Nothing else in the code names it.
+const RETIRED_UNKNOWN = "Неизвестно";
 
-// Owner 2026-11-29 (round 3): «Не распространяется» — a virus or a pathogen that does not pass from carrier to carrier. Like «Неизвестно», a choice that
-// excludes the routes (a real route wins over it); with «Неизвестно» it is the one kept. Its short description is ours, not the owner's.
+// Owner 2026-11-29 (round 3): «Не распространяется» — a virus or a pathogen that does not pass from carrier to carrier. A choice that excludes the
+// routes (a real route wins over it). Its short description is ours, not the owner's.
 export const TRANSMISSION_NONE: TransmissionRoute = Object.freeze({ name: "Не распространяется", description: "Не передаётся от носителя к носителю." });
 
-// The eight choices in the order the editor shows them.
-export const TRANSMISSION_CHOICES: readonly TransmissionRoute[] = Object.freeze([...TRANSMISSION_ROUTES, TRANSMISSION_NONE, TRANSMISSION_UNKNOWN]);
+// The seven choices in the order the editor shows them.
+export const TRANSMISSION_CHOICES: readonly TransmissionRoute[] = Object.freeze([...TRANSMISSION_ROUTES, TRANSMISSION_NONE]);
 
 export const TRANSMISSION_SEPARATOR = ", ";
 
 // The old names, mapped to the new ones (owner decision 2026-11-20 and the table approved in 26.1-03).
-// «Контактно-бытовой», «Фекально-оральный» and «Неизвестно» did not change. A null prototype: "__proto__" or "constructor" never resolve.
+// «Контактно-бытовой» and «Фекально-оральный» did not change. A null prototype: "__proto__" or "constructor" never resolve.
 export const legacyTransmissionRoutes: Readonly<Record<string, string>> = Object.freeze(Object.assign(Object.create(null) as Record<string, string>, {
   "Воздушно-капельный": "Аэрозольный",
   "Воздушно-пылевой": "Аэрозольный",
@@ -52,34 +54,32 @@ const routeOrder = new Map<string, number>(TRANSMISSION_ROUTES.map((route, index
 
 // The canonical list of a stored value.
 // Rule (deterministic, also for a mixed legacy value such as «Неизвестно, Половой»): the six routes come first in the owner's
-// order, then values that are no route at all, as they were written. «Неизвестно» is kept only when nothing else remains, so real
-// routes win over it. Repeats go; a value is cut to 120 characters and a list to 12 values, the known routes are never pushed out.
+// order, then values that are no route at all, as they were written. The retired «Неизвестно» is dropped wherever it stands, so an old
+// value of it alone reads as nothing. Repeats go; a value is cut to 120 characters and a list to 12 values, the known routes are never pushed out.
 export function parseTransmissionRoutes(value: string): string[] {
   const routes = new Set<string>();
   const extras = new Map<string, string>();
-  let unknown = false;
   let none = false;
   for (const raw of String(value ?? "").split(",")) {
     const text = [...clean(raw)].slice(0, MAX_VALUE_LENGTH).join("").trim();
     if (!text) continue;
+    if (keyOf(text) === keyOf(RETIRED_UNKNOWN)) continue;
     const name = knownNames.get(keyOf(text));
-    if (name === TRANSMISSION_UNKNOWN.name) unknown = true;
-    else if (name === TRANSMISSION_NONE.name) none = true;
+    if (name === TRANSMISSION_NONE.name) none = true;
     else if (name !== undefined) routes.add(name);
     else if (!extras.has(keyOf(text))) extras.set(keyOf(text), text);
   }
   const known = [...routes].sort((a, b) => (routeOrder.get(a) ?? 0) - (routeOrder.get(b) ?? 0));
   const rest = [...extras.values()].slice(0, Math.max(0, MAX_VALUES - known.length));
   const result = [...known, ...rest];
-  return result.length === 0 && none ? [TRANSMISSION_NONE.name] : result.length === 0 && unknown ? [TRANSMISSION_UNKNOWN.name] : result;
+  return result.length === 0 && none ? [TRANSMISSION_NONE.name] : result;
 }
 
-// O22-05 (owner 2026-11-22, item 5): what the screens show. Nothing chosen (an empty value, blanks, commas only) reads as «Неизвестно», so
-// the card, the template, its file, the editor's drop-down and the live mode all draw that route with its icon. Only the shown list: the
-// stored value is never rewritten here (an empty value stays empty). Everything else is the parser's own list, with its guards.
+// Owner 2026-12-02 (replaces O22-05): nothing chosen is nothing shown — an empty list. The visitor's card then leaves the «Способ
+// распространения» cell out altogether, and the editor's drop-down and the live mode say «Не указан» and wait to be filled. Only the shown
+// list: the stored value is never rewritten here (an empty value stays empty). Everything else is the parser's own list, with its guards.
 export function shownTransmissionRoutes(value: string): string[] {
-  const routes = parseTransmissionRoutes(value);
-  return routes.length === 0 ? [TRANSMISSION_UNKNOWN.name] : routes;
+  return parseTransmissionRoutes(value);
 }
 
 export function formatTransmissionRoutes(routes: readonly string[]): string {
@@ -91,14 +91,14 @@ export function canonicalTransmission(value: string): string {
   return parseTransmissionRoutes(value).join(TRANSMISSION_SEPARATOR);
 }
 
-// The editor's toggle of one choice. «Неизвестно» excludes the six routes, a route removes «Неизвестно»; a name that is none of
+// The editor's toggle of one choice. «Не распространяется» excludes the six routes and a route removes it; a name that is none of
 // the seven choices changes nothing (the value is only read through the table).
 export function toggleTransmissionRoute(value: string, name: string): string {
   const current = parseTransmissionRoutes(value);
   const choice = knownNames.get(keyOf(clean(name)));
   if (choice === undefined || !TRANSMISSION_CHOICES.some((item) => item.name === choice)) return formatTransmissionRoutes(current);
-  if (choice === TRANSMISSION_UNKNOWN.name || choice === TRANSMISSION_NONE.name) return current.length === 1 && current[0] === choice ? "" : choice;
-  const selected = current.filter((item) => item !== TRANSMISSION_UNKNOWN.name && item !== TRANSMISSION_NONE.name);
+  if (choice === TRANSMISSION_NONE.name) return current.length === 1 && current[0] === choice ? "" : choice;
+  const selected = current.filter((item) => item !== TRANSMISSION_NONE.name);
   return formatTransmissionRoutes(selected.includes(choice) ? selected.filter((item) => item !== choice) : [...selected, choice]);
 }
 

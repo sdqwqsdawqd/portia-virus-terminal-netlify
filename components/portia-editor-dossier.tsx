@@ -521,8 +521,8 @@ export function TransmissionRoutesField({ label, value, onChange }: { label: str
     if (foot.current) foot.current.textContent = hintFor(name ?? parseTransmissionRoutes(value)[0] ?? null);
   };
   const selected = parseTransmissionRoutes(value);
-  // O22-05 (owner 2026-11-22): nothing chosen is shown as «Неизвестно», on the button with its icon and as its checked box. The value itself
-  // stays as it is; a press on another route still goes through toggleTransmissionRoute, which takes «Неизвестно» away.
+  // Owner 2026-12-02: nothing chosen is nothing checked; the button says «Не указан». The value itself stays as it is, and a stored «Неизвестно»
+  // of the old list reads as nothing (lib/transmission-routes.ts).
   const shown = shownTransmissionRoutes(value);
   const known = new Set(TRANSMISSION_CHOICES.map((choice) => choice.name));
   const extras = selected.filter((item) => !known.has(item));
@@ -606,6 +606,8 @@ export function TransmissionRoutesField({ label, value, onChange }: { label: str
     <div className="route-dropdown-anchor">
       <button type="button" className="route-dropdown-toggle" ref={toggle} aria-haspopup="true" aria-expanded={open} aria-controls={open ? panelId : undefined} aria-labelledby={`${labelId} ${valueId}`} onClick={() => { pointed.current = null; setOpen((was) => !was); }}>
         <span className="route-dropdown-value" id={valueId}>
+          {/* Owner 2026-12-02: «Неизвестно» is retired, so an unfilled field says «Не указан» and waits — the visitor's card leaves the cell out. */}
+          {shown.length === 0 && <span className="route-dropdown-empty">Не указан</span>}
           {shown.map((name) => {
             const icon = classificationIconFor(name);
             return <span className="route-dropdown-chosen" key={name}>{icon && <PortiaIcon name={icon} className="route-icon" />}{name}</span>;

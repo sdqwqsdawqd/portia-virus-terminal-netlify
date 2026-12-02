@@ -949,6 +949,8 @@ html[data-row-drag="true"], html[data-row-drag="true"] *, .info-table-head > [da
 .route-dropdown-toggle:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .route-dropdown-value { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; overflow-wrap: anywhere; }
 .route-dropdown-value em { color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font-style: normal; }
+/* Owner 2026-12-02: «Не указан» on the button of an unfilled route, quieter than a chosen one. */
+.route-dropdown-empty { color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); }
 .route-dropdown-chosen { display: inline-flex; align-items: center; gap: 6px; }
 .route-dropdown-chevron { flex: none; color: var(--teal); font-size: 11px; }
 /* Owner 2026-11-21, item 18: a compact panel that fits the screen: 320px wide, at most 280px / 45svh tall and scrolling inside, 4px from the button, upwards when the room below is short.

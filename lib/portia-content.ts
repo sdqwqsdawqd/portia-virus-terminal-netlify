@@ -51,8 +51,9 @@ export const classificationOptions = {
     { value: "Тезей", level: 2 },
     { value: "Абраксас", level: 3 },
   ],
-  // OWN-03 (owner 2026-11-20): six routes, then «Неизвестно» as a seventh choice that excludes the others (26.1-03, option-b).
-  // The same names as TRANSMISSION_CHOICES in lib/transmission-routes.ts (lib/transmission-routes.test.ts keeps them equal).
+  // OWN-03 (owner 2026-11-20): six routes, then «Не распространяется», which excludes the others. Owner 2026-12-02: «Неизвестно» is retired —
+  // an unfilled route shows no cell at all. The same names as TRANSMISSION_CHOICES in lib/transmission-routes.ts (lib/transmission-routes.test.ts
+  // keeps them equal).
   transmission: [
     { value: "Аэрозольный" },
     { value: "Контактно-бытовой" },
@@ -62,7 +63,6 @@ export const classificationOptions = {
     { value: "Половой путь" },
     // Owner 2026-11-29 (round 3): for viruses and pathogens alike.
     { value: "Не распространяется" },
-    { value: "Неизвестно" },
   ],
   escapeRisk: [
     { value: "Предупреждение", level: 1 },

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { lf } from "./component-source.ts";
 import { templateCardCss, templateExportViolations, templateCardDocument } from "./portia-template-export.ts";
-import { TRANSMISSION_CHOICES, TRANSMISSION_UNKNOWN, canonicalTransmission, parseTransmissionRoutes, shownTransmissionRoutes } from "./transmission-routes.ts";
+import { TRANSMISSION_CHOICES, canonicalTransmission, parseTransmissionRoutes, shownTransmissionRoutes } from "./transmission-routes.ts";
 
 // OWN-03 (owner 2026-11-20; clarification 12, 26.1-15: a compact drop-down), the screens: several routes of transmission are chosen with checkboxes in a panel of the shared ClassificationField
 // (the editor, the recycle bin and the template builder all use it), and the virus card draws every route with its own icon and, on a
@@ -43,12 +43,12 @@ test("OWN-03 the route picker is a compact drop-down: one button with the chosen
   assert.match(field, /TRANSMISSION_CHOICES\.map\(/);
   assert.match(field, /<label key=\{choice\.name\} className="route-option"/);
   assert.match(field, /type="checkbox"/);
-  assert.match(field, /checked=\{shown\.includes\(choice\.name\)\}/, "O22-05: an empty value shows «Неизвестно» checked");
+  assert.match(field, /checked=\{shown\.includes\(choice\.name\)\}/, "owner 2026-12-02: an empty value checks nothing");
   assert.match(field, /<PortiaIcon name=\{icon\} className="route-icon"/);
   assert.match(field, /transmissionDescription\(/, "the description is the model's text, shown in the shared hint line");
   assert.match(field, /const shown = shownTransmissionRoutes\(value\);/, "O22-05: the button and the boxes are drawn from the shown list");
-  assert.match(field, /\{shown\.map\(\(name\) => \{/, "the button shows the shown list, «Неизвестно» with its icon when empty");
-  assert.doesNotMatch(field, /Не указан/, "O22-05 (owner 2026-11-22): no «Не указан» in the field");
+  assert.match(field, /\{shown\.map\(\(name\) => \{/, "the button shows the chosen routes");
+  assert.match(field, /shown\.length === 0 && <span className="route-dropdown-empty">Не указан<\/span>/, "owner 2026-12-02: an unfilled field says «Не указан»");
   assert.match(field, /<span className="route-dropdown-chosen" key=\{name\}>/, "every chosen route is shown whole: icon and name");
 });
 
@@ -98,13 +98,14 @@ test("T-26.1-08 route values reach the screen as React text only; the icon is lo
   assert.match(field, /classificationIconFor\(choice\.name\)/);
 });
 
-test("OWN-03 / O22-05 the card draws a button per route with its icon, «Неизвестно» with its icon without routes, and keeps its imports clean", () => {
+test("OWN-03, owner 2026-12-02: the card draws a button per route with its icon and leaves the cell out when no route is chosen", () => {
   assert.match(card, /import \{[^}]*\bshownTransmissionRoutes\b[^}]*\} from "@\/lib\/transmission-routes"/);
-  assert.match(cell, /const routes = shownTransmissionRoutes\(value\);/, "an empty value is drawn as the route «Неизвестно», icon and description included");
+  assert.match(cell, /const routes = shownTransmissionRoutes\(value\);/, "the routes come from the shown list");
+  assert.match(card, /if \(!live && shownTransmissionRoutes\(value\)\.length === 0\) return null;/, "owner 2026-12-02: no route chosen — no cell in the visitor's card");
   assert.match(cell, /className="route-list"/);
   assert.match(cell, /<button type="button" className="route-item"/);
   assert.match(cell, /<PortiaIcon name=\{icon\} className="class-badge"/);
-  assert.doesNotMatch(cell, /Не указан|formatted-empty|routes\.length === 0/, "O22-05: no «Не указан» line and no empty branch left");
+  assert.doesNotMatch(cell, /Не указан|formatted-empty/, "the cell itself has no empty line: it is not drawn at all");
   assert.match(card, /<TransmissionCell value=\{value\} still=\{staticRoutes\} \/>/, "the transmission cell of VirusCardBody is the new component");
   // Owner 2026-11-22: the template draws the routes as name and icon only, nothing to press.
   assert.match(cell, /<span className="route-item is-still"/);
@@ -285,12 +286,12 @@ test("OWN-03 the long texts live in the model, not in the components: the picker
   assert.match(cell, /\{description\}/, "the opened paragraph shows the model's text");
 });
 
-// O22-05 (а) (owner 2026-11-22, item 5): «if no route is chosen, everywhere «Неизвестно» with its icon, not «Не указан»». The stored value is
-// never rewritten: an empty value stays empty, «Неизвестно» is only what is shown.
-test("O22-05 shownTransmissionRoutes: nothing chosen reads as «Неизвестно»; real routes and unknown words read as parseTransmissionRoutes", () => {
-  for (const empty of ["", "   ", ",", " , ,, ", "\n,\t"]) assert.deepEqual(shownTransmissionRoutes(empty), [TRANSMISSION_UNKNOWN.name], JSON.stringify(empty));
-  assert.deepEqual(shownTransmissionRoutes("Неизвестно"), ["Неизвестно"]);
-  assert.deepEqual(shownTransmissionRoutes("неизвестно"), ["Неизвестно"]);
+// Owner 2026-12-02 (replaces O22-05 (а)): «Неизвестно» is retired, so nothing chosen is an empty list and the visitor's cell is left out
+// altogether. The stored value is never rewritten: an empty value stays empty.
+test("owner 2026-12-02 shownTransmissionRoutes: nothing chosen is an empty list; real routes and unknown words read as parseTransmissionRoutes", () => {
+  for (const empty of ["", "   ", ",", " , ,, ", "\n,\t"]) assert.deepEqual(shownTransmissionRoutes(empty), [], JSON.stringify(empty));
+  assert.deepEqual(shownTransmissionRoutes("Неизвестно"), [], "the retired name is no route");
+  assert.deepEqual(shownTransmissionRoutes("неизвестно"), []);
   for (const value of ["Аэрозольный, Половой путь", "Половой путь, Аэрозольный", "Воздушно-капельный", "Неизвестно, Половой", "Слюна грызунов", "Аэрозольный, Слюна грызунов"]) {
     assert.deepEqual(shownTransmissionRoutes(value), parseTransmissionRoutes(value), value);
   }
@@ -304,12 +305,12 @@ test("O22-05 shownTransmissionRoutes: nothing chosen reads as «Неизвест
   assert.equal(canonicalTransmission(""), "");
 });
 
-test("O22-05 the live mode: the button of the transmission axis shows «Неизвестно» when empty; the other choices keep «Не указан»", () => {
+test("owner 2026-12-02 the live mode: with no route chosen the transmission axis says «Не указан», as every other choice does", () => {
   const live = read("../components/portia-editor-live.tsx");
   const choice = sliceOf(live, /export function LiveChoice\(/, /\n\}\n/);
   // Owner 2026-11-26: the routes are read once (each drawn with its icon, as the visitor's), their names joined for the button's label.
   assert.match(choice, /const routes = target\.kind === "virus-class" && target\.axis === "transmission" \? shownTransmissionRoutes\(value\) : null;/);
-  assert.match(choice, /routes\s*\? routes\.join\(TRANSMISSION_SEPARATOR\)/);
+  assert.match(choice, /routes\?\.length\s*\? routes\.join\(TRANSMISSION_SEPARATOR\)/);
   assert.match(choice, /<span className="route-item is-still" key=\{name\}>\{icon && <PortiaIcon name=\{icon\} className="class-badge" \/>\}\{name\}<\/span>/, "the visitor's still route in place");
   assert.match(choice, /\(value \|\| liveCopy\.choiceEmpty\)/, "every other choice is unchanged");
   assert.match(live, /choiceEmpty: "Не указан",/);

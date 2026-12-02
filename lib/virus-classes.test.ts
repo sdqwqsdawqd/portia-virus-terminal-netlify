@@ -292,7 +292,7 @@ const newRouteKeys = ["route-blood", "route-none"];
 const VECTOR_SAMPLE_COMMIT = "bfa9b1f50dd21d8cba9f2ae92eeaa2158fa50275";
 const routeNames: Record<string, string> = {
   "Аэрозольный": "route-dust", "Контактно-бытовой": "route-contact", "Фекально-оральный": "route-oral",
-  "Трансмиссивный": "route-vector", "Гемоконтактный": "route-blood", "Половой путь": "route-sexual", "Не распространяется": "route-none", "Неизвестно": "route-unknown",
+  "Трансмиссивный": "route-vector", "Гемоконтактный": "route-blood", "Половой путь": "route-sexual", "Не распространяется": "route-none",
 };
 
 function readVectorSampleIcons(): string {
@@ -327,7 +327,7 @@ test("OWN-03 the old route drawings and the drop helper equal ICON_SAMPLE_COMMIT
 test("OWN-03 the class map gives each of the seven route names its icon and keeps no old route name", () => {
   const entries = [...iconMapBlock.matchAll(/"([^"]+)": "(route-[a-z-]+)"/g)].map((match) => [match[1], match[2]]);
   assert.deepEqual(Object.fromEntries(entries), routeNames);
-  for (const old of ["Воздушно-капельный", "Воздушно-пылевой", '"Половой"']) assert.ok(!iconMapBlock.includes(old), `${old} is not in the map`);
+  for (const old of ["Воздушно-капельный", "Воздушно-пылевой", '"Половой"', "Неизвестно"]) assert.ok(!iconMapBlock.includes(old), `${old} is not in the map`);
 });
 
 test("OWN-03 the new haemocontact drawing is in the style of the old ones: root line 1.75, the drop helper, filled dots, fading only on minor lines, no colours, no dashes", () => {

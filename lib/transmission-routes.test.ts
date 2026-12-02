@@ -6,7 +6,6 @@ import {
   TRANSMISSION_CHOICES,
   TRANSMISSION_ROUTES,
   TRANSMISSION_SEPARATOR,
-  TRANSMISSION_UNKNOWN,
   canonicalTransmission,
   formatTransmissionRoutes,
   legacyTransmissionRoutes,
@@ -35,21 +34,22 @@ test("OWN-03 the six routes carry the owner's names and descriptions word for wo
   assert.equal(TRANSMISSION_SEPARATOR, ", ");
 });
 
-test("option-b: «Неизвестно» is a seventh, separate choice with its own short description", () => {
-  assert.equal(TRANSMISSION_UNKNOWN.name, "Неизвестно");
-  assert.ok(TRANSMISSION_UNKNOWN.description.length > 0 && TRANSMISSION_UNKNOWN.description.length < 60);
-  assert.deepEqual(TRANSMISSION_CHOICES.map((choice) => choice.name), [...SIX, "Не распространяется", "Неизвестно"]);
-  assert.deepEqual(classificationOptions.transmission.map((option) => option.value), [...SIX, "Не распространяется", "Неизвестно"]);
+test("owner 2026-12-02: «Неизвестно» is retired — the choices are the six routes and «Не распространяется», and a stored «Неизвестно» reads as nothing", () => {
+  assert.deepEqual(TRANSMISSION_CHOICES.map((choice) => choice.name), [...SIX, "Не распространяется"]);
+  assert.deepEqual(classificationOptions.transmission.map((option) => option.value), [...SIX, "Не распространяется"]);
+  assert.equal(canonicalTransmission("Неизвестно"), "", "an old value of it alone reads as nothing");
+  assert.deepEqual(parseTransmissionRoutes("Неизвестно"), []);
+  assert.equal(transmissionDescription("Неизвестно"), undefined, "it has no description any more");
+  assert.equal(toggleTransmissionRoute("Аэрозольный", "Неизвестно"), "Аэрозольный", "it cannot be chosen");
 });
 
 test("owner 2026-11-29 (round 3): «Не распространяется» is a choice of its own for viruses and pathogens — it excludes the routes, a route wins over it", () => {
   assert.equal(canonicalTransmission("не распространяется"), "Не распространяется");
   assert.equal(canonicalTransmission("Не распространяется, Аэрозольный"), "Аэрозольный", "a real route wins");
-  assert.equal(canonicalTransmission("Неизвестно, Не распространяется"), "Не распространяется", "it is kept over «Неизвестно»");
+  assert.equal(canonicalTransmission("Неизвестно, Не распространяется"), "Не распространяется", "the retired «Неизвестно» is dropped");
   assert.equal(toggleTransmissionRoute("Аэрозольный, Половой путь", "Не распространяется"), "Не распространяется", "choosing it clears the routes");
   assert.equal(toggleTransmissionRoute("Не распространяется", "Аэрозольный"), "Аэрозольный", "a route clears it");
   assert.equal(toggleTransmissionRoute("Не распространяется", "Не распространяется"), "", "a second press takes it away");
-  assert.equal(toggleTransmissionRoute("Не распространяется", "Неизвестно"), "Неизвестно");
   assert.ok(transmissionDescription("Не распространяется"));
 });
 
@@ -59,7 +59,6 @@ test("OWN-03 the approved translation table (option-b): old names read as the ne
   assert.equal(canonicalTransmission("Половой"), "Половой путь");
   assert.equal(canonicalTransmission("Контактно-бытовой"), "Контактно-бытовой");
   assert.equal(canonicalTransmission("Фекально-оральный"), "Фекально-оральный");
-  assert.equal(canonicalTransmission("Неизвестно"), "Неизвестно");
   assert.deepEqual(Object.keys(legacyTransmissionRoutes).sort(), ["Воздушно-капельный", "Воздушно-пылевой", "Половой"].sort());
 });
 
@@ -87,20 +86,19 @@ test("a value that is neither a route nor an old name is not lost: it stays afte
   assert.equal(canonicalTransmission("Б, А, Б"), "Б, А");
 });
 
-test("«Неизвестно» is exclusive: it survives only alone; a mixed legacy value keeps the real routes (rule: real routes win)", () => {
+test("owner 2026-12-02: the retired «Неизвестно» is dropped wherever it stands, in any case, and never kept as unknown text", () => {
   assert.equal(canonicalTransmission("Неизвестно, Половой"), "Половой путь");
   assert.equal(canonicalTransmission("Половой, Неизвестно"), "Половой путь");
-  assert.equal(canonicalTransmission("Неизвестно, Неизвестно"), "Неизвестно");
-  assert.equal(canonicalTransmission("неизвестно"), "Неизвестно");
+  assert.equal(canonicalTransmission("Неизвестно, Неизвестно"), "");
+  assert.equal(canonicalTransmission("неизвестно"), "");
   assert.equal(canonicalTransmission("Неизвестно, Чужое"), "Чужое");
   assert.deepEqual(parseTransmissionRoutes("Неизвестно, Аэрозольный, Гемоконтактный"), ["Аэрозольный", "Гемоконтактный"]);
   assert.equal(formatTransmissionRoutes(["Неизвестно", "Половой путь"]), "Половой путь");
 });
 
-test("selecting «Неизвестно» clears the routes; selecting a route clears «Неизвестно»; selecting again removes", () => {
-  assert.equal(toggleTransmissionRoute("Аэрозольный, Гемоконтактный", "Неизвестно"), "Неизвестно");
-  assert.equal(toggleTransmissionRoute("", "Неизвестно"), "Неизвестно");
-  assert.equal(toggleTransmissionRoute("Неизвестно", "Неизвестно"), "");
+test("a route is switched on and off; a stored «Неизвестно» is gone as soon as the value is touched", () => {
+  assert.equal(toggleTransmissionRoute("Аэрозольный, Гемоконтактный", "Неизвестно"), "Аэрозольный, Гемоконтактный");
+  assert.equal(toggleTransmissionRoute("", "Неизвестно"), "");
   assert.equal(toggleTransmissionRoute("Неизвестно", "Половой путь"), "Половой путь");
   assert.equal(toggleTransmissionRoute("Неизвестно", "Аэрозольный"), "Аэрозольный");
   assert.equal(toggleTransmissionRoute("Половой путь", "Аэрозольный"), "Аэрозольный, Половой путь");
@@ -146,7 +144,6 @@ test("T-26.1-07 garbage is cut: 120 characters a value, 12 values", () => {
 
 test("transmissionDescription gives the owner's text for the seven choices and for old names", () => {
   for (const route of TRANSMISSION_ROUTES) assert.equal(transmissionDescription(route.name), route.description);
-  assert.equal(transmissionDescription("Неизвестно"), TRANSMISSION_UNKNOWN.description);
   assert.equal(transmissionDescription("Воздушно-пылевой"), TRANSMISSION_ROUTES[0].description);
   assert.equal(transmissionDescription("Чужое"), undefined);
 });

@@ -1690,9 +1690,9 @@ export function LiveImage({ bridge, target, value, framing, children, label, fie
 export function LiveChoice({ bridge, target, value, label, options }: { bridge: LiveEditorBridge; target: LiveChoiceTarget; value: string; label: string; options?: readonly { value: string; label: string }[] }) {
   const [open, setOpen] = useState(false);
   const write = (next: string) => bridge.changeDraft((draft) => { applyLiveChoice(draft, target, next); });
-  // O22-05 (owner 2026-11-22): the routes of transmission show «Неизвестно» when nothing is chosen; every other choice keeps «Не указан».
+  // Owner 2026-12-02: «Неизвестно» is retired — with no route chosen the transmission axis says «Не указан», as every other choice does.
   const routes = target.kind === "virus-class" && target.axis === "transmission" ? shownTransmissionRoutes(value) : null;
-  const shown = routes
+  const shown = routes?.length
     ? routes.join(TRANSMISSION_SEPARATOR)
     : options?.find((option) => option.value === value)?.label ?? (value || liveCopy.choiceEmpty);
   // Owner 2026-11-26 (batch 9): one «кто видит» control on every tab — the level of a scientist record is the virus header's «ВИДЯТ … ▾» in place,

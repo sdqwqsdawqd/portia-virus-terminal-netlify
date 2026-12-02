@@ -448,7 +448,8 @@ test("OWN-03 old routes of transmission read as the new ones in viruses and recy
   const result = normalizePortiaContent(content);
   assert.ok(result);
   assert.deepEqual(result.viruses.map((virus) => virus.classification.transmission), [
-    "Аэрозольный", "Аэрозольный", "Половой путь", "Неизвестно", "Аэрозольный, Гемоконтактный", "Половой путь", "Аэрозольный, Чужое значение", "",
+    // Owner 2026-12-02: a stored «Неизвестно» is retired and reads as nothing.
+    "Аэрозольный", "Аэрозольный", "Половой путь", "", "Аэрозольный, Гемоконтактный", "Половой путь", "Аэрозольный, Чужое значение", "",
   ]);
   assert.deepEqual(result.recycledViruses.map((virus) => virus.classification.transmission), ["Аэрозольный", "Контактно-бытовой, Половой путь"]);
   // Other axes are still read as before (D-36).
