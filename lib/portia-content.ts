@@ -130,10 +130,20 @@ export const legacyClassificationNames: Readonly<Record<string, string>> = Objec
 /**
  * Owner 2026-12-02 (round 16): the values a variation may be marked with — every classification axis but the routes of transmission (those say how a
  * virus travels, not what a variation is). The order is the order of the axes, so marks always read the same way round.
+ * Owner 2026-12-02 (round 17, «всего лишь 6, по одному на классификацию; странно, что можно выбрать несколько одной и той же»): ONE value per axis.
+ * The editor shows six marks and steps each one through its three levels, so the marks of a variation read like the classification of a virus.
  */
-export const MUTATION_MARK_VALUES: readonly string[] = Object.freeze(
-  (["danger", "spread", "escapeRisk", "mind", "appearance", "behavior"] as const).flatMap((axis) => classificationOptions[axis].map((option) => option.value)),
-);
+export const MUTATION_MARK_AXES = ["danger", "spread", "escapeRisk", "mind", "appearance", "behavior"] as const;
+export type MutationMarkAxis = (typeof MUTATION_MARK_AXES)[number];
+export const mutationMarkAxisLabels: Record<MutationMarkAxis, string> = {
+  danger: "Опасность", spread: "Распространение", escapeRisk: "Риск побега", mind: "Разум", appearance: "Внешность", behavior: "Поведение",
+};
+export const MUTATION_MARK_VALUES: readonly string[] = Object.freeze(MUTATION_MARK_AXES.flatMap((axis) => classificationOptions[axis].map((option) => option.value)));
+
+/** The axis a mark belongs to, or undefined for a value of no axis. */
+export function mutationMarkAxisOf(value: string): MutationMarkAxis | undefined {
+  return MUTATION_MARK_AXES.find((axis) => classificationOptions[axis].some((option) => option.value === value));
+}
 
 // The accent mark U+0301 belongs only to the text of the «Классификация» section (D-37); a class value never keeps it.
 // Own keys only (Object.hasOwn), so "__proto__" or "constructor" never resolve to a prototype member; unknown values stay as they are.

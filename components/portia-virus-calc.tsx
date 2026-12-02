@@ -9,7 +9,7 @@ import { levelCopy } from "@/lib/level-copy";
 const LEVEL_DIGITS = [1, 2, 3, 4, 5] as const;
 import { calcCopy, unitOf, type CalcNotes } from "@/components/portia-virus-calc-panel";
 export { calcCopy };
-import { MUTATION_KINDS, mutationKindHints, mutationKindLabels, type Mutation, type MutationTrigger } from "@/lib/portia-content";
+import { MUTATION_KINDS, MUTATION_MARK_AXES, MUTATION_MARK_VALUES, classificationOptions, mutationKindHints, mutationKindLabels, mutationMarkAxisLabels, type Mutation, type MutationTrigger } from "@/lib/portia-content";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import {
   CALC_CATEGORIES, CALC_PARAMS, calcCategoryLabels, calcLevelOf, calcParamLabels, calcShows, emptyVirusCalc, MAX_CALC_ABILITIES, MAX_CALC_VARIANTS,
@@ -329,17 +329,24 @@ export function MutationCalcEditor({ mutation, index, virusName, recordId, recor
       {/* Owner 2026-12-02 (round 16): marks are icons, not words — a reader tells them apart at a glance, and the name rises under the pointer. */}
       <span className="calc-field is-wide" role="group" aria-label={calcCopy.mutationMarks}>
         <small>{calcCopy.mutationMarks}</small>
+        {/* Owner 2026-12-02 (round 17): six marks, one per axis; a press steps the axis 1 → 2 → 3 → none, so a level is changed in one click and
+            two values of one axis can no longer stand together. */}
         <span className="mutation-marks">
-          {marks.map((name) => {
-            const icon = classificationIconFor(name);
-            return <button key={name} type="button" className="mutation-mark" aria-pressed={!!mutation.marks?.includes(name)} aria-label={name} title={name}
+          {MUTATION_MARK_AXES.map((axis) => {
+            const values = classificationOptions[axis].map((option) => option.value);
+            const chosen = values.find((value) => mutation.marks?.includes(value));
+            const level = chosen ? values.indexOf(chosen) + 1 : 0;
+            const icon = classificationIconFor(chosen ?? values[0]);
+            const label = `${mutationMarkAxisLabels[axis]}: ${chosen ?? calcCopy.markNone}`;
+            return <button key={axis} type="button" className={`mutation-mark${level ? ` level-${level}` : ""}`} aria-pressed={!!chosen} aria-label={label} title={label}
               onClick={() => onChange((draft) => {
-                const current = draft.marks ?? [];
-                const next = marks.filter((item) => (item === name ? !current.includes(name) : current.includes(item)));
-                if (next.length) draft.marks = next; else delete draft.marks;
+                const next = values[level] ?? "";
+                const rest = (draft.marks ?? []).filter((value) => !values.includes(value));
+                const all = MUTATION_MARK_VALUES.filter((value) => rest.includes(value) || value === next);
+                if (all.length) draft.marks = all; else delete draft.marks;
               })}>
               {icon && <PortiaIcon name={icon} aria-hidden="true" />}
-              <span className="mutation-mark-name" aria-hidden="true">{name}</span>
+              <span className="mutation-mark-name" aria-hidden="true">{label}</span>
             </button>;
           })}
         </span>

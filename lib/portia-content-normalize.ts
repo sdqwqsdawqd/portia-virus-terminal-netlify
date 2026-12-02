@@ -17,6 +17,7 @@ import {
   type RichTextStyle,
   MUTATION_KINDS,
   MUTATION_MARK_VALUES,
+  mutationMarkAxisOf,
   type Mutation,
   type Virus,
   virusStatusText,
@@ -504,7 +505,14 @@ export function normalizeMutationExtra(value: Record<string, unknown>): Partial<
   // written before this round becomes the first mark, so nothing already chosen is lost.
   const picked = new Set((Array.isArray(value.marks) ? value.marks : []).filter((item): item is string => typeof item === "string").map((item) => canonicalClassificationName(item.trim())));
   if (known) picked.add(danger);
-  const marks = MUTATION_MARK_VALUES.filter((name) => picked.has(name));
+  // Owner 2026-12-02 (round 17): one mark per axis — the first value of the axis that was picked, in the order of the classification.
+  const perAxis = new Map<string, string>();
+  for (const name of MUTATION_MARK_VALUES) {
+    if (!picked.has(name)) continue;
+    const axis = mutationMarkAxisOf(name);
+    if (axis && !perAxis.has(axis)) perAxis.set(axis, name);
+  }
+  const marks = MUTATION_MARK_VALUES.filter((name) => perAxis.get(mutationMarkAxisOf(name) ?? "") === name);
   return { ...(calc ? { calc } : {}), ...(kind ? { kind } : {}), ...(marks.length ? { marks } : {}), ...(hasTrigger ? { trigger } : {}) };
 }
 

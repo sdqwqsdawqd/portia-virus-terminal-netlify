@@ -37,6 +37,7 @@ export const calcCopy = {
   // the words of a variation (round 10)
   mutationDanger: "Опасность",
   mutationMarks: "Метки",
+  markNone: "не указана",
   mutationKind: "Что это",
   mutationTrigger: "Появляется",
   mutationChance: "шанс",
