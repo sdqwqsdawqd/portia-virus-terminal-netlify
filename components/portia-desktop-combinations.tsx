@@ -9,9 +9,8 @@ import { MAX_CARD_ENTRIES, MAX_CARD_TOTAL, MAX_COMBINATION_CARDS, type Combinati
 import { normalizeSearch } from "@/lib/search-index";
 import { PortiaIllustration } from "@/components/portia-icons";
 import type { Virus } from "@/lib/portia-content";
-import { virusNameKey } from "@/lib/virus-catalog";
-import { CALC_PARAMS, CALC_RESETS, calcParamLabels, calcParamUnits, calcResetLabels, numberText, spanText, type VirusCalc } from "@/lib/virus-calc";
-import { calculateCombination, calcVerdictLabels } from "@/lib/combination-calc";
+import { CALC_RESETS, calcParamUnits, calcResetLabels, spanText, type VirusCalc } from "@/lib/virus-calc";
+import { calcLookup } from "@/lib/combination-calc";
 import { combinationEntryLabel, addCardEntry, addCombinationCard, cardRoom, cardTotal, ARCHIVE_SECTIONS, archiveSectionLabels, archiveWords, combinationNames, combinationSequenceLine, combinationSlots, filledCardCount, moveCardEntry, phraseChoices, removeCardEntry, setCardEntry, virusSourceLabels, type ArchiveSection, type CombinationChoice, type PhraseSide, type VirusSource } from "@/lib/virus-combinations";
 
 // Owner 2026-11-29: «База вирусов» — the sections «Вирусы · Патогены · Комбинации» as the one tab style of a window, and the visitor's view of
@@ -64,10 +63,15 @@ export const combinationCopy = {
   phraseRemove: "Убрать",
 } as const;
 
-/** «Вирусы · Патогены · Комбинации»: the one tab style inside a window (words, a 2px underline under the open one). */
-export function ArchiveSectionTabs({ value, onChange }: { value: ArchiveSection; onChange: (section: ArchiveSection) => void }) {
+/**
+ * «Вирусы · Патогены · Комбинации»: the one tab style inside a window (words, a 2px underline under the open one).
+ * Owner 2026-12-03: the editor adds its own tab after them («Калькулятор», `extra`); a visitor's window never passes one, and with the editor's
+ * tab open none of the three is current (`value` null).
+ */
+export function ArchiveSectionTabs({ value, onChange, extra }: { value: ArchiveSection | null; onChange: (section: ArchiveSection) => void; extra?: ReactNode }) {
   return <nav className="editor-tabs archive-sections" aria-label={combinationCopy.sections}>
     {ARCHIVE_SECTIONS.map((section) => <button key={section} type="button" className={value === section ? "active" : ""} aria-current={value === section ? "true" : undefined} onClick={() => onChange(section)}>{archiveSectionLabels[section]}</button>)}
+    {extra}
   </nav>;
 }
 
@@ -164,7 +168,7 @@ export function CombinationsBrowser({ combinations, placeholders, picked, onPick
       {detailTop}
       {loading ? loading.record
         : record ? record
-        : shown ? <CombinationRecord key={shown.id} combination={shown} edit={edit} statsOf={statsLookup(records)} />
+        : shown ? <CombinationRecord key={shown.id} combination={shown} edit={edit} statsOf={calcLookup(records)} />
         : <ArchiveEmpty section="combinations" state={total ? "noOpen" : "empty"} />}
     </article>
   </div>;
@@ -190,23 +194,6 @@ function SequenceLine({ combination }: { combination: Pick<VirusCombination, "ca
   return <span className="combo-line" title={combinationSequenceLine(combination)}>{combination.cards.map((card, index) => <Fragment key={index}>{index > 0 && " → "}{card.entries.length ? card.entries.map((entry, at) => <Fragment key={at}>{at > 0 && " + "}<EntryText entry={entry} /></Fragment>) : "—"}</Fragment>)}</span>;
 }
 
-/** The data of a record by its name or code (the first record that carries it), for the numbers of a card's entry. */
-function statsLookup(records: readonly Virus[] | undefined): (name: string, mutation?: string) => VirusCalc | undefined {
-  const byKey = new Map<string, VirusCalc>();
-  for (const virus of records ?? []) {
-    for (const key of [virusNameKey(virus.name), virusNameKey(virus.code)]) {
-      if (!key) continue;
-      if (virus.calc && !byKey.has(key)) byKey.set(key, virus.calc);
-      // Owner 2026-12-02 (plan step 2): a variation keeps its own numbers under its own key, so a card naming it counts those and not the virus's.
-      for (const mutation of virus.mutations) {
-        const own = `${key}\u0000${virusNameKey(mutation.name)}`;
-        if (mutation.calc && !byKey.has(own)) byKey.set(own, mutation.calc);
-      }
-    }
-  }
-  return (name, mutation) => byKey.get(mutation ? `${virusNameKey(name)}\u0000${virusNameKey(mutation)}` : virusNameKey(name));
-}
-
 /** Owner 2026-11-29 (round 4, «чтобы они все учитывались»): the numbers of an entry from «База вирусов» — «ХП 1000–2000 · 16 ст/с · 7,5 ст». */
 function EntryStats({ calc }: { calc: VirusCalc | undefined }) {
   if (!calc) return null;
@@ -216,49 +203,6 @@ function EntryStats({ calc }: { calc: VirusCalc | undefined }) {
     calc.stats.height.length ? `${spanText(calc.stats.height)} ${calcParamUnits.height}` : "",
   ].filter(Boolean);
   return parts.length ? <small className="combo-entry-stats">{parts.join(" · ")}</small> : null;
-}
-
-const calcWords = {
-  title: "РАСЧЁТ",
-  estimate: "ОЦЕНКА",
-  survival: (value: number) => `выживание носителя ${value} %`,
-  counted: (counted: number, total: number) => `Учтено ${counted} из ${total} · среднее по ×N`,
-  none: "Нет данных для расчёта.",
-  abilities: "СПОСОБНОСТИ СМЕСИ",
-  minuses: "МИНУСЫ",
-  noMinuses: "Минусов по данным нет",
-} as const;
-
-/**
- * Owner 2026-11-30 (round 5): the calculator of the combination (lib/combination-calc.ts) — the estimate, the numbers of the mix, its abilities with
- * the virus each comes from, and the minuses; every entry with no data, and what is closed to the viewer, is said, never guessed.
- */
-function CombinationCalcView({ combination, statsOf }: { combination: VirusCombination; statsOf: (name: string, mutation?: string) => VirusCalc | undefined }) {
-  const result = calculateCombination(combination, statsOf);
-  if (!result.total) return null;
-  if (!result.counted) return <p className="combo-calc-empty">{calcWords.none}{result.closed ? " Часть данных закрыта допуском." : ""}</p>;
-  return <div className="combo-calc">
-    <div className={`combo-calc-verdict is-${result.verdict}`}>
-      <span>{calcWords.estimate}</span>
-      <strong>{calcVerdictLabels[result.verdict]}</strong>
-      <small>{result.score} % · {calcWords.survival(result.survival)}</small>
-    </div>
-    <div className="calc-tiles">
-      {CALC_PARAMS.map((param) => { const span = result.stats[param]; return <section key={param} className="calc-tile">
-        <h4>{calcParamLabels[param]}</h4>
-        <strong className="calc-tile-value">{span ? (span.min === span.max ? numberText(span.min) : `${numberText(span.min)}–${numberText(span.max)}`) : "—"}{span && (param === "speed" || param === "height") && <small> {calcParamUnits[param]}</small>}</strong>
-      </section>; })}
-    </div>
-    {result.abilities.length > 0 && <div className="calc-block">
-      <h4>{calcWords.abilities}</h4>
-      <ul className="combo-calc-abilities">{result.abilities.map((ability) => <li key={ability.name}><b>{ability.name}</b><span>{ability.from}{ability.cooldown !== null ? ` · КД ${numberText(ability.cooldown)} с` : ""}{ability.duration !== null ? ` · ${numberText(ability.duration)} с` : ""}</span></li>)}</ul>
-    </div>}
-    <div className="calc-block">
-      <h4>{calcWords.minuses}</h4>
-      {result.minuses.length ? <ul className="combo-phrases is-cons">{result.minuses.map((line) => <li key={line}><span className="combo-phrase-mark" aria-hidden="true">−</span>{line}</li>)}</ul> : <p className="combo-phrases-empty">{calcWords.noMinuses}</p>}
-    </div>
-    <p className="combo-calc-note">{calcWords.counted(result.counted, result.total)}</p>
-  </div>;
 }
 
 export function CombinationRecord({ combination, edit, statsOf = () => undefined }: { combination: VirusCombination; edit?: CombinationEdit; statsOf?: (name: string, mutation?: string) => VirusCalc | undefined }) {
@@ -359,8 +303,9 @@ export function CombinationRecord({ combination, edit, statsOf = () => undefined
           </div>)}
         </div>
       </section>
-      <DossierSection index="05" title={calcWords.title}><CombinationCalcView combination={combination} statsOf={statsOf} /></DossierSection>
-      {(edit || combination.notes.trim()) && <DossierSection index="06" title={combinationCopy.notes}>
+      {/* Owner 2026-12-03: «калькулятор должен быть отдельной вещью» — the calculation left the record for the editor's own calculator
+          (components/portia-editor-calculator.tsx); until the owner releases it, a visitor sees no calculation at all. */}
+      {(edit || combination.notes.trim()) && <DossierSection index="05" title={combinationCopy.notes}>
         {edit ? edit.text({ value: combination.notes, label: combinationCopy.notesLabel, multiline: true, className: "lead-copy combo-notes", placeholder: combinationCopy.notesPlaceholder, onCommit: (text) => change((item) => { item.notes = text; }) }) : <p className="lead-copy combo-notes">{combination.notes}</p>}
       </DossierSection>}
       <footer className="record-footer"><span>{combinationCopy.footer}</span><span>{combinationSequenceLine(combination)}</span></footer>

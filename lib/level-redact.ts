@@ -19,6 +19,10 @@
 //   record the viewer sees or to a name of the owner's catalogs (lib/virus-catalog.ts); any other entry keeps only its count and `withheld: true`,
 //   any other «Получен из» name is dropped (so a closed record deleted for ever, or «Kraken Prime» for closed «Kraken», never shows); the source of an open entry is «патоген»/«база» only when an open record of that kind carries it. Its free text goes through the closed-name check (Low-2): a pro, a con or a line of the notes naming a closed record is
 //   dropped, a name naming one is «ЗАСЕКРЕЧЕНО». The editor's catalog of pros and cons (`combinationPhrases`) is never sent.
+// - Owner 2026-12-03 («сперва калькулятор только для редакторов, потом выпустим»): the table of rules of combinations (`combinationRules`) is
+//   never sent to a visitor either — no field at all in the viewer's copy, whatever their level. When the owner releases the calculator, a rule
+//   goes back only through the name allow-list above (every name of its condition public to that viewer) and built by name (D-04); the reviewed
+//   version of that filter is in commit 706d2810.
 // - Owner 2026-11-29 (round 2, RLS25-53): the catalog is the owner's editable list (`content.virusCatalog`, default the document's names); only the
 //   owner can change it (the server refuses anyone else's save that does), so a name in it is owner-trusted public. The visitor's copy never
 //   carries the catalog itself.
@@ -30,7 +34,6 @@
 import { redactVirusCalc } from "./virus-calc.ts";
 import { MAX_ACCESS_LEVEL, requiredLevelOf, type AccessLevel } from "./access-levels.ts";
 import { effectiveLevel } from "./level-hierarchy.ts";
-import type { CombinationRule } from "./combination-rules.ts";
 import { isPathogen, portiaTextKey, type CombinationCard, type CombinationEntry, type ContentRedaction, type PortiaContent, type RedactedSlot, type ScientistLog, type Virus, type VirusCombination } from "./portia-content.ts";
 import { catalogNames, isCatalogVirusName, pathogenCatalogNames, virusNameKey } from "./virus-catalog.ts";
 import { normalizeSearch } from "./search-index.ts";
@@ -389,35 +392,12 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
     apps,
   };
 
-  /**
-   * Owner 2026-12-02 (plan step 3): a rule of the table of combinations names records («Вендета + Гост → 1500 или 300 ХП»), so it is a way to learn
-   * a name. It travels whole or not at all: a rule reaches this viewer only when EVERY name of its condition is public to them by the same
-   * allow-list the cards use, so a record closed to them, or no record of that name at all, closes the rule too. Built by name (D-04): a field added to a rule later does not
-   * travel until it is placed here on purpose. Nothing of a dropped rule is sent — not its title, not its mutations, not its numbers.
-   */
-  const ruleFor = (rule: CombinationRule): CombinationRule => ({
-    id: rule.id,
-    ...(rule.title ? { title: rule.title } : {}),
-    parts: rule.parts.map((part) => ({ name: part.name, ...(part.mutation ? { mutation: part.mutation } : {}), ...(part.count === undefined ? {} : { count: part.count }) })),
-    ...(rule.ordered ? { ordered: true as const } : {}),
-    outcomes: rule.outcomes.map((outcome) => ({
-      name: outcome.name,
-      actions: outcome.actions.map((action) => ({ param: action.param, kind: action.kind, value: action.value, ...(action.strength === undefined ? {} : { strength: action.strength }) })),
-      ...(outcome.abilities?.length ? { abilities: [...outcome.abilities] } : {}),
-      ...(outcome.weight === undefined ? {} : { weight: outcome.weight }),
-      ...(outcome.death ? { death: { chance: outcome.death.chance, ...(outcome.death.afterMinutes === undefined ? {} : { afterMinutes: outcome.death.afterMinutes }), ...(outcome.death.note ? { note: outcome.death.note } : {}) } } : {}),
-      ...(outcome.note ? { note: outcome.note } : {}),
-    })),
-    ...(rule.note ? { note: rule.note } : {}),
-  });
-  const openRules = (content.combinationRules ?? []).filter((rule) => rule.parts.every((part) => publicName(part.name))).map(ruleFor);
 
   return {
     viruses: openViruses.map((virus) => calcFor(derivedFor(logLinks(redactScientistLogs(virus, level))))),
     recycledViruses: openRecycled.map((virus) => calcFor(derivedFor(logLinks(redactScientistLogs(virus, level))))),
     combinations: openCombinations,
     combinationPhrases: { pros: [], cons: [] },
-    ...(openRules.length ? { combinationRules: openRules } : {}),
     infoSections: info.open,
     guideSections: guide.open,
     broadcasts: publishedBroadcasts,

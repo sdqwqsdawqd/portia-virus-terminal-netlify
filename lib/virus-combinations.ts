@@ -229,7 +229,7 @@ export function combinationCount(value: unknown): number {
 }
 
 /** The card at a place of the sequence; a place past the end makes the empty cards up to it (the editor shows empty places to fill). */
-export function cardAt(combination: VirusCombination, index: number): CombinationCard | null {
+export function cardAt(combination: Pick<VirusCombination, "cards">, index: number): CombinationCard | null {
   if (!Number.isInteger(index) || index < 0 || index >= MAX_COMBINATION_CARDS) return null;
   while (combination.cards.length <= index) combination.cards.push({ entries: [] });
   return combination.cards[index];
@@ -245,7 +245,7 @@ export function cardRoom(card: CombinationCard | undefined | null, at = -1): num
 }
 
 /** A new entry at the end of a card (the card is made when the place was empty); false when the name is empty or the card is full (five in all). */
-export function addCardEntry(combination: VirusCombination, index: number, choice: CombinationChoice, count = 1): boolean {
+export function addCardEntry(combination: Pick<VirusCombination, "cards">, index: number, choice: CombinationChoice, count = 1): boolean {
   const name = choice.name.trim();
   if (!name) return false;
   const card = cardAt(combination, index);
@@ -257,7 +257,7 @@ export function addCardEntry(combination: VirusCombination, index: number, choic
 }
 
 /** Changes one entry of a card (another name with its source, or the count). */
-export function setCardEntry(combination: VirusCombination, index: number, at: number, patch: { choice?: CombinationChoice; count?: unknown }): boolean {
+export function setCardEntry(combination: Pick<VirusCombination, "cards">, index: number, at: number, patch: { choice?: CombinationChoice; count?: unknown }): boolean {
   const entry = combination.cards[index]?.entries[at];
   if (!entry) return false;
   if (patch.choice) {
@@ -273,7 +273,7 @@ export function setCardEntry(combination: VirusCombination, index: number, at: n
   return true;
 }
 
-export function removeCardEntry(combination: VirusCombination, index: number, at: number): boolean {
+export function removeCardEntry(combination: Pick<VirusCombination, "cards">, index: number, at: number): boolean {
   const entries = combination.cards[index]?.entries;
   if (!entries || at < 0 || at >= entries.length) return false;
   entries.splice(at, 1);
@@ -281,7 +281,7 @@ export function removeCardEntry(combination: VirusCombination, index: number, at
 }
 
 /** Moves an entry inside its card (the order inside a card matters too). */
-export function moveCardEntry(combination: VirusCombination, index: number, from: number, to: number): boolean {
+export function moveCardEntry(combination: Pick<VirusCombination, "cards">, index: number, from: number, to: number): boolean {
   const entries = combination.cards[index]?.entries;
   if (!entries || !Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= entries.length || to >= entries.length || from === to) return false;
   const [entry] = entries.splice(from, 1);
@@ -290,13 +290,13 @@ export function moveCardEntry(combination: VirusCombination, index: number, from
 }
 
 /** A new empty place after the ones shown («+ КАРТА»: the shown empty places become cards first); false when all the places are taken. */
-export function addCombinationCard(combination: VirusCombination): boolean {
+export function addCombinationCard(combination: Pick<VirusCombination, "cards">): boolean {
   const shown = Math.max(MIN_SHOWN_COMBINATION_CARDS, combination.cards.length);
   if (shown >= MAX_COMBINATION_CARDS) return false;
   return cardAt(combination, shown) !== null;
 }
 
-export function removeCombinationCard(combination: VirusCombination, index: number): boolean {
+export function removeCombinationCard(combination: Pick<VirusCombination, "cards">, index: number): boolean {
   if (index < 0 || index >= combination.cards.length) return false;
   combination.cards.splice(index, 1);
   return true;

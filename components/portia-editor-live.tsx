@@ -2,6 +2,7 @@
 
 import { BotSettingsPanel } from "@/components/portia-bot-settings";
 import { CalcWindow, MutationCalcEditor, VirusCalcEditor, calcCopy } from "@/components/portia-virus-calc";
+import { CombinationCalculator, calculatorCopy } from "@/components/portia-editor-calculator";
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type UIEvent } from "react";
 import { createPortal } from "react-dom";
 import { AccessGateScreen, type AccessGateFormState } from "@/components/portia-access-gate-screen";
@@ -529,6 +530,8 @@ export function GuidePageLevel({ sections, page, level }: { sections: PortiaCont
 /** Owner 2026-11-29: the level of the record of the section on show — a virus, a pathogen or a combination («Вирусы · Патогены · Комбинации»). */
 export function VirusPageLevel({ viruses, id, level, combinations, combinationLevel }: { viruses: Virus[]; id: string; level: (virus: Virus, caption: string) => ReactNode; combinations?: VirusCombination[]; combinationLevel?: (combination: VirusCombination, caption: string) => ReactNode }) {
   const view = useArchiveView();
+  // Owner 2026-12-03: the calculator has no level — it is the editor's own tool, a visitor never gets it.
+  if (view.calculator) return null;
   // Owner 2026-11-29 (round 2): the catalog of names has no level of its own.
   if (view.section === "combinations" && view.catalog) return null;
   if (view.section === "combinations") {
@@ -548,8 +551,9 @@ export function VirusPageLevel({ viruses, id, level, combinations, combinationLe
  * Owner 2026-11-29: the section «База вирусов» shows and the combination picked in it. The page and the editor's bar (the create button and the level)
  * read the same answer; one editor runs at a time, so it is one small store of this module, not the draft (nothing of it is saved).
  */
-type ArchiveView = { section: ArchiveSection; combinationId: string; catalog: boolean };
-let archiveView: ArchiveView = { section: "viruses", combinationId: "", catalog: false };
+// Owner 2026-12-03: `calculator` — the editor's own tab «Калькулятор» of «База вирусов» is open (components/portia-editor-calculator.tsx).
+type ArchiveView = { section: ArchiveSection; combinationId: string; catalog: boolean; calculator: boolean };
+let archiveView: ArchiveView = { section: "viruses", combinationId: "", catalog: false, calculator: false };
 const archiveListeners = new Set<() => void>();
 function setArchiveView(patch: Partial<ArchiveView>) {
   archiveView = { ...archiveView, ...patch };
@@ -764,16 +768,20 @@ function VirusesSurface({ bridge }: { bridge: LiveEditorBridge }) {
   const words = archiveWords[section];
   const rows = viruses.map((item, index) => ({ item, index, at: bridge.draft.viruses.indexOf(item) })).filter(({ item }) => !needle || `${item.name} ${item.code}`.toLocaleLowerCase("ru").includes(needle));
   const switchSection = (next: ArchiveSection) => {
-    setArchiveView({ section: next });
+    setArchiveView({ section: next, calculator: false });
     setQuery("");
     setOpenLog(null);
     if (next !== "combinations") { const first = sectionViruses(bridge.draft.viruses, next)[0]; if (first) { setPicked(first.id); bridge.setVirusId(first.id); } }
   };
-  const tabs = <ArchiveSectionTabs value={section} onChange={switchSection} />;
+  // Owner 2026-12-03 («калькулятор — отдельной вещью», «сперва только для редакторов»): the calculator is a tab of the editor alone.
+  const calculatorTab = <button type="button" className={view.calculator ? "active" : ""} aria-current={view.calculator ? "true" : undefined} onClick={() => { setArchiveView({ calculator: true }); setQuery(""); setOpenLog(null); }}>{calculatorCopy.tab}</button>;
+  const tabs = <ArchiveSectionTabs value={view.calculator ? null : section} onChange={switchSection} extra={calculatorTab} />;
   const phoneBack = phone && phoneView === "detail" ? <PhoneBackBar onBack={() => { setPhoneView("list"); phoneViewTop(); }} /> : null;
+  // One surface of the app: the calculator is a view of «База вирусов», not an app of its own (LIVE-01 counts the surfaces).
   return <div className="live-surface" data-live-app="viruses" data-phone-view={phone ? phoneView : undefined}>
     {tabs}
-    {section === "combinations" ? <CombinationsBrowser combinations={bridge.draft.combinations ?? []} records={bridge.draft.viruses} picked={view.combinationId} onPick={(id) => { setArchiveView({ combinationId: id, catalog: false }); if (phone) { setPhoneView("detail"); phoneViewTop(); } }} edit={combinationEditOf(bridge)} detailTop={phoneBack}
+    {view.calculator ? <CombinationCalculator draft={bridge.draft} changeDraft={bridge.changeDraft} newId={() => makeId("rule")} />
+    : section === "combinations" ? <CombinationsBrowser combinations={bridge.draft.combinations ?? []} records={bridge.draft.viruses} picked={view.combinationId} onPick={(id) => { setArchiveView({ combinationId: id, catalog: false }); if (phone) { setPhoneView("detail"); phoneViewTop(); } }} edit={combinationEditOf(bridge)} detailTop={phoneBack}
       record={view.catalog ? <VirusCatalogEditor bridge={bridge} onClose={() => setArchiveView({ catalog: false })} /> : undefined} />
     : <LiveEditContext.Provider value={live}>
       <div className="archive-grid">
@@ -818,7 +826,9 @@ export function VirusCreateButton({ draft, changeDraft, onCreated }: { draft: Po
   const container = { kind: "viruses" } as const;
   const blocked = liveAddBlocked(draft, container, "virus");
   // Owner 2026-11-29: the button makes a record of the section on show — a virus, a pathogen (the same record with its marker) or a combination.
-  const { section, catalog } = useArchiveView();
+  const { section, catalog, calculator } = useArchiveView();
+  // Owner 2026-12-03: the calculator adds its rules itself («+ ПРАВИЛО» in its own table).
+  if (calculator) return null;
   if (section === "combinations") return <div className="editor-section-addbar"><div className="editor-section-addbar-row">
     <button type="button" className="secondary-control" onClick={() => {
       const id = makeId("combination");
