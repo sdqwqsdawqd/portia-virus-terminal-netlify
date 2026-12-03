@@ -214,3 +214,38 @@ test("26.2-08: filterSearchByType keeps the order; «all» and an unknown type k
   assert.deepEqual(filterSearchByType(results, "all"), results);
   assert.deepEqual(filterSearchByType(results, "nonsense"), results);
 });
+
+/* ---------------------------------------------------------------- закрытая запись и поиск (владелец 2026-12-03) */
+
+// Владелец 2026-12-03: «если человек, к примеру, уровня допуска 2, а вирус 3, значит он её не видит. Нужно, чтобы поисковик его по факту
+// обходил». Проверяется на настоящей копии зрителя: индекс строится из того, что зрителю отдал сервер, поэтому закрытой записи в нём нет
+// вовсе — ни по названию, ни по коду, ни по тексту, ни по названию её мутации. Строки «ЗАСЕКРЕЧЕНО» (пометки списка) в индекс не попадают:
+// их добавляет только список «Базы вирусов», не поиск.
+test("владелец 2026-12-03: запись, закрытую допуском, поиск обходит целиком", async () => {
+  const { redactContentForViewer } = await import("./level-redact.ts");
+  const { normalizePortiaContent } = await import("./portia-content-normalize.ts");
+  const { emptyPortiaContent } = await import("./portia-content.ts");
+  const record = (id: string, name: string, code: string, extra: Record<string, unknown> = {}) => ({
+    id, name, code, status: "ИЗОЛИРОВАН", external: `внешность ${name}`, physiology: "", ppu: {}, classification: {},
+    infectedImage: "", mutations: [{ name: `мутация ${name}`, description: "" }], scientistLogs: [], ...extra,
+  });
+  const content = normalizePortiaContent({
+    ...emptyPortiaContent,
+    viruses: [record("v1", "Открытый", "OPEN-1"), record("v2", "Тайный", "SECRET-3", { level: 3 })],
+  })!;
+  const indexOf = (level: 1 | 2 | 3 | 4 | 5) => {
+    const view = redactContentForViewer(content, level, (id) => `slot-${id}`);
+    return buildSearchIndex({ apps: [], viruses: view.viruses, employees: [], infoSections: [], guideSections: [], broadcasts: [], recycleFiles: [], recycledViruses: [] });
+  };
+  const two = indexOf(2);
+  assert.deepEqual(two.map((item) => item.title), ["Открытый"], "в индексе зрителя только открытая запись");
+  for (const query of ["Тайный", "SECRET-3", "внешность Тайный", "мутация Тайный"]) {
+    assert.deepEqual(matchSearch(two, query), [], `ничего не находится по «${query}»`);
+  }
+  assert.ok(!JSON.stringify(two).includes("Тайный"), "имени закрытой записи в индексе нет ни в одном поле");
+  assert.ok(!JSON.stringify(two).includes("ЗАСЕКРЕЧЕНО"), "пометки списка в поиск не попадают");
+  // С третьего уровня та же запись находится как обычная — скрыто именно по допуску, а не насовсем.
+  const three = indexOf(3);
+  assert.deepEqual(three.map((item) => item.title).sort(), ["Открытый", "Тайный"]);
+  assert.deepEqual(matchSearch(three, "SECRET-3").map((item) => item.title), ["Тайный"]);
+});
