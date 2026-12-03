@@ -34,6 +34,8 @@ import {
   templateVirusId,
   type TemplateDossier,
 } from "@/lib/portia-template-dossier";
+// D-55: taking the card off the page and measuring the finished page live in one module, shared with the PNG of a combination.
+import { captureCard, measureCardPage, type CardCapture } from "@/lib/portia-export-capture";
 import {
   decodeLocalTemplateImage,
   downloadTemplateBlob,
@@ -42,10 +44,8 @@ import {
   mutationCaption,
   photoCaption,
   renderTemplateCardPng,
-  templateCardCss,
   templateCardDocument,
   templateCardSvg,
-  templateCardVariableNames,
   templateCardWidth,
   templateDefaultTitle,
   templateExportError,
@@ -54,7 +54,6 @@ import {
   templateImageAccept,
   templateImageOpenError,
   templatePngTooLargeError,
-  type TemplateCssRule,
   type TemplateImage,
 } from "@/lib/portia-template-export";
 import {
@@ -193,75 +192,6 @@ function TemplatePreview({ dossier }: { dossier: TemplateDossier }) {
 /** Owner 2026-11-29: the preview of the mode in use — the virus card or the research report. */
 function ModePreview({ mode, dossier, report }: { mode: BuilderMode; dossier: TemplateDossier; report: TemplateReport }) {
   return mode === "virus" ? <TemplatePreview dossier={dossier} /> : <TemplateReportDocument report={report} label="Предпросмотр отчёта" />;
-}
-
-/* ---------------------------------------------------------------- the card as a file (D-55) */
-
-type CardCapture = Readonly<{ html: string; xhtml: string; css: string; title: string }>;
-
-/** The style rules of the site's own style sheets (same origin only), with the @media / @container wrapper of each; the module keeps the card's. */
-function readSiteStyleRules(): TemplateCssRule[] {
-  const rules: TemplateCssRule[] = [];
-  const visit = (list: CSSRuleList, wrapper: string | undefined) => {
-    for (const rule of Array.from(list)) {
-      if (rule instanceof CSSStyleRule) {
-        rules.push({ selector: rule.selectorText, declarations: rule.style.cssText, ...(wrapper === undefined ? {} : { wrapper }) });
-      } else if ("cssRules" in rule) {
-        const header = /^(@[a-z-]+[^{]*)\{/i.exec(rule.cssText)?.[1].trim() ?? "";
-        if (/^@(?:media|container)\s/i.test(header)) {
-          if (wrapper === undefined) visit((rule as CSSGroupingRule).cssRules, header);
-        } else if (/^@layer\b/i.test(header)) visit((rule as CSSGroupingRule).cssRules, wrapper);
-      }
-    }
-  };
-  for (const sheet of Array.from(document.styleSheets)) {
-    try {
-      if (sheet.href !== null && new URL(sheet.href, window.location.href).origin !== window.location.origin) continue;
-      visit(sheet.cssRules, undefined);
-    } catch {
-      // A sheet the browser will not let us read is skipped; the card's own rules live in the site's own sheets.
-    }
-  }
-  return rules;
-}
-
-/** Takes the card the frame holds: its markup (HTML for the page, XHTML for the PNG), the card's CSS and the computed values of its variables. */
-function captureCard(frame: HTMLElement | null, title: string): CardCapture {
-  const article = frame?.firstElementChild;
-  if (!article) throw new Error("the card was not drawn");
-  const rules = readSiteStyleRules();
-  const computed = getComputedStyle(document.documentElement);
-  const names = new Set([...templateCardVariableNames(rules), "--paper", "--ink", "--doc"]);
-  const variables: Record<string, string> = {};
-  for (const name of names) variables[name] = computed.getPropertyValue(name);
-  return { html: article.outerHTML, xhtml: new XMLSerializer().serializeToString(article), css: templateCardCss(rules, variables), title };
-}
-
-/** The height the page really has at the card's width, measured in a hidden frame of the same size (the page's own media queries apply there, not the phone's). */
-async function measureCardPage(page: string): Promise<number> {
-  const frame = document.createElement("iframe");
-  frame.setAttribute("sandbox", "allow-same-origin");
-  frame.setAttribute("aria-hidden", "true");
-  frame.tabIndex = -1;
-  frame.inert = true;
-  frame.style.cssText = `position:fixed;top:0;left:-12000px;width:${templateCardWidth}px;height:200px;border:0;visibility:hidden;pointer-events:none`;
-  const loaded = new Promise<void>((resolve, reject) => {
-    const timer = window.setTimeout(() => reject(new Error("the page did not load")), 15_000);
-    frame.onload = () => { window.clearTimeout(timer); resolve(); };
-  });
-  frame.srcdoc = page;
-  document.body.append(frame);
-  try {
-    await loaded;
-    const doc = frame.contentDocument;
-    if (!doc) throw new Error("the page cannot be read");
-    await Promise.all(Array.from(doc.images).map((image) => image.decode().catch(() => undefined)));
-    // The card itself ends where the file ends; the document's own scroll height can be taller in some engines (an empty tail in the raster).
-    const card = doc.body.firstElementChild;
-    return Math.ceil(card ? card.getBoundingClientRect().bottom : doc.documentElement.scrollHeight);
-  } finally {
-    frame.remove();
-  }
 }
 
 /**

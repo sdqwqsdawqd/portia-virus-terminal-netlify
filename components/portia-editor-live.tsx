@@ -1,6 +1,7 @@
 "use client";
 
 import { BotSettingsPanel } from "@/components/portia-bot-settings";
+import { CombinationPngButton } from "@/components/portia-combination-png";
 import { CalcWindow, MutationCalcEditor, VirusCalcEditor, calcCopy } from "@/components/portia-virus-calc";
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type UIEvent } from "react";
 import { createPortal } from "react-dom";
@@ -926,7 +927,8 @@ function combinationEditOf(bridge: LiveEditorBridge): CombinationEdit {
     text: ({ value, label, onCommit, className, multiline, placeholder }) => <LiveCommitText value={value} label={label} className={className} multiline={multiline} placeholder={placeholder} onCommit={async (raw) => { onCommit(multiline ? raw : raw.trim()); return true; }} />,
     image: (combination, picture) => <LiveImage bridge={bridge} target={{ kind: "combination-image", combinationId: combination.id }} value={combination.image} framing={combination.imageFraming}>{picture}</LiveImage>,
     // Owner 2026-11-29 (round 3): a combination has no bin — its delete is the permanent one, with the same question as a virus's.
-    tools: (combination) => <div className="live-tools live-record-tools"><ForeverDelete name={`Комбинация «${combination.name || liveCopy.untitled}»`} onDelete={() => { bridge.changeDraft((next) => { removeCombination(next, combination.id); }); announceRemoval(); }} /></div>,
+    // Owner 2026-12-02 (plan step 1): «PNG» hands the whole combination over as one picture; its own words live in its own file (D-58).
+    tools: (combination) => <div className="live-tools live-record-tools"><CombinationPngButton combination={combination} records={bridge.draft.viruses} /><ForeverDelete name={`Комбинация «${combination.name || liveCopy.untitled}»`} onDelete={() => { bridge.changeDraft((next) => { removeCombination(next, combination.id); }); announceRemoval(); }} /></div>,
     // Owner 2026-11-29 (round 2): a card of the sequence is held to reorder with the editor's one drag (one drop, one undo step).
     cardHandle: (combination, index, label) => <OrderDragHandle index={index} label={label} onMove={(from, to) => change(combination.id, (item) => { moveCombinationCard(item, from, to); })} />,
     row: (index, title, row, searching) => <div className="live-index-row" data-sort-index={index} data-sort-list="combinations">
