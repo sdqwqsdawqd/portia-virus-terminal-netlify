@@ -30,6 +30,7 @@
 import { redactVirusCalc } from "./virus-calc.ts";
 import { MAX_ACCESS_LEVEL, requiredLevelOf, type AccessLevel } from "./access-levels.ts";
 import { effectiveLevel } from "./level-hierarchy.ts";
+import type { CombinationRule } from "./combination-rules.ts";
 import { isPathogen, portiaTextKey, type CombinationCard, type CombinationEntry, type ContentRedaction, type PortiaContent, type RedactedSlot, type ScientistLog, type Virus, type VirusCombination } from "./portia-content.ts";
 import { catalogNames, isCatalogVirusName, pathogenCatalogNames, virusNameKey } from "./virus-catalog.ts";
 import { normalizeSearch } from "./search-index.ts";
@@ -414,11 +415,35 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
     apps,
   };
 
+  /**
+   * Owner 2026-12-02 (plan step 3): a rule of the table of combinations names records («Вендета + Гост → 1500 или 300 ХП»), so it is a way to learn
+   * a name. It travels whole or not at all: a rule reaches this viewer only when EVERY name of its condition is public to them by the same
+   * allow-list the cards use (so `cardLevel` and a closed record close the rule too). Built by name (D-04): a field added to a rule later does not
+   * travel until it is placed here on purpose. Nothing of a dropped rule is sent — not its title, not its mutations, not its numbers.
+   */
+  const ruleFor = (rule: CombinationRule): CombinationRule => ({
+    id: rule.id,
+    ...(rule.title ? { title: rule.title } : {}),
+    parts: rule.parts.map((part) => ({ name: part.name, ...(part.mutation ? { mutation: part.mutation } : {}), ...(part.count === undefined ? {} : { count: part.count }) })),
+    ...(rule.ordered ? { ordered: true as const } : {}),
+    outcomes: rule.outcomes.map((outcome) => ({
+      name: outcome.name,
+      actions: outcome.actions.map((action) => ({ param: action.param, kind: action.kind, value: action.value, ...(action.strength === undefined ? {} : { strength: action.strength }) })),
+      ...(outcome.abilities?.length ? { abilities: [...outcome.abilities] } : {}),
+      ...(outcome.weight === undefined ? {} : { weight: outcome.weight }),
+      ...(outcome.death ? { death: { chance: outcome.death.chance, ...(outcome.death.afterMinutes === undefined ? {} : { afterMinutes: outcome.death.afterMinutes }), ...(outcome.death.note ? { note: outcome.death.note } : {}) } } : {}),
+      ...(outcome.note ? { note: outcome.note } : {}),
+    })),
+    ...(rule.note ? { note: rule.note } : {}),
+  });
+  const openRules = (content.combinationRules ?? []).filter((rule) => rule.parts.every((part) => publicName(part.name))).map(ruleFor);
+
   return {
     viruses: openViruses.map((virus) => withoutCardLevel(calcFor(derivedFor(logLinks(redactScientistLogs(virus, level)))))),
     recycledViruses: openRecycled.map((virus) => withoutCardLevel(calcFor(derivedFor(logLinks(redactScientistLogs(virus, level)))))),
     combinations: openCombinations,
     combinationPhrases: { pros: [], cons: [] },
+    ...(openRules.length ? { combinationRules: openRules } : {}),
     infoSections: info.open,
     guideSections: guide.open,
     broadcasts: publishedBroadcasts,

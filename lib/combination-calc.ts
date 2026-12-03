@@ -8,8 +8,8 @@ import { CALC_PARAMS, calcResetLabels, paramValue, type CalcAbility, type CalcPa
 //      main one). Owner 2026-12-02 (round 9): this is set on the card of the combination, never in a virus's dossier — it is the state of this chain.
 //   2. A parameter is the average of the entries that count, weighted by their count (×N): the smallest variants give «от», the largest «до».
 //   3. Abilities: every ability of an entry that counts (once by name), with the virus it comes from.
-//   4. Risk of infecting those around: 1 − Π(1 − p)^count over the entries. Death of the host: an entry's chance applies when the chain holds at least
-//      its threshold of that virus (no threshold: always); survival = Π(1 − chance).
+//   4. Risk of infecting those around: 1 − Π(1 − p)^count over the entries. Death of the host: an entry's chance applies when the chain holds at
+//      least its threshold of viruses IN ALL (model section 8.2; no threshold: always); survival = Π(1 − chance).
 //   5. The verdict (an estimate): survival × (1 − infection risk) — «Провал» below 25 %, «Рискованно» below 50 %, «Пригодно» below 75 %, «Надёжно».
 //      Every entry with no data, and every closed one, is listed: the estimate is then approximate.
 
@@ -52,7 +52,6 @@ export function calculateCombination(combination: Pick<VirusCombination, "cards"
   const deathsRaw: { from: string; chance: number; threshold: number | null; delay: number | null; note: string }[] = [];
   const resets: CalcResultReset[] = [];
   const missing: string[] = [];
-  const countsByName = new Map<string, number>();
   const infects: CalcResultInfection[] = [];
   let infectionKnown = false;
   let total = 0;
@@ -69,7 +68,6 @@ export function calculateCombination(combination: Pick<VirusCombination, "cards"
       if (!data) { if (!missing.includes(entry.name)) missing.push(entry.name); continue; }
       if (data.withheld) closed = true;
       counted += entry.count;
-      countsByName.set(entry.name, (countsByName.get(entry.name) ?? 0) + entry.count);
       for (const param of CALC_PARAMS) {
         const variants = data.stats[param];
         if (!variants.length || resetHere.has(param)) continue;
@@ -94,7 +92,10 @@ export function calculateCombination(combination: Pick<VirusCombination, "cards"
     const at = (value: number) => (param === "hp" ? paramValue("hp", value) ?? 0 : round1(value));
     return [param, { min: at(sum.min / sum.weight), max: at(sum.max / sum.weight) }];
   })) as Record<CalcParam, CalcSpan | null>;
-  const deaths = deathsRaw.map((death) => ({ ...death, active: death.threshold === null || (countsByName.get(death.from) ?? 0) >= death.threshold }));
+  // Owner 2026-12-02 (model 26.2, section 8.2 — fixed in plan step 3): the threshold counts the TOTAL number of viruses the host carries, not how
+  // many of that one virus. «От трёх вирусов — 50 %» means three viruses in the chain, whichever they are. Withheld entries count too: the host
+  // carries them whether the reader may name them or not.
+  const deaths = deathsRaw.map((death) => ({ ...death, active: death.threshold === null || total >= death.threshold }));
   const survivalKeep = deaths.reduce((keep, death) => (death.active ? keep * (1 - death.chance / 100) : keep), 1);
   const survival = Math.round(survivalKeep * 100);
   // A mixture that infects those around is worth less as a bioweapon: each entry that does takes a fifth off, down to a half.

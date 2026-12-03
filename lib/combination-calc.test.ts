@@ -39,15 +39,24 @@ test("owner 2026-12-02 (round 9): a CARD of the combination resets the next card
   assert.deepEqual(calculateCombination({ cards: [card(["Cold", 1]), card(["Z", 1])] }, of).resets, [], "no rule on the card — no reset");
 });
 
-test("the death of the host: always, or from a threshold of that virus in the chain; survival and the verdict", () => {
+test("the death of the host: always, or from a threshold of viruses in the chain IN ALL; survival and the verdict", () => {
   assert.equal(calculateCombination({ cards: [card(["X", 1])] }, of).verdict, "fail");
   assert.equal(calculateCombination({ cards: [card(["X", 1])] }, of).survival, 0);
   const below = calculateCombination({ cards: [card(["Pact", 2])] }, of);
-  assert.equal(below.survival, 100, "two of three — the rule does not apply yet");
+  assert.equal(below.survival, 100, "two viruses of three — the rule does not apply yet");
   assert.equal(below.deaths[0].active, false);
   const above = calculateCombination({ cards: [card(["Pact", 2]), card(["Pact", 1])] }, of);
   assert.equal(above.survival, 50);
   assert.equal(above.verdict, "fit");
+  // Owner 2026-12-02 (model section 8.2): the threshold is the host's total count, not the count of that one virus — two Pacts and one other
+  // virus already make three, so the rule applies. Before plan step 3 this case was counted as two and let the host live.
+  const mixed = calculateCombination({ cards: [card(["Pact", 2]), card(["Z", 1])] }, of);
+  assert.equal(mixed.total, 3);
+  assert.equal(mixed.deaths.find((death) => death.from === "Pact")?.active, true, "three viruses in all reach the threshold");
+  assert.equal(mixed.survival, 50);
+  // A withheld entry is carried by the host too, so it counts towards the threshold even when the reader may not name it.
+  const withWithheld = calculateCombination({ cards: [card(["Pact", 2]), { entries: [{ source: "catalog" as const, name: "", count: 1, withheld: true as const }] }] }, of);
+  assert.equal(withWithheld.deaths.find((death) => death.from === "Pact")?.active, true);
 });
 
 test("owner 2026-12-02 (plan step 2): an entry that names a variation is counted by the variation's own numbers", () => {

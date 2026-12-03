@@ -1,6 +1,7 @@
 import type { AccessLevel } from "./access-levels.ts";
 import type { ImageFraming } from "./image-framing.ts";
 import type { CalcReset, VirusCalc } from "./virus-calc.ts";
+import type { CombinationRule } from "./combination-rules.ts";
 
 export type Mutation = {
   name: string;
@@ -441,6 +442,13 @@ export type PortiaContent = {
   // Owner 2026-11-29: «Комбинации» of «База вирусов» and the editor's catalog of their pros and cons (absent in data saved before).
   combinations?: VirusCombination[];
   combinationPhrases?: CombinationPhrases;
+  /**
+   * Owner 2026-12-02 (plan 26.2 step 3, model sections 7 and 8): the table of rules «A + B (in this count, in this order) → a list of mutations».
+   * It is the knowledge of the base, not a property of one combination, so it lives here. Each rule's mutations carry their own numbers; the chance
+   * of which one falls is COUNTED (1/N, lib/combination-rules.ts), only the chance of the host's death is entered by hand.
+   * A rule reaches a visitor only when every name in it is public to that viewer (lib/level-redact.ts), otherwise the whole rule stays behind.
+   */
+  combinationRules?: CombinationRule[];
   /**
    * Owner 2026-11-29 (round 2): the owner's catalog of virus names a combination card may pick (lib/virus-catalog.ts); absent — the 23 names of the
    * owner's document. Only the owner changes it (the server refuses anyone else's save that does); a visitor's copy never carries it.

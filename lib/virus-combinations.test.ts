@@ -678,3 +678,53 @@ test("owner 2026-12-03: the level for a name in a chain is stored like every oth
   const once = normalizePortiaContent({ ...emptyPortiaContent, viruses: [{ ...virus("v1", "Omega Red"), cardLevel: 4 }] })!;
   assert.deepEqual(normalizePortiaContent(structuredClone(once))!.viruses[0], once.viruses[0], "reading it again changes nothing");
 });
+
+/* ---------------------------------------------------------------- таблица правил сочетаний (план 26.2, пункт 3) */
+
+// Правило называет записи («Вендета + Гост → 1500 или 300 ХП»), поэтому это ещё один способ узнать имя. Правило уходит целиком или не уходит
+// вовсе: только если КАЖДОЕ имя его условия публично этому зрителю по тому же списку разрешённых, что и записи карт.
+test("plan 26.2 step 3: a rule of the table travels only when every name of its condition is public to the viewer", () => {
+  const content = normalizePortiaContent({
+    ...emptyPortiaContent,
+    viruses: [virus("v1", "Omega Red"), virus("v2", "Secret Strain", { level: 4 }), virus("v3", "Quiet One", { cardLevel: 3 })],
+    combinationRules: [
+      { id: "open", parts: [{ name: "Omega Red" }, { name: "Plague" }], outcomes: [{ name: "2к ХП", actions: [{ param: "hp", kind: "set", value: 2000 }] }] },
+      { id: "closed", parts: [{ name: "Omega Red" }, { name: "Secret Strain" }], outcomes: [{ name: "тайна", actions: [{ param: "hp", kind: "set", value: 50 }], death: { chance: 50 } }], note: "секретное правило" },
+      { id: "by-card-level", parts: [{ name: "Quiet One" }], outcomes: [{ name: "тихо", actions: [{ param: "speed", kind: "set", value: 38 }] }] },
+      { id: "no-record", parts: [{ name: "Deleted For Ever" }], outcomes: [{ name: "х", actions: [{ param: "hp", kind: "add", value: 1 }] }] },
+    ],
+  })!;
+  assert.equal(content.combinationRules!.length, 4, "у владельца все четыре");
+
+  const low = redactContentForViewer(content, 1, slotOf);
+  assert.deepEqual(low.combinationRules?.map((rule) => rule.id), ["open"], "«Plague» — имя каталога владельца, поэтому первое правило публично");
+  const json = JSON.stringify(low.combinationRules);
+  assert.ok(!json.includes("Secret Strain") && !json.includes("тайна") && !json.includes("секретное правило"), "от закрытого правила не уходит ничего: ни имя, ни мутация, ни числа, ни заметка");
+  assert.ok(!json.includes("Quiet One"), "запись, закрытая допуском «какой это вирус», закрывает и правило о ней");
+  assert.ok(!json.includes("Deleted For Ever"), "имя, которого нет ни у записи, ни в каталоге, закрывает правило (fail closed)");
+
+  // Выше уровня «какой это вирус» правило о тихой записи доезжает; правило о закрытой записи — только с её уровня.
+  assert.deepEqual(redactContentForViewer(content, 3, slotOf).combinationRules?.map((rule) => rule.id), ["open", "by-card-level"]);
+  assert.deepEqual(redactContentForViewer(content, 4, slotOf).combinationRules?.map((rule) => rule.id), ["open", "closed", "by-card-level"]);
+  // Правило уходит собранным по именам полей: шанс выпадения в ответе не хранится (он считается), чужого поля нет.
+  const openRule = redactContentForViewer(content, 4, slotOf).combinationRules!.find((rule) => rule.id === "closed")!;
+  assert.deepEqual(Object.keys(openRule).sort(), ["id", "note", "outcomes", "parts"]);
+  assert.deepEqual(Object.keys(openRule.outcomes[0]).sort(), ["actions", "death", "name"]);
+  assert.deepEqual(openRule.outcomes[0].death, { chance: 50 });
+});
+
+test("plan 26.2 step 3: a field added to a rule later does not reach a visitor until it is placed on purpose (D-04)", () => {
+  const content = normalizePortiaContent({
+    ...emptyPortiaContent,
+    viruses: [virus("v1", "Omega Red")],
+    combinationRules: [{ id: "r1", parts: [{ name: "Omega Red" }], outcomes: [{ name: "x", actions: [{ param: "hp", kind: "set", value: 10 }] }] }],
+  })!;
+  const tampered = structuredClone(content);
+  (tampered.combinationRules![0] as unknown as Record<string, unknown>).secret = "никому";
+  (tampered.combinationRules![0].parts[0] as unknown as Record<string, unknown>).secret = "и это";
+  (tampered.combinationRules![0].outcomes[0] as unknown as Record<string, unknown>).secret = "и это тоже";
+  (tampered.combinationRules![0].outcomes[0].actions[0] as unknown as Record<string, unknown>).secret = "и это";
+  const view = redactContentForViewer(tampered, 1, slotOf);
+  assert.ok(!JSON.stringify(view.combinationRules).includes("никому"), "правило собирается по именам полей");
+  assert.ok(!JSON.stringify(view.combinationRules).includes("и это"), "его части, мутации и действия тоже");
+});

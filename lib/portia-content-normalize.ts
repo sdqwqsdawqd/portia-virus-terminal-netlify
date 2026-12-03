@@ -33,7 +33,11 @@ import {
   MAX_COMBINATION_COUNT,
   VIRUS_SOURCES,
 } from "./portia-content.ts";
-import { CALC_RESETS, MAX_SECONDS, normalizeVirusCalc, percent, tenths, type VirusCalc } from "./virus-calc.ts";
+import { CALC_PARAMS, CALC_RESETS, MAX_SECONDS, normalizeVirusCalc, percent, tenths, type VirusCalc } from "./virus-calc.ts";
+import {
+  MAX_COMBINATION_RULES, MAX_RULE_ACTIONS, MAX_RULE_OUTCOMES, MAX_RULE_PARTS, MAX_RULE_TEXT_LENGTH, MAX_RULE_WEIGHT, RULE_ACTION_KINDS,
+  type CombinationRule, type RuleAction, type RuleDeath, type RuleOutcome, type RulePart,
+} from "./combination-rules.ts";
 import { MAX_SCIENTIST_LOGS } from "./content-limits.ts";
 import { normalizeOutlineSections, normalizeRecommendationSections } from "./editor-outline.ts";
 import { isAllowedMediaUrl } from "./media-url.ts";
@@ -457,6 +461,85 @@ function normalizePhraseList(value: unknown): string[] {
   });
 }
 
+/**
+ * Owner 2026-12-02 (plan 26.2 step 3): the table of rules of combinations. Every field is built BY NAME — an unknown key, a note of the editor or a
+ * forged marker of the server never passes (D-04). The chance of which mutation falls is never stored: it is counted from the weights
+ * (lib/combination-rules.ts), so nothing here can write a chance by hand. The chance of the host's death IS stored, because the owner enters it.
+ * Limits: at most MAX_COMBINATION_RULES rules, MAX_RULE_PARTS parts in a condition, MAX_RULE_OUTCOMES mutations, MAX_RULE_ACTIONS actions.
+ * A rule with no part or with no mutation is dropped: it would match everything or say nothing.
+ */
+export function normalizeCombinationRules(value: unknown, taken?: Set<string>): CombinationRule[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const text = (raw: unknown) => textOf(raw).replace(/\s+/g, " ").trim().slice(0, MAX_RULE_TEXT_LENGTH).trim();
+  const number = (raw: unknown, min: number, max: number, step: number) => {
+    if (typeof raw !== "number" || !Number.isFinite(raw)) return null;
+    const value = Math.round(raw / step) * step;
+    return Math.min(max, Math.max(min, Math.round(value * 1000) / 1000));
+  };
+  const partOf = (raw: unknown): RulePart | null => {
+    if (!isRecord(raw)) return null;
+    const name = text(raw.name).slice(0, MAX_VIRUS_CATALOG_NAME_LENGTH).trim();
+    if (!name) return null;
+    const mutation = text(raw.mutation).slice(0, MAX_VIRUS_CATALOG_NAME_LENGTH).trim();
+    const count = number(raw.count, 1, MAX_COMBINATION_COUNT, 1);
+    return { name, ...(mutation ? { mutation } : {}), ...(count === null ? {} : { count }) };
+  };
+  const actionOf = (raw: unknown): RuleAction | null => {
+    if (!isRecord(raw)) return null;
+    const param = CALC_PARAMS.find((item) => item === raw.param);
+    const kind = RULE_ACTION_KINDS.find((item) => item === raw.kind);
+    const amount = number(raw.value, -1_000_000, 1_000_000, 0.001);
+    if (!param || !kind || amount === null) return null;
+    const strength = number(raw.strength, 0, 100, 1);
+    return { param, kind, value: amount, ...(strength === null || strength === 1 ? {} : { strength }) };
+  };
+  const deathOf = (raw: unknown): RuleDeath | undefined => {
+    if (!isRecord(raw)) return undefined;
+    const chance = number(raw.chance, 0, 100, 0.1);
+    if (chance === null) return undefined;
+    const afterMinutes = number(raw.afterMinutes, 0, 100_000, 0.1);
+    const note = text(raw.note);
+    return { chance, ...(afterMinutes === null ? {} : { afterMinutes }), ...(note ? { note } : {}) };
+  };
+  const outcomeOf = (raw: unknown): RuleOutcome | null => {
+    if (!isRecord(raw)) return null;
+    const actions = (Array.isArray(raw.actions) ? raw.actions : []).map(actionOf).filter((item): item is RuleAction => item !== null).slice(0, MAX_RULE_ACTIONS);
+    const abilities = (Array.isArray(raw.abilities) ? raw.abilities : []).map((item) => text(item)).filter((item) => item !== "").slice(0, MAX_RULE_ACTIONS);
+    const weight = number(raw.weight, 0, MAX_RULE_WEIGHT, 0.1);
+    const death = deathOf(raw.death);
+    const note = text(raw.note);
+    const name = text(raw.name);
+    // A mutation that neither changes a number, nor adds an ability, nor kills, nor is even named says nothing at all.
+    if (!name && actions.length === 0 && abilities.length === 0 && !death) return null;
+    return {
+      name,
+      actions,
+      ...(abilities.length ? { abilities } : {}),
+      ...(weight === null || weight === 1 ? {} : { weight }),
+      ...(death ? { death } : {}),
+      ...(note ? { note } : {}),
+    };
+  };
+  const rules: CombinationRule[] = [];
+  const ids = new Set<string>();
+  for (const raw of value.slice(0, MAX_COMBINATION_RULES)) {
+    if (!isRecord(raw)) continue;
+    const parts = (Array.isArray(raw.parts) ? raw.parts : []).map(partOf).filter((item): item is RulePart => item !== null).slice(0, MAX_RULE_PARTS);
+    const outcomes = (Array.isArray(raw.outcomes) ? raw.outcomes : []).map(outcomeOf).filter((item): item is RuleOutcome => item !== null).slice(0, MAX_RULE_OUTCOMES);
+    if (parts.length === 0 || outcomes.length === 0) continue;
+    // Low-1 (RLS25-31): an id is unique among the rules and among every other id of the content, so nothing names two records at once.
+    let id = textOf(raw.id).trim().slice(0, 80) || `rule-${rules.length + 1}`;
+    let guard = 0;
+    while (ids.has(id) || taken?.has(id)) id = `${id}-dup-${(guard += 1)}`;
+    ids.add(id);
+    taken?.add(id);
+    const title = text(raw.title);
+    const note = text(raw.note);
+    rules.push({ id, ...(title ? { title } : {}), parts, ...(raw.ordered === true ? { ordered: true as const } : {}), outcomes, ...(note ? { note } : {}) });
+  }
+  return rules.length ? rules : undefined;
+}
+
 export function normalizeCombinationPhrases(value: unknown): CombinationPhrases {
   const raw = isRecord(value) ? value : {};
   return { pros: normalizePhraseList(raw.pros), cons: normalizePhraseList(raw.cons) };
@@ -667,6 +750,8 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
   const recycledViruses = rawRecycled.map((virus, index) => normalizeVirus(virus, recycledIds[index]));
   const recycleFiles = normalizeRecycleFiles(candidate.recycleFiles, viruses);
   const combinationPhrases = normalizeCombinationPhrases(candidate.combinationPhrases);
+  // Owner 2026-12-02 (plan step 3): the table of rules of combinations; ids are unique across the content (`takenIds` already holds the records').
+  const combinationRules = normalizeCombinationRules(candidate.combinationRules, takenIds);
   // Owner 2026-11-29 (round 2): the owner's catalog of virus names — strict (strings, trimmed, cut, once by name, capped); not a list: no field.
   const virusCatalog = normalizeVirusCatalog(candidate.virusCatalog);
   // Owner 2026-11-29 (round 3): the owner's catalog of pathogen names, the same strict list.
@@ -741,6 +826,7 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
     recycledViruses,
     combinations,
     combinationPhrases,
+    ...(combinationRules ? { combinationRules } : {}),
     ...(virusCatalog ? { virusCatalog } : {}),
     ...(pathogenCatalog ? { pathogenCatalog } : {}),
     infoSections,

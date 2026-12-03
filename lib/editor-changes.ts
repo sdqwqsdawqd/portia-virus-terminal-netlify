@@ -17,7 +17,8 @@ export const sectionLabels: Record<EditorSection, string> = {
 export function sectionOfKey(key: string): EditorSection | null {
   // Owner 2026-11-29: pathogens are records of the virus list; «Комбинации» and their catalog of pros and cons are edited in «База вирусов» too.
   // Owner 2026-11-29 (round 2): the owner's catalog of virus names is edited there too (only the owner may change it, the server checks).
-  if (key === "viruses" || key === "combinations" || key === "combinationPhrases" || key === "virusCatalog" || key === "pathogenCatalog") return "viruses";
+  // Owner 2026-12-02 (plan step 3): the table of rules of combinations is edited in «База вирусов» too.
+  if (key === "viruses" || key === "combinations" || key === "combinationPhrases" || key === "combinationRules" || key === "virusCatalog" || key === "pathogenCatalog") return "viruses";
   if (key === "infoSections") return "info";
   // O-2 (assumption until the owner answers): the level of «Устав» is edited in the «Информация» tab, so its right follows that tab.
   if (key === "appLevels") return "info";
