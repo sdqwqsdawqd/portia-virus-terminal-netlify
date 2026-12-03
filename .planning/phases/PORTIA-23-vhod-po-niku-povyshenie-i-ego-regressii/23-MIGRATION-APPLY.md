@@ -97,7 +97,7 @@
 
 1. Версии: `select version from supabase_migrations.schema_migrations where version >= '20261104000000' order by version;` — 8 строк.
 2. Таблицы: `select table_name from information_schema.tables where table_schema = 'public' and table_name like 'portia\_access\_%' order by table_name;` — пять имён: `portia_access_journal`, `portia_access_people`, `portia_access_requests`, `portia_access_secrets`, `portia_access_settings`.
-3. Функции доступа: `select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'portia\_access\_%';` — ожидается 20 (18 до 2026-11-30; +2 `portia_access_auto_revoke` и `portia_access_sheet_seen` из `20261130000000_portia_bot_bridge.sql`, если она уже применена).
+3. Функции доступа: `select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'portia\_access\_%';` — ожидается 22 (18 до 2026-11-30; +2 `portia_access_auto_revoke` и `portia_access_sheet_seen` из `20261130000000_portia_bot_bridge.sql`; +2 `portia_access_set_discord` и `portia_access_discord_answer` из `20261203000000_portia_access_discord.sql` — если они уже применены).
 4. Защищённые функции «Повышения»: `select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and (p.proname like 'portia\_promo\_secure\_%' or p.proname in ('portia_promo_participant_key', 'portia_promo_test_proof_valid'));` — ожидается 10. Числа 20 и 10 взяты из эталонного отпечатка `supabase/fingerprint/expected/portia.fingerprint.json`, как в тесте.
 5. Закрытие включено:
    - `select public.portia_access_closure_enabled();` — true;

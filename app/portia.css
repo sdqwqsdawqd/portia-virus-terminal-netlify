@@ -14,6 +14,8 @@
 .access-card button:disabled { opacity: .65; cursor: wait; }
 .access-card a { display: inline-block; margin-top: 20px; color: var(--paper); text-decoration: underline; text-underline-offset: 4px; }
 .access-error { margin: 0; color: #ffaaa2; font-size: 13px; }
+/* Owner 2026-12-03: the quiet line under the Discord field — the bot will ask in a private message. */
+.access-hint { margin: 0; color: oklch(.72 calc(.02 * var(--accent-chroma)) var(--accent-hue)); font-size: 12px; }
 .access-status { margin-bottom: 20px; line-height: 1.5; }
 .access-close { position: absolute; right: 12px; top: 12px; width: 44px; height: 44px; border: 0; background: transparent; color: var(--paper); font-size: 28px; cursor: pointer; }
 .access-reopen { position: fixed; z-index: 1000; top: 16px; right: 16px; background: linear-gradient(var(--teal-soft), var(--teal-soft)), var(--panel); }

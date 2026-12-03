@@ -2526,6 +2526,20 @@
         "src_sha256": "a8d4316758ac8f875f825ca673d7cbe2d77c36fa22e1ed285841954bd55d2c0f",
         "volatility": "v"
       },
+      "public.portia_access_discord_answer(p_job_id uuid, p_discord_id text, p_username text, p_confirmed boolean, p_issued_at bigint, p_signature text)": {
+        "acl": [
+          "anon:EXECUTE",
+          "authenticated:EXECUTE"
+        ],
+        "config": [
+          "search_path=\"\""
+        ],
+        "kind": "f",
+        "returns": "jsonb",
+        "secdef": true,
+        "src_sha256": "36b2118fa2077384719a6aa85902ce376445ccb2b1272d00f5ed031981d87657",
+        "volatility": "v"
+      },
       "public.portia_access_editor_request_status(p_token_hash text)": {
         "acl": [
           "authenticated:EXECUTE",
@@ -2661,6 +2675,20 @@
         "returns": "jsonb",
         "secdef": true,
         "src_sha256": "24c96da402a6c3c48d738aef0daad6cd2156830bf93f8d5ff799db1b52525f83",
+        "volatility": "v"
+      },
+      "public.portia_access_set_discord(p_nickname_key text, p_token_hash text, p_discord text, p_issued_at bigint, p_signature text)": {
+        "acl": [
+          "anon:EXECUTE",
+          "authenticated:EXECUTE"
+        ],
+        "config": [
+          "search_path=\"\""
+        ],
+        "kind": "f",
+        "returns": "jsonb",
+        "secdef": true,
+        "src_sha256": "97fb9bc35c5e54c61a6d542cb638703af20d16f48cd0e8b011ff86b9f4535f3a",
         "volatility": "v"
       },
       "public.portia_access_set_level(p_person_id uuid, p_level smallint, p_expected_level smallint)": {

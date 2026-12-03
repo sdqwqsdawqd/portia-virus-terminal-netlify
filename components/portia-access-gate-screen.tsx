@@ -13,7 +13,10 @@ export type AccessGateFormState = {
   origin: AccessOrigin | null;
   submitting: boolean;
   formError: string;
-  fieldErrors: { nickname: boolean; origin: boolean };
+  fieldErrors: { nickname: boolean; origin: boolean; discord?: boolean };
+  /** Owner 2026-12-03: the person's own Discord (a username or the numeric id); the bot asks that account «это вы?». */
+  discord?: string;
+  discordError?: string;
   /** The Roblox format reason of the nickname error (owner 2026-11-29); absent, the general rule is shown. */
   nicknameError?: string;
   /** The canonical name Roblox returned for the sent request; shown with the status. */
@@ -26,6 +29,7 @@ export type AccessGateScreenProps = {
   form: AccessGateFormState;
   onNickname: (value: string) => void;
   onOrigin: (value: AccessOrigin) => void;
+  onDiscord?: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onRetry: () => void;
   /** The close button of the card over the open desktop (the gate passes it; absent, there is none). */
@@ -42,7 +46,7 @@ export type AccessGateScreenProps = {
  * The card of the visitor's gate by state: the check, the request form, the status of the request, the connection error. A pure move of the markup of
  * `PortiaAccessGate` (26.1-19): the requests, the device caches and the approval notice stay in the gate; this draws what the layout says and calls what it is given.
  */
-export function AccessGateScreen({ layout, checking, form, onNickname, onOrigin, onSubmit, onRetry, onClose, statusRef, preview }: AccessGateScreenProps) {
+export function AccessGateScreen({ layout, checking, form, onNickname, onOrigin, onDiscord, onSubmit, onRetry, onClose, statusRef, preview }: AccessGateScreenProps) {
   const { desktop, showForm } = layout;
   const prefix = preview ? "access-preview" : "access";
   const { fieldErrors } = form;
@@ -66,6 +70,12 @@ export function AccessGateScreen({ layout, checking, form, onNickname, onOrigin,
         <label className="access-label" htmlFor={`${prefix}-nickname`}>НИК ROBLOX</label>
         <input id={`${prefix}-nickname`} name="nickname" value={form.nickname} maxLength={20} autoComplete="nickname" aria-invalid={fieldErrors.nickname} aria-describedby={fieldErrors.nickname ? `${prefix}-nickname-error` : undefined} onChange={(event) => onNickname(event.target.value)} />
         {fieldErrors.nickname && <p id={`${prefix}-nickname-error`} className="access-error">{form.nicknameError || "Ник Roblox: 3–20 латинских букв и цифр, одно «_» не по краям."}</p>}
+        {/* Owner 2026-12-03: the Discord comes with the request; the bot asks its owner in a private message, so a typed handle alone links nothing. */}
+        <label className="access-label" htmlFor={`${prefix}-discord`}>DISCORD</label>
+        <input id={`${prefix}-discord`} name="discord" value={form.discord ?? ""} maxLength={40} autoComplete="off" spellCheck={false} placeholder="имя пользователя или ID" aria-invalid={!!fieldErrors.discord} aria-describedby={fieldErrors.discord ? `${prefix}-discord-error` : `${prefix}-discord-hint`} onChange={(event) => onDiscord?.(event.target.value)} />
+        {fieldErrors.discord
+          ? <p id={`${prefix}-discord-error`} className="access-error">{form.discordError || "Укажите свой Discord: имя пользователя или ID."}</p>
+          : <p id={`${prefix}-discord-hint`} className="access-hint">Бот спросит в ЛС, вы ли это.</p>}
         <fieldset aria-describedby={fieldErrors.origin ? `${prefix}-origin-error` : undefined}>
           <legend>КЕМ ВЫ ЯВЛЯЕТЕСЬ</legend>
           <label><input type="radio" name="origin" value="sheet" checked={form.origin === "sheet"} onChange={() => onOrigin("sheet")} /> Я из таблицы</label>

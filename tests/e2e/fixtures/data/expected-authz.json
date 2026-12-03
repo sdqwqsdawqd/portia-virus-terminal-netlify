@@ -19,9 +19,10 @@
     "20261118000000_portia_owner_self_decision.sql",
     "20261125000000_portia_media_storage_paths.sql",
     "20261125000100_portia_media_delete_own.sql",
-    "20261130000000_portia_bot_bridge.sql"
+    "20261130000000_portia_bot_bridge.sql",
+    "20261203000000_portia_access_discord.sql"
   ],
-  "generated_from": "all supabase/migrations SQL text replayed in version order (grant/revoke/policy/raise lines); not from observed behavior. Phase 21 adds the portia_access_* functions and tables (migration 20261109000000_portia_access_foundation.sql). Phase 23 adds approved-request Promotion RPC wrappers (offline evidence only). Phase 23 (23-10) turns site closure ON by default (20261114000000_portia_access_closure_default_on.sql restates the grants of portia_access_closure_enabled unchanged). Phase 25 (25-01) adds the server-signed read functions portia_content_read and portia_employees_read (20261115000000_portia_server_read_expand.sql, additive expand; offline evidence only). Phase 25 (25-04) contract 20261115000100_portia_closure_contract.sql removes the anonymous select grant and the public read policies of portia_content, portia_employee_profiles and portia_manual_employees and the public read policy of the media bucket (offline evidence only; the anonymous refusal and the listing are BLOCKED until an isolated staging project proves them). Quick 261117-px5 adds portia_promo_save_qualification_rules and redefines portia_promo_current_test and portia_promo_bank_state (20261117000000_portia_qualification_rules.sql, additive; offline evidence only, applied nowhere). Quick 261118 redefines portia_access_target_guard and portia_access_list so the owner may decide a row filed with their own nickname (20261118000000_portia_owner_self_decision.sql; grants unchanged; offline evidence only, applied nowhere). Quick 261125-sec adds portia_media_path_allowed and portia_media_in_use and rewrites the insert and delete policies of the media bucket, dropping its update policy (20261125000000_portia_media_storage_paths.sql; offline evidence only, applied nowhere). Quick 261125-sec adds portia_media_path_allowed and portia_media_in_use and rewrites the insert and delete policies of the media bucket, dropping its update policy (20261125000000_portia_media_storage_paths.sql; offline evidence only, applied nowhere). Quick 261125-sec (RLS25-14) narrows the delete policy of the media bucket to the uploader, the owner or a day-old file (20261125000100_portia_media_delete_own.sql; offline evidence only, applied nowhere). Owner 2026-11-30 adds the bridge of the Portia Discord bot: the job queue, the owner's switches and the server-signed automatic revocation of a person admitted from the sheet who is no longer in it (20261130000000_portia_bot_bridge.sql; offline evidence only, applied nowhere).",
+  "generated_from": "all supabase/migrations SQL text replayed in version order (grant/revoke/policy/raise lines); not from observed behavior. Phase 21 adds the portia_access_* functions and tables (migration 20261109000000_portia_access_foundation.sql). Phase 23 adds approved-request Promotion RPC wrappers (offline evidence only). Phase 23 (23-10) turns site closure ON by default (20261114000000_portia_access_closure_default_on.sql restates the grants of portia_access_closure_enabled unchanged). Phase 25 (25-01) adds the server-signed read functions portia_content_read and portia_employees_read (20261115000000_portia_server_read_expand.sql, additive expand; offline evidence only). Phase 25 (25-04) contract 20261115000100_portia_closure_contract.sql removes the anonymous select grant and the public read policies of portia_content, portia_employee_profiles and portia_manual_employees and the public read policy of the media bucket (offline evidence only; the anonymous refusal and the listing are BLOCKED until an isolated staging project proves them). Quick 261117-px5 adds portia_promo_save_qualification_rules and redefines portia_promo_current_test and portia_promo_bank_state (20261117000000_portia_qualification_rules.sql, additive; offline evidence only, applied nowhere). Quick 261118 redefines portia_access_target_guard and portia_access_list so the owner may decide a row filed with their own nickname (20261118000000_portia_owner_self_decision.sql; grants unchanged; offline evidence only, applied nowhere). Quick 261125-sec adds portia_media_path_allowed and portia_media_in_use and rewrites the insert and delete policies of the media bucket, dropping its update policy (20261125000000_portia_media_storage_paths.sql; offline evidence only, applied nowhere). Quick 261125-sec adds portia_media_path_allowed and portia_media_in_use and rewrites the insert and delete policies of the media bucket, dropping its update policy (20261125000000_portia_media_storage_paths.sql; offline evidence only, applied nowhere). Quick 261125-sec (RLS25-14) narrows the delete policy of the media bucket to the uploader, the owner or a day-old file (20261125000100_portia_media_delete_own.sql; offline evidence only, applied nowhere). Owner 2026-11-30 adds the bridge of the Portia Discord bot: the job queue, the owner's switches and the server-signed automatic revocation of a person admitted from the sheet who is no longer in it (20261130000000_portia_bot_bridge.sql; offline evidence only, applied nowhere). Owner 2026-12-03 adds the Discord handle of an access request and its confirmation by the owner of that Discord account: two server-signed functions and a 'link' job of the bot (20261203000000_portia_access_discord.sql; offline evidence only, applied nowhere).",
   "roles": {
     "anon": {
       "session": false
@@ -3099,6 +3100,93 @@
         "owner": {
           "outcome": "allow",
           "source": "supabase/migrations/20261130000000_portia_bot_bridge.sql:320"
+        }
+      }
+    },
+    {
+      "key": "public.portia_access_set_discord(p_nickname_key text, p_token_hash text, p_discord text, p_issued_at bigint, p_signature text)",
+      "name": "portia_access_set_discord",
+      "identity": "p_nickname_key text, p_token_hash text, p_discord text, p_issued_at bigint, p_signature text",
+      "args": {
+        "p_nickname_key": "p21_{digits}_{n}",
+        "p_token_hash": "{token}",
+        "p_discord": "portia_fan",
+        "p_issued_at": 0,
+        "p_signature": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "creates_rows": false,
+      "expected_response": {
+        "code": "unauthorized"
+      },
+      "kind": "visitor",
+      "cells": {
+        "anon": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261203000000_portia_access_discord.sql:91"
+        },
+        "outsider": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261203000000_portia_access_discord.sql:91"
+        },
+        "editor-full": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261203000000_portia_access_discord.sql:91"
+        },
+        "editor-restricted": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261203000000_portia_access_discord.sql:91"
+        },
+        "promo-reviewer": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261203000000_portia_access_discord.sql:91"
+        },
+        "owner": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261203000000_portia_access_discord.sql:91"
+        }
+      }
+    },
+    {
+      "key": "public.portia_access_discord_answer(p_job_id uuid, p_discord_id text, p_username text, p_confirmed boolean, p_issued_at bigint, p_signature text)",
+      "name": "portia_access_discord_answer",
+      "identity": "p_job_id uuid, p_discord_id text, p_username text, p_confirmed boolean, p_issued_at bigint, p_signature text",
+      "args": {
+        "p_job_id": "00000000-0000-4000-8000-000000000000",
+        "p_discord_id": "123456789012345678",
+        "p_username": "portia_fan",
+        "p_confirmed": true,
+        "p_issued_at": 0,
+        "p_signature": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "creates_rows": false,
+      "expected_response": {
+        "code": "unauthorized"
+      },
+      "kind": "visitor",
+      "cells": {
+        "anon": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261203000000_portia_access_discord.sql:139"
+        },
+        "outsider": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261203000000_portia_access_discord.sql:139"
+        },
+        "editor-full": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261203000000_portia_access_discord.sql:139"
+        },
+        "editor-restricted": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261203000000_portia_access_discord.sql:139"
+        },
+        "promo-reviewer": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261203000000_portia_access_discord.sql:139"
+        },
+        "owner": {
+          "outcome": "allow",
+          "source": "supabase/migrations/20261203000000_portia_access_discord.sql:139"
         }
       }
     }

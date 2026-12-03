@@ -60,6 +60,7 @@ const migrationHashes: Record<string, string> = {
   "20261125000100_portia_media_delete_own.sql": "d259a79e251f4a9fbf8f52980c77e0de1eba440a26ee254dfedb6fe0b53d4eb0",
   // Owner 2026-11-30: the bridge of the Portia Discord bot (job queue, switches, signed automatic revocation); applied nowhere.
   "20261130000000_portia_bot_bridge.sql": "a78941abcb76699b3752da606b58767844b386ab7ceafb71dfab157e5cdc3568",
+  "20261203000000_portia_access_discord.sql": "b47b690acc621ac660ae4221d199f91773a5dc6f53d28368cca07b42e5715931",
 };
 
 const baselineName = "20261101000000_portia_baseline.sql";

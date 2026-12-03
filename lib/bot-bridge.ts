@@ -63,7 +63,8 @@ export async function sendBotNotice(client: BotRpcClient, topic: NoticeTopic, ni
   }
 }
 
-export type BotJob = { id: string; kind: "promote" | "notice" | "dm"; payload: Record<string, unknown> };
+// Owner 2026-12-03: 'link' — ask the Discord account given with an access request «это вы?» (supabase/migrations/20261203000000_portia_access_discord.sql).
+export type BotJob = { id: string; kind: "promote" | "notice" | "dm" | "link"; payload: Record<string, unknown> };
 
 /** The jobs the bot takes now (signed claim). Null when the bridge is not configured or the database refused. */
 export async function claimBotJobs(client: BotRpcClient, secret = botSigningSecret()): Promise<{ jobs: BotJob[]; dmParticipants: boolean } | null> {
@@ -71,7 +72,7 @@ export async function claimBotJobs(client: BotRpcClient, secret = botSigningSecr
   const issuedAt = nowSeconds();
   const { data, error } = await client.rpc("portia_bot_claim", { p_issued_at: issuedAt, p_signature: signBot("claim", "", issuedAt, secret) });
   if (error || !isRecord(data) || data.code !== "ok" || !Array.isArray(data.jobs)) return null;
-  const jobs = data.jobs.flatMap((job): BotJob[] => isRecord(job) && typeof job.id === "string" && (job.kind === "promote" || job.kind === "notice" || job.kind === "dm") && isRecord(job.payload)
+  const jobs = data.jobs.flatMap((job): BotJob[] => isRecord(job) && typeof job.id === "string" && (job.kind === "promote" || job.kind === "notice" || job.kind === "dm" || job.kind === "link") && isRecord(job.payload)
     ? [{ id: job.id, kind: job.kind, payload: job.payload }] : []);
   return { jobs, dmParticipants: data.dmParticipants !== false };
 }
@@ -136,3 +137,40 @@ export async function markSheetSeen(client: BotRpcClient, nicknameKey: string, s
 
 /** A roster too small to be the real sheet (a broken or half-read sheet) never revokes anyone. */
 export const MIN_ROSTER_FOR_REVOKE = 5;
+
+/**
+ * Owner 2026-12-03: the Discord the person gave with an access request, written to the pending request of THIS device (nickname key and token
+ * hash, review L1), signed; best effort — the request itself is already made. The database asks the bot to confirm it with the owner of that
+ * Discord account, within its caps (review M1); a capped handle is stored and not asked.
+ */
+export async function setAccessDiscord(client: BotRpcClient, nicknameKey: string, tokenHash: string, discord: string, secret = botSigningSecret()): Promise<string> {
+  if (!secret) return "off";
+  try {
+    const issuedAt = nowSeconds();
+    const { data, error } = await client.rpc("portia_access_set_discord", { p_nickname_key: nicknameKey, p_token_hash: tokenHash, p_discord: discord, p_issued_at: issuedAt, p_signature: signBot("discord", `${nicknameKey}|${tokenHash}|${discord}`, issuedAt, secret) });
+    if (error || !isRecord(data) || typeof data.code !== "string") return "error";
+    return data.code;
+  } catch {
+    return "error";
+  }
+}
+
+/** The press: which question (the link job, review L2), who pressed (the id and the current username, review L3) and the answer. */
+export type DiscordAnswer = { jobId: string; discordId: string; username: string; confirmed: boolean };
+
+export function parseDiscordAnswer(value: unknown): DiscordAnswer | null {
+  if (!isRecord(value) || typeof value.jobId !== "string" || !uuidPattern.test(value.jobId)) return null;
+  if (typeof value.discordId !== "string" || !/^[0-9]{17,20}$/u.test(value.discordId) || typeof value.confirmed !== "boolean") return null;
+  if (typeof value.username !== "string" || !/^[a-z0-9_.]{2,32}$/u.test(value.username)) return null;
+  return { jobId: value.jobId.toLowerCase(), discordId: value.discordId, username: value.username, confirmed: value.confirmed };
+}
+
+/** Writes the answer (signed). The exact text signed is the text the database rebuilds: «<job>|<id>|<username>|<true|false>». */
+export async function answerAccessDiscord(client: BotRpcClient, answer: DiscordAnswer, secret = botSigningSecret()): Promise<{ code: string; nickname?: string; discord?: string }> {
+  if (!secret) return { code: "off" };
+  const issuedAt = nowSeconds();
+  const body = `${answer.jobId}|${answer.discordId}|${answer.username}|${answer.confirmed}`;
+  const { data, error } = await client.rpc("portia_access_discord_answer", { p_job_id: answer.jobId, p_discord_id: answer.discordId, p_username: answer.username, p_confirmed: answer.confirmed, p_issued_at: issuedAt, p_signature: signBot("discord-answer", body, issuedAt, secret) });
+  if (error || !isRecord(data) || typeof data.code !== "string") return { code: "error" };
+  return { code: data.code, ...(typeof data.nickname === "string" ? { nickname: data.nickname } : {}), ...(typeof data.discord === "string" ? { discord: data.discord } : {}) };
+}

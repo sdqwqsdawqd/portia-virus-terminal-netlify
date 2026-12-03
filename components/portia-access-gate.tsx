@@ -1,5 +1,6 @@
 "use client";
 
+import { parseDiscordHandle } from "@/lib/discord-handle";
 import dynamic from "next/dynamic";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { AccessGateScreen } from "@/components/portia-access-gate-screen";
@@ -36,8 +37,11 @@ export function PortiaAccessGate() {
   const [origin, setOrigin] = useState<AccessOrigin | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
-  const [fieldErrors, setFieldErrors] = useState({ nickname: false, origin: false });
+  const [fieldErrors, setFieldErrors] = useState({ nickname: false, origin: false, discord: false });
   const [nicknameError, setNicknameError] = useState("");
+  // Owner 2026-12-03: the person's own Discord, checked by the same rule the server uses (lib/discord-handle.ts).
+  const [discord, setDiscord] = useState("");
+  const [discordError, setDiscordError] = useState("");
   // Owner 2026-11-29: the canonical name Roblox returned for the sent request, shown back as «Найден в Roblox: …».
   const [robloxName, setRobloxName] = useState("");
   const [cardOpen, setCardOpen] = useState(true);
@@ -105,16 +109,18 @@ export function PortiaAccessGate() {
     if (submitting) return;
     const value = nickname.trim();
     const problem = robloxUsernameProblem(value);
-    const errors = { nickname: problem !== null, origin: origin === null };
+    const parsedDiscord = parseDiscordHandle(discord);
+    const errors = { nickname: problem !== null, origin: origin === null, discord: !parsedDiscord.ok };
     setFieldErrors(errors);
     setNicknameError(problem ?? "");
-    if (errors.nickname || errors.origin) return;
+    setDiscordError(parsedDiscord.ok ? "" : parsedDiscord.error);
+    if (errors.nickname || errors.origin || !parsedDiscord.ok) return;
     setSubmitting(true);
     setFormError("");
     try {
       const response = await fetch("/api/access/request", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nickname: value, origin }),
+        body: JSON.stringify({ nickname: value, origin, discord: parsedDiscord.handle }),
       });
       const body: unknown = await response.json().catch(() => null);
       if (!response.ok) {
@@ -148,10 +154,11 @@ export function PortiaAccessGate() {
       <AccessGateScreen
         layout={layout}
         checking={view.kind === "checking"}
-        form={{ nickname, origin, submitting, formError, fieldErrors, nicknameError, robloxName }}
+        form={{ nickname, origin, submitting, formError, fieldErrors, nicknameError, robloxName, discord, discordError }}
         statusRef={statusRef}
         onNickname={(value) => { setNickname(value); setFieldErrors((old) => ({ ...old, nickname: false })); }}
         onOrigin={(value) => { setOrigin(value); setFieldErrors((old) => ({ ...old, origin: false })); }}
+        onDiscord={(value) => { setDiscord(value); setFieldErrors((old) => ({ ...old, discord: false })); }}
         onSubmit={submit}
         onRetry={() => void refresh()}
         onClose={() => setCardOpen(false)}
