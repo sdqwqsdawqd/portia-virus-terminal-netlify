@@ -47,6 +47,17 @@ const BASE_LEVEL = requiredLevelOf(undefined);
 // A search line and a closed name this short would match half of the language.
 const MIN_TERM_LENGTH = 2;
 
+/**
+ * Owner 2026-12-03: the level a name needs inside a chain is the owner's own setting, not something a reader uses — the visitor's copy of a
+ * record does not carry it. The name it guards is already cut out of the cards and of «Получен из» above.
+ */
+function withoutCardLevel(virus: Virus): Virus {
+  if (virus.cardLevel === undefined) return virus;
+  const rest = { ...virus };
+  delete rest.cardLevel;
+  return rest;
+}
+
 function withoutWithheld(virus: Virus): Virus {
   // Owner 2026-11-29 (round 4): the viewer's marker of «Данные для расчёта» is never stored either.
   if (virus.calc?.withheld !== undefined) {
@@ -261,9 +272,24 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
   // name or code of an open record the viewer sees, or a name of the owner's catalogs in force. Anything else — the name of a record closed to the
   // viewer, of a record deleted for ever (its closed level went with it), a longer name around a closed one («Kraken Prime»), a name no record and
   // no catalog carries — is withheld. Every name withheld here also joins the free-text check of the combinations (below).
+  // Owner 2026-12-03: «кто видит, какой это вирус» — every record may ask for a level of its own for its NAME inside a chain (`cardLevel`,
+  // lib/portia-content.ts). It only ever closes more: the level a name needs is the strictest `cardLevel` of ANY record of the base or the bin
+  // that carries that name or code, so two records sharing a name are judged by the stricter one, and a name the owner's catalog would make
+  // public is closed by it too. A record without the field asks for nothing extra.
+  const nameCardLevels = new Map<string, AccessLevel>();
+  for (const virus of [...content.viruses, ...content.recycledViruses]) {
+    if (virus.cardLevel === undefined) continue;
+    const required = requiredLevelOf(virus.cardLevel);
+    for (const key of [virusNameKey(virus.name), virusNameKey(virus.code)]) {
+      if (!key) continue;
+      const known = nameCardLevels.get(key);
+      if (known === undefined || required > known) nameCardLevels.set(key, required);
+    }
+  }
   const publicName = (name: string) => {
     const key = virusNameKey(name);
-    return key !== "" && (openVirusNames.has(key) || isCatalogVirusName(name, catalog));
+    if (key === "" || (nameCardLevels.get(key) ?? BASE_LEVEL) > level) return false;
+    return openVirusNames.has(key) || isCatalogVirusName(name, catalog);
   };
   const withheldNames: string[] = [];
   const entryFor = (entry: CombinationEntry): CombinationEntry => {
@@ -389,8 +415,8 @@ export function redactContentForViewer(content: PortiaContent, level: AccessLeve
   };
 
   return {
-    viruses: openViruses.map((virus) => calcFor(derivedFor(logLinks(redactScientistLogs(virus, level))))),
-    recycledViruses: openRecycled.map((virus) => calcFor(derivedFor(logLinks(redactScientistLogs(virus, level))))),
+    viruses: openViruses.map((virus) => withoutCardLevel(calcFor(derivedFor(logLinks(redactScientistLogs(virus, level)))))),
+    recycledViruses: openRecycled.map((virus) => withoutCardLevel(calcFor(derivedFor(logLinks(redactScientistLogs(virus, level)))))),
     combinations: openCombinations,
     combinationPhrases: { pros: [], cons: [] },
     infoSections: info.open,

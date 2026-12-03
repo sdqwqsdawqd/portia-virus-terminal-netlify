@@ -602,3 +602,79 @@ test("owner 2026-12-02 (plan step 2): a card keeps its resets for the visitor, a
   assert.equal(seen.cards[1].entries[0].mutation, undefined, "the variation of a closed record never leaves the server");
   assert.ok(!JSON.stringify(seen).includes("тайная вариация"));
 });
+
+/* ---------------------------------------------------------------- «кто видит, какой это вирус» (owner 2026-12-03) */
+
+// Owner 2026-12-03: every record may ask for a second level — who may read WHICH virus a card of a combination holds. The combination itself,
+// how many cards it has and how many viruses stand in each card are left alone: the reader sees that the card is filled and by how many, and
+// only the identity is cut. The level can only close more than the record's own, and it closes a name the owner's catalog would make public.
+test("owner 2026-12-03: a record's own level for its name in a chain hides which virus the card holds and leaves the count", () => {
+  const content = normalizePortiaContent({
+    ...emptyPortiaContent,
+    // «Omega Red» is a name of the owner's catalog, so without the new level it is public to everyone (RLS25-53).
+    viruses: [virus("v1", "Omega Red", { cardLevel: 4 }), virus("v2", "Kraken")],
+    combinations: [{ id: "c1", name: "Open combo", cards: [{ entries: [{ source: "virus", name: "Omega Red", count: 2 }, { source: "virus", name: "Kraken", count: 1 }] }], image: "", pros: ["Omega Red быстро", "Быстро"], cons: [], notes: "" }],
+  })!;
+  assert.equal(content.viruses[0].cardLevel, 4, "the level is stored on the record");
+
+  const low = redactContentForViewer(content, 3, slotOf);
+  // The record itself is open, so its own name is of course there; what must not appear is the name inside the chain or in the free text of it.
+  assert.ok(!JSON.stringify(low.combinations).includes("Omega Red"), "below that level the combination never names the virus, free text included");
+  assert.deepEqual(low.combinations![0].cards[0].entries, [
+    { source: "catalog", name: "", count: 2, withheld: true },
+    { source: "virus", name: "Kraken", count: 1 },
+  ], "the card still says it holds two of something and one Kraken");
+  assert.equal(low.viruses.find((item) => item.id === "v1")?.name, "Omega Red", "the record itself is open — only its name in the chain is closed");
+  assert.equal("cardLevel" in low.viruses.find((item) => item.id === "v1")!, false, "the owner's setting is not sent to the reader");
+  assert.deepEqual(low.combinations![0].pros, ["Быстро"], "a pro naming the hidden virus goes with it");
+
+  const high = redactContentForViewer(content, 4, slotOf);
+  assert.deepEqual(high.combinations![0].cards[0].entries, [
+    { source: "virus", name: "Omega Red", count: 2 },
+    { source: "virus", name: "Kraken", count: 1 },
+  ], "at that level the card names the virus again");
+  assert.deepEqual(high.combinations![0].pros, ["Omega Red быстро", "Быстро"]);
+});
+
+test("owner 2026-12-03: the level for a name in a chain only ever closes more — the record's own level, «Получен из», two records of one name", () => {
+  const content = normalizePortiaContent({
+    ...emptyPortiaContent,
+    viruses: [
+      virus("v1", "Omega Red", { level: 2, cardLevel: 3 }),
+      virus("p1", "Kraken", { kind: "pathogen", derivedFrom: ["Omega Red"] }),
+    ],
+    combinations: [{ id: "c1", name: "Open combo", cards: [{ entries: [{ source: "virus", name: "Omega Red", count: 2 }] }], image: "", pros: [], cons: [], notes: "" }],
+  })!;
+  // Below the record's own level nothing changes: the record is closed, so its name in the card was already withheld.
+  const closed = redactContentForViewer(content, 1, slotOf);
+  assert.equal(closed.combinations![0].cards[0].entries[0].withheld, true);
+  assert.equal(closed.viruses.some((item) => item.id === "v1"), false, "the record itself is closed at level 1");
+  // Between the two levels the record is readable and the chain is not.
+  const between = redactContentForViewer(content, 2, slotOf);
+  assert.equal(between.viruses.some((item) => item.id === "v1"), true);
+  assert.equal(between.combinations![0].cards[0].entries[0].withheld, true, "the card keeps the secret of the recipe");
+  assert.equal(between.viruses.find((item) => item.id === "p1")?.derivedFrom, undefined, "«Получен из» drops the name by the same rule");
+  const open = redactContentForViewer(content, 3, slotOf);
+  assert.equal(open.combinations![0].cards[0].entries[0].name, "Omega Red");
+  assert.deepEqual(open.viruses.find((item) => item.id === "p1")?.derivedFrom, ["Omega Red"]);
+
+  // Two records carrying one name: the stricter of the two decides (fail closed).
+  const shared = normalizePortiaContent({
+    ...emptyPortiaContent,
+    viruses: [virus("v1", "Kraken"), virus("v2", "Kraken", { cardLevel: 5 })],
+    combinations: [{ id: "c1", name: "Open combo", cards: [{ entries: [{ source: "virus", name: "Kraken", count: 1 }] }], image: "", pros: [], cons: [], notes: "" }],
+  })!;
+  assert.equal(redactContentForViewer(shared, 4, slotOf).combinations![0].cards[0].entries[0].withheld, true, "the strictest record of that name decides");
+  assert.equal(redactContentForViewer(shared, 5, slotOf).combinations![0].cards[0].entries[0].name, "Kraken");
+});
+
+test("owner 2026-12-03: the level for a name in a chain is stored like every other level — no field, a damaged value, an idempotent read", () => {
+  const read = (raw: unknown) => normalizePortiaContent({ ...emptyPortiaContent, viruses: [{ ...virus("v1", "Omega Red"), cardLevel: raw }] })!.viruses[0];
+  assert.equal("cardLevel" in read(undefined), false, "no field stays no field");
+  assert.equal(read(3).cardLevel, 3);
+  assert.equal(read("7").cardLevel, 5, "a damaged value closes the name, it never opens it (D-03)");
+  assert.equal(read(0).cardLevel, 5);
+  assert.equal(read(2.5).cardLevel, 5);
+  const once = normalizePortiaContent({ ...emptyPortiaContent, viruses: [{ ...virus("v1", "Omega Red"), cardLevel: 4 }] })!;
+  assert.deepEqual(normalizePortiaContent(structuredClone(once))!.viruses[0], once.viruses[0], "reading it again changes nothing");
+});

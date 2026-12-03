@@ -303,6 +303,8 @@ export const liveCopy = {
     virus: (title: string) => `Вирус «${title}»`,
     pathogen: (title: string) => `Патоген «${title}»`,
     combination: (title: string) => `Комбинация «${title}»`,
+    /** Owner 2026-12-03: the second level of a record — who may read which virus a card of a combination holds. */
+    inCard: "Какой это вирус в карте",
   },
   /** «Доступ» (26.1-19): the preview of the visitor's gate screens. */
   access: {
@@ -527,7 +529,7 @@ export function GuidePageLevel({ sections, page, level }: { sections: PortiaCont
 
 /** Owner 2026-11-27 (batch 13): «База вирусов» — who sees the virus on show stands in the editor's bar beside «+ СОЗДАТЬ ВИРУС», not in the dossier header. */
 /** Owner 2026-11-29: the level of the record of the section on show — a virus, a pathogen or a combination («Вирусы · Патогены · Комбинации»). */
-export function VirusPageLevel({ viruses, id, level, combinations, combinationLevel }: { viruses: Virus[]; id: string; level: (virus: Virus, caption: string) => ReactNode; combinations?: VirusCombination[]; combinationLevel?: (combination: VirusCombination, caption: string) => ReactNode }) {
+export function VirusPageLevel({ viruses, id, level, cardLevel, combinations, combinationLevel }: { viruses: Virus[]; id: string; level: (virus: Virus, caption: string) => ReactNode; /** Owner 2026-12-03: the second level of the record — who may read which virus a card holds. */ cardLevel?: (virus: Virus, caption: string) => ReactNode; combinations?: VirusCombination[]; combinationLevel?: (combination: VirusCombination, caption: string) => ReactNode }) {
   const view = useArchiveView();
   // Owner 2026-11-29 (round 2): the catalog of names has no level of its own.
   if (view.section === "combinations" && view.catalog) return null;
@@ -541,7 +543,8 @@ export function VirusPageLevel({ viruses, id, level, combinations, combinationLe
   const virus = list.find((item) => item.id === id) ?? list[0];
   if (!virus) return null;
   const caption = view.section === "pathogens" ? liveCopy.levelOf.pathogen(virus.name || liveCopy.untitled) : liveCopy.levelOf.virus(virus.name || liveCopy.untitled);
-  return <div className="live-tools live-level-tools etab-level">{level(virus, caption)}</div>;
+  // Owner 2026-12-03: two levels stand side by side — the record itself, and who may read which virus a card of a combination holds.
+  return <div className="live-tools live-level-tools etab-level">{level(virus, caption)}{cardLevel?.(virus, liveCopy.levelOf.inCard)}</div>;
 }
 
 /**

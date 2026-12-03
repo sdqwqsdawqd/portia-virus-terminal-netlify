@@ -621,6 +621,10 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
   const appLevels = () => LEVELED_APP_IDS.map((id) => <LevelPicker key={id} name={`level-app-${id}`} caption={levelCopy.appLabels[id]} value={draft.appLevels?.[id]} onChange={(level) => changeDraft((next) => { next.appLevels = { ...(next.appLevels ?? {}), [id]: level }; })} />);
   const virusLevel = (virus: Virus, caption?: string) => <LevelPicker name={`level-virus-${virus.id}`} caption={caption} value={virus.level} action={rewrite.action(`virus:${virus.id}`)} onChange={(level) => { rewrite.raised(`virus:${virus.id}`, "virus", virus.id, virus, effectiveLevel(virus.level, 1), level); changeDraft((next) => updateById(next.viruses, virus.id, (item) => { item.level = level; })); }} />;
   // Owner 2026-11-29: «Комбинации» of «База вирусов» — who sees a combination; raising it offers the new address of its photo, as for a virus.
+  // Owner 2026-12-03: who may read which virus a card of a combination holds, and a name of «Получен из».
+  // It can only close more, so its lowest choice is the record's own level; no picture address depends on it.
+  const virusCardLevel = (virus: Virus, caption?: string) => <LevelPicker name={`level-virus-card-${virus.id}`} caption={caption} min={effectiveLevel(virus.level, 1)} value={virus.cardLevel} onChange={(level) => changeDraft((next) => updateById(next.viruses, virus.id, (item) => { item.cardLevel = level; }))} />;
+
   const combinationLevel = (combination: VirusCombination, caption?: string) => <LevelPicker name={`level-combination-${combination.id}`} caption={caption} value={combination.level} action={rewrite.action(`combination:${combination.id}`)} onChange={(level) => { rewrite.raised(`combination:${combination.id}`, "combination", combination.id, combination, effectiveLevel(combination.level, 1), level); changeDraft((next) => updateById(next.combinations ?? [], combination.id, (item) => { item.level = level; })); }} />;
 
   const shownBroadcasts = draft.broadcasts.filter((item) => broadcastTabOf(item.type) === broadcastEditorTab);
@@ -1070,7 +1074,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
                 </button>
               ))}
             </nav>
-          ) : tab === "viruses" ? <><VirusCreateButton draft={draft} changeDraft={changeDraft} onCreated={setSelectedVirusId} /><VirusPageLevel viruses={draft.viruses} id={selectedVirusId} level={virusLevel} combinations={draft.combinations} combinationLevel={combinationLevel} /></> : undefined}
+          ) : tab === "viruses" ? <><VirusCreateButton draft={draft} changeDraft={changeDraft} onCreated={setSelectedVirusId} /><VirusPageLevel viruses={draft.viruses} id={selectedVirusId} level={virusLevel} cardLevel={virusCardLevel} combinations={draft.combinations} combinationLevel={combinationLevel} /></> : undefined}
           actions={draftActions}
           messages={draftMessages}
         />
