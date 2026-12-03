@@ -14,12 +14,6 @@ const lf = (text: string) => text.replace(/\r\n/g, "\n");
 const read = (relative: string) => lf(readFileSync(path.join(root, relative), "utf8"));
 
 const builderPath = "components/portia-template-builder.tsx";
-/**
- * D-55 (plan 26.2 step 1): taking the card off the page and measuring the finished page moved into one module, so the PNG of a combination
- * (components/portia-combination-png.tsx) takes the same reviewed path. The guards below read that module; the builder is still guarded for
- * the order «build → check → measure → download» and for never naming allow-scripts.
- */
-const capturePath = "lib/portia-export-capture.ts";
 const subjectOverride = process.env.GSD_PROHIB_SUBJECT;
 const subjectFile = subjectOverride ? path.resolve(process.cwd(), subjectOverride) : path.join(root, builderPath);
 const subjectSource = () => lf(readFileSync(subjectFile, "utf8"));
@@ -146,7 +140,7 @@ test("the builder's import graph holds no site, desktop, promotion, upload, acce
   const names = [...graph.files.keys()].map((file) => path.relative(root, file).split(path.sep).join("/"));
   assert.ok(names.length >= 1, "the subject itself is in the graph");
   if (!subjectOverride) {
-    for (const required of ["components/portia-editor-dossier.tsx", "components/portia-editor-rich-text.tsx", "lib/portia-template-dossier.ts", "lib/portia-template-export.ts", capturePath]) {
+    for (const required of ["components/portia-editor-dossier.tsx", "components/portia-editor-rich-text.tsx", "lib/portia-template-dossier.ts", "lib/portia-template-export.ts"]) {
       assert.ok(names.includes(required), `${required} is in the graph`);
     }
   }
@@ -383,11 +377,9 @@ test("D-55 (20-43): the builder shows the form or the card through a view switch
 test("D-55 (20-37): the HTML and the PNG are made from the card the builder renders, through one component", () => {
   const code = stripComments(subjectSource());
   const names = namedImports(code, "@/lib/portia-template-export");
-  for (const name of ["templateCardDocument", "templateCardSvg", "templateExportViolations", "renderTemplateCardPng"]) {
+  for (const name of ["templateCardCss", "templateCardDocument", "templateCardSvg", "templateExportViolations", "renderTemplateCardPng"]) {
     assert.ok(names.includes(name), `the builder imports ${name}`);
   }
-  // The card's own CSS is collected where the card is taken off the page, and that module is shared with the PNG of a combination.
-  assert.ok(namedImports(stripComments(read(capturePath)), "./portia-template-export.ts").includes("templateCardCss"), "the capture module builds the card's CSS");
   for (const gone of ["createTemplateDossierHtml", "createTemplateDossierPng", "layoutTemplateDossierCard", "wrapTemplateRuns"]) {
     expectNoMatch(code, new RegExp(`\\b${gone}\\b`), `${gone} is gone from the builder`);
   }
@@ -396,10 +388,8 @@ test("D-55 (20-37): the HTML and the PNG are made from the card the builder rend
   expectMatch(code, /className="template-export-frame"[^>]*\baria-hidden\b|\baria-hidden\b[^>]*className="template-export-frame"/, "the export frame is hidden from assistive technology");
   expectMatch(code, /\binert\b/);
   expectMatch(code, /template-export-card/, "the frame's card carries the export class");
-  expectMatch(code, /import \{ captureCard, measureCardPage, type CardCapture \} from "@\/lib\/portia-export-capture";/, "the card is taken off the page by the shared module");
-  const capture = stripComments(read(capturePath));
-  expectMatch(capture, /document\.styleSheets/, "the card's rules are read from the site's style sheets");
-  expectMatch(capture, /XMLSerializer/, "the PNG takes the card's markup as XHTML");
+  expectMatch(code, /document\.styleSheets/, "the card's rules are read from the site's style sheets");
+  expectMatch(code, /XMLSerializer/, "the PNG takes the card's markup as XHTML");
 });
 
 test("D-55 (20-37): the builder checks the closed policy before every download and removes the frame afterwards", () => {
@@ -421,7 +411,7 @@ test("D-55 (20-37): the builder checks the closed policy before every download a
 
 /** The body of measureCardPage, from its signature to the closing brace at the start of a line. */
 function measureCardPageBody(code: string) {
-  const start = code.indexOf("export async function measureCardPage(");
+  const start = code.indexOf("async function measureCardPage(");
   assert.ok(start >= 0, "measureCardPage exists");
   const end = code.indexOf("\n}\n", start);
   assert.ok(end > start, "measureCardPage ends");
@@ -429,7 +419,7 @@ function measureCardPageBody(code: string) {
 }
 
 test("20-60 (G1): the measuring frame is sandboxed with exactly allow-same-origin and holds no permission to run a script", () => {
-  const code = stripComments(read(capturePath));
+  const code = stripComments(subjectSource());
   const body = measureCardPageBody(code);
   const sandboxes = [...body.matchAll(/setAttribute\(\s*["']sandbox["']\s*,\s*["']([^"']*)["']\s*\)/g)].map((match) => match[1]);
   assert.deepEqual(sandboxes, ["allow-same-origin"], "one sandbox attribute, the single value allow-same-origin");
@@ -438,8 +428,7 @@ test("20-60 (G1): the measuring frame is sandboxed with exactly allow-same-origi
   expectMatch(body, /frame\.srcdoc\s*=\s*page\b/, "the frame shows the page as srcdoc, not an address");
   expectNoMatch(body, /\.src\s*=|\.contentWindow|\.eval\b|new Function|document\.write/, "the frame is read, never driven or given code");
   expectMatch(body, /frame\.remove\(\)/, "the frame is removed afterwards");
-  assert.equal(code.split("allow-scripts").length - 1, 0, "the capture module never names allow-scripts");
-  assert.equal(stripComments(subjectSource()).split("allow-scripts").length - 1, 0, "the builder never names allow-scripts");
+  assert.equal(code.split("allow-scripts").length - 1, 0, "the builder never names allow-scripts");
 });
 
 test("20-60 (G1): the page of the measuring frame is the downloaded page and passes the closed policy before the frame exists", () => {

@@ -16,7 +16,6 @@ import { applyLiveFraming, applyLiveImage, applyLiveText } from "./live-edit.ts"
 import { emptyPortiaContent, MAX_CARD_ENTRIES, MAX_CARD_TOTAL, MAX_DERIVED_FROM, MAX_COMBINATION_CARDS, MIN_SHOWN_COMBINATION_CARDS, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type Virus } from "./portia-content.ts";
 import { MAX_VIRUS_CATALOG_NAME_LENGTH, MAX_VIRUS_CATALOG_NAMES, PATHOGEN_CATALOG_NAMES, VIRUS_CATALOG_NAMES, catalogNames, pathogenCatalogNames, combinationVirusChoices, isCatalogVirusName, normalizeVirusCatalog, virusNameKey } from "./virus-catalog.ts";
 import { readFileSync } from "node:fs";
-import { templateCardCss, templateCardDocument, templateCardSelectorAllowed, templateCardSvg, templateDownloadName, templateExportViolations } from "./portia-template-export.ts";
 import {
   addCatalogName, combinationChoicesOf, removeCatalogName, renameCatalogName, virusSourceLabels, virusSourceOf,
   addCombination, addCombinationCard, addCombinationPhrase, combinationCount, combinationSequenceLine, combinationSlots, moveCombinationCard, phraseChoices,
@@ -518,8 +517,7 @@ test("owner 2026-11-29 (round 3): «УДАЛИТЬ НАВСЕГДА» — a viru
   const seam = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
   assert.match(seam, /foreverTitle: "Удалить навсегда\?"/);
   assert.match(seam, /Это нельзя отменить после сохранения\./);
-  // Owner 2026-12-02 (plan step 1): «PNG» stands before it; the delete is still the permanent one, asked first.
-  assert.match(seam, /tools: \(combination\) => <div className="live-tools live-record-tools"><CombinationPngButton combination=\{combination\} records=\{bridge\.draft\.viruses\} \/><ForeverDelete /, "a combination's delete is the permanent one, asked first");
+  assert.match(seam, /tools: \(combination\) => <div className="live-tools live-record-tools"><ForeverDelete /, "a combination's delete is the permanent one, asked first");
 });
 
 // Security review 2026-11-29 (M-1, L-1, L-2): the names of cards and of «Получен из» are shown by an allow-list, so a closed record deleted for ever
@@ -603,74 +601,4 @@ test("owner 2026-12-02 (plan step 2): a card keeps its resets for the visitor, a
   assert.equal(seen.cards[1].entries[0].withheld, true);
   assert.equal(seen.cards[1].entries[0].mutation, undefined, "the variation of a closed record never leaves the server");
   assert.ok(!JSON.stringify(seen).includes("тайная вариация"));
-});
-
-/* ---------------------------------------------------------------- the combination as a PNG (plan 26.2, step 1) */
-
-// Owner 2026-12-02: «комбинации именно выводить как формат PNG». The picture is made the way «Шаблон» makes its own: the record is drawn once
-// more in a hidden frame, the page is assembled and checked by the closed policy, and only then rastered. These guards keep that path honest —
-// the read-only record travels with its look, the editor's own controls never do, and nothing in the file points outside it.
-
-/** The markup of a combination as a reader sees it, with everything the record can hold: cards, resets, pros, cons and the calculation. */
-const combinationExportMarkup = [
-  '<article class="record-view template-export-card is-export"><div class="record-body content-fade combination-record">',
-  '<header class="record-header"><div><span class="record-code">КОМБИНАЦИЯ · КАРТ 2</span><h2>Гу + Призрак</h2></div></header>',
-  '<div class="record-document"><section class="dossier-section"><div class="section-kicker"><span>01</span>ПОСЛЕДОВАТЕЛЬНОСТЬ</div>',
-  '<span class="combo-source-legend"><span><i class="combo-source is-catalog"></i>каталог</span></span>',
-  '<ol class="combo-sequence"><li class="combo-slot combo-card" data-source="virus"><span class="combo-slot-head"><span class="combo-slot-index">КАРТА 01</span></span>',
-  '<ul class="combo-entries"><li class="combo-entry" data-source="virus"><strong class="combo-slot-name"><i class="combo-source is-virus"></i>Гу вирус (вариация 3)</strong>',
-  '<span class="combo-slot-count">×2</span><small class="combo-entry-stats">ХП 1000–2000 · 16 ст/с</small></li></ul>',
-  '<span class="combo-card-mark">01</span><span class="combo-card-foot"><span class="combo-card-pips"><i class="is-on"></i><i></i></span><span class="combo-card-corner">КАРТА 01</span></span></li>',
-  '<li class="combo-slot combo-card is-empty"><span class="combo-slot-empty">ПУСТО</span></li></ol>',
-  '<ul class="combo-resets"><li class="combo-reset-row"><span class="combo-reset-label">Карта 01 → карта 02: сбрасывает</span><b>ХП</b></li></ul></section>',
-  '<section class="combo-outcome"><div class="combo-verdict"><div class="combo-verdict-side is-pros"><div class="section-kicker"><span>03</span>ПЛЮСЫ</div>',
-  '<ul class="combo-phrases is-pros"><li><span class="combo-phrase-mark">+</span>Быстрый</li></ul></div>',
-  '<div class="combo-verdict-side is-cons"><div class="section-kicker"><span>04</span>МИНУСЫ</div><p class="combo-phrases-empty">Минусов по данным нет</p></div></div></section>',
-  '<section class="dossier-section"><div class="section-kicker"><span>05</span>РАСЧЁТ</div><div class="combo-calc">',
-  '<div class="combo-calc-verdict is-risky"><span>ОЦЕНКА</span><strong>Рискованно</strong><small>48 % · выживание носителя 30 %</small></div>',
-  '<div class="calc-tiles"><section class="calc-tile"><h4>ХП</h4><strong class="calc-tile-value">1000–2000</strong></section></div>',
-  '<div class="calc-block"><h4>СПОСОБНОСТИ СМЕСИ</h4><ul class="combo-calc-abilities"><li><b>Плевок</b><span>Гу вирус · КД 4 с</span></li></ul></div>',
-  '<p class="combo-calc-note">Учтено 2 из 3 · среднее по ×N</p></div></section>',
-  '<section class="dossier-section"><div class="section-kicker"><span>06</span>ЗАМЕТКИ</div><p class="lead-copy combo-notes">Проверить на полигоне.</p></section>',
-  '<footer class="record-footer"><span>PORTIA / BIOWEAPON COMBINATIONS</span><span>Гу ×2 → —</span></footer></div></div></article>',
-].join("");
-
-test("plan 26.2 step 1: the combination's own markup leaves as a file the closed policy accepts, and the picture is named after the combination", () => {
-  const page = templateCardDocument(combinationExportMarkup, "", "Гу + Призрак");
-  assert.deepEqual(templateExportViolations(page, "html"), [], "the page of the combination carries no address, script or picture of its own");
-  assert.deepEqual(templateExportViolations(templateCardSvg(combinationExportMarkup, "", 1060, 900), "svg"), [], "the source of the PNG passes too");
-  assert.equal(templateDownloadName("Гу + Призрак", "png"), "Гу + Призрак.png");
-  // The photo of the result is the one thing that cannot travel: it lives on the site's storage, by its address.
-  assert.ok(templateExportViolations(combinationExportMarkup.replace("</header>", '</header><figure class="subject-media media-empty"><img src="/assets/portia-logo.png" alt=""></figure>'), "html").some((found) => found.startsWith("image outside data:image")), "a picture by its address is refused, so the export copy leaves the photo out");
-  const view = readFileSync(new URL("../components/portia-desktop-combinations.tsx", import.meta.url), "utf8");
-  assert.match(view, /\{!exporting && <div className="combo-result">/, "the copy made for the picture draws no photo block");
-  const button = readFileSync(new URL("../components/portia-combination-png.tsx", import.meta.url), "utf8");
-  for (const step of ["templateCardDocument(", "templateExportViolations(page", "measureCardPage(page)", "templateExportViolations(svg", "renderTemplateCardPng(svg", "downloadTemplateBlob("]) {
-    assert.ok(button.includes(step), step);
-  }
-  const checkedPage = button.indexOf("templateExportViolations(page");
-  const checkedSvg = button.indexOf("templateExportViolations(svg");
-  assert.ok(checkedPage > 0 && checkedPage < button.indexOf("measureCardPage(page)"), "the page is checked before a frame is shown it");
-  assert.ok(checkedSvg > 0 && checkedSvg < button.indexOf("renderTemplateCardPng(svg"), "the SVG is checked before it is drawn");
-  assert.ok(button.indexOf("downloadTemplateBlob(") > checkedSvg, "nothing is downloaded before the policy has passed it");
-});
-
-test("plan 26.2 step 1: the look of the read-only combination travels into the file, the look of the editor's own controls never does", () => {
-  for (const selector of [
-    ".combination-record", ".combo-sequence", ".combo-card .combo-slot-name", ".combo-entry-stats", ".combo-card-pips i.is-on",
-    ".combo-resets .combo-reset-label", ".combo-verdict-side.is-pros", ".combo-phrases.is-cons li", ".combo-calc-verdict.is-risky",
-    ".calc-tiles .calc-tile-value", ".combo-calc-abilities b", ".combo-notes", ".record-view.is-export .combo-outcome",
-  ]) assert.equal(templateCardSelectorAllowed(selector), true, selector);
-  for (const selector of [
-    ".combo-picker-panel", ".combo-picker-list", ".calc-chip", ".combo-slot-remove", ".combo-entry-move", ".combo-entry-tools",
-    ".combo-slot-add", ".combo-phrase-input", ".live-record-tools", ".combo-png-button", ".archive-grid",
-  ]) assert.equal(templateCardSelectorAllowed(selector), false, selector);
-  // A rule of a control is dropped even when it shares its block with a rule the file keeps.
-  const css = templateCardCss([
-    { selector: ".combo-slot-name", declarations: "color: #111" },
-    { selector: ".combo-picker-toggle", declarations: "color: #222" },
-    { selector: ".combo-slot-name, .combo-slot-add", declarations: "color: #333" },
-  ], {});
-  assert.ok(css.includes(".combo-slot-name{color:#111}"), css);
-  assert.ok(!css.includes("#222") && !css.includes("#333"), "a selector list with one control in it is refused whole");
 });

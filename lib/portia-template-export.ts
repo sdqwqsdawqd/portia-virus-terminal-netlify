@@ -246,24 +246,10 @@ const cardClasses: ReadonlySet<string> = new Set([
   "template-report", "report-header", "report-kind", "report-dot", "report-number", "report-stamp", "is-public", "is-confidential", "is-secret",
   "report-section", "report-fields", "report-cell", "is-wide", "report-label", "report-answer", "is-yes", "is-no", "report-text", "report-copy",
   "report-pair", "report-summary", "report-rp", "has-photo", "report-photo", "report-dialogue", "report-line",
-  // Owner 2026-12-02 (plan 26.2 step 1, «комбинации именно выводить как формат PNG»): the combination as a reader sees it
-  // (components/portia-desktop-combinations.tsx) — the row of cards, the resets under it, the result, the pros and the cons, the calculation.
-  // The editor's own controls of that view (the picker, the chips, the «+ ВИРУС» and «×» buttons) are deliberately NOT here: the file is the
-  // read-only record, and a rule of a control never travels with it.
-  "combination-record", "content-fade",
-  "combo-sequence", "combo-slot", "combo-card", "combo-slot-head", "combo-slot-index", "combo-entries", "combo-entry", "combo-slot-name",
-  "combo-slot-count", "combo-entry-stats", "combo-slot-empty", "combo-card-mark", "combo-card-foot", "combo-card-pips", "combo-card-corner",
-  "combo-resets", "combo-reset-row", "combo-reset-label", "combo-source", "combo-source-legend",
-  "combo-outcome", "combo-result", "combo-verdict", "combo-verdict-side", "combo-phrases", "combo-phrase-mark", "combo-phrases-empty", "combo-notes",
-  "combo-calc", "combo-calc-verdict", "combo-calc-abilities", "combo-calc-note", "combo-calc-empty", "calc-tiles", "calc-tile", "calc-tile-value", "calc-block",
-  "is-catalog", "is-virus", "is-pathogen", "is-pros", "is-cons", "is-on", "is-empty", "is-withheld", "is-export",
-  "is-fail", "is-risky", "is-fit", "is-reliable",
 ]);
 
 const cardTags: ReadonlySet<string> = new Set([
   "div", "span", "strong", "small", "em", "p", "h2", "h3", "h4", "section", "header", "footer", "article", "figure", "figcaption", "img", "svg", "path",
-  // The combination's row of cards and its lists (owner 2026-12-02, plan 26.2 step 1).
-  "ol", "ul", "li", "b", "i",
 ]);
 
 /** True for a selector the file keeps: only the card's classes and tags (exported for the guard on the card's style rules). */

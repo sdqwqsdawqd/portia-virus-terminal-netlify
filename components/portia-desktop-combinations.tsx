@@ -191,7 +191,7 @@ function SequenceLine({ combination }: { combination: Pick<VirusCombination, "ca
 }
 
 /** The data of a record by its name or code (the first record that carries it), for the numbers of a card's entry. */
-export function statsLookup(records: readonly Virus[] | undefined): (name: string, mutation?: string) => VirusCalc | undefined {
+function statsLookup(records: readonly Virus[] | undefined): (name: string, mutation?: string) => VirusCalc | undefined {
   const byKey = new Map<string, VirusCalc>();
   for (const virus of records ?? []) {
     for (const key of [virusNameKey(virus.name), virusNameKey(virus.code)]) {
@@ -261,17 +261,7 @@ function CombinationCalcView({ combination, statsOf }: { combination: VirusCombi
   </div>;
 }
 
-export function CombinationRecord({ combination, edit, statsOf = () => undefined, exporting = false }: {
-  combination: VirusCombination;
-  edit?: CombinationEdit;
-  statsOf?: (name: string, mutation?: string) => VirusCalc | undefined;
-  /**
-   * Owner 2026-12-02 (plan step 1): the copy the PNG is made of (components/portia-combination-png.tsx). The photo of the result stays
-   * behind: it lives on the site's storage by its address, and the closed policy of the file (lib/portia-template-export.ts) carries an
-   * image only as data inside the file. The row of cards, the resets, the pros, the cons and the calculation all travel.
-   */
-  exporting?: boolean;
-}) {
+export function CombinationRecord({ combination, edit, statsOf = () => undefined }: { combination: VirusCombination; edit?: CombinationEdit; statsOf?: (name: string, mutation?: string) => VirusCalc | undefined }) {
   const change = (update: (item: VirusCombination) => void) => edit?.change(combination.id, update);
   const picture = <MediaBlock src={combination.image} framing={combination.imageFraming} alt={combination.name || combinationCopy.resultLabel} label={combinationCopy.resultLabel} recordId={`${combination.id}:result`} priority="hero" />;
   const slots = combinationSlots(combination);
@@ -354,10 +344,10 @@ export function CombinationRecord({ combination, edit, statsOf = () => undefined
         </ul>}
       </DossierSection>
       <section className="combo-outcome">
-        {!exporting && <div className="combo-result">
+        <div className="combo-result">
           <div className="section-kicker"><span>02</span>{combinationCopy.result}</div>
           {edit ? edit.image(combination, picture) : picture}
-        </div>}
+        </div>
         <div className="combo-verdict">
           {(["pros", "cons"] as const).map((side, sideIndex) => <div key={side} className={`combo-verdict-side is-${side}`}>
             <div className="section-kicker"><span>{two(sideIndex + 3)}</span>{combinationCopy[side]}</div>
