@@ -143,7 +143,7 @@ test("D-16 the picker stands at the virus, every record and the apps in the edit
   assert.ok(editor.includes("const virusLevel = (virus: Virus, caption?: string) => <LevelPicker name={`level-virus-${virus.id}`}"), "one group per virus: the name comes from the virus id");
   assert.ok(liveSeam.includes("name={`level-log-${target.logId}`}"), "one group per record: the name comes from the record id");
   // Owner 2026-11-27 (batch 13): the virus's picker stands in the editor's bar beside «+ СОЗДАТЬ ВИРУС», named «Вирус «…»», not in the dossier header.
-  assert.ok(editor.includes("<VirusPageLevel viruses={draft.viruses} id={selectedVirusId} level={virusLevel} cardLevel={virusCardLevel} combinations={draft.combinations} combinationLevel={combinationLevel} />") /* owner 2026-11-29: and a combination's; owner 2026-12-03: and who may read which virus a card holds */ && !liveSeam.includes("bridge.virusLevel"), "the bar draws the editor's picker of the virus");
+  assert.ok(editor.includes("<VirusPageLevel viruses={draft.viruses} id={selectedVirusId} level={virusLevel} combinations={draft.combinations} combinationLevel={combinationLevel} />") /* owner 2026-11-29: and a combination's */ && !liveSeam.includes("bridge.virusLevel"), "the bar draws the editor's picker of the virus");
   assert.ok(dossier.includes("name={`level-log-${log.id}`}") && dossier.includes("name={`level-virus-${virus.id}`}"));
   // The picker follows the title field in the main tab of the bin's record.
   assert.match(dossier, /<Field label="Название"><input value=\{virus\.name\}[^\n]*\n\s*<LevelPicker name=\{`level-virus-/);

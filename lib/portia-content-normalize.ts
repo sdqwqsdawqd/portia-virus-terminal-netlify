@@ -686,7 +686,7 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
     const classification = isRecord(virus.classification) ? virus.classification : {};
     const infectedImage = normalizeMediaUrl(virus.infectedImage);
     return {
-      ...withoutKeys(virus, ["infectedImageFraming", "level", "cardLevel", "kind", "derivedFrom", "calc"]),
+      ...withoutKeys(virus, ["infectedImageFraming", "level", "kind", "derivedFrom", "calc"]),
       id,
       code: textOf(virus.code),
       name: textOf(virus.name),
@@ -704,9 +704,6 @@ export function normalizePortiaContent(value: unknown): PortiaContent | null {
       infectedImage,
       ...framingEntry("infectedImageFraming", infectedImage, virus.infectedImageFraming),
       ...levelEntry(virus.level),
-      // Owner 2026-12-03: the level for the record's name inside a chain, built by name like every other level — no field stays no field,
-      // a damaged value becomes the highest (D-03), so a broken value closes the name instead of opening it.
-      ...(virus.cardLevel === undefined ? {} : { cardLevel: requiredLevelOf(virus.cardLevel) }),
       // Owner 2026-11-29: a pathogen keeps its marker; any other value is a virus (no field).
       ...(virus.kind === "pathogen" ? { kind: "pathogen" as const, ...derivedFromEntry(virus.derivedFrom) } : {}),
       // Owner 2026-11-29 (round 4): «Данные для расчёта», built by name (the viewer's marker never passes); nothing in it is no field.

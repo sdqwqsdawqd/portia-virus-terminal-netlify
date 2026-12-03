@@ -186,14 +186,6 @@ export type Virus = {
   // Phase 24, D-03: the access level this record needs; no field means level 1.
   level?: AccessLevel;
   /**
-   * Owner 2026-12-03: «кто видит, какой это вирус» — the level needed to read this record's NAME inside a chain: an entry of a card of a
-   * combination and a «Получен из» name. It guards the recipe, not the record: a viewer who has the record's own level still sees that the
-   * card holds something and how many (the count and the pips stay), but not which virus it is, until they have this level too.
-   * No field means the record's own level, that is: nothing extra. It can only close more, never open what `level` closed
-   * (lib/level-redact.ts takes the stricter of the two), and a name of the owner's catalogs is closed by it as well.
-   */
-  cardLevel?: AccessLevel;
-  /**
    * Owner 2026-11-29: «Патоген» — a record derived from a virus to make a bioweapon (СС). The same record, fields, dossier, levels and editor as a virus;
    * it stands in the «Патогены» section of «База вирусов». No field is a virus. It follows the record into the recycle bin and back.
    */
