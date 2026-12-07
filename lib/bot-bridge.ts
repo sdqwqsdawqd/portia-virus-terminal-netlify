@@ -64,7 +64,10 @@ export async function sendBotNotice(client: BotRpcClient, topic: NoticeTopic, ni
 }
 
 // Owner 2026-12-03: 'link' — ask the Discord account given with an access request «это вы?» (supabase/migrations/20261203000000_portia_access_discord.sql).
-export type BotJob = { id: string; kind: "promote" | "notice" | "dm" | "link"; payload: Record<string, unknown> };
+// Owner 2026-12-07 (bot, step 2): 'tasks' — «вам выданы задания» to the confirmed Discord of the person (supabase/migrations/20261207000000_portia_bot_tasks.sql).
+export const BOT_JOB_KINDS = ["promote", "notice", "dm", "link", "tasks"] as const;
+export type BotJob = { id: string; kind: (typeof BOT_JOB_KINDS)[number]; payload: Record<string, unknown> };
+const isJobKind = (value: unknown): value is BotJob["kind"] => (BOT_JOB_KINDS as readonly unknown[]).includes(value);
 
 /** The jobs the bot takes now (signed claim). Null when the bridge is not configured or the database refused. */
 export async function claimBotJobs(client: BotRpcClient, secret = botSigningSecret()): Promise<{ jobs: BotJob[]; dmParticipants: boolean } | null> {
@@ -72,7 +75,7 @@ export async function claimBotJobs(client: BotRpcClient, secret = botSigningSecr
   const issuedAt = nowSeconds();
   const { data, error } = await client.rpc("portia_bot_claim", { p_issued_at: issuedAt, p_signature: signBot("claim", "", issuedAt, secret) });
   if (error || !isRecord(data) || data.code !== "ok" || !Array.isArray(data.jobs)) return null;
-  const jobs = data.jobs.flatMap((job): BotJob[] => isRecord(job) && typeof job.id === "string" && (job.kind === "promote" || job.kind === "notice" || job.kind === "dm" || job.kind === "link") && isRecord(job.payload)
+  const jobs = data.jobs.flatMap((job): BotJob[] => isRecord(job) && typeof job.id === "string" && isJobKind(job.kind) && isRecord(job.payload)
     ? [{ id: job.id, kind: job.kind, payload: job.payload }] : []);
   return { jobs, dmParticipants: data.dmParticipants !== false };
 }
@@ -173,4 +176,26 @@ export async function answerAccessDiscord(client: BotRpcClient, answer: DiscordA
   const { data, error } = await client.rpc("portia_access_discord_answer", { p_job_id: answer.jobId, p_discord_id: answer.discordId, p_username: answer.username, p_confirmed: answer.confirmed, p_issued_at: issuedAt, p_signature: signBot("discord-answer", body, issuedAt, secret) });
   if (error || !isRecord(data) || typeof data.code !== "string") return { code: "error" };
   return { code: data.code, ...(typeof data.nickname === "string" ? { nickname: data.nickname } : {}), ...(typeof data.discord === "string" ? { discord: data.discord } : {}) };
+}
+
+/** Owner 2026-12-07 (bot, step 2): the tasks of the person behind a confirmed Discord account — what «/задания» answers. */
+export type BotTasks =
+  | { code: "ok"; nickname: string; status: string; targetTitleId?: string; tasks: string[] }
+  | { code: "not-linked" | "invalid" | "off" | "error" | "unauthorized" };
+
+/** Reads them (signed over the account id). Only the id of the member who asked is ever passed: Discord vouches for it, the bot cannot be fooled by a name. */
+export async function readBotTasks(client: BotRpcClient, discordId: string, secret = botSigningSecret()): Promise<BotTasks> {
+  if (!secret) return { code: "off" };
+  if (!/^[0-9]{17,20}$/u.test(discordId)) return { code: "invalid" };
+  try {
+    const issuedAt = nowSeconds();
+    const { data, error } = await client.rpc("portia_bot_tasks", { p_discord_id: discordId, p_issued_at: issuedAt, p_signature: signBot("tasks", discordId, issuedAt, secret) });
+    if (error || !isRecord(data)) return { code: "error" };
+    if (data.code === "not-linked" || data.code === "invalid" || data.code === "unauthorized") return { code: data.code };
+    if (data.code !== "ok" || typeof data.nickname !== "string" || typeof data.status !== "string" || !Array.isArray(data.tasks)) return { code: "error" };
+    const tasks = data.tasks.filter((task): task is string => typeof task === "string").slice(0, 50).map((task) => Array.from(task).slice(0, 1000).join(""));
+    return { code: "ok", nickname: data.nickname, status: data.status, ...(typeof data.targetTitleId === "string" ? { targetTitleId: data.targetTitleId } : {}), tasks };
+  } catch {
+    return { code: "error" };
+  }
 }

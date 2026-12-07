@@ -2761,6 +2761,17 @@
         "src_sha256": "ab0ddaf79f67d1256530d0c902caa2ac4b53142cc1b970854ecda5d2bb091993",
         "volatility": "v"
       },
+      "public.portia_bot_confirmed_discord(p_nickname_key text)": {
+        "acl": [],
+        "config": [
+          "search_path=\"\""
+        ],
+        "kind": "f",
+        "returns": "text",
+        "secdef": true,
+        "src_sha256": "ac0d672409792fccfd718e8d9997e34cf9eb9ff20b9e45c79ec62a5acd8abd1e",
+        "volatility": "s"
+      },
       "public.portia_bot_enqueue_promote(p_request_id uuid)": {
         "acl": [
           "authenticated:EXECUTE"
@@ -2851,6 +2862,31 @@
         "secdef": true,
         "src_sha256": "1cccef33c5ed552f77e6efeb6a99e7802dce81be76008f5ce5e299436832130c",
         "volatility": "s"
+      },
+      "public.portia_bot_tasks(p_discord_id text, p_issued_at bigint, p_signature text)": {
+        "acl": [
+          "anon:EXECUTE",
+          "authenticated:EXECUTE"
+        ],
+        "config": [
+          "search_path=\"\""
+        ],
+        "kind": "f",
+        "returns": "jsonb",
+        "secdef": true,
+        "src_sha256": "15d933221b3aa72df31d030aa1223098104d6c4b27c07ce25748ee8c075a3b71",
+        "volatility": "s"
+      },
+      "public.portia_bot_tasks_queue()": {
+        "acl": [],
+        "config": [
+          "search_path=\"\""
+        ],
+        "kind": "f",
+        "returns": "trigger",
+        "secdef": true,
+        "src_sha256": "cae17f99f37c6fcd06efb0e1b9fac3630f8b2bea9a2fcdaa8dda0a0a091fae58",
+        "volatility": "v"
       },
       "public.portia_can_edit()": {
         "acl": [
