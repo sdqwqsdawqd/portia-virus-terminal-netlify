@@ -34,6 +34,7 @@ import { parseYoutubeId } from "@/lib/portia-content-normalize";
 import { MUTATION_MARK_VALUES, classificationOptions, findGuide, findInfo, MAX_DERIVED_FROM, VIRUS_STATUS_PRESETS, virusStatusText, type PortiaContent, type RichTextDocument, type Virus, type VirusCombination } from "@/lib/portia-content";
 import { ArchiveEmpty, ArchiveSectionTabs, CombinationsBrowser, VirusPicker, type CombinationEdit } from "@/components/portia-desktop-combinations";
 import { catalogNames, MAX_VIRUS_CATALOG_NAME_LENGTH, pathogenCatalogNames, virusNameKey } from "@/lib/virus-catalog";
+import { applyCatalogMigration, catalogMigrationPlan } from "@/lib/virus-catalog-migrate";
 import { addCatalogName, addCombination, addCombinationPhrase, archiveWords, removeCatalogName, renameCatalogName, combinationSourcedChoices, findCombination, moveCombination, moveCombinationCard, removeCombination, sectionViruses, type ArchiveSection, type CatalogKind } from "@/lib/virus-combinations";
 import { TRANSMISSION_SEPARATOR, parseTransmissionRoutes } from "@/lib/transmission-routes";
 
@@ -850,6 +851,22 @@ export function VirusCreateButton({ draft, changeDraft, onCreated }: { draft: Po
 }
 
 /**
+ * Owner 2026-12-08: before the catalog goes — the names the cards and the rules use without a record become records of the base (level 5, blank),
+ * the names nobody uses are dropped, the catalog is stored empty. One press, one undo step; the owner sees both lists first.
+ */
+function CatalogMigration({ bridge }: { bridge: LiveEditorBridge }) {
+  const plan = catalogMigrationPlan(bridge.draft);
+  const catalogLeft = catalogNames(bridge.draft.virusCatalog).length + pathogenCatalogNames(bridge.draft.pathogenCatalog).length;
+  if (!plan.create.length && !catalogLeft) return <p className="combo-catalog-migrate is-done">Каталог пуст: все имена — записи базы.</p>;
+  return <section className="combo-catalog-migrate" aria-label="Перенести каталог в базу">
+    <h3>Перенести каталог в базу</h3>
+    {plan.create.length > 0 && <p><b>Станут записями (допуск 5):</b> {plan.create.map((item) => `${item.name}${item.kind === "pathogen" ? " (патоген)" : ""}`).join(", ")}</p>}
+    {plan.drop.length > 0 && <p><b>Удалятся, нигде не используются:</b> {plan.drop.join(", ")}</p>}
+    <button type="button" className="primary-control" onClick={() => bridge.changeDraft((next) => { applyCatalogMigration(next, () => makeId("virus")); })}>ПЕРЕНЕСТИ И ОЧИСТИТЬ КАТАЛОГ</button>
+  </section>;
+}
+
+/**
  * Owner 2026-11-29 (round 2): the owner's catalog of virus names a card of a combination may pick — add, rename (the cards that named it follow),
  * remove. Another editor reads it (the server refuses their save that changes it, lib/content-save.ts). Each change is one undo step.
  */
@@ -863,6 +880,7 @@ function VirusCatalogEditor({ bridge, onClose }: { bridge: LiveEditorBridge; onC
     </header>
     <div className="record-document">
       <p className="combo-catalog-note">{owner ? liveCopy.catalog.owner : liveCopy.catalog.readOnly}</p>
+      {owner && <CatalogMigration bridge={bridge} />}
       <CatalogNames bridge={bridge} owner={owner} kind="virus" />
       <CatalogNames bridge={bridge} owner={owner} kind="pathogen" />
     </div>
