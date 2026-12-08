@@ -199,22 +199,14 @@ export async function POST(request: Request) {
   }
   const command = parsePromotionBankCommand(body);
   if (!command) return Response.json({ error: "Некорректная команда банка." }, { status: 400, headers: noStoreHeaders });
-  let state: BankState | null = null;
-  if (command.action === "save-task-bank" || command.action === "save-qualification-bank" || "bankId" in command) {
-    state = await bankState(supabase);
-    if (!state) return Response.json({ error: "Не удалось проверить текущее состояние банка.", code: "authoritative-state-unavailable" }, { status: 503, headers: noStoreHeaders });
-  }
-  // A bank can be configured before its pool is filled. Pool sufficiency is
-  // enforced when building the exact preview, not while saving the draft quota.
-  if ("bankId" in command) {
-    const banks = command.action.includes("question") ? state?.qualificationBanks : state?.taskBanks;
-    const bank = banks?.find((item) => item.id === command.bankId);
-    const itemId = "itemId" in command ? command.itemId : "questionId" in command ? command.questionId : undefined;
-    if (!bank || (itemId && !bank.items.some((item) => item.id === itemId))) {
-      return Response.json({ error: "Банк или элемент банка не найден.", code: "bank-conflict" }, { status: 409, headers: noStoreHeaders });
-    }
-  }
+  // Owner 2026-12-08 («добавление и удаление вопросов очень медленные»): no read of every bank before the write. The command itself refuses a bank
+  // that does not exist ('invalid-bank') and touches an item only inside its own bank (an update or a delete of a foreign or vanished item writes
+  // nothing and answers null), so the full read before it only doubled the trips to the database. A bank can be configured before its pool is
+  // filled; pool sufficiency is enforced when building the exact preview, not while saving the draft quota.
   const { data, error } = await supabase.rpc("portia_promo_bank_command", { p_action: command.action, p_payload: command });
+  const itemId = "itemId" in command ? command.itemId : "questionId" in command ? command.questionId : undefined;
+  const missing = (error && /invalid-bank|invalid-item|invalid-question/u.test(error.message ?? "") && "bankId" in command) || (!error && itemId && data == null);
+  if (missing) return Response.json({ error: "Банк или элемент банка не найден.", code: "bank-conflict", ...(await stateField(supabase)) }, { status: 409, headers: noStoreHeaders });
   if (error) return Response.json({ error: "Не удалось сохранить банк.", code: error.code === "42883" ? "pending-database" : "bank-write-failed" }, { status: error.code === "42883" ? 503 : 400, headers: noStoreHeaders });
   const authoritativeState = await bankState(supabase);
   return authoritativeState
