@@ -1116,6 +1116,10 @@ html[data-row-drag="true"], html[data-row-drag="true"] *, .info-table-head > [da
 .access-editor-list { display: grid; gap: 7px; } /* owner 2026-11-20 (OWN-02): the editor list fills the window, no 760px column */
 .access-editor-list > div:not(.editor-empty) { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; border: 1px solid oklch(.353 calc(.032 * var(--accent-chroma)) var(--accent-hue)); background: oklch(.176 calc(.016 * var(--accent-chroma)) var(--accent-hue)); }
 .access-editor-list > div > div { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+/* Owner 2026-12-08: «СБРОС ПАРОЛЯ» stands before «ОТОЗВАТЬ»; its answer is a short line under the button. */
+.access-editor-list > div > .access-password-reset { display: grid; justify-items: end; gap: 4px; margin-left: auto; }
+.access-editor-list > div > .access-password-reset .access-tab-note { max-width: 280px; text-align: right; }
+.access-editor-list > div > .access-password-reset > button { border-color: oklch(.42 calc(.04 * var(--accent-chroma)) var(--accent-hue)); color: oklch(.82 calc(.03 * var(--accent-chroma)) var(--accent-hue)); background: transparent; }
 .access-editor-list strong { overflow: hidden; color: oklch(.918 calc(.013 * var(--accent-chroma)) var(--accent-hue)); font: 700 12px var(--sans); text-overflow: ellipsis; }
 .access-editor-list small { color: oklch(.549 calc(.028 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--sans); }
 .access-editor-list button { flex: 0 0 auto; padding: 8px 10px; border: 1px solid #754b46; background: transparent; color: #dd8b82; font: 700 11px var(--sans); cursor: pointer; }

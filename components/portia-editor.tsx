@@ -10,6 +10,7 @@ import { changedDossierTabs, changedSections, deniedSections, editorSections, re
 import { draftEdits, partialSave, rebaseDecision, SaveConflictError, SectionClosedError, saveStatusText, type DraftEdit, type SaveStatus } from "@/lib/editor-save-status";
 import { mergeContent } from "@/lib/content-merge";
 import { MergePanel, type MergeState } from "@/components/portia-editor-merge";
+import { PasswordResetButton } from "@/components/portia-password-reset";
 import { closedMessage, closedSectionsOf, openTabIds, tabRegistry, type TabDef } from "@/lib/editor-tabs";
 import { shortcutOf } from "@/lib/editor-shortcuts";
 import { addRecommendation } from "@/lib/recommendation-suggestions";
@@ -1571,7 +1572,7 @@ function EditorAccessManager() {
             {tabRegistry.map((tab) => <button key={tab.id} type="button" className="access-tab-chip" aria-pressed={open.includes(tab.id)} disabled={!tabsEnforced} onClick={() => toggleTab(editor, tab)}>{open.includes(tab.id) ? `✓ ${tab.label}` : tab.label}</button>)}
           </div>
           {note && <span className={`access-tab-note${note.error ? " is-error" : ""}`} role="status">{note.text}</span>}
-        </div><button type="button" disabled={state === "saving"} onClick={() => setRevokeAsked(editor.email)}>ОТОЗВАТЬ</button></div>;
+        </div><PasswordResetButton email={editor.email} /><button type="button" disabled={state === "saving"} onClick={() => setRevokeAsked(editor.email)}>ОТОЗВАТЬ</button></div>;
       })}
       {!tabsEnforced && editors.length > 0 && <p className="editor-guidance">Вкладки по редакторам заработают после применения SQL</p>}
     </div>

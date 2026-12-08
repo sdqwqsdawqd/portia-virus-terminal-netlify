@@ -1884,6 +1884,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-UX-VIRUS-CATALOG", apply: applyVirusCatalogHunk }, // owner 2026-11-29 (round 2): only the owner edits the catalog of virus names
   { id: "PORTIA-26.2-UX-ACCESS-LEADERS", apply: applyAccessLeadersHunk }, // owner 2026-11-30: leaders see «Доступ» (the level preview and the gate screens only)
   { id: "PORTIA-26.2-MERGE-RECORDS", apply: applyMergeHunk }, // owner 2026-12-08: two editors at once — merge record by record
+  { id: "PORTIA-26.2-PASSWORD-RESET", apply: applyPasswordResetHunk }, // owner 2026-12-08: the owner emails an editor a link to set a new password (components/portia-password-reset.tsx)
 ];
 
 /** owner 2026-12-08: two editors at once — the newer copy merges into the draft record by record (lib/content-merge.ts); only a record both changed
@@ -1897,6 +1898,15 @@ function applyMergeHunk(text: string): string {
   if (next.includes("      if (error instanceof SaveConflictError) setConflictBase(baseRevision.current);\n")) next = replaceOnce(next, "      if (error instanceof SaveConflictError) setConflictBase(baseRevision.current);\n", "      if (error instanceof SaveConflictError) { setConflictBase(baseRevision.current); retryAfterMerge.current = true; }\n", "MERGE: a refused save retries once merged");
   if (next.includes("      {conflict && <ConflictPanel ready={revision !== conflictBase} onLoadTheirs={loadTheirVersion} onReplace={() => void save(\"replace\")} />}\n")) next = replaceOnce(next, "      {conflict && <ConflictPanel ready={revision !== conflictBase} onLoadTheirs={loadTheirVersion} onReplace={() => void save(\"replace\")} />}\n", "      {merge ? <MergePanel state={merge} onChoose={(key, side) => setMerge((current) => current && { ...current, choices: { ...current.choices, [key]: side } })} onApply={() => {\n        const { history: live } = syncRef.current;\n        dispatch({ type: \"rebase\", baseline: merge.theirs, source: merge.theirs, project: (entry) => mergeContent(live.baseline, entry, merge.theirs, merge.choices).merged });\n        baseRevision.current = merge.revision;\n        retryAfterMerge.current = false;\n        setMerge(null); setStale(false); setConflictBase(null);\n      }} /> : conflict && <ConflictPanel ready={revision !== conflictBase} onLoadTheirs={loadTheirVersion} onReplace={() => void save(\"replace\")} />}\n", "MERGE: the panel");
   if (next.includes("  useEffect(() => { actionsRef.current = { save, step }; });\n")) next = replaceOnce(next, "  useEffect(() => { actionsRef.current = { save, step }; });\n", "  useEffect(() => { actionsRef.current = { save, step }; });\n  // Owner 2026-12-08: a save refused by a newer copy runs again once that copy merged cleanly into the draft.\n  useEffect(() => { if (retryMerged) void actionsRef.current.save(); }, [retryMerged]);\n", "MERGE: the retry runs after the merge");
+  return next;
+}
+
+/** owner 2026-12-08: the owner emails an editor a link to set a new password (components/portia-password-reset.tsx) */
+function applyPasswordResetHunk(text: string): string {
+  let next = text;
+  // Each part is applied only where its anchor is (the guard's checks that leave earlier hunks out skip it).
+  if (next.includes("import { MergePanel, type MergeState } from \"@/components/portia-editor-merge\";\n")) next = replaceOnce(next, "import { MergePanel, type MergeState } from \"@/components/portia-editor-merge\";\n", "import { MergePanel, type MergeState } from \"@/components/portia-editor-merge\";\nimport { PasswordResetButton } from \"@/components/portia-password-reset\";\n", "PASSWORD-RESET: the import");
+  if (next.includes("        </div><button type=\"button\" disabled={state === \"saving\"} onClick={() => setRevokeAsked(editor.email)}>ОТОЗВАТЬ</button></div>;\n")) next = replaceOnce(next, "        </div><button type=\"button\" disabled={state === \"saving\"} onClick={() => setRevokeAsked(editor.email)}>ОТОЗВАТЬ</button></div>;\n", "        </div><PasswordResetButton email={editor.email} /><button type=\"button\" disabled={state === \"saving\"} onClick={() => setRevokeAsked(editor.email)}>ОТОЗВАТЬ</button></div>;\n", "PASSWORD-RESET: the button of an editor's row");
   return next;
 }
 
