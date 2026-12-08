@@ -1884,7 +1884,7 @@ const approvedEditorEdits: readonly { id: string; apply: (text: string) => strin
   { id: "PORTIA-26.2-UX-VIRUS-CATALOG", apply: applyVirusCatalogHunk }, // owner 2026-11-29 (round 2): only the owner edits the catalog of virus names
   { id: "PORTIA-26.2-UX-ACCESS-LEADERS", apply: applyAccessLeadersHunk }, // owner 2026-11-30: leaders see «Доступ» (the level preview and the gate screens only)
   { id: "PORTIA-26.2-MERGE-RECORDS", apply: applyMergeHunk }, // owner 2026-12-08: two editors at once — merge record by record
-  { id: "PORTIA-26.2-PASSWORD-RESET", apply: applyPasswordResetHunk }, // owner 2026-12-08: the owner emails an editor a link to set a new password (components/portia-password-reset.tsx)
+  { id: "PORTIA-26.2-PASSWORD-RESET", apply: applyPasswordResetHunk }, // owner 2026-12-08: the owner emails an editor a link to set a new password (components/portia-editor-password-reset.tsx)
 ];
 
 /** owner 2026-12-08: two editors at once — the newer copy merges into the draft record by record (lib/content-merge.ts); only a record both changed
@@ -1901,11 +1901,11 @@ function applyMergeHunk(text: string): string {
   return next;
 }
 
-/** owner 2026-12-08: the owner emails an editor a link to set a new password (components/portia-password-reset.tsx) */
+/** owner 2026-12-08: the owner emails an editor a link to set a new password (components/portia-editor-password-reset.tsx) */
 function applyPasswordResetHunk(text: string): string {
   let next = text;
   // Each part is applied only where its anchor is (the guard's checks that leave earlier hunks out skip it).
-  if (next.includes("import { MergePanel, type MergeState } from \"@/components/portia-editor-merge\";\n")) next = replaceOnce(next, "import { MergePanel, type MergeState } from \"@/components/portia-editor-merge\";\n", "import { MergePanel, type MergeState } from \"@/components/portia-editor-merge\";\nimport { PasswordResetButton } from \"@/components/portia-password-reset\";\n", "PASSWORD-RESET: the import");
+  if (next.includes("import { MergePanel, type MergeState } from \"@/components/portia-editor-merge\";\n")) next = replaceOnce(next, "import { MergePanel, type MergeState } from \"@/components/portia-editor-merge\";\n", "import { MergePanel, type MergeState } from \"@/components/portia-editor-merge\";\nimport { PasswordResetButton } from \"@/components/portia-editor-password-reset\";\n", "PASSWORD-RESET: the import");
   if (next.includes("        </div><button type=\"button\" disabled={state === \"saving\"} onClick={() => setRevokeAsked(editor.email)}>ОТОЗВАТЬ</button></div>;\n")) next = replaceOnce(next, "        </div><button type=\"button\" disabled={state === \"saving\"} onClick={() => setRevokeAsked(editor.email)}>ОТОЗВАТЬ</button></div>;\n", "        </div><PasswordResetButton email={editor.email} /><button type=\"button\" disabled={state === \"saving\"} onClick={() => setRevokeAsked(editor.email)}>ОТОЗВАТЬ</button></div>;\n", "PASSWORD-RESET: the button of an editor's row");
   return next;
 }
