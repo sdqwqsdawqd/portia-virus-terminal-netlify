@@ -8,6 +8,8 @@ import { BroadcastAddButtons } from "@/components/portia-editor-broadcast-add";
 import { isSignificantRemoval } from "@/lib/live-edit";
 import { changedDossierTabs, changedSections, deniedSections, editorSections, revertSections, sectionLabels, type EditorSection } from "@/lib/editor-changes";
 import { draftEdits, partialSave, rebaseDecision, SaveConflictError, SectionClosedError, saveStatusText, type DraftEdit, type SaveStatus } from "@/lib/editor-save-status";
+import { mergeContent } from "@/lib/content-merge";
+import { MergePanel, type MergeState } from "@/components/portia-editor-merge";
 import { closedMessage, closedSectionsOf, openTabIds, tabRegistry, type TabDef } from "@/lib/editor-tabs";
 import { shortcutOf } from "@/lib/editor-shortcuts";
 import { addRecommendation } from "@/lib/recommendation-suggestions";
@@ -396,6 +398,9 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
   useEffect(() => { syncRef.current = { history, tab }; });
   // D-11: a newer stored copy overlaps the unsaved edits or the open section; the draft stays as typed and the save resolves it.
   const [stale, setStale] = useState(false);
+  // Owner 2026-12-08: the records both editors changed differently (lib/content-merge.ts), and a save refused by a newer copy that retries once merged.
+  const [merge, setMerge] = useState<(MergeState & { theirs: PortiaContent; revision: number }) | null>(null);
+  const retryAfterMerge = useRef(false);
 
   useEffect(() => {
     const syncTimer = window.setTimeout(() => {
@@ -410,18 +415,21 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
       }
       // D-11: with unsaved edits a background update never replaces the draft. Sections nobody edited here follow the server; the section of the open tab (a field may be under the cursor) and the edited ones keep the draft.
       if (revision <= baseRevision.current) return;
-      const { history: live, tab: shown } = syncRef.current;
-      const decision = rebaseDecision(live.baseline, live.present, content, editorSections.filter((section) => section === shown));
-      if (decision.kind === "conflict") {
+      // Owner 2026-12-08: the newer copy is merged into the draft record by record; only a record both editors changed differently asks (MergePanel).
+      const { history: live } = syncRef.current;
+      const result = mergeContent(live.baseline, live.present, content);
+      if (result.conflicts.length) {
+        setMerge((current) => ({ conflicts: result.conflicts, choices: current?.choices ?? {}, theirs: content, revision }));
         setStale(true);
         return;
       }
       baseRevision.current = revision;
       setStale(false);
-      if (decision.kind === "none") return;
-      const theirs = changedSections(live.baseline, content);
-      dispatch({ type: "rebase", baseline: content, source: content, project: (entry) => revertSections(content, entry, theirs) });
-      repairSelections(decision.present);
+      setMerge(null);
+      setConflictBase(null);
+      dispatch({ type: "rebase", baseline: content, source: content, project: (entry) => mergeContent(live.baseline, entry, content).merged });
+      repairSelections(result.merged);
+      if (retryAfterMerge.current) { retryAfterMerge.current = false; window.setTimeout(() => void actionsRef.current.save(), 0); }
     }, 0);
     return () => window.clearTimeout(syncTimer);
   }, [content, contentIncomplete, dirty, revision, tab]);
@@ -865,7 +873,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
     } catch (error) {
       // Keep the local draft marked as changed so a temporary network error
       // can never discard the owner's work.
-      if (error instanceof SaveConflictError) setConflictBase(baseRevision.current);
+      if (error instanceof SaveConflictError) { setConflictBase(baseRevision.current); retryAfterMerge.current = true; }
       return false;
     } finally {
       inflight.current = false;
@@ -1083,7 +1091,13 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
           <span>Показаны ваши правки. Конфликт решится при сохранении.</span>
         </div>
       )}
-      {conflict && <ConflictPanel ready={revision !== conflictBase} onLoadTheirs={loadTheirVersion} onReplace={() => void save("replace")} />}
+      {merge ? <MergePanel state={merge} onChoose={(key, side) => setMerge((current) => current && { ...current, choices: { ...current.choices, [key]: side } })} onApply={() => {
+        const { history: live } = syncRef.current;
+        dispatch({ type: "rebase", baseline: merge.theirs, source: merge.theirs, project: (entry) => mergeContent(live.baseline, entry, merge.theirs, merge.choices).merged });
+        baseRevision.current = merge.revision;
+        retryAfterMerge.current = false;
+        setMerge(null); setStale(false); setConflictBase(null);
+      }} /> : conflict && <ConflictPanel ready={revision !== conflictBase} onLoadTheirs={loadTheirVersion} onReplace={() => void save("replace")} />}
       {theirEdits.length > 0 && (
         <details className="editor-their-edits">
           <summary>Ваши правки ({theirEdits.length})</summary>

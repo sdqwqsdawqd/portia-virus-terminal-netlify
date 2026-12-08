@@ -325,9 +325,10 @@ test("rebaseDecision: their formatted text follows its section, so a «viruses»
   assert.deepEqual(changedSections(decision.baseline, decision.present), ["viruses"]);
 });
 
-test("the editor sync effect asks rebaseDecision when the draft is dirty and shows the stale banner on a conflict (D-11)", () => {
+test("the editor sync effect merges a newer copy record by record when the draft is dirty and asks only on a real conflict (D-11, owner 2026-12-08)", () => {
   const source = lf(editor);
-  assert.match(source, /rebaseDecision\(/);
+  assert.match(source, /const result = mergeContent\(live\.baseline, live\.present, content\);/);
+  assert.match(source, /<MergePanel state=\{merge\}/);
   assert.match(source, /className="editor-stale-banner" role="status"/);
   assert.match(source, /Запись изменили/);
   assert.match(source, /Показаны ваши правки\. Конфликт решится при сохранении\./);
