@@ -401,6 +401,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
   // Owner 2026-12-08: the records both editors changed differently (lib/content-merge.ts), and a save refused by a newer copy that retries once merged.
   const [merge, setMerge] = useState<(MergeState & { theirs: PortiaContent; revision: number }) | null>(null);
   const retryAfterMerge = useRef(false);
+  const [retryMerged, setRetryMerged] = useState(0);
 
   useEffect(() => {
     const syncTimer = window.setTimeout(() => {
@@ -429,7 +430,7 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
       setConflictBase(null);
       dispatch({ type: "rebase", baseline: content, source: content, project: (entry) => mergeContent(live.baseline, entry, content).merged });
       repairSelections(result.merged);
-      if (retryAfterMerge.current) { retryAfterMerge.current = false; window.setTimeout(() => void actionsRef.current.save(), 0); }
+      if (retryAfterMerge.current) { retryAfterMerge.current = false; setRetryMerged((count) => count + 1); }
     }, 0);
     return () => window.clearTimeout(syncTimer);
   }, [content, contentIncomplete, dirty, revision, tab]);
@@ -906,6 +907,8 @@ export function PortiaEditor({ accessFailed, content, revision, saveState, canMa
   // save and step are new functions every render; the listeners read the latest pair through a ref instead of re-subscribing.
   const actionsRef = useRef({ save, step });
   useEffect(() => { actionsRef.current = { save, step }; });
+  // Owner 2026-12-08: a save refused by a newer copy runs again once that copy merged cleanly into the draft.
+  useEffect(() => { if (retryMerged) void actionsRef.current.save(); }, [retryMerged]);
 
   // Window-level shortcuts only while this window is the active, non-minimized one and no dialog is open (D-10, D-11).
   useEffect(() => {
