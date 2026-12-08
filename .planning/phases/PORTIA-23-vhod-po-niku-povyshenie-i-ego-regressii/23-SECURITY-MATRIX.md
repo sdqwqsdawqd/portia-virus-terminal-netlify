@@ -51,6 +51,7 @@
 | `app/api/bot/eligible/route.ts` | GET | только `PORTIA_BOT_TOKEN` (2026-12-03, см. 25-SECURITY-MATRIX.md) | да | RLS25-92 | `cf19144` |
 | `app/api/bot/discord/route.ts` | POST | только `PORTIA_BOT_TOKEN` (2026-12-03, см. 25-SECURITY-MATRIX.md) | да | RLS25-93 | `cd3821c` |
 | `app/api/bot/tasks/route.ts` | GET | только `PORTIA_BOT_TOKEN` (2026-12-07, см. 25-SECURITY-MATRIX.md) | да | RLS25-94 | `b9c1fee` |
+| `app/api/editors/password-reset/route.ts` | POST | только владелец (`getEditorAccess().canManageEditors`); email только из `portia_editors` (2026-12-08, см. 25-SECURITY-MATRIX.md) | да | RLS25-95 | `b6ee607` |
 | `app/api/bot/status/route.ts` | GET | только `PORTIA_BOT_TOKEN` (2026-11-30, см. 25-SECURITY-MATRIX.md) | да | RLS25-79 | `2dfa0fb` |
 | `app/api/bot/settings/route.ts` | GET, PUT | сессия; изменение только владелец (2026-11-30, см. 25-SECURITY-MATRIX.md) | да | RLS25-78 | `2dfa0fb` |
 | `app/api/access/route.ts` | GET | `getUser()` + `getEditorAccess`; сбой auth или RPC даёт 503, не `canEdit:false` | да | — | `e0f89ef` |
