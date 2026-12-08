@@ -53,6 +53,9 @@ html:not([data-motion="off"]) :is(.desktop-icon.is-icon-animating .desktop-icon-
   --paper-2: #e6e2d5;
   --ink: oklch(.238 calc(.013 * var(--accent-chroma)) var(--accent-hue));
   --ink-soft: oklch(.476 calc(.018 * var(--accent-chroma)) var(--accent-hue));
+  /* Design audit 2026-12-08 (step 0): the quiet text of the dark interface. It was used 57 times and declared nowhere, so every «quiet» line
+     inherited the bright colour of its heading. On the paper of a document it is the paper's own soft ink (below). */
+  --muted: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue));
   --warning: #efb84e;
   --danger: #d55449;
   --desktop-base: #07100f;
@@ -1434,6 +1437,7 @@ html[data-motion="full"] .boot-lines p { clip-path: inset(0 100% 0 0); animation
 .record-header h2 { margin: 0; color: oklch(.2 calc(.013 * var(--accent-chroma)) var(--accent-hue)); font: 700 clamp(24px, 2.4vw, 32px)/1.05 var(--display); letter-spacing: -.02em; overflow-wrap: anywhere; }
 .record-status { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #beb8aa; color: oklch(.418 calc(.014 * var(--accent-chroma)) var(--accent-hue)); font: 11px var(--mono); letter-spacing: .06em; }
 .record-status span { width: 7px; height: 7px; border-radius: var(--radius-round); background: var(--danger); }
+.record-document, .archive-document-paper, .trash-text-document, .document-app { --muted: var(--ink-soft); }
 .record-document { width: min(1060px, 100%); margin: 0 auto; padding: clamp(22px, 4vw, 50px); container-type: inline-size; }
 /* Owner 2026-11-29 (round 3): the photo column is two fifths of the record at most, the classification three. */
 .record-hero { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: clamp(22px, 4vw, 50px); align-items: start; }
@@ -1696,7 +1700,7 @@ html[data-icon-size="large"] .desktop-icon-symbol { width: 62px; height: 62px; }
   .app-window.promotion-window.is-modal-locked .promotion-app { height: calc(100% - 42px); overscroll-behavior: contain; }
   /* The window fills the phone screen, so Vivian would cover its content: she steps out while a window is open and returns when it is minimised or closed (D-16, 18-MOTION-APPROVAL item 8). */
   .workspace.mobile-app-open ~ .desktop-assistant { display: none; }
-  .window-titlebar { grid-template-columns: 1fr auto; height: 42px; padding: 0 0 0 11px; }
+  .window-titlebar { grid-template-columns: 1fr auto; padding: 0 0 0 11px; }
   .window-titlebar { cursor: default; touch-action: auto; }
   .window-controls button[data-window-action="maximize"] { display: none; }
   .archive-grid { height: auto; display: block; }
@@ -4943,11 +4947,13 @@ textarea.calc-text { height: auto; min-height: 44px; padding: 4px 2px; resize: n
 /* Owner 2026-12-08 (phone, «фото стоят странно, как и дизайн окон»): on a phone a window IS the screen — no frame, no rounded corners, a compact
    title row; a photo of «Справочник» and «Информация» shows in its own proportions across the width (no blurred fill around it), never taller
    than most of the screen; photos that stood in a row stand one under another; the photo of a section heading is a real band behind its title. */
-@media (max-width: 600px) {
+/* Design audit 2026-12-08 (step 0): wherever a window is the screen (up to 900px), it has no frame and no rounded corners; the title bar keeps
+   its 48px (the sticky bars inside phone windows rest on it, and the 46px controls fit it). */
+@media (max-width: 900px) {
   .workspace.mobile-app-open > .app-window.is-active { border-width: 0; border-radius: 0; box-shadow: none; }
   .workspace.mobile-app-open > .app-window.is-active::after { display: none; }
-  .workspace.mobile-app-open > .app-window.is-active > .window-titlebar { height: 44px; min-height: 44px; border-radius: 0; }
-  .workspace.mobile-app-open > .app-window.is-active > .window-titlebar .window-app-icon { width: 28px; height: 28px; }
+}
+@media (max-width: 600px) {
   .guide-photo-strip { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   :is(.guide-photo-strip .guide-photo-open, .info-figure-open) > .portia-image.guide-photo-blur { display: none; }
   :is(.guide-photo-strip .guide-photo, .info-figure) .portia-image:not(.guide-photo-blur),
