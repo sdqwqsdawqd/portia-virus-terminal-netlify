@@ -4940,6 +4940,25 @@ textarea.calc-text { height: auto; min-height: 44px; padding: 4px 2px; resize: n
   .combo-slot-remove { width: 36px; height: 36px; }
   .combo-picker-list button { min-height: 40px; }
 }
+/* Owner 2026-12-08 (phone, «фото стоят странно, как и дизайн окон»): on a phone a window IS the screen — no frame, no rounded corners, a compact
+   title row; a photo of «Справочник» and «Информация» shows in its own proportions across the width (no blurred fill around it), never taller
+   than most of the screen; photos that stood in a row stand one under another; the photo of a section heading is a real band behind its title. */
+@media (max-width: 600px) {
+  .workspace.mobile-app-open > .app-window.is-active { border-width: 0; border-radius: 0; box-shadow: none; }
+  .workspace.mobile-app-open > .app-window.is-active::after { display: none; }
+  .workspace.mobile-app-open > .app-window.is-active > .window-titlebar { height: 44px; min-height: 44px; border-radius: 0; }
+  .workspace.mobile-app-open > .app-window.is-active > .window-titlebar .window-app-icon { width: 28px; height: 28px; }
+  .guide-photo-strip { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  :is(.guide-photo-strip .guide-photo-open, .info-figure-open) > .portia-image.guide-photo-blur { display: none; }
+  :is(.guide-photo-strip .guide-photo, .info-figure) .portia-image:not(.guide-photo-blur),
+  :is(.guide-photo-strip .guide-photo, .info-figure) .portia-image.is-loaded:not(.guide-photo-blur) { display: flex; justify-content: center; width: 100%; height: auto; max-height: none; aspect-ratio: auto !important; border: 0; background: transparent; }
+  :is(.guide-photo-strip .guide-photo, .info-figure) .portia-image:not(.guide-photo-blur) img { position: static; width: auto; max-width: 100%; height: auto; max-height: 70svh; object-fit: contain; transform: none; }
+  .guide-photo-strip .guide-photo figcaption { white-space: normal; }
+  :is(.guide-photo-strip .guide-photo-open, .info-figure-open) { display: flex; justify-content: center; border: 0; background: transparent; }
+  .guide-section-head.has-photo { min-height: 96px; align-items: flex-end; }
+  .guide-section-head.has-photo .guide-section-band { width: 100%; -webkit-mask-image: none; mask-image: none; }
+  .guide-section-head.has-photo::after { background: linear-gradient(0deg, oklch(.14 calc(.02 * var(--accent-chroma)) var(--accent-hue) / .92), oklch(.14 calc(.02 * var(--accent-chroma)) var(--accent-hue) / .25)); }
+}
 /* users-tab:start — Phase 22 «Пользователи» (USR-01..USR-09): sharp corners, values from 22-UI-SPEC, nothing else in the file changes */
 .tab-count { min-width: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--warning); color: var(--warning); font: 700 11px/1.35 var(--mono); text-align: center; }
 .users-tab { display: grid; gap: 24px; min-width: 0; }
