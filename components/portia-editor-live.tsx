@@ -1649,6 +1649,9 @@ export function LiveImage({ bridge, target, value, framing, children, label, fie
   // tile, the «Панель» lead, a strip thumbnail, an article figure, a dossier cell, a section band), measured here while the panel is open.
   const toolsRef = useRef<HTMLDivElement>(null);
   const [placeAspect, setPlaceAspect] = useState<number | undefined>();
+  // Owner 2026-12-08 («не показывает видимую часть как надо»): whether the page CROPS the picture right now (object-fit: cover). A dossier photo of a
+  // wide dossier stands beside «01 КЛАССИФИКАЦИЯ», stretched to its height and covered, so it crops like a tile; a narrow dossier shows it whole.
+  const [placeCrops, setPlaceCrops] = useState(false);
   useEffect(() => {
     const tools = toolsRef.current;
     // a card's cover is shown in 16:10 boxes only (the tiles, the «Панель» lead): its frame is the tile's, exactly
@@ -1663,6 +1666,8 @@ export function LiveImage({ bridge, target, value, framing, children, label, fie
       const width = box.clientWidth || box.getBoundingClientRect().width;
       const height = box.clientHeight || box.getBoundingClientRect().height;
       if (width > 0 && height > 0) setPlaceAspect(Math.round((width / height) * 1000) / 1000);
+      const picture = box.querySelector("img");
+      setPlaceCrops(!!picture && getComputedStyle(picture).objectFit === "cover");
     });
     observer.observe(box);
     return () => observer.disconnect();
@@ -1686,7 +1691,7 @@ export function LiveImage({ bridge, target, value, framing, children, label, fie
         uploadMessage={bridge.uploadMessage}
         framing={framing}
         framingBox={frameBoxOf[target.kind]}
-        framingAspect={frameBoxOf[target.kind] === "natural" ? undefined : placeAspect}
+        framingAspect={frameBoxOf[target.kind] === "natural" && !placeCrops ? undefined : placeAspect}
         onFramingChange={(frame) => bridge.changeDraft((next) => { applyLiveFraming(next, target, frame); })}
         onChange={write}
         onUpload={(file) => { void bridge.uploadImage(file, write); }}

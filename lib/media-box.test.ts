@@ -94,7 +94,9 @@ test("the picture fades in under the motion setting: ~240ms when on, short when 
 
 test("owner 2026-11-26 (batch 11), owner 2026-12-02: a place that crops is framed in its measured proportions; a place that shows the picture whole is framed in the picture's own", () => {
   const live = readFileSync(new URL("../components/portia-editor-live.tsx", import.meta.url), "utf8");
-  assert.match(live, /framingAspect=\{frameBoxOf\[target\.kind\] === "natural" \? undefined : placeAspect\}/, "the measured box goes to the picture panel, except where the place shows the picture whole");
+  assert.match(live, /framingAspect=\{frameBoxOf\[target\.kind\] === "natural" && !placeCrops \? undefined : placeAspect\}/, "the measured box goes to the picture panel, except where the place shows the picture whole");
+  // Owner 2026-12-08: a «natural» place that crops after all (the wide dossier stretches the photo to the classification) is measured too.
+  assert.match(live, /setPlaceCrops\(!!picture && getComputedStyle\(picture\)\.objectFit === "cover"\)/);
   assert.match(live, /place\.querySelector\("\.portia-image:not\(\.guide-photo-blur\)"\)/, "the box is the visitor's own picture box of the place");
   const block = readFileSync(new URL("../components/portia-image-framing.tsx", import.meta.url), "utf8");
   assert.match(block, /box=\{fixed \? "tile" : box\} fixedAspect=\{fixed\}/, "a measured box is a fixed frame (no free proportions stored)");
