@@ -21,7 +21,8 @@ test("hosting: no Netlify file or package; Vercel builds through npm run build, 
   assert.ok(!Object.keys(lock.packages).some((path) => path.includes("@netlify/")), "the lockfile holds no @netlify package");
   assert.ok(!Object.keys(lock.packages[""].dependencies ?? {}).some((name) => name.startsWith("@netlify/")));
   const vercel = JSON.parse(read("vercel.json")) as Record<string, unknown>;
-  assert.deepEqual(vercel, { $schema: "https://openapi.vercel.sh/vercel.json", framework: "nextjs", buildCommand: "npm run build" });
+  // Owner 2026-12-08 (speed): the functions run in Mumbai (bom1), next to the database (Supabase ap-south-1); the default iad1 put ~200 ms on every call.
+  assert.deepEqual(vercel, { $schema: "https://openapi.vercel.sh/vercel.json", framework: "nextjs", buildCommand: "npm run build", regions: ["bom1"] });
 });
 
 test("hosting: every API answer is no-store for the browser and the Vercel CDN; nothing is tagged or purged", async () => {
