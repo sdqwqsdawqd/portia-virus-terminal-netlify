@@ -68,7 +68,6 @@ export function AppWindow({ app, state, active, onFocus, onMinimize, onMaximize,
   onClose: (app: AppId) => void;
   onGeometry: (app: AppId, geometry: WindowGeometry) => void;
   className: string;
-  meta: string;
   locked?: boolean;
   children: React.ReactNode;
 }) {

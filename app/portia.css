@@ -294,8 +294,6 @@ img[src$="/portia-logo.png"] { filter: var(--mark-filter); }
 .window-identity { min-width: 0; display: flex; align-items: center; gap: 10px; color: oklch(.866 calc(.018 * var(--accent-chroma)) var(--accent-hue)); }
 .window-identity span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .window-identity > span:last-child { font: 600 13px var(--sans); letter-spacing: .01em; }
-.window-meta { color: oklch(.687 calc(.026 * var(--accent-chroma)) var(--accent-hue)); }
-.window-meta strong { color: var(--teal); }
 .window-app-mark { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid oklch(.383 calc(.037 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-card); background: oklch(.199 calc(.021 * var(--accent-chroma)) var(--accent-hue)); color: var(--teal); }
 .window-app-mark svg { width: 17px; height: 17px; }
 .window-controls { display: flex; gap: 6px; }
@@ -1679,7 +1677,7 @@ html[data-icon-size="large"] .desktop-icon-symbol { width: 62px; height: 62px; }
   .quest-toast { left: 8px; right: 8px; width: auto; top: 106px; }
   .window-edge { display: none; }
   .system-bar { height: 48px; padding: 0 12px; }
-  .system-division, .status-item, .window-meta, .taskbar-note { display: none; }
+  .system-division, .status-item, .taskbar-note { display: none; }
   .workspace { min-height: calc(100svh - 82px); overflow: visible; padding: 8px 8px 56px; }
   .desktop-icons { position: relative; inset: auto; width: min(100%, 340px); margin: 0 auto; display: grid; grid-template-columns: repeat(3, minmax(78px, 96px)); grid-auto-rows: auto; align-items: start; justify-content: center; gap: 12px 6px; padding: 18px 4px; }
   .desktop-icon { position: relative; inset: auto; width: 100%; min-height: 82px; padding: 6px 3px; font-size: 11px; touch-action: manipulation; }

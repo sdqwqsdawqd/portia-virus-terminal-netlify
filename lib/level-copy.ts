@@ -14,7 +14,6 @@ export const levelCopy = {
   archiveNoOpen: { heading: "Доступных записей нет", body: "Все записи базы требуют более высокого допуска." },
   sectionsNoOpen: { heading: "Доступных разделов нет", body: "Все разделы требуют более высокого допуска." },
   currentLevelPlaque: "ТЕКУЩИЙ УРОВЕНЬ ДОСТУПА",
-  archiveMeta: (level: number | null) => (level === null ? "ДОПУСК" : `ДОПУСК ${level}`),
   bootCheck: (level: number | null) => (level === null ? "ПРОВЕРКА ДОПУСКА… OK" : `ПРОВЕРКА ДОПУСКА… УРОВЕНЬ ${level}`),
   logLevel: (level: number) => `УРОВЕНЬ ${level}`,
   archivePath: (level: number) => `PORTIA / АРХИВ / УРОВЕНЬ ${level}`,

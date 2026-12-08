@@ -249,7 +249,8 @@ test("O-3 the recycle bin draws a closed file or virus as a row placeholder on i
 });
 
 test("O-3 the window counter counts the placeholders, and an empty bin means no files and no placeholders", () => {
-  assert.ok(desktop.includes('meta={`ФАЙЛОВ ${String(trashRows.length).padStart(2, "0")}`}'));
+  // Owner 2026-12-08: the window caption (meta) is gone from every window; the counter of the bin lives in its own list.
+  assert.doesNotMatch(desktop, / meta=/);
   assert.ok(desktop.includes("(content.redaction?.recycle.length ?? 0)"), "the empty state counts the placeholders");
 });
 
@@ -281,7 +282,7 @@ test("D-11/T-24-31 the «Устав» address is not in the client code: the win
 
 test("D-11/D-20 below the level the «Устав» window shows only the block; no frame, zoom bar or link is drawn, and the icon stays", () => {
   const windows = between(desktop, '{(["sheet", "charter"] as const).map((app) =>', "<AppWindow app=\"trash\"");
-  assert.ok(windows.includes('meta="ДОКУМЕНТ ОТДЕЛА"'));
+  assert.ok(!windows.includes("meta="), "owner 2026-12-08: no window caption");
   const charterBranch = windows.slice(windows.indexOf("charterClosed"));
   assert.ok(charterBranch.startsWith('charterClosed\n                ? <RedactedPlaceholder variant="block" level={charterClosed.requiredLevel} />'), "the closed test comes first and draws the block");
   assert.ok(charterBranch.indexOf("<RedactedPlaceholder") < charterBranch.indexOf("<EmbeddedDocument"), "the frame is behind the closed test");
@@ -298,8 +299,8 @@ test("LVL-05 the search index and the existence check of an app result use the l
 });
 
 test("D-15 the archive window title and the boot line show the level in Arabic digits, from the answer or from the gate decision", () => {
-  assert.ok(desktop.includes("levelCopy.archiveMeta("));
-  assert.ok(desktop.includes("contentReady ? shownViewerLevel(content, viewerLevel) : viewerLevel"));
+  // Owner 2026-12-08: the archive window has no caption any more («ДОПУСК 3» was passed and never drawn); the boot line keeps the level.
+  assert.ok(!desktop.includes("archiveMeta"));
   assert.ok(desktop.includes("levelCopy.bootCheck("));
   assert.ok(desktop.includes("<BootScreen visible={booting} level={viewerLevel} />"));
   for (const name of clientFiles) {
@@ -307,8 +308,6 @@ test("D-15 the archive window title and the boot line show the level in Arabic d
     assert.doesNotMatch(text, /ДОПУСК II|УРОВЕНЬ II/, `${name} shows a Roman numeral of the level`);
   }
   assert.doesNotMatch(desktop, /meta="ДОПУСК/, "the archive title is built from the level");
-  assert.equal(levelCopy.archiveMeta(3), "ДОПУСК 3");
-  assert.equal(levelCopy.archiveMeta(null), "ДОПУСК");
   assert.equal(levelCopy.bootCheck(3), "ПРОВЕРКА ДОПУСКА… УРОВЕНЬ 3");
   assert.equal(levelCopy.bootCheck(null), "ПРОВЕРКА ДОПУСКА… OK");
 });

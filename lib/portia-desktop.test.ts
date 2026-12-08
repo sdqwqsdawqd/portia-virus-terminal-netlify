@@ -192,8 +192,7 @@ test("promotion is a standalone desktop application with its own window geometry
   assert.ok(source.includes('<DesktopIcon app="promotion"'));
   assert.ok(source.includes('<AppWindow app="promotion"'));
   assert.ok(source.includes("visible={activeApp === \"promotion\" && !windows.promotion.minimized}"));
-  assert.ok(source.includes('meta="Повышение"'));
-  assert.ok(!source.includes('meta="Portia Promotion"'));
+  assert.ok(!source.includes(" meta="), "owner 2026-12-08: no window caption");
 });
 
 test("global search is built by buildSearchIndex from every existing collection and opens the owner app (D-13, D-14)", () => {
