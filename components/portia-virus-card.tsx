@@ -1,6 +1,6 @@
 "use client";
 
-import { VirusCalcPanel, calcNumberText, calcParamLabels, calcParams, calcSpanText } from "@/components/portia-virus-calc-panel";
+import { VirusCalcPanel, calcParamLabels, calcParams, calcSpanText } from "@/components/portia-virus-calc-panel";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { classificationOptions, mutationKindLabels, portiaTextKey, type Mutation, type PortiaContent, type RichTextDocument, type Virus } from "@/lib/portia-content";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
