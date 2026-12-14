@@ -1,4 +1,5 @@
 import { ACCESS_ORIGINS, type AccessLevel, type AccessOrigin } from "./access-levels.ts";
+import { DISCORD_HANDLE_PATTERN } from "./discord-handle.ts";
 import { isValidNickname, nicknameKey } from "./nickname.ts";
 
 export class UsersReplyError extends Error {
@@ -11,6 +12,11 @@ export class UsersReplyError extends Error {
 export type TableMark = "yes" | "no" | "unknown";
 export type UsersRosterStatus = "ok" | "degraded";
 
+// Owner 2026-12-14: the Discord given with the access request and whether the owner of that account answered «Это я» to the bot
+// (supabase/migrations/20261214000000_portia_users_discord.sql). The confirmed numeric id comes only with «confirmed».
+export type UsersDiscordState = "confirmed" | "denied" | "waiting";
+export type UsersDiscord = { handle: string; id: string | null; state: UsersDiscordState };
+
 export type UsersPendingRow = {
   id: string;
   nickname: string;
@@ -20,6 +26,7 @@ export type UsersPendingRow = {
   existingLevel: AccessLevel | null;
   canDecide: boolean;
   reason: UsersGuardReason;
+  discord?: UsersDiscord | null;
   tableMark?: TableMark;
 };
 
@@ -48,6 +55,7 @@ export type UsersPersonRow = {
   canRevoke: boolean;
   reason: UsersGuardReason;
   lastEvent: UsersEvent | null;
+  discord?: UsersDiscord | null;
   tableMark?: TableMark;
 };
 
@@ -145,9 +153,27 @@ function parseHistoryDetails(type: AccessEventType, value: unknown): UsersHistor
   return { count };
 }
 
+const discordIdPattern = /^[0-9]{17,20}$/u;
+
+/** Absent (the list before the 20261214 migration) and null both mean «no Discord»; anything malformed is an unexpected reply. */
+export function parseUsersDiscord(value: unknown): UsersDiscord | null {
+  if (value === undefined || value === null) return null;
+  if (!isRecord(value)) throw new UsersReplyError();
+  const { handle, id, state } = value;
+  if (
+    typeof handle !== "string" || !DISCORD_HANDLE_PATTERN.test(handle)
+    || (state !== "confirmed" && state !== "denied" && state !== "waiting")
+    || (state === "confirmed" ? typeof id !== "string" || !discordIdPattern.test(id) : id !== null)
+  ) throw new UsersReplyError();
+  return { handle, id: state === "confirmed" ? id as string : null, state };
+}
+
+// A list from before the 20261214 migration has no «discord» key; the row then carries none either.
+const withDiscord = (value: unknown): { discord?: UsersDiscord | null } => (value === undefined ? {} : { discord: parseUsersDiscord(value) });
+
 function parsePendingRow(value: unknown): UsersPendingRow {
   if (!isRecord(value)) throw new UsersReplyError();
-  const { id, nickname, nicknameKey: key, origin, createdAt, existingLevel, canDecide, reason } = value;
+  const { id, nickname, nicknameKey: key, origin, createdAt, existingLevel, canDecide, reason, discord } = value;
   if (
     typeof id !== "string" || !uuidPattern.test(id)
     || !isValidNickname(nickname)
@@ -157,12 +183,12 @@ function parsePendingRow(value: unknown): UsersPendingRow {
     || (existingLevel !== null && !isAccessLevel(existingLevel))
     || typeof canDecide !== "boolean"
   ) throw new UsersReplyError();
-  return { id, nickname, nicknameKey: key, origin: origin as AccessOrigin, createdAt, existingLevel, canDecide, reason: parseReason(reason) };
+  return { id, nickname, nicknameKey: key, origin: origin as AccessOrigin, createdAt, existingLevel, canDecide, reason: parseReason(reason), ...withDiscord(discord) };
 }
 
 function parsePersonRow(value: unknown): UsersPersonRow {
   if (!isRecord(value)) throw new UsersReplyError();
-  const { id, nickname, nicknameKey: key, origin, level, approvedAt, canSetLevel, canRevoke, reason, lastEvent } = value;
+  const { id, nickname, nicknameKey: key, origin, level, approvedAt, canSetLevel, canRevoke, reason, lastEvent, discord } = value;
   if (
     typeof id !== "string" || !uuidPattern.test(id)
     || !isValidNickname(nickname)
@@ -171,7 +197,7 @@ function parsePersonRow(value: unknown): UsersPersonRow {
     || !isAccessLevel(level) || !isDateString(approvedAt)
     || typeof canSetLevel !== "boolean" || typeof canRevoke !== "boolean"
   ) throw new UsersReplyError();
-  return { id, nickname, nicknameKey: key, origin: origin as AccessOrigin, level, approvedAt, canSetLevel, canRevoke, reason: parseReason(reason), lastEvent: parseEvent(lastEvent) };
+  return { id, nickname, nicknameKey: key, origin: origin as AccessOrigin, level, approvedAt, canSetLevel, canRevoke, reason: parseReason(reason), lastEvent: parseEvent(lastEvent), ...withDiscord(discord) };
 }
 
 function parseClosedRow(value: unknown): UsersClosedRow {
