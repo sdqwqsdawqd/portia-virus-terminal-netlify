@@ -3952,7 +3952,19 @@ a.rich-link:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px;
 .format-tools-label { color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font: 700 11px/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; }
 .format-text-tools .format-tools-label { margin-right: 2px; }
 .format-choice-row > button.format-link-button { max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.format-link-pages { flex: none; display: grid; gap: 8px; max-height: 176px; margin: 7px 9px 0; padding: 6px; overflow-y: auto; border: 1px solid oklch(.426 calc(.034 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-control); background: oklch(.179 calc(.017 * var(--accent-chroma)) var(--accent-hue)); }
+/* Owner 2026-12-14: the page of a link is picked in tabs by app, with a search, the pages under their sections and the level each needs. */
+.format-link-picker { flex: none; display: grid; gap: 6px; margin: 7px 9px 0; padding: 6px; border: 1px solid oklch(.426 calc(.034 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-control); background: oklch(.179 calc(.017 * var(--accent-chroma)) var(--accent-hue)); }
+.format-link-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.format-link-apps > button small { margin-left: 3px; opacity: .7; font-size: 11px; }
+.format-link-search { flex: 1 1 140px; min-width: 0; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-control); background: oklch(.15 calc(.015 * var(--accent-chroma)) var(--accent-hue)); color: var(--ink, inherit); font: 400 12px/1.3 var(--sans); }
+.format-link-search:focus-visible { border-color: var(--teal); outline: none; }
+.format-link-pages { display: grid; gap: 8px; max-height: 220px; overflow-y: auto; }
+.format-link-page { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.format-link-page > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.format-link-page.is-section { font-weight: 700; }
+.format-link-page.is-sub { padding-left: 18px; }
+.format-link-level { flex: none; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font: 700 11px/1 var(--sans); letter-spacing: .04em; }
+.format-link-note { margin: 0; padding: 0 4px; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font: 400 11px/1.35 var(--sans); }
 .format-link-group { display: grid; gap: 1px; }
 .format-link-group > .format-tools-label { padding: 0 6px 2px; }
 .format-link-page { box-sizing: border-box; width: 100%; min-height: 0; padding: 4px 6px; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: oklch(.812 calc(.02 * var(--accent-chroma)) var(--accent-hue)); font: 400 12px/1.3 var(--sans); text-align: left; cursor: pointer; }
@@ -3988,6 +4000,58 @@ html[data-motion="full"] .removed-toast { animation: fade-in 220ms var(--ease-ou
 .live-add-slot.is-open { display: block; margin: -10px 0; }
 .live-add-slot.is-open::before { content: none; }
 .live-add-slot.is-open > .live-add-bar { margin-top: 0; }
+/* Owner 2026-12-14: «Слева · По центру · Справа» of a lone photo of «Информация», small on the photo's lower corner. */
+.info-figures > .live-block[data-cell="single"] { position: relative; }
+.live-photo-place { position: absolute; bottom: 8px; left: 8px; z-index: 4; display: flex; gap: 2px; padding: 2px; border-radius: var(--radius-control); background: oklch(.16 calc(.012 * var(--accent-chroma)) var(--accent-hue) / .72); backdrop-filter: blur(3px); }
+.live-surface .live-photo-place > button.live-button { min-height: 22px; padding: 2px 7px; font-size: 11px; }
+.live-surface .live-photo-place > button.live-button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
+/* Owner 2026-12-14 (editor rework): on a PC the launch of the format panel is a quick row just over the line being edited (FormatLaunchButton),
+   not a tab at the right edge of the screen; it hides while no text is being edited. The phone keeps its docked button. */
+.global-format-launch[hidden] { display: none !important; }
+@media (width > 900px) {
+  .global-format-launch[data-anchored] { right: auto; height: auto; transform: none; display: flex; align-items: stretch; gap: 4px; padding: 3px; border: 1px solid oklch(.504 calc(.062 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-control); background: oklch(.187 calc(.02 * var(--accent-chroma)) var(--accent-hue) / .96); box-shadow: 0 8px 24px rgba(0,0,0,.42); pointer-events: auto; }
+  .global-format-launch[data-anchored] > small, .global-format-launch[data-anchored] > button > em { display: none; }
+  .global-format-launch[data-anchored] > button { width: auto; min-height: 30px; padding: 4px 9px; border-color: transparent; background: transparent; box-shadow: none; backdrop-filter: none; opacity: 1; }
+  .global-format-launch[data-anchored] > button[aria-expanded="true"] { border-color: var(--teal); background: oklch(.25 calc(.04 * var(--accent-chroma)) var(--accent-hue)); }
+  .format-quick-row { display: flex; align-items: stretch; gap: 2px; padding-right: 4px; border-right: 1px solid oklch(.38 calc(.04 * var(--accent-chroma)) var(--accent-hue)); }
+  .format-quick-row > button { min-height: 30px; padding: 4px 9px; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: oklch(.89 calc(.04 * var(--accent-chroma)) var(--accent-hue)); font: 700 11px var(--sans); letter-spacing: .03em; white-space: nowrap; cursor: pointer; }
+  .format-quick-row > button:focus-visible { border-color: var(--teal); background: oklch(.25 calc(.04 * var(--accent-chroma)) var(--accent-hue)); }
+  .format-quick-row > button:disabled { opacity: .45; cursor: default; }
+  .format-quick-row > .format-quick-bold { min-width: 30px; font-weight: 900; font-size: 13px; }
+}
+
+/* Editor rework (owner 2026-12-14), «Информация» in the editor.
+   4. The «+» between blocks opens its bar as a popover over the article (LiveAddSlot), so the text below stays where it is. The «+» is faint while
+   the pointer is elsewhere in the article and clear under the pointer. The bar «В конец …» ends the article (not sticky at its top any more). */
+.live-surface .live-add-slot.is-open { display: flex; margin: -14px 0; }
+.live-surface .info-blocks > .live-add-slot.is-open { display: flex; margin: 1px 0; }
+.live-surface .live-add-slot.is-open > button.live-add-slot-toggle { opacity: 1; border-color: var(--teal); background: var(--teal-soft); }
+.live-add-pop { position: absolute; top: calc(100% + 4px); left: 50%; z-index: 30; width: max-content; max-width: min(560px, 92vw); padding: 8px 10px; transform: translateX(-50%); border: 1px solid var(--teal); border-radius: var(--radius-card); background: oklch(.205 calc(.019 * var(--accent-chroma)) var(--accent-hue)); box-shadow: 0 10px 28px rgba(0,0,0,.45); }
+.live-add-pop > .live-add-bar { margin-top: 0; flex-wrap: nowrap; }
+@media (hover: hover) {
+  .live-surface .info-blocks .live-add-slot:not(.is-open) > button.live-add-slot-toggle { opacity: 0; transition: opacity 120ms var(--ease-out); }
+  .live-surface .info-blocks:hover .live-add-slot:not(.is-open) > button.live-add-slot-toggle { opacity: .35; }
+  .live-surface .info-blocks .live-add-slot:not(.is-open):is(:hover, :focus-within) > button.live-add-slot-toggle { opacity: 1; }
+}
+.live-surface .info-document .live-article-add { margin: 26px 0 0; padding: 12px 0 0; border-top: 1px dashed var(--line); border-bottom: 0; background: transparent; }
+@media (width > 900px) { .live-surface .info-document .live-article-add { position: relative; top: auto; } }
+
+/* 3. The tools of a text, a heading or a table stand in the margin left of it — the handle to drag, under it the ×, both only under the pointer
+   or while the block is edited — never over the words. A photo keeps its own tools on the picture. */
+@media (width > 900px) {
+  .live-surface .info-blocks .live-block:not(:has(.live-image)) > .live-remove-wrap { top: 32px; right: auto; left: -30px; opacity: 0; transition: opacity 120ms var(--ease-out); }
+  .live-surface .info-blocks .live-block:not(:has(.live-image)) > .live-remove-wrap > .live-remove { width: 22px; height: 22px; }
+  .live-surface .info-blocks .live-block:not(:has(.live-image)):focus-within > .live-remove-wrap { opacity: 1; }
+  .live-surface .info-blocks .live-block:not(:has(.live-image)) > button.order-drag-handle { top: -2px; left: -30px; }
+}
+@media (width > 900px) and (hover: hover) {
+  .live-surface .info-blocks .live-block:not(:has(.live-image)):hover > .live-remove-wrap { opacity: 1; }
+}
+@media (width > 900px) and (hover: hover) {
+  .global-format-launch[data-anchored] > button:hover { width: auto; border-color: var(--teal); background: oklch(.25 calc(.04 * var(--accent-chroma)) var(--accent-hue)); }
+  .format-quick-row > button:hover:not(:disabled) { border-color: var(--teal); background: oklch(.25 calc(.04 * var(--accent-chroma)) var(--accent-hue)); }
+}
+
 /* Owner 2026-11-26 (batch 11): «Информация» — the bar «Добавить в «…»: …» heads the article under the title and its level and stays at the top of
    the article while it scrolls; an opaque strip of the article's own dark with a hairline under it, so the text passes beneath it. */
 .live-surface .info-document .live-article-add { position: relative; z-index: 6; margin: 0 0 18px; padding: 8px 0; border-bottom: 1px solid var(--line); background: oklch(.205 calc(.019 * var(--accent-chroma)) var(--accent-hue)); }
@@ -4154,19 +4218,31 @@ body { -webkit-user-select: none; user-select: none; }
 .info-figure .info-figure-frame > .portia-image:not(.guide-photo-blur), .info-figure .info-figure-frame > .portia-image.is-loaded:not(.guide-photo-blur) { width: 100%; height: 100%; max-height: none; aspect-ratio: auto !important; border: 0; }
 .info-figure .info-figure-frame[data-ratio="natural"] > .portia-image:not(.guide-photo-blur), .info-figure .info-figure-frame[data-ratio="natural"] > .portia-image.is-loaded:not(.guide-photo-blur) { width: min(100cqw, 100cqh * (var(--info-natural-ratio))); height: auto; aspect-ratio: var(--info-natural-ratio) !important; }
 .info-figure-empty { display: grid; place-items: center; width: 100%; aspect-ratio: var(--portia-image-ratio, 4 / 3); max-height: var(--info-figure-cap, none); border: 1px dashed var(--line); border-radius: var(--radius-card); background: var(--panel-2); color: var(--muted); font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; }
-/* Owner 2026-11-28 space audit (step 13): an article of 1100px or wider (a maximized window from 1600px) puts a lone photo beside the facts table or
-   the text that follows it — the photo at its own size at most (owner rule 2026-11-27: never enlarged) and at most min(50svh, 520px) high, the
-   table or text takes the rest of the row. Every other block keeps a row of its own. The editor's live article is the same (its «+» between the two
-   stands between them). A narrower article is unchanged. */
+/* Owner 2026-11-28 space audit (step 13), reworked 2026-12-14 («фото стоят криво: сверху слева, снизу вообще не по тексту»): a lone photo has a
+   place (lib/info-figures.ts, infoPhotoPlace; the editor's «Слева · По центру · Справа» on the photo). In an article of 900px or wider a photo
+   «слева» or «справа» stands on that side and the text, headings and tables after it stand beside it, in the rest of the row, until the photo
+   ends; what comes after it goes on under the photo. A photo «по центру» stands alone in the middle of the column. A video and a run of several
+   photos always take the whole width. A narrower article keeps one block per row, the lone photo on its side or in the middle. The editor's
+   live article is the same: its «+» between the photo and the text stands beside the photo, and opened it is a bar in the same place. */
 .info-document { container: info-article / inline-size; }
-@container info-article (min-width: 1100px) {
-  .info-blocks { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 26px 28px; }
-  .info-blocks > * { flex: 1 1 100%; min-width: 0; }
-  .info-blocks > .info-figures:has(> [data-cell="single"]):is(:has(+ :is(.info-ledger, .info-document-copy)), :has(+ .live-add-slot + .live-block > :is(.live-table, .live-rich))) { flex: 0 1 auto; }
-  .info-blocks > .info-figures:has(> [data-cell="single"]):is(:has(+ :is(.info-ledger, .info-document-copy)), :has(+ .live-add-slot + .live-block > :is(.live-table, .live-rich))) [data-cell="single"] { --info-single-cap: min(50svh, 520px); }
-  .info-blocks > .info-figures:has(> [data-cell="single"]) + :is(.info-ledger, .info-document-copy),
-  .info-blocks > .info-figures:has(> [data-cell="single"]) + .live-add-slot + .live-block:has(> :is(.live-table, .live-rich)) { flex: 1 1 0; }
-  .info-blocks > .info-figures:has(> [data-cell="single"]) + .live-add-slot:has(+ .live-block > :is(.live-table, .live-rich)) { flex: 0 0 26px; align-self: center; margin: 0 -27px; } /* it stands in the 28px gap, so the editor matches the site */
+.info-figures[data-place="center"] > [data-cell="single"] { justify-self: center; }
+.info-figures[data-place="right"] > [data-cell="single"] { justify-self: end; }
+@container info-article (min-width: 900px) {
+  .info-blocks { display: flow-root; }
+  .info-blocks > * { min-width: 0; }
+  .info-blocks > :not(.live-add-slot) + :not(.live-add-slot) { margin-top: 26px; }
+  .info-blocks > .live-add-slot { margin: 1px 0; }
+  .info-blocks > .live-add-slot + * { margin-top: 1px; }
+  /* What stands beside a photo is a box of its own (it never runs under the picture, so the editor's tools of the text stay on the text). */
+  .info-blocks > :is(.info-document-copy, .info-block-heading, .info-ledger, .live-block, .live-add-slot) { display: flow-root; }
+  .info-blocks > .live-add-slot { display: flex; }
+  .info-blocks > :is(.info-figures, .info-video-card, .live-block:has(> .info-video-card)) { clear: both; }
+  .info-blocks > .info-figures:is([data-place="left"], [data-place="right"]) { width: fit-content; max-width: 50%; margin-bottom: 26px; }
+  .info-blocks > .info-figures[data-place="left"] { float: left; margin-right: 28px; }
+  .info-blocks > .info-figures[data-place="right"] { float: right; margin-left: 28px; }
+  .info-blocks > .info-figures:is([data-place="left"], [data-place="right"]) [data-cell="single"] { --info-single-cap: min(50svh, 520px); }
+  .info-blocks > .info-figures:is([data-place="left"], [data-place="right"]) + * { margin-top: 0; }
+  .info-blocks > .info-figures:is([data-place="left"], [data-place="right"]) + .live-add-slot + * { margin-top: 0; }
 }
 /* Owner 2026-11-25 (third pass): a video of «Информация» is a low card over the whole width — YouTube's preview (at most 240px, never enlarged),
    the title and two compact actions; it plays in a dialog sized to the screen (16:9 plus its bar). The 820px .info-block-video stays for the dialog's

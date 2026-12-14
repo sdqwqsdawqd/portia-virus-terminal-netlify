@@ -11,6 +11,8 @@ import type { RichTextDocument, RichTextStyle } from "@/lib/portia-content";
 import { applyRichTextStyle, fieldSelectionStep, rangeHasStyle, rangeIsPlain, removeRichTextStyleKeys, replaceRichTextRuns, resetRichTextStyle, resolveRange, richTextStyleAt, stylePresets, togglePreset, type FieldSelectionEvent, type FieldSelectionState } from "@/lib/rich-text-style";
 import { clipboardStyleKeys, insertRuns, PORTIA_RUNS_TYPE, runsForClipboard, runsFromClipboard } from "@/lib/rich-text-clipboard";
 import { continueList, listMarker, removeEmptyMarker, toggleList, type ListKind } from "@/lib/rich-text-lists";
+import { LINK_PAGE_APPS, linkPageApp, linkPageGroups, type LinkPage, type LinkPageApp } from "@/lib/link-pages";
+import { levelChipText } from "@/lib/info-index-filter";
 import { clampPanelOffset, clampPanelSize, initialPanelOffset, parsePanelPlacement, type PanelOffset, type PanelPlacement } from "@/lib/panel-position";
 
 export type FormatTarget = {
@@ -30,8 +32,10 @@ export type FormatTarget = {
   links?: FormatLinkPage[];
 };
 
-/** A page a link between articles may lead to: `value` is the stored link (lib/rich-link.ts), `group` and `label` are what the panel lists. */
-export type FormatLinkPage = { group: string; value: string; label: string };
+/** A page a link between articles may lead to (lib/link-pages.ts): `value` is the stored link (lib/rich-link.ts), the rest is what the panel lists. */
+export type FormatLinkPage = LinkPage;
+
+const linkAppNames: Record<LinkPageApp, string> = { info: "Информация", guide: "Справочник" };
 
 let gestureCounter = 0;
 
@@ -202,6 +206,45 @@ export function findFormatField(key: string) {
   return window.document.querySelector<HTMLElement>(`[data-format-key="${CSS.escape(key)}"]`);
 }
 
+/** The text offset under a screen point inside `root` (null when the point is not over its text). */
+export function textOffsetAtPoint(root: HTMLElement, x: number, y: number): number | null {
+  const doc = window.document as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null };
+  let node: Node | null = null;
+  let offset = 0;
+  const position = doc.caretPositionFromPoint?.(x, y);
+  if (position) { node = position.offsetNode; offset = position.offset; }
+  else {
+    const range = doc.caretRangeFromPoint?.(x, y);
+    if (range) { node = range.startContainer; offset = range.startOffset; }
+  }
+  if (!node || !root.contains(node)) return null;
+  const before = window.document.createRange();
+  before.selectNodeContents(root);
+  before.setEnd(node, offset);
+  return before.toString().length;
+}
+
+/**
+ * Owner 2026-12-14 (editor rework): the first press on a text at rest opens its field with the caret where the press landed, not at the start.
+ * The field is drawn in the place of the text, so the same screen point is tried first; the offset read from the text at rest is the fallback.
+ */
+export function placeFormatFieldCaret(key: string, point: { x: number; y: number; offset: number | null }) {
+  const field = findFormatField(key);
+  if (!field || window.document.activeElement !== field) return;
+  const offset = textOffsetAtPoint(field, point.x, point.y) ?? point.offset;
+  if (offset === null) return;
+  const range = rangeFromOffsets(field, { start: offset, end: offset });
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+}
+
+/** The caret (the start of the selection) in the field of `key`, in characters of its text; null when the selection is not in that field. */
+export function formatFieldCaret(key: string): number | null {
+  const field = findFormatField(key);
+  return field ? selectionOffsets(field)?.start ?? null : null;
+}
+
 export function FormattedTextarea({ label, area, value, document, formatKey, onChange, onActivate, tall = false, hint, placeholder }: {
   label: string;
   area: DisplayArea;
@@ -265,6 +308,26 @@ export function FormattedTextarea({ label, area, value, document, formatKey, onC
     onChange(nextValue, nextDocument);
     onActivate({ key: formatKey, title: label, value: nextValue, document: nextDocument, selection, area, onCommit: onChange, gesture: gestureRef.current, fragments: [], peers: {} });
   };
+
+  // Owner 2026-12-14 (editor rework): the quick row over the text (FormatLaunchButton) styles the selection, else the word under the caret,
+  // through the field's own commit, so undo, the save and the panel see it like any other edit.
+  const quickRef = useRef<(op: QuickFormat) => void>(() => {});
+  useLayoutEffect(() => { quickRef.current = (op) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const text = currentDocument.runs.map((run) => run.text).join("");
+    const selection = editorSelection(editor, text);
+    const range = resolveRange(text, selection);
+    if (!range) return;
+    commitEditorDocument(editor, quickFormatDocument(op, currentDocument, range.from, range.to), selection);
+  }; });
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const run = (event: Event) => quickRef.current((event as CustomEvent<QuickFormat>).detail);
+    editor.addEventListener(QUICK_FORMAT_EVENT, run);
+    return () => editor.removeEventListener(QUICK_FORMAT_EVENT, run);
+  }, []);
 
   useLayoutEffect(() => {
     const editor = editorRef.current;
@@ -403,14 +466,133 @@ export function joinFormatTarget(prev: FormatTarget | null, target: FormatTarget
   return { ...target, fragments, peers: kept };
 }
 
+/** Owner 2026-12-14 (editor rework): the styles of the quick row over the text. */
+export type QuickFormat = "plain" | "heading" | "important" | "bold";
+const QUICK_FORMAT_EVENT = "portia-quick-format";
+const OPEN_LINK_EVENT = "portia-format-open-link";
+// Set by «Ссылка» of the quick row just before it opens the panel: the panel opens with its page list shown.
+let linkOnOpen = false;
+const boldStyle: RichTextStyle = { fontWeight: 800 };
+
+export function quickFormatDocument(op: QuickFormat, document: RichTextDocument, from: number, to: number): RichTextDocument {
+  if (op === "plain") return resetRichTextStyle(document, from, to);
+  if (op === "heading" || op === "important") return togglePreset(document, from, to, stylePresets[op]);
+  return rangeHasStyle(document, from, to, boldStyle) ? removeRichTextStyleKeys(document, from, to, ["fontWeight"]) : applyRichTextStyle(document, from, to, boldStyle);
+}
+
+/** Extra buttons of a field's quick row (live «Информация»: «Фото» at the caret), by format key. */
+export type QuickAction = { id: string; label: string; title: string; disabled?: boolean; run: () => void };
+const quickActions = new Map<string, QuickAction[]>();
+const quickActionListeners = new Set<() => void>();
+export function setQuickActions(key: string, actions: QuickAction[] | null) {
+  if (actions) quickActions.set(key, actions); else quickActions.delete(key);
+  for (const listener of quickActionListeners) listener();
+}
+function useQuickActions(key: string | null): QuickAction[] {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const listener = () => bump((value) => value + 1);
+    quickActionListeners.add(listener);
+    return () => { quickActionListeners.delete(listener); };
+  }, []);
+  return key ? quickActions.get(key) ?? [] : [];
+}
+
+type LaunchPlace = { top: number; left: number } | "hidden" | null;
+const QUICK_ROW_GAP = 8;
+const SYSTEM_BAR = 56;
+
+/** The rectangle the quick row stands over: the selection (its first line), else the caret's line, else the field. */
+function anchorRect(field: HTMLElement): DOMRect {
+  const selection = window.getSelection();
+  if (selection?.rangeCount && field.contains(selection.anchorNode)) {
+    const range = selection.getRangeAt(0);
+    const first = range.getClientRects()[0] ?? range.getBoundingClientRect();
+    if (first && (first.width || first.height)) return first;
+    // A bare caret at a line edge has no box in some browsers: measure the character after it.
+    const probe = range.cloneRange();
+    try { probe.setEnd(range.startContainer, Math.min((range.startContainer.textContent ?? "").length, range.startOffset + 1)); } catch { /* not a text node */ }
+    const box = probe.getClientRects()[0];
+    if (box && (box.width || box.height)) return box;
+  }
+  return field.getBoundingClientRect();
+}
+
+/**
+ * PC: the row stands just over the line being edited (under it when the line is at the top of the screen) while the field has the focus or the
+ * panel is open; otherwise it hides, so nothing covers the text at rest. Phone: null, the docked button of the stylesheet stays.
+ */
+function useLaunchPlace(formatKey: string | null, open: boolean, row: React.RefObject<HTMLDivElement | null>): LaunchPlace {
+  const [place, setPlace] = useState<LaunchPlace>(() => (typeof window !== "undefined" && window.matchMedia("(max-width: 900px)").matches ? null : "hidden"));
+  useLayoutEffect(() => {
+    if (!formatKey) return;
+    const phone = window.matchMedia("(max-width: 900px)");
+    let frame = 0;
+    const measure = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        if (phone.matches) { setPlace(null); return; }
+        const field = findFormatField(formatKey);
+        const active = window.document.activeElement;
+        const inTools = active instanceof Element && active.closest(".floating-text-format, .global-format-launch") !== null;
+        if (!field || (active !== field && !inTools && !open)) { setPlace("hidden"); return; }
+        if (active !== field) return;
+        const rect = anchorRect(field);
+        const width = row.current?.offsetWidth ?? 320;
+        const height = row.current?.offsetHeight ?? 36;
+        let top = rect.top - height - QUICK_ROW_GAP;
+        if (top < SYSTEM_BAR) top = rect.bottom + QUICK_ROW_GAP;
+        const left = Math.max(8, Math.min(rect.left, document.documentElement.clientWidth - width - 8));
+        setPlace((current) => (current && current !== "hidden" && current.top === top && current.left === left ? current : { top, left }));
+      });
+    };
+    measure();
+    const events: [EventTarget, string, boolean][] = [[window.document, "selectionchange", false], [window, "scroll", true], [window, "resize", false], [window.document, "focusin", false], [window.document, "focusout", false], [window.document, "input", true]];
+    for (const [target, name, capture] of events) target.addEventListener(name, measure, capture);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      for (const [target, name, capture] of events) target.removeEventListener(name, measure, capture);
+    };
+  }, [formatKey, open, row]);
+  return place;
+}
+
 /** The one launch button of the format panel. Its accessible name holds the visible text (WCAG 2.5.3, lib/format-launch.ts).
  * Owner 2026-11-27 (audit step 3): it is drawn only while a formatted text is chosen; with no text chosen there is nothing to
  * format, and a disabled pencil at the edge of the screen only covered the content (on phones too). */
 export function FormatLaunchButton({ target, open, onToggle }: { target: FormatTarget | null; open: boolean; onToggle: () => void }) {
   const labels = formatLaunchLabels(target ? target.title : null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const place = useLaunchPlace(target?.key ?? null, open, rowRef);
+  const extras = useQuickActions(target?.key ?? null);
+  // The place is written on the element itself (the stylesheet reads data-anchored; hidden hides the row while no text is edited).
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    row.toggleAttribute("data-anchored", place !== null);
+    row.hidden = place === "hidden";
+    row.style.top = place && place !== "hidden" ? `${place.top}px` : "";
+    row.style.left = place && place !== "hidden" ? `${place.left}px` : "";
+  });
   if (!target) return null;
+  const anchored = place !== null;
+  const keep = (event: React.PointerEvent | React.MouseEvent) => event.preventDefault();
+  const quick = (op: QuickFormat) => findFormatField(target.key)?.dispatchEvent(new CustomEvent(QUICK_FORMAT_EVENT, { detail: op }));
+  const openLink = () => {
+    if (open) { window.dispatchEvent(new Event(OPEN_LINK_EVENT)); return; }
+    linkOnOpen = true;
+    onToggle();
+  };
   return (
     <div className="global-format-launch">
+      {anchored && <div className="format-quick-row" role="toolbar" aria-label="Быстрое оформление">
+        <button type="button" onPointerDown={keep} onMouseDown={keep} title="Снять оформление" onClick={() => quick("plain")}>Обычный</button>
+        <button type="button" onPointerDown={keep} onMouseDown={keep} title="Крупно и жирно" onClick={() => quick("heading")}>Заголовок</button>
+        <button type="button" onPointerDown={keep} onMouseDown={keep} title="Красным, полужирно" onClick={() => quick("important")}>Важно</button>
+        <button type="button" className="format-quick-bold" onPointerDown={keep} onMouseDown={keep} title="Жирный" aria-label="Жирный" onClick={() => quick("bold")}>Ж</button>
+        {target.links && <button type="button" onPointerDown={keep} onMouseDown={keep} title="Ссылка на раздел или карточку" onClick={openLink}>Ссылка</button>}
+        {extras.map((action) => <button key={action.id} type="button" disabled={action.disabled} onPointerDown={keep} onMouseDown={keep} title={action.title} onClick={action.run}>{action.label}</button>)}
+      </div>}
       <button
         type="button"
         disabled={!target}
@@ -428,7 +610,8 @@ export function FormatLaunchButton({ target, open, onToggle }: { target: FormatT
         <strong>{labels.visibleLabel}</strong>
         {target && <em>{labels.visibleTitle}</em>}
       </button>
-      <small>{labels.hint}</small>
+      {/* The hint is always drawn, so its parent (the row) is reached through it. */}
+      <small ref={(node) => { rowRef.current = node?.parentElement instanceof HTMLDivElement ? node.parentElement : null; }}>{labels.hint}</small>
     </div>
   );
 }
@@ -610,7 +793,12 @@ export function FloatingTextFormatPanel({ target, previewSurface, onPreviewSurfa
   // Owner 2026-11-27 (batch 13): a link between articles is set here, like any style: select words, «Ссылка ▾», pick the page; «Убрать ссылку» takes it off.
   const links = target.links;
   const lists = target.area !== "assistant";
-  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(() => { const asked = linkOnOpen; linkOnOpen = false; return asked; });
+  useEffect(() => {
+    const show = () => setLinkOpen(true);
+    window.addEventListener(OPEN_LINK_EVENT, show);
+    return () => window.removeEventListener(OPEN_LINK_EVENT, show);
+  }, []);
   const linkAt = multi ? (set[0] ? richTextStyleAt(docFor(set[0].key), set[0].from).link : undefined) : range ? richTextStyleAt(target.document, range.from).link : undefined;
   const linkedPage = linkAt ? links?.find((page) => page.value === linkAt) : undefined;
   const applyLink = (value: string | null) => {
@@ -618,7 +806,12 @@ export function FloatingTextFormatPanel({ target, previewSurface, onPreviewSurfa
     setLinkOpen(false);
   };
   const pickLink = (event: React.MouseEvent<HTMLButtonElement>) => applyLink(event.currentTarget.value);
-  const linkGroups = links ? [...new Set(links.map((page) => page.group))].map((group) => [group, links.filter((page) => page.group === group)] as const) : [];
+  // Owner 2026-12-14 («длинный список сверху вниз, долго искать»): one tab per app, a search over the titles, the pages under their sections,
+  // the level each page needs beside it. The tab opens on the app of the link already set.
+  const [linkApp, setLinkApp] = useState<LinkPageApp | null>(null);
+  const [linkQuery, setLinkQuery] = useState("");
+  const shownApp: LinkPageApp = linkApp ?? linkPageApp(linkAt) ?? "info";
+  const linkGroups = links ? linkPageGroups(links, shownApp, linkQuery) : [];
 
   // D-02: the preset leaves when every fragment already carries it, else it is applied to every fragment.
   const togglePresetStyle = (name: string, preset: RichTextStyle) => {
@@ -821,11 +1014,20 @@ export function FloatingTextFormatPanel({ target, previewSurface, onPreviewSurfa
         {linkAt && <button type="button" disabled={!hasTarget} onClick={() => applyLink(null)}>Убрать ссылку</button>}
       </div>}
     </div>}
-    {links && linkOpen && hasTarget && <div className="format-link-pages" role="group" aria-label="Страница для ссылки">
-      {linkGroups.length ? linkGroups.map(([group, list]) => <div key={group} className="format-link-group" role="group" aria-label={group}>
-        <span className="format-tools-label">{group}</span>
-        {list.map((page) => <button key={page.value} type="button" className="format-link-page" value={page.value} aria-pressed={linkAt === page.value} onClick={pickLink}>{page.label}</button>)}
-      </div>) : <p className="format-link-none">Нет страниц</p>}
+    {links && linkOpen && hasTarget && <div className="format-link-picker" role="group" aria-label="Страница для ссылки">
+      <div className="format-link-head">
+        <div className="format-link-apps format-choice-row" role="group" aria-label="Приложение">
+          {LINK_PAGE_APPS.map((app) => <button key={app} type="button" className={shownApp === app ? "selected" : ""} aria-pressed={shownApp === app} onClick={() => setLinkApp(app)}>{linkAppNames[app]} <small>{links.filter((page) => page.app === app).length}</small></button>)}
+        </div>
+        <input type="search" className="format-link-search" value={linkQuery} placeholder="Поиск страницы" aria-label="Поиск страницы" onChange={(event) => setLinkQuery(event.target.value)} />
+      </div>
+      <div className="format-link-pages">
+        {linkGroups.length ? linkGroups.map((group) => <div key={group.section} className="format-link-group" role="group" aria-label={group.section}>
+          {shownApp === "guide" && <span className="format-tools-label">{group.section}</span>}
+          {group.pages.map((page) => <button key={page.value} type="button" className={`format-link-page${page.sub ? " is-sub" : ""}${shownApp === "info" && !page.sub ? " is-section" : ""}`} value={page.value} aria-pressed={linkAt === page.value} onClick={pickLink}><span>{page.label}</span><small className="format-link-level" title={page.level > 1 ? `Откроется с уровня ${page.level}` : "Открыто всем"}>{levelChipText(page.level)}</small></button>)}
+        </div>) : <p className="format-link-none">{linkQuery.trim() ? "Ничего не найдено" : "Нет страниц"}</p>}
+      </div>
+      <p className="format-link-note">Без доступа к странице — просто слова</p>
     </div>}
     <div className="format-tabs format-choice-row" role="tablist" aria-label="Группы оформления">
       {([["color", "Цвет"], ["size", "Размер"], ["background", "Фон"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}>{label}</button>)}

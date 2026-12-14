@@ -63,6 +63,8 @@ const migrationHashes: Record<string, string> = {
   "20261203000000_portia_access_discord.sql": "b47b690acc621ac660ae4221d199f91773a5dc6f53d28368cca07b42e5715931",
   // Owner 2026-12-07 (bot, step 2): «/задания» and «вам выданы задания» to the confirmed Discord; applied nowhere.
   "20261207000000_portia_bot_tasks.sql": "8ccd16499fa6cb8b15c68119d56c4e35b6e3b8cf6dc559e6bfdd1844057790fa",
+  // Owner 2026-12-14: Discord of an access request and its confirmation in the «Пользователи» tab; applied nowhere.
+  "20261214000000_portia_users_discord.sql": "5787164d5947d01e64db556f5862a2613729e5a26ac5ce64962296ec82482655",
 };
 
 const baselineName = "20261101000000_portia_baseline.sql";

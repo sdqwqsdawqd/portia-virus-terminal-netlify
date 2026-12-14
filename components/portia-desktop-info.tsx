@@ -8,7 +8,7 @@ import { FormattedText } from "@/components/portia-desktop-dossier";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { GuidePhotoViewer, YoutubeFigure, type GuideViewItem } from "@/components/portia-desktop-documents";
 import { guideBlockRuns } from "@/lib/guide-card-panel";
-import { infoFigureCells, infoFrameRatio, infoSingleStyle, infoYoutubeThumb, type InfoFigureCell } from "@/lib/info-figures";
+import { infoFigureCells, infoFrameRatio, infoPhotoPlace, infoSingleStyle, infoYoutubeThumb, type InfoFigureCell } from "@/lib/info-figures";
 import { normalizeImageFraming } from "@/lib/image-framing";
 import { PortiaImage } from "@/components/portia-desktop-media";
 import { mediaBox } from "@/lib/media-box";
@@ -43,14 +43,16 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
   // The viewer walks through the photos the visitor sees in this article, in order. Owner 2026-11-26: the editor opens the same viewer.
   const viewItems: GuideViewItem[] = blocks.flatMap((block) => (block.type === "photo" && block.url.trim() ? [{ key: block.id, src: block.url, caption: "" }] : []));
   const openView = (blockId: string) => { const index = viewItems.findIndex((item) => item.key === blockId); if (index >= 0) setViewing(index); };
-  const shownBlock = (id: string, cell?: InfoFigureCell) => {
+  const shownBlock = (id: string, cell?: InfoFigureCell, place?: "left" | "center" | "right") => {
     const block = blockById.get(id);
     if (!block) return null;
     const view = <InfoBlockView key={block.id} block={block} ownerId={owner.id} title={title} formattedText={formattedText} cell={cell} onViewPhoto={openView} onPlayVideo={setVideo} />;
     if (!live) return view;
     // LIVE-02: a block is a row of the order list; its keyboard button and its remove stand inside it. In a run of figures the row itself is the cell.
     const order = live.order({ kind: "info-blocks", subsectionId: owner.id }, blockIndex.get(id) ?? 0, "");
-    return <div className="live-block" key={block.id} data-cell={cell} data-live-id={block.id} {...order.rowProps}>{order.handle}{view}{live.remove({ kind: "info-block", subsectionId: owner.id, blockId: block.id }, "")}</div>;
+    // Owner 2026-12-14: a lone photo carries «Слева · По центру · Справа» — where it stands against the text after it.
+    const placeChoice = place && live.choice({ kind: "info-photo-align", subsectionId: owner.id, blockId: block.id }, place, { label: "Где стоит фото", options: photoPlaceOptions });
+    return <div className="live-block" key={block.id} data-cell={cell} data-live-id={block.id} {...order.rowProps}>{order.handle}{view}{placeChoice}{live.remove({ kind: "info-block", subsectionId: owner.id, blockId: block.id }, "")}</div>;
   };
   // Owner 2026-11-25: photos that follow each other form one run; the live mode counts an empty photo too.
   const runs = guideBlockRuns(blocks, Boolean(live));
@@ -61,10 +63,14 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
     // Owner 2026-11-25 (third pass): a run is a set of article figures, its cells by its count (lib/info-figures.ts). Owner 2026-11-27 (batch 14):
     // the editor marks it data-sort-run — a dragged text lands before or after the run, never between its photos.
     const cells = infoFigureCells(run.ids.length);
-    const figures = <div className="info-figures" data-count={run.ids.length} data-sort-run={live ? "" : undefined} key={`figures-${run.ids[0]}`}>{run.ids.map((id, index) => shownBlock(id, cells[index]))}</div>;
+    // Owner 2026-12-14: a lone photo stands left or right beside the text after it (the text flows around it), or alone in the middle.
+    const lone = run.ids.length === 1 ? blockById.get(run.ids[0]) : undefined;
+    const place = lone?.type === "photo" ? infoPhotoPlace(lone, blocks[(blockIndex.get(lone.id) ?? 0) + 1]) : undefined;
+    const figures = <div className="info-figures" data-count={run.ids.length} data-place={place} data-sort-run={live ? "" : undefined} key={`figures-${run.ids[0]}`}>{run.ids.map((id, index) => shownBlock(id, cells[index], place))}</div>;
     return live ? [slot(run.ids[0]), figures] : figures;
   })}</div>;
-  // Owner 2026-11-26 (batch 11): the bar «Добавить в «…»: …» heads the article, under the title (owner 2026-11-27: the level is in the editor's bar), and stays in view at the top of the
+  // Editor rework (owner 2026-12-14): the bar ends the article as «В конец статьи: …» — one place to add at the end, right where the new block
+  // appears; the «+» between blocks adds in the middle. Before: owner 2026-11-26 (batch 11): the bar «Добавить в «…»: …» heads the article, under the title (owner 2026-11-27: the level is in the editor's bar), and stays in view at the top of the
   // article while it scrolls (a long page hid it at its end). It belongs to the page on show: another section or subsection brings its own.
   // A block it adds ends the article and is scrolled into view (InfoSurface); the «+» between blocks still inserts in the middle.
   const addBar = live && <div className="live-article-add">{live.addBar({ kind: "info-subsection", subsectionId: owner.id })}</div>;
@@ -76,23 +82,26 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
     return <div className="content-fade">
       <span className="eyebrow">{section.title}</span>
       <h1 tabIndex={phone ? -1 : undefined}>{live ? live.text({ kind: "info-subsection-title", subsectionId: subsection.id }, subsection.title) : title}</h1>
-      {addBar}
       {blockList}
+      {addBar}
       {nextButton}
       {viewers}
     </div>;
   }
   return <div className="content-fade">
     <h1 tabIndex={phone ? -1 : undefined}>{live ? live.text({ kind: "info-section-title", sectionId: section.id }, section.title) : section.title}</h1>
-    {addBar}
     {live
       ? live.rich({ kind: "info-section-body", sectionId: section.id }, { text: section.body, document: formattedText[portiaTextKey.info(section.id)], className: "info-document-copy" })
       : <FormattedText className="info-document-copy" text={section.body} document={formattedText[portiaTextKey.info(section.id)]} />}
     {blockList}
+    {addBar}
     {nextButton}
     {viewers}
   </div>;
 }
+
+/** Owner 2026-12-14: the places of a lone photo, in the order of the switch. */
+const photoPlaceOptions = [{ value: "left", label: "Слева" }, { value: "center", label: "По центру" }, { value: "right", label: "Справа" }] as const;
 
 // One block of an article (a subsection's, or a section's own page: `ownerId`). A visitor sees the empty ones left out (a table row with nothing in it, a video without a link, a photo without an address); the live mode shows every place so it can be filled.
 function InfoBlockView({ block, ownerId, title, formattedText, cell, onViewPhoto, onPlayVideo }: {

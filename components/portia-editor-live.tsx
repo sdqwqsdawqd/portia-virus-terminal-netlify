@@ -11,7 +11,7 @@ import { RowBadges, ScientistDocument, VirusRecord } from "@/components/portia-d
 import { BroadcastCard, BroadcastsHeader, InfoArticle, broadcastTabs } from "@/components/portia-desktop-info";
 import { TrashFileRow, TrashHeader, TrashListHead, TrashViewer, type TrashEntry } from "@/components/portia-desktop-trash";
 import { ClassificationField, ConfirmDialog, ImageEditorField, OrderDragHandle, PhotoControl, PopoverPanel, RemoveWithQuestion } from "@/components/portia-editor-dossier";
-import { FormattedTextarea, findFormatField, type FormatLinkPage, type FormatTarget } from "@/components/portia-editor-rich-text";
+import { FormattedTextarea, findFormatField, formatFieldCaret, placeFormatFieldCaret, setQuickActions, textOffsetAtPoint, type FormatTarget } from "@/components/portia-editor-rich-text";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import { LevelPicker } from "@/components/portia-level-picker";
 import { LevelPreview } from "@/components/portia-level-preview";
@@ -22,12 +22,12 @@ import { accessGateLayout } from "@/lib/access-gate-view";
 import { broadcastLead, localDateKey, type BroadcastTab } from "@/lib/broadcasts";
 import type { ImageFraming } from "@/lib/image-framing";
 import {
-  accessPreviewStates, applyLiveAdd, applyLiveCards, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveTableSwap, applyLiveText, isSignificantRemoval, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlices, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS, LIVE_SEAM_TABS,
+  accessPreviewStates, applyLiveAdd, applyLiveCards, applyLivePhotoInText, applyLiveBodyPhotoInText, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveTableSwap, applyLiveText, isSignificantRemoval, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlices, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS, LIVE_SEAM_TABS,
   type AccessPreviewId, type LiveAddKind, type LiveApp, type LivePhraseGroup, type LiveCardsTarget, type LiveChoiceTarget, type LiveContainer, type LiveDateTarget, type LiveFlagTarget, type LiveImageTarget, type LiveList, type LiveRemovable, type LiveSettingsPatch, type LiveTarget,
 } from "@/lib/live-edit";
 import { combinationsHidingRecord, makeId, moveGuideCard, removeVirusForever } from "@/lib/editor-items";
 import { moveGuideCardAcross } from "@/lib/guide-card-move";
-import { richLinkValue } from "@/lib/rich-link";
+import { linkPagesOf } from "@/lib/link-pages";
 import { copyInfoSection, copyInfoSubsection } from "@/lib/info-copy";
 import { filterInfoIndex, infoPageLevels, levelChipText } from "@/lib/info-index-filter";
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
@@ -53,8 +53,6 @@ export const liveCopy = {
   /** Owner 2026-11-27: a link between articles, set on the selected words of a text («Информация», «Справочник»). */
   link: "Ссылка",
   linkHint: "Выделите слова в тексте",
-  linkInfo: "Информация",
-  linkGuide: "Справочник",
   linkRemove: "Убрать ссылку",
   linkNone: "Нет страниц",
   /** «Информация» (owner 2026-11-27): the editor's search over its contents, the copy of a page, the level chip's hint. */
@@ -65,7 +63,8 @@ export const liveCopy = {
   levelChip: (text: string) => (text === "все" ? "Видят все" : `Видят с допуска ${text.replace("+", "")}`),
   addLabel: "Добавить:",
   /** «Информация» (owner 2026-11-26, batch 11): the bar at the top of an article names the page it adds to. */
-  addTo: (title: string) => `Добавить в «${title}»:`,
+  // Editor rework (owner 2026-12-14): the bar stands at the end of the article (portia-desktop-info.tsx); `title` stays for the hint.
+  addTo: (title: string) => `В конец «${title}»:`,
   // Owner 2026-11-26 (batch 9): the quick choices of a virus's status; any other word is still typed in the plate itself.
   /** Owner 2026-11-29 (round 2): the quick choices of the status, in capitals (lib/portia-content.ts). */
   statusPresets: VIRUS_STATUS_PRESETS,
@@ -186,6 +185,8 @@ export const liveCopy = {
   broadcastsEmpty: "Записей пока нет",
   infoIndex: "Разделы информации",
   infoSubsections: (count: number) => `Подразделов: ${count}`,
+  // Editor rework (owner 2026-12-14): the toggle of a section in the list says what its number counts («▾ 1» alone was a riddle).
+  infoSubsectionsShort: (count: number) => `подр. ${count}`,
   infoEmpty: "Разделов пока нет",
   virusesTitle: "База вирусов",
   /** Owner 2026-11-26 (batch 11): the new virus is made from the editor's bar, top left, as «+ ДОБАВИТЬ РАЗДЕЛ» on the other tabs. */
@@ -293,13 +294,16 @@ export const liveCopy = {
   addCardTile: "Добавить карточку",
   /** «Информация» (owner 2026-11-26): the window itself, no form. */
   slotOpen: "Добавить блок сюда",
+  photoInText: "Фото сюда",
+  photoInTextHint: "Фото после строки с курсором",
   slotClose: "Скрыть",
   dropPhoto: "Перетащите файл — добавится фото",
   tableSwap: "Поменять столбцы",
   /** Owner 2026-11-27 (batch 13): every level of a tab stands in the editor's bar under the tabs, each named by what it sets. */
   levelOf: {
-    infoSection: (title: string) => `Раздел «${title}»`,
-    infoSubsection: (title: string) => `Подраздел «${title}»`,
+    // Editor rework (owner 2026-12-14): the caption says what the choice beside it is about («Видят все» alone read like a second copy).
+    infoSection: (title: string) => `Кто видит раздел «${title}»`,
+    infoSubsection: (title: string) => `Кто видит подраздел «${title}»`,
     guideSection: (title: string) => `Раздел «${title}»`,
     guideCard: (title: string) => `Карточка «${title}»`,
     virus: (title: string) => `Вирус «${title}»`,
@@ -650,7 +654,7 @@ function InfoSurface({ bridge }: { bridge: LiveEditorBridge }) {
                 <button type="button" className={current && !entry?.subsection ? "active" : ""} data-info-id={section.id} onClick={() => select(section.id, section.id)}>
                   <small>{indexNumber(index)}</small><span>{section.title || liveCopy.untitled} {chip(levels.section)}</span>
                 </button>
-                {count ? <button type="button" className="info-sub-toggle" aria-expanded={open} aria-controls={`live-info-subsections-${section.id}`} aria-label={liveCopy.infoSubsections(count)} onClick={() => setToggled((map) => new Map(map).set(section.id, !open))}><em className="info-sub-marker" aria-hidden="true">{open ? "▾" : "▸"} {count}</em></button> : null}
+                {count ? <button type="button" className="info-sub-toggle" aria-expanded={open} aria-controls={`live-info-subsections-${section.id}`} aria-label={liveCopy.infoSubsections(count)} onClick={() => setToggled((map) => new Map(map).set(section.id, !open))}><em className="info-sub-marker" aria-hidden="true">{open ? "▾" : "▸"} {liveCopy.infoSubsectionsShort(count)}</em></button> : null}
               </div>
               {current && !entry?.subsection ? copy(null) : null}
               {live.remove({ kind: "info-section", sectionId: section.id }, section.title)}
@@ -1542,7 +1546,15 @@ export function LiveRich({ bridge, target, text, document, className }: { bridge
   // A phrase of the assistant is a line of the document of its group: its own format key keeps the format panel from mixing it with its neighbours.
   const formatKey = liveFormatKey(target);
   const phrase = target.kind === "assistant-phrase";
-  useEffect(() => { if (editing) findFormatField(formatKey)?.focus(); }, [editing, formatKey]);
+  // Owner 2026-12-14: where the press landed on the text at rest; the field opens with the caret there (placeFormatFieldCaret).
+  const pressPoint = useRef<{ x: number; y: number; offset: number | null } | null>(null);
+  useEffect(() => {
+    if (!editing) return;
+    findFormatField(formatKey)?.focus();
+    const point = pressPoint.current;
+    pressPoint.current = null;
+    if (point) placeFormatFieldCaret(formatKey, point);
+  }, [editing, formatKey]);
   useEffect(watchPress, []);
   // The text of a scientist record lives in the record (content and richContent), a phrase of the assistant in the document of its group, the other formatted texts in draft.formattedText under their key.
   const commit = (value: string, nextDocument: RichTextDocument) => target.kind === "log-text"
@@ -1556,7 +1568,11 @@ export function LiveRich({ bridge, target, text, document, className }: { bridge
       role="button"
       tabIndex={0}
       aria-label={liveCopy.targets[target.kind]}
-      onClick={() => setEditing(true)}
+      onClick={(event) => {
+        // A press on a link or a GIF of the text still opens the field; the caret goes under the pointer (a keyboard «click» has no point).
+        if (event.detail > 0) pressPoint.current = { x: event.clientX, y: event.clientY, offset: textOffsetAtPoint(event.currentTarget, event.clientX, event.clientY) };
+        setEditing(true);
+      }}
       onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setEditing(true); } }}
       onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setEditing(true); }}
     ><FormattedText className={className} text={text} document={document} emptyText={liveCopy.richEmpty} eagerMedia /></div>;
@@ -1573,7 +1589,7 @@ export function LiveRich({ bridge, target, text, document, className }: { bridge
     onBlur={(event) => {
       const next = event.relatedTarget instanceof Element ? event.relatedTarget : null;
       // The format panel and the field's own parts keep the field open.
-      if (next && (event.currentTarget.contains(next) || next.closest(".floating-text-format"))) return;
+      if (next && (event.currentTarget.contains(next) || next.closest(".floating-text-format, .global-format-launch"))) return;
       afterPress(() => setEditing(false));
     }}
   >
@@ -1588,21 +1604,37 @@ export function LiveRich({ bridge, target, text, document, className }: { bridge
       onChange={commit}
     />
     <EmbeddedMediaStrip text={text} eager />
+    {(target.kind === "info-block-text" || target.kind === "info-section-body") && <LivePhotoInText bridge={bridge} target={target} formatKey={formatKey} textLength={text.length} onDone={() => setEditing(false)} />}
   </div>;
 }
 
 /**
- * Owner 2026-11-27: the pages a text of «Информация» or «Справочник» may link to — a section or subsection of «Информация», a card of «Справочник»
- * (lib/rich-link.ts: internal targets only). Owner 2026-11-27 (batch 13): the link is set in the format panel («Ссылка ▾»), not under the text.
+ * Owner 2026-12-14: «Фото» puts a photo where the caret stands (lib/live-edit.ts, applyLivePhotoInText / applyLiveBodyPhotoInText): the text is
+ * cut after the caret's line and the photo stands between the parts, its «Добавить фото» open at once. Editor rework: the button is in the quick
+ * row over the text (FormatLaunchButton), not under the field, so focusing a text no longer pushes the article down. It draws nothing itself.
  */
-function linkPagesOf(draft: PortiaContent): FormatLinkPage[] {
-  return [
-    ...draft.infoSections.flatMap((section, index) => [
-      { group: liveCopy.linkInfo, value: richLinkValue({ kind: "info", id: section.id }), label: `${indexNumber(index)} ${section.title || liveCopy.untitled}` },
-      ...section.subsections.map((sub, subIndex) => ({ group: liveCopy.linkInfo, value: richLinkValue({ kind: "info", id: sub.id }), label: `${indexNumber(index)}.${subIndex + 1} ${sub.title || liveCopy.untitled}` })),
-    ]),
-    ...draft.guideSections.flatMap((section) => section.cards.map((card) => ({ group: liveCopy.linkGuide, value: richLinkValue({ kind: "guide", id: card.id }), label: `${section.title || liveCopy.untitled} · ${card.title || liveCopy.untitled}` }))),
-  ];
+function LivePhotoInText({ bridge, target, formatKey, textLength, onDone }: { bridge: LiveEditorBridge; target: Extract<LiveTarget, { kind: "info-block-text" | "info-section-body" }>; formatKey: string; textLength: number; onDone: () => void }) {
+  const container: LiveContainer = { kind: "info-subsection", subsectionId: target.kind === "info-block-text" ? target.subsectionId : target.sectionId };
+  const blocked = liveAddBlocked(bridge.draft, container, "photo");
+  const run = useRef(() => {});
+  useLayoutEffect(() => { run.current = () => {
+    if (blocked) return;
+    const caret = formatFieldCaret(formatKey) ?? textLength;
+    const photoId = makeId("block");
+    const textId = makeId("block");
+    bridge.closeFormatterFor(formatKey);
+    openPictureOnArrival({ kind: "info-photo-url", subsectionId: container.subsectionId, blockId: photoId });
+    bridge.changeDraft((next) => {
+      if (target.kind === "info-block-text") applyLivePhotoInText(next, target.subsectionId, target.blockId, caret, photoId, textId);
+      else applyLiveBodyPhotoInText(next, target.sectionId, caret, photoId, textId);
+    });
+    onDone();
+  }; });
+  useEffect(() => {
+    setQuickActions(formatKey, [{ id: "photo", label: liveCopy.photoInText, title: blocked ? liveCopy.full : liveCopy.photoInTextHint, disabled: blocked, run: () => run.current() }]);
+    return () => setQuickActions(formatKey, null);
+  }, [formatKey, blocked]);
+  return null;
 }
 
 /** A small popover over a place: closes with Escape, with «Готово» and with a press outside (the editor's one PopoverPanel). */
@@ -1757,6 +1789,8 @@ export function LiveChoice({ bridge, target, value, label, options }: { bridge: 
     : options?.find((option) => option.value === value)?.label ?? (value || liveCopy.choiceEmpty);
   // Owner 2026-11-26 (batch 9): one «кто видит» control on every tab — the level of a scientist record is the virus header's «ВИДЯТ … ▾» in place,
   // its plates on the panel under it, not a value that opens a popover.
+  // Owner 2026-12-14: where a lone photo stands — three small buttons on the photo's corner, the one in force lit; no popover.
+  if (target.kind === "info-photo-align") return <span className="live-tools live-photo-place" role="group" aria-label={label}>{options?.map((option) => <button key={option.value} type="button" className="secondary-control live-button" aria-pressed={option.value === value} onClick={() => { if (option.value !== value) write(option.value); }}>{option.label}</button>)}</span>;
   if (target.kind === "log-level") return <span className="live-tools live-record-tools live-log-level"><LevelPicker name={`level-log-${target.logId}`} value={Number(value)} onChange={(level) => write(String(level))} /></span>;
   return <span className="live-tools live-choice">
     {/* Owner 2026-11-26: the routes of transmission keep the visitor's look in place — each its icon and name (the template's still routes). */}
@@ -1913,13 +1947,33 @@ function infoTitleOf(draft: PortiaContent, id: string): string {
   return title.length > 40 ? `${title.slice(0, 39)}…` : title;
 }
 
-/** «Информация» (owner 2026-11-26): the compact «+» between two blocks; pressed, it is the bar «Добавить: …» for that place, and «Скрыть» folds it. */
+/**
+ * «Информация» (owner 2026-11-26): the compact «+» between two blocks. Editor rework (owner 2026-12-14): pressed, the bar «Добавить: …» opens over
+ * the article as a small popover, so nothing below moves; Esc, a press outside or the choice of a block closes it.
+ */
 function LiveAddSlot({ bridge, container, onAdded }: { bridge: LiveEditorBridge; container: LiveContainer; onAdded?: LiveHooks["onAdded"] }) {
   const [open, setOpen] = useState(false);
+  const slotRef = useRef<HTMLDivElement>(null);
   const drop = usePhotoDrop(bridge, container, onAdded);
-  if (open) return <div className="live-add-slot is-open"><LiveAddBar bridge={bridge} container={container} onAdded={(kind, id, place) => { setOpen(false); onAdded?.(kind, id, place); }} onClose={() => setOpen(false)} /></div>;
-  return <div className="live-add-slot live-tools" title={drop.on ? liveCopy.dropPhoto : undefined} data-drop-over={drop.over || undefined} {...drop.handlers}>
-    <button type="button" className="secondary-control live-button live-add-slot-toggle" aria-label={liveCopy.slotOpen} title={liveCopy.slotOpen} onClick={() => setOpen(true)}><span aria-hidden="true">+</span></button>
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => { if (!slotRef.current?.contains(event.target as Node)) setOpen(false); };
+    const escape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setOpen(false);
+      slotRef.current?.querySelector<HTMLElement>(".live-add-slot-toggle")?.focus();
+    };
+    window.document.addEventListener("pointerdown", outside, true);
+    window.document.addEventListener("keydown", escape, true);
+    return () => {
+      window.document.removeEventListener("pointerdown", outside, true);
+      window.document.removeEventListener("keydown", escape, true);
+    };
+  }, [open]);
+  return <div ref={slotRef} className={`live-add-slot live-tools${open ? " is-open" : ""}`} title={drop.on && !open ? liveCopy.dropPhoto : undefined} data-drop-over={drop.over || undefined} {...drop.handlers}>
+    <button type="button" className="secondary-control live-button live-add-slot-toggle" aria-label={liveCopy.slotOpen} title={liveCopy.slotOpen} aria-expanded={open} onClick={() => setOpen((value) => !value)}><span aria-hidden="true">+</span></button>
+    {open && <div className="live-add-pop"><LiveAddBar bridge={bridge} container={container} onAdded={(kind, id, place) => { setOpen(false); onAdded?.(kind, id, place); }} /></div>}
     {drop.status}
   </div>;
 }

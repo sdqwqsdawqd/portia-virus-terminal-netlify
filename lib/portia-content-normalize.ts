@@ -244,7 +244,7 @@ function normalizeInfoBlock(value: unknown, subsectionId: string, index: number)
       return [{ id, type: "table", rows: normalizeTableRows(value.rows, id) }];
     case "photo": {
       const url = normalizeMediaUrl(value.url);
-      return [{ id, type: "photo", url, ...framingEntry("framing", url, value.framing) }];
+      return [{ id, type: "photo", url, ...framingEntry("framing", url, value.framing), ...(value.align === "left" || value.align === "center" || value.align === "right" ? { align: value.align } : {}) }];
     }
     case "video":
       return [{ id, type: "video", videoId: typeof value.videoId === "string" && youtubeIdPattern.test(value.videoId) ? value.videoId : "" }];

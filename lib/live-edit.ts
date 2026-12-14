@@ -235,7 +235,12 @@ export type LiveChoiceTarget =
   | { kind: "log-level"; virusId: string; logId: string }
   /** The type of a file of the bin, and the virus of the archive a «file of a virus» is linked to ("" - none). */
   | { kind: "recycle-file-kind"; fileId: string }
-  | { kind: "recycle-file-virus"; fileId: string };
+  | { kind: "recycle-file-virus"; fileId: string }
+  /** Owner 2026-12-14: where a lone photo of «Информация» stands (left / center / right of the text). */
+  | { kind: "info-photo-align"; subsectionId: string; blockId: string };
+
+export const INFO_PHOTO_ALIGNS = ["left", "center", "right"] as const;
+export type InfoPhotoAlign = (typeof INFO_PHOTO_ALIGNS)[number];
 
 const RECYCLE_FILE_KINDS = ["virus", "text", "image"] as const;
 
@@ -244,6 +249,12 @@ const RECYCLE_FILE_KINDS = ["virus", "text", "image"] as const;
  * take the canonical string of lib/transmission-routes.ts, which the field builds), the level of a record takes 1 to 5.
  */
 export function applyLiveChoice(draft: PortiaContent, target: LiveChoiceTarget, value: string): boolean {
+  if (target.kind === "info-photo-align") {
+    const block = findInfoBlock(draft, target.subsectionId, target.blockId);
+    if (block?.type !== "photo" || !(INFO_PHOTO_ALIGNS as readonly string[]).includes(value)) return false;
+    block.align = value as InfoPhotoAlign;
+    return true;
+  }
   if (target.kind === "log-level") {
     const log = findLiveLog(draft, target.virusId, target.logId);
     const level = Number(value);
@@ -784,6 +795,82 @@ export function applyLiveAdd(draft: PortiaContent, container: LiveContainer, kin
   if (!card || card.blocks.length >= MAX_BLOCKS) return null;
   card.blocks.splice(placeOf(container.at, card.blocks.length), 0, newBlock[kind as GuideBlockKind](id));
   return id;
+}
+
+/**
+ * Owner 2026-12-14 («фото в нужное место текста»): a photo put into a text block of «Информация» at the caret. The text is cut at the end of the
+ * line the caret stands in (a photo stands between paragraphs, never inside a sentence), the photo goes between the two halves, and the second
+ * half becomes a new text block with its own formatting (the styles and links of its characters move with them). At the very start of the text
+ * the photo goes before the block, at its end after it, so no empty text block is left. Returns the photo's id, or null when the block is not a
+ * text of that page or the page has no room for what is added (MAX_BLOCKS).
+ */
+export function applyLivePhotoInText(draft: PortiaContent, subsectionId: string, blockId: string, caret: number, photoId: string, textId: string): string | null {
+  const blocks = infoBlocksFor(draft, subsectionId);
+  const at = blocks ? blocks.findIndex((block) => block.id === blockId) : -1;
+  const block = blocks?.[at];
+  if (!blocks || block?.type !== "text") return null;
+  const text = block.text;
+  const point = photoCutPoint(text, caret);
+  const before = text.slice(0, point).replace(/\n+$/, "");
+  const afterStart = point + (/^\n*/.exec(text.slice(point))?.[0].length ?? 0);
+  const after = text.slice(afterStart);
+  const photo = newInfoBlock.photo(photoId);
+  if (!before.trim() || !after.trim()) {
+    if (blocks.length >= MAX_BLOCKS) return null;
+    blocks.splice(before.trim() ? at + 1 : at, 0, photo);
+    return photoId;
+  }
+  if (blocks.length + 2 > MAX_BLOCKS) return null;
+  const key = portiaTextKey.infoBlock(blockId);
+  const stored = draft.formattedText[key];
+  const document: RichTextDocument = stored && stored.runs.map((run) => run.text).join("") === text ? stored : { runs: [{ text }] };
+  const styles = expandStyles(document);
+  block.text = before;
+  draft.formattedText[key] = compactRuns(before, styles.slice(0, before.length));
+  blocks.splice(at + 1, 0, photo, { id: textId, type: "text", text: after });
+  draft.formattedText[portiaTextKey.infoBlock(textId)] = compactRuns(after, styles.slice(afterStart));
+  return photoId;
+}
+
+/**
+ * Owner 2026-12-14 (editor rework): «Фото» in the first text of a section (its body) works like in a text block: the body keeps the words
+ * before the caret's line, the photo and a new text block with the rest open the section's blocks. Returns the photo id; null when nothing fits.
+ */
+export function applyLiveBodyPhotoInText(draft: PortiaContent, sectionId: string, caret: number, photoId: string, textId: string): string | null {
+  const section = draft.infoSections.find((item) => item.id === sectionId);
+  if (!section) return null;
+  section.blocks ??= [];
+  const blocks = section.blocks;
+  const text = section.body;
+  const point = photoCutPoint(text, caret);
+  const before = text.slice(0, point).replace(/\n+$/, "");
+  const afterStart = point + (/^\n*/.exec(text.slice(point))?.[0].length ?? 0);
+  const after = text.slice(afterStart);
+  const photo = newInfoBlock.photo(photoId);
+  if (!after.trim()) {
+    if (blocks.length >= MAX_BLOCKS) return null;
+    blocks.unshift(photo);
+    return photoId;
+  }
+  if (blocks.length + 2 > MAX_BLOCKS) return null;
+  const key = portiaTextKey.info(sectionId);
+  const stored = draft.formattedText[key];
+  const document: RichTextDocument = stored && stored.runs.map((run) => run.text).join("") === text ? stored : { runs: [{ text }] };
+  const styles = expandStyles(document);
+  const kept = before.trim() ? before : "";
+  section.body = kept;
+  draft.formattedText[key] = compactRuns(kept, styles.slice(0, kept.length));
+  blocks.unshift(photo, { id: textId, type: "text", text: after });
+  draft.formattedText[portiaTextKey.infoBlock(textId)] = compactRuns(after, styles.slice(afterStart));
+  return photoId;
+}
+
+/** Where a photo cuts a text: the caret when it stands at the start of a line, else the end of its line. */
+export function photoCutPoint(text: string, caret: number): number {
+  const at = Math.max(0, Math.min(text.length, Number.isFinite(caret) ? Math.trunc(caret) : text.length));
+  if (at === 0 || text[at - 1] === "\n") return at;
+  const end = text.indexOf("\n", at);
+  return end === -1 ? text.length : end;
 }
 
 /** The place a new block takes among `length` blocks: `at` when it is a whole number inside the list (0..length), else the end. */

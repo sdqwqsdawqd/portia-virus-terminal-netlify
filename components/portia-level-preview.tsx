@@ -6,6 +6,8 @@ import { RowBadges, ScientistDocument, VirusRecord } from "@/components/portia-d
 import { BroadcastCard, BroadcastsHeader, InfoArticle, broadcastTabs } from "@/components/portia-desktop-info";
 import { TrashFileRow, TrashHeader, TrashListHead, TrashViewer, type TrashEntry } from "@/components/portia-desktop-trash";
 import { RedactedPlaceholder } from "@/components/portia-redacted";
+import { RichLinkPresentContext } from "@/components/portia-virus-card";
+import { linkTargetPresent } from "@/lib/link-pages";
 import { ArchiveEmpty, ArchiveSectionTabs, CombinationsBrowser } from "@/components/portia-desktop-combinations";
 import { archiveWords, sectionPlaceholders, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";
 import { emptyCopy } from "@/lib/app-state";
@@ -61,6 +63,8 @@ export function LevelPreview({ draft, onBack }: { draft: PortiaContent; onBack: 
     </div>
     <p className="access-live-note">{levelPreviewCopy.note}</p>
     {/* Keyed by level and window: a new choice starts from the first record, as a fresh visit of that visitor would. */}
+    {/* Owner 2026-12-14: a link to a page this level does not hold is drawn as plain words here too, as on the visitor's desktop. */}
+    <RichLinkPresentContext.Provider value={(target) => linkTargetPresent(content, target)}>
     <div className="level-preview-surface" role="tabpanel" data-preview-app={app} key={`${level}:${app}`}>
       {app === "archive" && <ArchivePreview content={content} level={level} />}
       {app === "info" && <InfoPreview content={content} />}
@@ -69,6 +73,7 @@ export function LevelPreview({ draft, onBack }: { draft: PortiaContent; onBack: 
       {app === "trash" && <TrashPreview content={content} level={level} />}
       {app === "charter" && (content.redaction?.apps.charter ? <RedactedPlaceholder variant="block" level={content.redaction.apps.charter.requiredLevel} /> : <p className="access-live-note level-preview-charter">{levelPreviewCopy.charterOpen}</p>)}
     </div>
+    </RichLinkPresentContext.Provider>
   </div>;
 }
 
