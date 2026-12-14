@@ -193,6 +193,19 @@ function UsersActionBody({
         <div><dt>{usersCopy.typeLabel}</dt><dd>{row.typePlaque}</dd></div>
         <div><dt>{usersCopy.tableLabel}</dt><dd><span className={`users-table-mark ${row.tableMark.tone}`}>{row.tableMark.text}</span></dd></div>
         <div><dt>{usersCopy.profileLabel}</dt><dd><ProfileLink row={row} /></dd></div>
+        {row.discord !== undefined ? (
+          <div>
+            <dt>{usersCopy.discordLabel}</dt>
+            <dd>
+              {row.discord ? (
+                <>
+                  <span className="users-discord-handle" translate="no">{row.discord.text}</span>{" "}
+                  <span className={`users-table-mark ${row.discord.plaque.tone}`} title={row.discord.hint ?? undefined}>{row.discord.plaque.text}</span>
+                </>
+              ) : usersCopy.discordNone}
+            </dd>
+          </div>
+        ) : null}
       </dl>
       <RowCaption row={row} />
       {context.section !== "pending" ? <HistoryPanel id={historyId} state={historyState} /> : null}

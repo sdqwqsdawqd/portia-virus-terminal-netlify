@@ -2594,6 +2594,19 @@
         "src_sha256": "b26934e55d2adac36451831e204762bb3bc249a1fe4cebbedad48ba80e5873ea",
         "volatility": "v"
       },
+      "public.portia_access_discord_info(p_discord text, p_discord_id text, p_confirmed boolean, p_denied boolean)": {
+        "acl": [
+          "service_role:EXECUTE"
+        ],
+        "config": [
+          "search_path=\"\""
+        ],
+        "kind": "f",
+        "returns": "jsonb",
+        "secdef": false,
+        "src_sha256": "e1554afecdf4bb277d1cb880acbc416cb5b399006922feef5b98f470f23af771",
+        "volatility": "i"
+      },
       "public.portia_access_list(p_query text, p_limit integer)": {
         "acl": [
           "authenticated:EXECUTE",
@@ -2605,7 +2618,7 @@
         "kind": "f",
         "returns": "jsonb",
         "secdef": true,
-        "src_sha256": "da772d825b8e5c9cbc527f783f1fce33ea7654c5c6baa34ea20c75db36dc681e",
+        "src_sha256": "13ccb73a5d3b932f3852c53eec6c4c1fa85fea38df2ac6cc047544e2e314c126",
         "volatility": "s"
       },
       "public.portia_access_mask_email(p_email text)": {

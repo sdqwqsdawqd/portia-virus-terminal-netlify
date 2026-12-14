@@ -1,7 +1,8 @@
 import { ACCESS_LEVELS, accessLevelLabel, accessOriginLabel, defaultApprovalLevel, type AccessLevel, type AccessOrigin } from "./access-levels.ts";
+import { isDiscordId } from "./discord-handle.ts";
 import { usersCopy } from "./users-copy.ts";
 import { formatMoscow, pluralZayavka } from "./users-time.ts";
-import type { AccessEventType, TableMark, UsersBulk, UsersClosedRow, UsersEvent, UsersHistoryEntry, UsersList, UsersPendingRow, UsersPersonRow } from "./users-model.ts";
+import type { AccessEventType, TableMark, UsersBulk, UsersClosedRow, UsersDiscord, UsersEvent, UsersHistoryEntry, UsersList, UsersPendingRow, UsersPersonRow } from "./users-model.ts";
 
 export function pendingBadgeText(count: number | null): string | null {
   if (count === null || !Number.isInteger(count) || count <= 0) return null;
@@ -54,6 +55,20 @@ export function markPlaque(mark: TableMark): { text: string; tone: "accent" | "w
   return { text: usersCopy.markUnknown, tone: "neutral" };
 }
 
+export type UsersDiscordView = { handle: string; text: string; plaque: { text: string; tone: "accent" | "warning" | "neutral" }; hint: string | null };
+
+/** Owner 2026-12-14: the Discord line of a request or a person; null when none was given. Closed rows show no Discord line. */
+export function discordView(discord: UsersDiscord | null): UsersDiscordView | null {
+  if (!discord) return null;
+  const base = { handle: discord.handle, text: isDiscordId(discord.handle) ? `ID ${discord.handle}` : `@${discord.handle}` };
+  if (discord.state === "confirmed") {
+    const idHint = discord.id && discord.id !== discord.handle ? `ID ${discord.id}` : null;
+    return { ...base, plaque: { text: usersCopy.discordConfirmed, tone: "accent" }, hint: idHint };
+  }
+  if (discord.state === "denied") return { ...base, plaque: { text: usersCopy.discordDenied, tone: "warning" }, hint: usersCopy.discordDeniedHint };
+  return { ...base, plaque: { text: usersCopy.discordWaiting, tone: "neutral" }, hint: usersCopy.discordWaitingHint };
+}
+
 export function bulkTitle(count: number): string {
   return `Одобрить ${count} ${pluralZayavka(count)} с уровнем 2?`;
 }
@@ -97,6 +112,8 @@ type ViewRow = {
   caption: string | null;
   captionAt: string | null;
   pause: string | null;
+  /** undefined: the section has no Discord line (closed rows); null: none was given. */
+  discord?: UsersDiscordView | null;
   source: UsersPendingRow | UsersPersonRow | UsersClosedRow;
 };
 
@@ -204,6 +221,7 @@ export function buildUsersView(list: UsersList, query: string, now: Date): Users
     caption: formatMoscow(row.createdAt, now) ? `заявка от ${formatMoscow(row.createdAt, now)}` : null,
     captionAt: row.createdAt,
     pause: null,
+    discord: discordView(row.discord ?? null),
     source: row,
   }));
   const peopleRows: ViewRow[] = list.people.rows.map((row) => ({
@@ -216,6 +234,7 @@ export function buildUsersView(list: UsersList, query: string, now: Date): Users
     caption: rowCaption(row.lastEvent, now),
     captionAt: row.lastEvent?.at ?? null,
     pause: null,
+    discord: discordView(row.discord ?? null),
     source: row,
   }));
   const closedRows: ViewRow[] = list.closed.rows.map((row) => ({
