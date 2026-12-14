@@ -39,7 +39,8 @@ const list = (pending: unknown[], people: unknown[]) => ({
   closed: { total: 0, rows: [] },
 });
 
-test("discord: absent and null mean none; the three states parse; the id comes only with «confirmed»", () => {
+test("discord: absent and null mean none; the three states parse; the id comes only with «confirmed» (and only to the owner)", () => {
+  assert.deepEqual(parseUsersDiscord({ handle: "portia_fan", id: null, state: "confirmed" }), { handle: "portia_fan", id: null, state: "confirmed" });
   assert.equal(parseUsersDiscord(undefined), null);
   assert.equal(parseUsersDiscord(null), null);
   assert.deepEqual(parseUsersDiscord({ handle: "portia_fan", id: null, state: "waiting" }), { handle: "portia_fan", id: null, state: "waiting" });
@@ -56,7 +57,6 @@ test("discord: a malformed value is an unexpected reply, never shown", () => {
     { handle: "Portia Fan", id: null, state: "waiting" },
     { handle: "a..b", id: null, state: "waiting" },
     { handle: "portia_fan", id: null, state: "maybe" },
-    { handle: "portia_fan", id: null, state: "confirmed" },
     { handle: "portia_fan", id: "123", state: "confirmed" },
     { handle: "portia_fan", id: "123456789012345678", state: "waiting" },
   ]) assert.throws(() => parseUsersDiscord(bad), UsersReplyError, JSON.stringify(bad));
@@ -104,8 +104,9 @@ test("discord SQL: the list carries the Discord of a pending request and of a pe
   const sql = readFileSync(new URL("../supabase/migrations/20261214000000_portia_users_discord.sql", import.meta.url), "utf8");
   assert.match(sql, /'discord', rows\.discord_info\n    \) order by rows\.created_at asc/u);
   assert.match(sql, /'discord', rows\.discord_info\n    \) order by rows\.level desc/u);
-  assert.match(sql, /r\.status = 'approved' and r\.discord is not null\n        order by r\.decided_at desc nulls last, r\.id desc limit 1/u);
-  assert.match(sql, /'id', case when p_confirmed then p_discord_id else null end/u);
+  assert.match(sql, /r\.status = 'approved' and r\.discord is not null\n        order by r\.decided_at desc nulls last, r\.created_at desc limit 1/u);
+  assert.match(sql, /'id', case when p_confirmed and p_discord_id is not null then p_discord_id else null end/u);
+  assert.equal(sql.match(/portia_access_discord_info\(r\.discord, case when caller_is_owner then r\.discord_id end,/gu)?.length, 2, "the id reaches only the owner");
   assert.match(sql, /revoke all on function public\.portia_access_discord_info\(text, text, boolean, boolean\) from public, anon, authenticated;/u);
   assert.doesNotMatch(sql, /grant execute on function public\.portia_access_discord_info[^;]*\b(anon|authenticated)\b/u);
   assert.match(sql, /if not public\.portia_can_edit_tab\('users'\) then raise exception 'forbidden'; end if;/u);

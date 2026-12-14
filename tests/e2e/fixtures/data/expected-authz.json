@@ -429,27 +429,27 @@
       "cells": {
         "anon": {
           "outcome": "42501",
-          "source": "supabase/migrations/20261214000000_portia_users_discord.sql:26"
+          "source": "supabase/migrations/20261214000000_portia_users_discord.sql:28"
         },
         "outsider": {
           "outcome": "42501",
-          "source": "supabase/migrations/20261214000000_portia_users_discord.sql:26"
+          "source": "supabase/migrations/20261214000000_portia_users_discord.sql:28"
         },
         "editor-full": {
           "outcome": "42501",
-          "source": "supabase/migrations/20261214000000_portia_users_discord.sql:26"
+          "source": "supabase/migrations/20261214000000_portia_users_discord.sql:28"
         },
         "editor-restricted": {
           "outcome": "42501",
-          "source": "supabase/migrations/20261214000000_portia_users_discord.sql:26"
+          "source": "supabase/migrations/20261214000000_portia_users_discord.sql:28"
         },
         "promo-reviewer": {
           "outcome": "42501",
-          "source": "supabase/migrations/20261214000000_portia_users_discord.sql:26"
+          "source": "supabase/migrations/20261214000000_portia_users_discord.sql:28"
         },
         "owner": {
           "outcome": "42501",
-          "source": "supabase/migrations/20261214000000_portia_users_discord.sql:26"
+          "source": "supabase/migrations/20261214000000_portia_users_discord.sql:28"
         }
       }
     },

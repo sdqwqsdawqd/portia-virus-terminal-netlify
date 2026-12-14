@@ -2604,7 +2604,7 @@
         "kind": "f",
         "returns": "jsonb",
         "secdef": false,
-        "src_sha256": "eafa34a5422fe4420c7c3023c0851649f327d5c821417bf71e2fd3935822ebd7",
+        "src_sha256": "e1554afecdf4bb277d1cb880acbc416cb5b399006922feef5b98f470f23af771",
         "volatility": "i"
       },
       "public.portia_access_list(p_query text, p_limit integer)": {
@@ -2618,7 +2618,7 @@
         "kind": "f",
         "returns": "jsonb",
         "secdef": true,
-        "src_sha256": "65561202e5743a280ad8b6a392a0a2fad9057b4a6c12e5e4de1a27f58dfe9124",
+        "src_sha256": "13ccb73a5d3b932f3852c53eec6c4c1fa85fea38df2ac6cc047544e2e314c126",
         "volatility": "s"
       },
       "public.portia_access_mask_email(p_email text)": {

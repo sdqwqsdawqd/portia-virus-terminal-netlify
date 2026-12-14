@@ -4,7 +4,9 @@
 -- on an isolated test branch first (CLAUDE.md), then production (ОЖИДАЕТ ВЛАДЕЛЬЦА). Without it the tab shows no Discord, as before.
 --
 -- 1. portia_access_discord_info: one shape for the tab — null without a handle, else {handle, id, state}; state is 'confirmed'
---    («Это я»), 'denied' («Не я») or 'waiting' (no answer yet). The confirmed numeric id is given only when confirmed.
+--    («Это я»), 'denied' («Не я») or 'waiting' (not confirmed yet: no answer, or the bot did not ask). The confirmed numeric
+--    id is given only when confirmed and only to the owner (review M1: other editors see actor emails masked, so a permanent
+--    Discord id is the owner's alone; the handle the applicant typed is shown to every editor with the tab).
 --    Internal helper: no grant to anon or authenticated (called only from the security definer list below).
 -- 2. portia_access_list: pending rows carry 'discord' of that request; active people carry 'discord' of their newest approved
 --    request that has one. Everything else, the guards and the grants are unchanged (20261118000000_portia_owner_self_decision.sql).
@@ -18,7 +20,7 @@ set search_path = ''
 as $$
   select case when p_discord is null then null else jsonb_build_object(
     'handle', p_discord,
-    'id', case when p_confirmed then p_discord_id else null end,
+    'id', case when p_confirmed and p_discord_id is not null then p_discord_id else null end,
     'state', case when p_confirmed then 'confirmed' when p_denied then 'denied' else 'waiting' end
   ) end
 $$;
@@ -74,7 +76,7 @@ begin
     from (
       select r.id, r.nickname, r.nickname_key, r.origin, r.created_at,
         active_person.level as existing_level,
-        public.portia_access_discord_info(r.discord, r.discord_id, r.discord_confirmed_at is not null, r.discord_denied_at is not null) as discord_info,
+        public.portia_access_discord_info(r.discord, case when caller_is_owner then r.discord_id end, r.discord_confirmed_at is not null, r.discord_denied_at is not null) as discord_info,
         (not caller_is_owner and ((r.requested_by is not null and r.requested_by = auth.uid()) or exists (
           select 1 from public.portia_access_people self_person
           where self_person.nickname_key = r.nickname_key
@@ -138,10 +140,10 @@ begin
       ) last_event on true
       left join auth.users actor_user on actor_user.id = last_event.actor_id
       left join lateral (
-        select public.portia_access_discord_info(r.discord, r.discord_id, r.discord_confirmed_at is not null, r.discord_denied_at is not null) as info
+        select public.portia_access_discord_info(r.discord, case when caller_is_owner then r.discord_id end, r.discord_confirmed_at is not null, r.discord_denied_at is not null) as info
         from public.portia_access_requests r
         where r.nickname_key = p.nickname_key and r.status = 'approved' and r.discord is not null
-        order by r.decided_at desc nulls last, r.id desc limit 1
+        order by r.decided_at desc nulls last, r.created_at desc limit 1
       ) person_discord on true
       where p.status = 'active'
         and (query_text = '' or pg_catalog.strpos(p.nickname_key, query_text) > 0)

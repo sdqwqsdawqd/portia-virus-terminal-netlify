@@ -13,7 +13,7 @@ export type TableMark = "yes" | "no" | "unknown";
 export type UsersRosterStatus = "ok" | "degraded";
 
 // Owner 2026-12-14: the Discord given with the access request and whether the owner of that account answered «Это я» to the bot
-// (supabase/migrations/20261214000000_portia_users_discord.sql). The confirmed numeric id comes only with «confirmed».
+// (supabase/migrations/20261214000000_portia_users_discord.sql). The confirmed numeric id comes only with «confirmed», and only to the owner.
 export type UsersDiscordState = "confirmed" | "denied" | "waiting";
 export type UsersDiscord = { handle: string; id: string | null; state: UsersDiscordState };
 
@@ -163,9 +163,9 @@ export function parseUsersDiscord(value: unknown): UsersDiscord | null {
   if (
     typeof handle !== "string" || !DISCORD_HANDLE_PATTERN.test(handle)
     || (state !== "confirmed" && state !== "denied" && state !== "waiting")
-    || (state === "confirmed" ? typeof id !== "string" || !discordIdPattern.test(id) : id !== null)
+    || (id !== null && (state !== "confirmed" || typeof id !== "string" || !discordIdPattern.test(id)))
   ) throw new UsersReplyError();
-  return { handle, id: state === "confirmed" ? id as string : null, state };
+  return { handle, id: id as string | null, state };
 }
 
 // A list from before the 20261214 migration has no «discord» key; the row then carries none either.
