@@ -80,3 +80,20 @@ test("the place is set by the editor's switch and kept by the server's normalisa
   assert.equal(blocks[0].align, "right");
   assert.equal(blocks[1].align, undefined);
 });
+
+test("editor rework: «Фото» in the first text of a section cuts the body and opens the section's blocks with the photo and the rest", async () => {
+  const { applyLiveBodyPhotoInText } = await import("./live-edit.ts");
+  const content = { infoSections: [{ id: "s1", title: "Раздел", body: "Первый абзац.\n\nВторой абзац.", blocks: [{ id: "h1", type: "heading", text: "Дальше" }], subsections: [] }], guideSections: [], formattedText: {} } as unknown as PortiaContent;
+  content.formattedText[portiaTextKey.info("s1")] = { runs: [{ text: "Первый", style: { fontWeight: 800 } }, { text: " абзац.\n\n" }, { text: "Второй", style: { link: "info:s1" } }, { text: " абзац." }] };
+  assert.equal(applyLiveBodyPhotoInText(content, "s1", 3, "p1", "t2"), "p1");
+  const section = content.infoSections[0];
+  assert.equal(section.body, "Первый абзац.");
+  assert.deepEqual(section.blocks!.map((block) => [block.id, block.type]), [["p1", "photo"], ["t2", "text"], ["h1", "heading"]]);
+  assert.deepEqual(content.formattedText[portiaTextKey.info("s1")], { runs: [{ text: "Первый", style: { fontWeight: 800 } }, { text: " абзац." }] });
+  assert.deepEqual(content.formattedText[portiaTextKey.infoBlock("t2")], { runs: [{ text: "Второй", style: { link: "info:s1" } }, { text: " абзац." }] });
+  const end = { infoSections: [{ id: "s1", title: "Р", body: "Текст", subsections: [] }], guideSections: [], formattedText: {} } as unknown as PortiaContent;
+  assert.equal(applyLiveBodyPhotoInText(end, "s1", 5, "p1", "t2"), "p1");
+  assert.equal(end.infoSections[0].body, "Текст");
+  assert.deepEqual(end.infoSections[0].blocks!.map((block) => block.id), ["p1"]);
+  assert.equal(applyLiveBodyPhotoInText(end, "missing", 0, "p2", "t3"), null);
+});

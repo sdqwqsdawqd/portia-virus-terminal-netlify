@@ -69,7 +69,8 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
     const figures = <div className="info-figures" data-count={run.ids.length} data-place={place} data-sort-run={live ? "" : undefined} key={`figures-${run.ids[0]}`}>{run.ids.map((id, index) => shownBlock(id, cells[index], place))}</div>;
     return live ? [slot(run.ids[0]), figures] : figures;
   })}</div>;
-  // Owner 2026-11-26 (batch 11): the bar «Добавить в «…»: …» heads the article, under the title (owner 2026-11-27: the level is in the editor's bar), and stays in view at the top of the
+  // Editor rework (owner 2026-12-14): the bar ends the article as «В конец статьи: …» — one place to add at the end, right where the new block
+  // appears; the «+» between blocks adds in the middle. Before: owner 2026-11-26 (batch 11): the bar «Добавить в «…»: …» heads the article, under the title (owner 2026-11-27: the level is in the editor's bar), and stays in view at the top of the
   // article while it scrolls (a long page hid it at its end). It belongs to the page on show: another section or subsection brings its own.
   // A block it adds ends the article and is scrolled into view (InfoSurface); the «+» between blocks still inserts in the middle.
   const addBar = live && <div className="live-article-add">{live.addBar({ kind: "info-subsection", subsectionId: owner.id })}</div>;
@@ -81,19 +82,19 @@ export function InfoArticle({ section, subsection, formattedText, phone, next, o
     return <div className="content-fade">
       <span className="eyebrow">{section.title}</span>
       <h1 tabIndex={phone ? -1 : undefined}>{live ? live.text({ kind: "info-subsection-title", subsectionId: subsection.id }, subsection.title) : title}</h1>
-      {addBar}
       {blockList}
+      {addBar}
       {nextButton}
       {viewers}
     </div>;
   }
   return <div className="content-fade">
     <h1 tabIndex={phone ? -1 : undefined}>{live ? live.text({ kind: "info-section-title", sectionId: section.id }, section.title) : section.title}</h1>
-    {addBar}
     {live
       ? live.rich({ kind: "info-section-body", sectionId: section.id }, { text: section.body, document: formattedText[portiaTextKey.info(section.id)], className: "info-document-copy" })
       : <FormattedText className="info-document-copy" text={section.body} document={formattedText[portiaTextKey.info(section.id)]} />}
     {blockList}
+    {addBar}
     {nextButton}
     {viewers}
   </div>;

@@ -45,5 +45,6 @@ export const levelCopy = {
   },
   putRefused: "Сохранение отклонено: в данных есть закрытые записи. Обновите страницу и повторите.",
   appsGroup: "Приложения",
-  appLabels: { charter: "Устав" } satisfies Record<LeveledAppId, string>,
+  // Editor rework (owner 2026-12-14): beside «Кто видит раздел …» the caption of the app's own choice names it as a choice too.
+  appLabels: { charter: "Кто видит «Устав»" } satisfies Record<LeveledAppId, string>,
 } as const;

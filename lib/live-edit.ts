@@ -832,6 +832,39 @@ export function applyLivePhotoInText(draft: PortiaContent, subsectionId: string,
   return photoId;
 }
 
+/**
+ * Owner 2026-12-14 (editor rework): «Фото» in the first text of a section (its body) works like in a text block: the body keeps the words
+ * before the caret's line, the photo and a new text block with the rest open the section's blocks. Returns the photo id; null when nothing fits.
+ */
+export function applyLiveBodyPhotoInText(draft: PortiaContent, sectionId: string, caret: number, photoId: string, textId: string): string | null {
+  const section = draft.infoSections.find((item) => item.id === sectionId);
+  if (!section) return null;
+  section.blocks ??= [];
+  const blocks = section.blocks;
+  const text = section.body;
+  const point = photoCutPoint(text, caret);
+  const before = text.slice(0, point).replace(/\n+$/, "");
+  const afterStart = point + (/^\n*/.exec(text.slice(point))?.[0].length ?? 0);
+  const after = text.slice(afterStart);
+  const photo = newInfoBlock.photo(photoId);
+  if (!after.trim()) {
+    if (blocks.length >= MAX_BLOCKS) return null;
+    blocks.unshift(photo);
+    return photoId;
+  }
+  if (blocks.length + 2 > MAX_BLOCKS) return null;
+  const key = portiaTextKey.info(sectionId);
+  const stored = draft.formattedText[key];
+  const document: RichTextDocument = stored && stored.runs.map((run) => run.text).join("") === text ? stored : { runs: [{ text }] };
+  const styles = expandStyles(document);
+  const kept = before.trim() ? before : "";
+  section.body = kept;
+  draft.formattedText[key] = compactRuns(kept, styles.slice(0, kept.length));
+  blocks.unshift(photo, { id: textId, type: "text", text: after });
+  draft.formattedText[portiaTextKey.infoBlock(textId)] = compactRuns(after, styles.slice(afterStart));
+  return photoId;
+}
+
 /** Where a photo cuts a text: the caret when it stands at the start of a line, else the end of its line. */
 export function photoCutPoint(text: string, caret: number): number {
   const at = Math.max(0, Math.min(text.length, Number.isFinite(caret) ? Math.trunc(caret) : text.length));

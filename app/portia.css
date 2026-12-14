@@ -4005,8 +4005,53 @@ html[data-motion="full"] .removed-toast { animation: fade-in 220ms var(--ease-ou
 .live-photo-place { position: absolute; bottom: 8px; left: 8px; z-index: 4; display: flex; gap: 2px; padding: 2px; border-radius: var(--radius-control); background: oklch(.16 calc(.012 * var(--accent-chroma)) var(--accent-hue) / .72); backdrop-filter: blur(3px); }
 .live-surface .live-photo-place > button.live-button { min-height: 22px; padding: 2px 7px; font-size: 11px; }
 .live-surface .live-photo-place > button.live-button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
-/* Owner 2026-12-14: «Фото сюда» under a text of «Информация» being edited — a photo at the caret (LivePhotoInText). */
-.live-photo-in-text { display: flex; justify-content: flex-end; margin-top: 6px; }
+/* Owner 2026-12-14 (editor rework): on a PC the launch of the format panel is a quick row just over the line being edited (FormatLaunchButton),
+   not a tab at the right edge of the screen; it hides while no text is being edited. The phone keeps its docked button. */
+.global-format-launch[hidden] { display: none !important; }
+@media (width > 900px) {
+  .global-format-launch[data-anchored] { right: auto; height: auto; transform: none; display: flex; align-items: stretch; gap: 4px; padding: 3px; border: 1px solid oklch(.504 calc(.062 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-control); background: oklch(.187 calc(.02 * var(--accent-chroma)) var(--accent-hue) / .96); box-shadow: 0 8px 24px rgba(0,0,0,.42); pointer-events: auto; }
+  .global-format-launch[data-anchored] > small, .global-format-launch[data-anchored] > button > em { display: none; }
+  .global-format-launch[data-anchored] > button { width: auto; min-height: 30px; padding: 4px 9px; border-color: transparent; background: transparent; box-shadow: none; backdrop-filter: none; opacity: 1; }
+  .global-format-launch[data-anchored] > button[aria-expanded="true"] { border-color: var(--teal); background: oklch(.25 calc(.04 * var(--accent-chroma)) var(--accent-hue)); }
+  .format-quick-row { display: flex; align-items: stretch; gap: 2px; padding-right: 4px; border-right: 1px solid oklch(.38 calc(.04 * var(--accent-chroma)) var(--accent-hue)); }
+  .format-quick-row > button { min-height: 30px; padding: 4px 9px; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: oklch(.89 calc(.04 * var(--accent-chroma)) var(--accent-hue)); font: 700 11px var(--sans); letter-spacing: .03em; white-space: nowrap; cursor: pointer; }
+  .format-quick-row > button:focus-visible { border-color: var(--teal); background: oklch(.25 calc(.04 * var(--accent-chroma)) var(--accent-hue)); }
+  .format-quick-row > button:disabled { opacity: .45; cursor: default; }
+  .format-quick-row > .format-quick-bold { min-width: 30px; font-weight: 900; font-size: 13px; }
+}
+
+/* Editor rework (owner 2026-12-14), «Информация» in the editor.
+   4. The «+» between blocks opens its bar as a popover over the article (LiveAddSlot), so the text below stays where it is. The «+» is faint while
+   the pointer is elsewhere in the article and clear under the pointer. The bar «В конец …» ends the article (not sticky at its top any more). */
+.live-surface .live-add-slot.is-open { display: flex; margin: -14px 0; }
+.live-surface .info-blocks > .live-add-slot.is-open { display: flex; margin: 1px 0; }
+.live-surface .live-add-slot.is-open > button.live-add-slot-toggle { opacity: 1; border-color: var(--teal); background: var(--teal-soft); }
+.live-add-pop { position: absolute; top: calc(100% + 4px); left: 50%; z-index: 30; width: max-content; max-width: min(560px, 92vw); padding: 8px 10px; transform: translateX(-50%); border: 1px solid var(--teal); border-radius: var(--radius-card); background: oklch(.205 calc(.019 * var(--accent-chroma)) var(--accent-hue)); box-shadow: 0 10px 28px rgba(0,0,0,.45); }
+.live-add-pop > .live-add-bar { margin-top: 0; flex-wrap: nowrap; }
+@media (hover: hover) {
+  .live-surface .info-blocks .live-add-slot:not(.is-open) > button.live-add-slot-toggle { opacity: 0; transition: opacity 120ms var(--ease-out); }
+  .live-surface .info-blocks:hover .live-add-slot:not(.is-open) > button.live-add-slot-toggle { opacity: .35; }
+  .live-surface .info-blocks .live-add-slot:not(.is-open):is(:hover, :focus-within) > button.live-add-slot-toggle { opacity: 1; }
+}
+.live-surface .info-document .live-article-add { margin: 26px 0 0; padding: 12px 0 0; border-top: 1px dashed var(--line); border-bottom: 0; background: transparent; }
+@media (width > 900px) { .live-surface .info-document .live-article-add { position: relative; top: auto; } }
+
+/* 3. The tools of a text, a heading or a table stand in the margin left of it — the handle to drag, under it the ×, both only under the pointer
+   or while the block is edited — never over the words. A photo keeps its own tools on the picture. */
+@media (width > 900px) {
+  .live-surface .info-blocks .live-block:not(:has(.live-image)) > .live-remove-wrap { top: 32px; right: auto; left: -30px; opacity: 0; transition: opacity 120ms var(--ease-out); }
+  .live-surface .info-blocks .live-block:not(:has(.live-image)) > .live-remove-wrap > .live-remove { width: 22px; height: 22px; }
+  .live-surface .info-blocks .live-block:not(:has(.live-image)):focus-within > .live-remove-wrap { opacity: 1; }
+  .live-surface .info-blocks .live-block:not(:has(.live-image)) > button.order-drag-handle { top: -2px; left: -30px; }
+}
+@media (width > 900px) and (hover: hover) {
+  .live-surface .info-blocks .live-block:not(:has(.live-image)):hover > .live-remove-wrap { opacity: 1; }
+}
+@media (width > 900px) and (hover: hover) {
+  .global-format-launch[data-anchored] > button:hover { width: auto; border-color: var(--teal); background: oklch(.25 calc(.04 * var(--accent-chroma)) var(--accent-hue)); }
+  .format-quick-row > button:hover:not(:disabled) { border-color: var(--teal); background: oklch(.25 calc(.04 * var(--accent-chroma)) var(--accent-hue)); }
+}
+
 /* Owner 2026-11-26 (batch 11): «Информация» — the bar «Добавить в «…»: …» heads the article under the title and its level and stays at the top of
    the article while it scrolls; an opaque strip of the article's own dark with a hairline under it, so the text passes beneath it. */
 .live-surface .info-document .live-article-add { position: relative; z-index: 6; margin: 0 0 18px; padding: 8px 0; border-bottom: 1px solid var(--line); background: oklch(.205 calc(.019 * var(--accent-chroma)) var(--accent-hue)); }
