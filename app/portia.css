@@ -3952,7 +3952,19 @@ a.rich-link:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px;
 .format-tools-label { color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font: 700 11px/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; }
 .format-text-tools .format-tools-label { margin-right: 2px; }
 .format-choice-row > button.format-link-button { max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.format-link-pages { flex: none; display: grid; gap: 8px; max-height: 176px; margin: 7px 9px 0; padding: 6px; overflow-y: auto; border: 1px solid oklch(.426 calc(.034 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-control); background: oklch(.179 calc(.017 * var(--accent-chroma)) var(--accent-hue)); }
+/* Owner 2026-12-14: the page of a link is picked in tabs by app, with a search, the pages under their sections and the level each needs. */
+.format-link-picker { flex: none; display: grid; gap: 6px; margin: 7px 9px 0; padding: 6px; border: 1px solid oklch(.426 calc(.034 * var(--accent-chroma)) var(--accent-hue)); border-radius: var(--radius-control); background: oklch(.179 calc(.017 * var(--accent-chroma)) var(--accent-hue)); }
+.format-link-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.format-link-apps > button small { margin-left: 3px; opacity: .7; font-size: 11px; }
+.format-link-search { flex: 1 1 140px; min-width: 0; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-control); background: oklch(.15 calc(.015 * var(--accent-chroma)) var(--accent-hue)); color: var(--ink, inherit); font: 400 12px/1.3 var(--sans); }
+.format-link-search:focus-visible { border-color: var(--teal); outline: none; }
+.format-link-pages { display: grid; gap: 8px; max-height: 220px; overflow-y: auto; }
+.format-link-page { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.format-link-page > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.format-link-page.is-section { font-weight: 700; }
+.format-link-page.is-sub { padding-left: 18px; }
+.format-link-level { flex: none; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font: 700 11px/1 var(--sans); letter-spacing: .04em; }
+.format-link-note { margin: 0; padding: 0 4px; color: oklch(.658 calc(.026 * var(--accent-chroma)) var(--accent-hue)); font: 400 11px/1.35 var(--sans); }
 .format-link-group { display: grid; gap: 1px; }
 .format-link-group > .format-tools-label { padding: 0 6px 2px; }
 .format-link-page { box-sizing: border-box; width: 100%; min-height: 0; padding: 4px 6px; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: oklch(.812 calc(.02 * var(--accent-chroma)) var(--accent-hue)); font: 400 12px/1.3 var(--sans); text-align: left; cursor: pointer; }
@@ -3988,6 +4000,8 @@ html[data-motion="full"] .removed-toast { animation: fade-in 220ms var(--ease-ou
 .live-add-slot.is-open { display: block; margin: -10px 0; }
 .live-add-slot.is-open::before { content: none; }
 .live-add-slot.is-open > .live-add-bar { margin-top: 0; }
+/* Owner 2026-12-14: «Фото сюда» under a text of «Информация» being edited — a photo at the caret (LivePhotoInText). */
+.live-photo-in-text { display: flex; justify-content: flex-end; margin-top: 6px; }
 /* Owner 2026-11-26 (batch 11): «Информация» — the bar «Добавить в «…»: …» heads the article under the title and its level and stays at the top of
    the article while it scrolls; an opaque strip of the article's own dark with a hairline under it, so the text passes beneath it. */
 .live-surface .info-document .live-article-add { position: relative; z-index: 6; margin: 0 0 18px; padding: 8px 0; border-bottom: 1px solid var(--line); background: oklch(.205 calc(.019 * var(--accent-chroma)) var(--accent-hue)); }
@@ -4167,6 +4181,10 @@ body { -webkit-user-select: none; user-select: none; }
   .info-blocks > .info-figures:has(> [data-cell="single"]) + :is(.info-ledger, .info-document-copy),
   .info-blocks > .info-figures:has(> [data-cell="single"]) + .live-add-slot + .live-block:has(> :is(.live-table, .live-rich)) { flex: 1 1 0; }
   .info-blocks > .info-figures:has(> [data-cell="single"]) + .live-add-slot:has(+ .live-block > :is(.live-table, .live-rich)) { flex: 0 0 26px; align-self: center; margin: 0 -27px; } /* it stands in the 28px gap, so the editor matches the site */
+  /* Owner 2026-12-14 (the «+» «ломается»): opened in that 26px gap, the bar was squeezed into a column of one word per line over the text. Opened,
+     it floats over the gap as one row on the panel's dark (the photo and the text stay where they are), and «Скрыть» folds it back to the «+». */
+  .info-blocks > .info-figures:has(> [data-cell="single"]) + .live-add-slot.is-open:has(+ .live-block > :is(.live-table, .live-rich)) { position: relative; z-index: 8; margin: 0 -27px; }
+  .info-blocks > .info-figures:has(> [data-cell="single"]) + .live-add-slot.is-open:has(+ .live-block > :is(.live-table, .live-rich)) > .live-add-bar { position: absolute; top: 50%; left: 50%; flex-wrap: wrap; width: max-content; max-width: min(640px, 90cqw); padding: 6px 8px; border: 1px solid var(--line-bright); border-radius: var(--radius-control); background: var(--panel); box-shadow: 0 8px 24px oklch(0 0 0 / .45); translate: -50% -50%; }
 }
 /* Owner 2026-11-25 (third pass): a video of «Информация» is a low card over the whole width — YouTube's preview (at most 240px, never enlarged),
    the title and two compact actions; it plays in a dialog sized to the screen (16:9 plus its bar). The 820px .info-block-video stays for the dialog's

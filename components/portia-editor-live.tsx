@@ -11,7 +11,7 @@ import { RowBadges, ScientistDocument, VirusRecord } from "@/components/portia-d
 import { BroadcastCard, BroadcastsHeader, InfoArticle, broadcastTabs } from "@/components/portia-desktop-info";
 import { TrashFileRow, TrashHeader, TrashListHead, TrashViewer, type TrashEntry } from "@/components/portia-desktop-trash";
 import { ClassificationField, ConfirmDialog, ImageEditorField, OrderDragHandle, PhotoControl, PopoverPanel, RemoveWithQuestion } from "@/components/portia-editor-dossier";
-import { FormattedTextarea, findFormatField, type FormatLinkPage, type FormatTarget } from "@/components/portia-editor-rich-text";
+import { FormattedTextarea, findFormatField, formatFieldCaret, type FormatTarget } from "@/components/portia-editor-rich-text";
 import { classificationIconFor, PortiaIcon } from "@/components/portia-icons";
 import { LevelPicker } from "@/components/portia-level-picker";
 import { LevelPreview } from "@/components/portia-level-preview";
@@ -22,12 +22,12 @@ import { accessGateLayout } from "@/lib/access-gate-view";
 import { broadcastLead, localDateKey, type BroadcastTab } from "@/lib/broadcasts";
 import type { ImageFraming } from "@/lib/image-framing";
 import {
-  accessPreviewStates, applyLiveAdd, applyLiveCards, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveTableSwap, applyLiveText, isSignificantRemoval, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlices, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS, LIVE_SEAM_TABS,
+  accessPreviewStates, applyLiveAdd, applyLiveCards, applyLivePhotoInText, applyLiveChoice, applyLiveDate, applyLiveFlag, applyLiveFraming, applyLiveImage, applyLiveLogText, applyLiveMove, applyLivePhrase, applyLiveRemove, applyLiveSettings, applyLiveTableSwap, applyLiveText, isSignificantRemoval, liveAddBlocked, liveAddKinds, liveAppForTab, liveBroadcastFeed, liveDateError, liveCommitDecision, liveCommitSucceeded, liveFormatKey, liveNewId, livePhraseLines, livePhraseSlices, liveRecycleKeys, liveRemovedKeys, liveSettingsOk, liveTextKey, LIVE_PHRASE_GROUPS, LIVE_SEAM_TABS,
   type AccessPreviewId, type LiveAddKind, type LiveApp, type LivePhraseGroup, type LiveCardsTarget, type LiveChoiceTarget, type LiveContainer, type LiveDateTarget, type LiveFlagTarget, type LiveImageTarget, type LiveList, type LiveRemovable, type LiveSettingsPatch, type LiveTarget,
 } from "@/lib/live-edit";
 import { combinationsHidingRecord, makeId, moveGuideCard, removeVirusForever } from "@/lib/editor-items";
 import { moveGuideCardAcross } from "@/lib/guide-card-move";
-import { richLinkValue } from "@/lib/rich-link";
+import { linkPagesOf } from "@/lib/link-pages";
 import { copyInfoSection, copyInfoSubsection } from "@/lib/info-copy";
 import { filterInfoIndex, infoPageLevels, levelChipText } from "@/lib/info-index-filter";
 import { parseYoutubeId } from "@/lib/portia-content-normalize";
@@ -53,8 +53,6 @@ export const liveCopy = {
   /** Owner 2026-11-27: a link between articles, set on the selected words of a text («Информация», «Справочник»). */
   link: "Ссылка",
   linkHint: "Выделите слова в тексте",
-  linkInfo: "Информация",
-  linkGuide: "Справочник",
   linkRemove: "Убрать ссылку",
   linkNone: "Нет страниц",
   /** «Информация» (owner 2026-11-27): the editor's search over its contents, the copy of a page, the level chip's hint. */
@@ -293,6 +291,8 @@ export const liveCopy = {
   addCardTile: "Добавить карточку",
   /** «Информация» (owner 2026-11-26): the window itself, no form. */
   slotOpen: "Добавить блок сюда",
+  photoInText: "Фото сюда",
+  photoInTextHint: "Фото после строки с курсором",
   slotClose: "Скрыть",
   dropPhoto: "Перетащите файл — добавится фото",
   tableSwap: "Поменять столбцы",
@@ -1588,21 +1588,29 @@ export function LiveRich({ bridge, target, text, document, className }: { bridge
       onChange={commit}
     />
     <EmbeddedMediaStrip text={text} eager />
+    {target.kind === "info-block-text" && <LivePhotoInText bridge={bridge} target={target} formatKey={formatKey} textLength={text.length} onDone={() => setEditing(false)} />}
   </div>;
 }
 
 /**
- * Owner 2026-11-27: the pages a text of «Информация» or «Справочник» may link to — a section or subsection of «Информация», a card of «Справочник»
- * (lib/rich-link.ts: internal targets only). Owner 2026-11-27 (batch 13): the link is set in the format panel («Ссылка ▾»), not under the text.
+ * Owner 2026-12-14: «Фото сюда» under a text of «Информация» being edited puts a photo where the caret stands (lib/live-edit.ts,
+ * applyLivePhotoInText): the text is cut after the caret's line and the photo stands between the parts, its «Добавить фото» open at once.
+ * The press keeps the caret (no focus is taken before the click reads it).
  */
-function linkPagesOf(draft: PortiaContent): FormatLinkPage[] {
-  return [
-    ...draft.infoSections.flatMap((section, index) => [
-      { group: liveCopy.linkInfo, value: richLinkValue({ kind: "info", id: section.id }), label: `${indexNumber(index)} ${section.title || liveCopy.untitled}` },
-      ...section.subsections.map((sub, subIndex) => ({ group: liveCopy.linkInfo, value: richLinkValue({ kind: "info", id: sub.id }), label: `${indexNumber(index)}.${subIndex + 1} ${sub.title || liveCopy.untitled}` })),
-    ]),
-    ...draft.guideSections.flatMap((section) => section.cards.map((card) => ({ group: liveCopy.linkGuide, value: richLinkValue({ kind: "guide", id: card.id }), label: `${section.title || liveCopy.untitled} · ${card.title || liveCopy.untitled}` }))),
-  ];
+function LivePhotoInText({ bridge, target, formatKey, textLength, onDone }: { bridge: LiveEditorBridge; target: Extract<LiveTarget, { kind: "info-block-text" }>; formatKey: string; textLength: number; onDone: () => void }) {
+  const blocked = liveAddBlocked(bridge.draft, { kind: "info-subsection", subsectionId: target.subsectionId }, "photo");
+  return <div className="live-photo-in-text live-tools">
+    <button type="button" className="secondary-control live-button" disabled={blocked} title={blocked ? liveCopy.full : liveCopy.photoInTextHint} onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} onClick={() => {
+      if (blocked) return;
+      const caret = formatFieldCaret(formatKey) ?? textLength;
+      const photoId = makeId("block");
+      const textId = makeId("block");
+      bridge.closeFormatterFor(formatKey);
+      openPictureOnArrival({ kind: "info-photo-url", subsectionId: target.subsectionId, blockId: photoId });
+      bridge.changeDraft((next) => { applyLivePhotoInText(next, target.subsectionId, target.blockId, caret, photoId, textId); });
+      onDone();
+    }}>{liveCopy.photoInText}</button>
+  </div>;
 }
 
 /** A small popover over a place: closes with Escape, with «Готово» and with a press outside (the editor's one PopoverPanel). */

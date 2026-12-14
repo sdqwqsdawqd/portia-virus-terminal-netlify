@@ -20,7 +20,8 @@ import { levelCopy } from "@/lib/level-copy";
 import { RedactedPlaceholder } from "@/components/portia-redacted";
 import { splitEmbeddedMedia } from "@/lib/rich-text-media";
 import { type RichLinkTarget } from "@/lib/rich-link";
-import { RichLinkContext } from "@/components/portia-virus-card";
+import { RichLinkContext, RichLinkPresentContext } from "@/components/portia-virus-card";
+import { linkTargetPresent } from "@/lib/link-pages";
 import { broadcastFeed, broadcastLead, broadcastTabOf, formatQuestDay, localDateKey, markQuestsSeen, parseSeenQuestIds, questPopup, type BroadcastTab } from "@/lib/broadcasts";
 import { AppWindow, appMeta, minimumWindowSize, nodWindow, type AppId } from "@/components/portia-desktop-window";
 import { PREVIEW_HIDE_MS, PREVIEW_SHOW_MS, TaskbarPreview, forgetWindowPicture, forgetWindowPictures, rememberWindowPicture, useTaskbarPreview } from "@/components/portia-desktop-taskbar";
@@ -2215,9 +2216,11 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
     return state.open && !state.minimized && !state.maximized && !state.exiting && !titlebarReachable(state.geometry, taskbarBounds);
   };
   // Owner 2026-11-27: a link between articles opens its page the way a search result does (the «Информация» or «Справочник» window, the page picked).
-  const openRichLink = (target: RichLinkTarget) => openSearchResult({ key: `${target.kind}:${target.id}`, id: target.id, type: target.kind, title: "", meta: "", body: "" });
+  const openRichLink = (target: RichLinkTarget) => { if (linkTargetPresent(content, target)) openSearchResult({ key: `${target.kind}:${target.id}`, id: target.id, type: target.kind, title: "", meta: "", body: "" }); };
+  const richLinkPresent = (target: RichLinkTarget) => linkTargetPresent(content, target);
   return (
     <RichLinkContext.Provider value={openRichLink}>
+    <RichLinkPresentContext.Provider value={richLinkPresent}>
       <BootScreen visible={booting} level={viewerLevel} />
       {questToastItem && <QuestToast quest={questToastItem.quest} more={questToastItem.more} document={content.formattedText[portiaTextKey.broadcast(questToastItem.quest.id)]} onDismiss={dismissQuestToast} />}
       {promotionRetakeToast && <PromotionRetakeToast onDismiss={dismissPromotionRetakeToast} />}
@@ -2558,6 +2561,7 @@ export function PortiaDesktop({ initialContent, viewerKey = "", viewerPerson = "
         </div>}
 
       </div>
+    </RichLinkPresentContext.Provider>
     </RichLinkContext.Provider>
   );
 }

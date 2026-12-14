@@ -786,6 +786,49 @@ export function applyLiveAdd(draft: PortiaContent, container: LiveContainer, kin
   return id;
 }
 
+/**
+ * Owner 2026-12-14 («фото в нужное место текста»): a photo put into a text block of «Информация» at the caret. The text is cut at the end of the
+ * line the caret stands in (a photo stands between paragraphs, never inside a sentence), the photo goes between the two halves, and the second
+ * half becomes a new text block with its own formatting (the styles and links of its characters move with them). At the very start of the text
+ * the photo goes before the block, at its end after it, so no empty text block is left. Returns the photo's id, or null when the block is not a
+ * text of that page or the page has no room for what is added (MAX_BLOCKS).
+ */
+export function applyLivePhotoInText(draft: PortiaContent, subsectionId: string, blockId: string, caret: number, photoId: string, textId: string): string | null {
+  const blocks = infoBlocksFor(draft, subsectionId);
+  const at = blocks ? blocks.findIndex((block) => block.id === blockId) : -1;
+  const block = blocks?.[at];
+  if (!blocks || block?.type !== "text") return null;
+  const text = block.text;
+  const point = photoCutPoint(text, caret);
+  const before = text.slice(0, point).replace(/\n+$/, "");
+  const afterStart = point + (/^\n*/.exec(text.slice(point))?.[0].length ?? 0);
+  const after = text.slice(afterStart);
+  const photo = newInfoBlock.photo(photoId);
+  if (!before.trim() || !after.trim()) {
+    if (blocks.length >= MAX_BLOCKS) return null;
+    blocks.splice(before.trim() ? at + 1 : at, 0, photo);
+    return photoId;
+  }
+  if (blocks.length + 2 > MAX_BLOCKS) return null;
+  const key = portiaTextKey.infoBlock(blockId);
+  const stored = draft.formattedText[key];
+  const document: RichTextDocument = stored && stored.runs.map((run) => run.text).join("") === text ? stored : { runs: [{ text }] };
+  const styles = expandStyles(document);
+  block.text = before;
+  draft.formattedText[key] = compactRuns(before, styles.slice(0, before.length));
+  blocks.splice(at + 1, 0, photo, { id: textId, type: "text", text: after });
+  draft.formattedText[portiaTextKey.infoBlock(textId)] = compactRuns(after, styles.slice(afterStart));
+  return photoId;
+}
+
+/** Where a photo cuts a text: the caret when it stands at the start of a line, else the end of its line. */
+export function photoCutPoint(text: string, caret: number): number {
+  const at = Math.max(0, Math.min(text.length, Number.isFinite(caret) ? Math.trunc(caret) : text.length));
+  if (at === 0 || text[at - 1] === "\n") return at;
+  const end = text.indexOf("\n", at);
+  return end === -1 ? text.length : end;
+}
+
 /** The place a new block takes among `length` blocks: `at` when it is a whole number inside the list (0..length), else the end. */
 function placeOf(at: number | undefined, length: number): number {
   return typeof at === "number" && Number.isInteger(at) && at >= 0 && at <= length ? at : length;
