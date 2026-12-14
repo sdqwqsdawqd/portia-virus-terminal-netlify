@@ -1765,6 +1765,8 @@ export function LiveChoice({ bridge, target, value, label, options }: { bridge: 
     : options?.find((option) => option.value === value)?.label ?? (value || liveCopy.choiceEmpty);
   // Owner 2026-11-26 (batch 9): one «кто видит» control on every tab — the level of a scientist record is the virus header's «ВИДЯТ … ▾» in place,
   // its plates on the panel under it, not a value that opens a popover.
+  // Owner 2026-12-14: where a lone photo stands — three small buttons on the photo's corner, the one in force lit; no popover.
+  if (target.kind === "info-photo-align") return <span className="live-tools live-photo-place" role="group" aria-label={label}>{options?.map((option) => <button key={option.value} type="button" className="secondary-control live-button" aria-pressed={option.value === value} onClick={() => { if (option.value !== value) write(option.value); }}>{option.label}</button>)}</span>;
   if (target.kind === "log-level") return <span className="live-tools live-record-tools live-log-level"><LevelPicker name={`level-log-${target.logId}`} value={Number(value)} onChange={(level) => write(String(level))} /></span>;
   return <span className="live-tools live-choice">
     {/* Owner 2026-11-26: the routes of transmission keep the visitor's look in place — each its icon and name (the template's still routes). */}

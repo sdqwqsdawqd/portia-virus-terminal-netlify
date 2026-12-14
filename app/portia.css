@@ -4000,6 +4000,11 @@ html[data-motion="full"] .removed-toast { animation: fade-in 220ms var(--ease-ou
 .live-add-slot.is-open { display: block; margin: -10px 0; }
 .live-add-slot.is-open::before { content: none; }
 .live-add-slot.is-open > .live-add-bar { margin-top: 0; }
+/* Owner 2026-12-14: «Слева · По центру · Справа» of a lone photo of «Информация», small on the photo's lower corner. */
+.info-figures > .live-block[data-cell="single"] { position: relative; }
+.live-photo-place { position: absolute; bottom: 8px; left: 8px; z-index: 4; display: flex; gap: 2px; padding: 2px; border-radius: var(--radius-control); background: oklch(.16 calc(.012 * var(--accent-chroma)) var(--accent-hue) / .72); backdrop-filter: blur(3px); }
+.live-surface .live-photo-place > button.live-button { min-height: 22px; padding: 2px 7px; font-size: 11px; }
+.live-surface .live-photo-place > button.live-button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
 /* Owner 2026-12-14: «Фото сюда» under a text of «Информация» being edited — a photo at the caret (LivePhotoInText). */
 .live-photo-in-text { display: flex; justify-content: flex-end; margin-top: 6px; }
 /* Owner 2026-11-26 (batch 11): «Информация» — the bar «Добавить в «…»: …» heads the article under the title and its level and stays at the top of
@@ -4168,23 +4173,31 @@ body { -webkit-user-select: none; user-select: none; }
 .info-figure .info-figure-frame > .portia-image:not(.guide-photo-blur), .info-figure .info-figure-frame > .portia-image.is-loaded:not(.guide-photo-blur) { width: 100%; height: 100%; max-height: none; aspect-ratio: auto !important; border: 0; }
 .info-figure .info-figure-frame[data-ratio="natural"] > .portia-image:not(.guide-photo-blur), .info-figure .info-figure-frame[data-ratio="natural"] > .portia-image.is-loaded:not(.guide-photo-blur) { width: min(100cqw, 100cqh * (var(--info-natural-ratio))); height: auto; aspect-ratio: var(--info-natural-ratio) !important; }
 .info-figure-empty { display: grid; place-items: center; width: 100%; aspect-ratio: var(--portia-image-ratio, 4 / 3); max-height: var(--info-figure-cap, none); border: 1px dashed var(--line); border-radius: var(--radius-card); background: var(--panel-2); color: var(--muted); font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; }
-/* Owner 2026-11-28 space audit (step 13): an article of 1100px or wider (a maximized window from 1600px) puts a lone photo beside the facts table or
-   the text that follows it — the photo at its own size at most (owner rule 2026-11-27: never enlarged) and at most min(50svh, 520px) high, the
-   table or text takes the rest of the row. Every other block keeps a row of its own. The editor's live article is the same (its «+» between the two
-   stands between them). A narrower article is unchanged. */
+/* Owner 2026-11-28 space audit (step 13), reworked 2026-12-14 («фото стоят криво: сверху слева, снизу вообще не по тексту»): a lone photo has a
+   place (lib/info-figures.ts, infoPhotoPlace; the editor's «Слева · По центру · Справа» on the photo). In an article of 900px or wider a photo
+   «слева» or «справа» stands on that side and the text, headings and tables after it stand beside it, in the rest of the row, until the photo
+   ends; what comes after it goes on under the photo. A photo «по центру» stands alone in the middle of the column. A video and a run of several
+   photos always take the whole width. A narrower article keeps one block per row, the lone photo on its side or in the middle. The editor's
+   live article is the same: its «+» between the photo and the text stands beside the photo, and opened it is a bar in the same place. */
 .info-document { container: info-article / inline-size; }
-@container info-article (min-width: 1100px) {
-  .info-blocks { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 26px 28px; }
-  .info-blocks > * { flex: 1 1 100%; min-width: 0; }
-  .info-blocks > .info-figures:has(> [data-cell="single"]):is(:has(+ :is(.info-ledger, .info-document-copy)), :has(+ .live-add-slot + .live-block > :is(.live-table, .live-rich))) { flex: 0 1 auto; }
-  .info-blocks > .info-figures:has(> [data-cell="single"]):is(:has(+ :is(.info-ledger, .info-document-copy)), :has(+ .live-add-slot + .live-block > :is(.live-table, .live-rich))) [data-cell="single"] { --info-single-cap: min(50svh, 520px); }
-  .info-blocks > .info-figures:has(> [data-cell="single"]) + :is(.info-ledger, .info-document-copy),
-  .info-blocks > .info-figures:has(> [data-cell="single"]) + .live-add-slot + .live-block:has(> :is(.live-table, .live-rich)) { flex: 1 1 0; }
-  .info-blocks > .info-figures:has(> [data-cell="single"]) + .live-add-slot:has(+ .live-block > :is(.live-table, .live-rich)) { flex: 0 0 26px; align-self: center; margin: 0 -27px; } /* it stands in the 28px gap, so the editor matches the site */
-  /* Owner 2026-12-14 (the «+» «ломается»): opened in that 26px gap, the bar was squeezed into a column of one word per line over the text. Opened,
-     it floats over the gap as one row on the panel's dark (the photo and the text stay where they are), and «Скрыть» folds it back to the «+». */
-  .info-blocks > .info-figures:has(> [data-cell="single"]) + .live-add-slot.is-open:has(+ .live-block > :is(.live-table, .live-rich)) { position: relative; z-index: 8; margin: 0 -27px; }
-  .info-blocks > .info-figures:has(> [data-cell="single"]) + .live-add-slot.is-open:has(+ .live-block > :is(.live-table, .live-rich)) > .live-add-bar { position: absolute; top: 50%; left: 50%; flex-wrap: wrap; width: max-content; max-width: min(640px, 90cqw); padding: 6px 8px; border: 1px solid var(--line-bright); border-radius: var(--radius-control); background: var(--panel); box-shadow: 0 8px 24px oklch(0 0 0 / .45); translate: -50% -50%; }
+.info-figures[data-place="center"] > [data-cell="single"] { justify-self: center; }
+.info-figures[data-place="right"] > [data-cell="single"] { justify-self: end; }
+@container info-article (min-width: 900px) {
+  .info-blocks { display: flow-root; }
+  .info-blocks > * { min-width: 0; }
+  .info-blocks > :not(.live-add-slot) + :not(.live-add-slot) { margin-top: 26px; }
+  .info-blocks > .live-add-slot { margin: 1px 0; }
+  .info-blocks > .live-add-slot + * { margin-top: 1px; }
+  /* What stands beside a photo is a box of its own (it never runs under the picture, so the editor's tools of the text stay on the text). */
+  .info-blocks > :is(.info-document-copy, .info-block-heading, .info-ledger, .live-block, .live-add-slot) { display: flow-root; }
+  .info-blocks > .live-add-slot { display: flex; }
+  .info-blocks > :is(.info-figures, .info-video-card, .live-block:has(> .info-video-card)) { clear: both; }
+  .info-blocks > .info-figures:is([data-place="left"], [data-place="right"]) { width: fit-content; max-width: 50%; margin-bottom: 26px; }
+  .info-blocks > .info-figures[data-place="left"] { float: left; margin-right: 28px; }
+  .info-blocks > .info-figures[data-place="right"] { float: right; margin-left: 28px; }
+  .info-blocks > .info-figures:is([data-place="left"], [data-place="right"]) [data-cell="single"] { --info-single-cap: min(50svh, 520px); }
+  .info-blocks > .info-figures:is([data-place="left"], [data-place="right"]) + * { margin-top: 0; }
+  .info-blocks > .info-figures:is([data-place="left"], [data-place="right"]) + .live-add-slot + * { margin-top: 0; }
 }
 /* Owner 2026-11-25 (third pass): a video of «Информация» is a low card over the whole width — YouTube's preview (at most 240px, never enlarged),
    the title and two compact actions; it plays in a dialog sized to the screen (16:9 plus its bar). The 820px .info-block-video stays for the dialog's

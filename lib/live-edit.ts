@@ -235,7 +235,12 @@ export type LiveChoiceTarget =
   | { kind: "log-level"; virusId: string; logId: string }
   /** The type of a file of the bin, and the virus of the archive a «file of a virus» is linked to ("" - none). */
   | { kind: "recycle-file-kind"; fileId: string }
-  | { kind: "recycle-file-virus"; fileId: string };
+  | { kind: "recycle-file-virus"; fileId: string }
+  /** Owner 2026-12-14: where a lone photo of «Информация» stands (left / center / right of the text). */
+  | { kind: "info-photo-align"; subsectionId: string; blockId: string };
+
+export const INFO_PHOTO_ALIGNS = ["left", "center", "right"] as const;
+export type InfoPhotoAlign = (typeof INFO_PHOTO_ALIGNS)[number];
 
 const RECYCLE_FILE_KINDS = ["virus", "text", "image"] as const;
 
@@ -244,6 +249,12 @@ const RECYCLE_FILE_KINDS = ["virus", "text", "image"] as const;
  * take the canonical string of lib/transmission-routes.ts, which the field builds), the level of a record takes 1 to 5.
  */
 export function applyLiveChoice(draft: PortiaContent, target: LiveChoiceTarget, value: string): boolean {
+  if (target.kind === "info-photo-align") {
+    const block = findInfoBlock(draft, target.subsectionId, target.blockId);
+    if (block?.type !== "photo" || !(INFO_PHOTO_ALIGNS as readonly string[]).includes(value)) return false;
+    block.align = value as InfoPhotoAlign;
+    return true;
+  }
   if (target.kind === "log-level") {
     const log = findLiveLog(draft, target.virusId, target.logId);
     const level = Number(value);
