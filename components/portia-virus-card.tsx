@@ -50,11 +50,19 @@ function documentBackground(hex: string | undefined, opacity: number | undefined
 export const RichLinkContext = createContext<((target: RichLinkTarget) => void) | null>(null);
 
 /**
+ * Owner 2026-12-14 («ссылку не должны видеть те, у кого нет доступа»): whether the page a link leads to is in the content this reader holds.
+ * The server already drops a link to a closed page; this is the second lock on the page itself — a link to a page that is not there (closed,
+ * removed, or a copy kept from an earlier, higher level) is drawn as its plain words, never underlined. Without a provider every link is drawn.
+ */
+export const RichLinkPresentContext = createContext<((target: RichLinkTarget) => boolean) | null>(null);
+
+/**
  * `embedMedia` (default true) turns a link to a picture or GIF into the picture; with false every link stays plain text and the browser
  * loads no outside address (the template builder, T-20-87). `emptyText` (default none) is shown instead of an empty field.
  */
 export function FormattedText({ text, document, className = "", trimLeadingBlankLines = false, eagerMedia = false, embedMedia = true, emptyText }: { text?: string; document?: RichTextDocument; className?: string; trimLeadingBlankLines?: boolean; eagerMedia?: boolean; embedMedia?: boolean; emptyText?: string }) {
   const openLink = useContext(RichLinkContext);
+  const linkPresent = useContext(RichLinkPresentContext);
   const runs = document?.runs?.length ? document.runs : [{ text: text ?? "" }];
   const fullText = runs.map((run) => run.text).join("");
   const contentStart = trimLeadingBlankLines ? (fullText.match(/^(?:[ \t]*\r?\n)+/)?.[0].length ?? 0) : 0;
@@ -97,7 +105,7 @@ export function FormattedText({ text, document, className = "", trimLeadingBlank
         backgroundColor: documentBackground(run.style?.backgroundColor, run.style?.backgroundOpacity),
       }}>{fullText.slice(from, to)}</span>;
       const link = parseRichLink(run.style?.link);
-      if (!link) { into.push(styled); return; }
+      if (!link || (linkPresent && !linkPresent(link))) { into.push(styled); return; }
       into.push(openLink
         ? <a key={`${key}-${runIndex}-${from}-link`} className="rich-link" href={`#${link.kind}:${link.id}`} onClick={(event) => { event.preventDefault(); openLink(link); }}>{styled}</a>
         : <span key={`${key}-${runIndex}-${from}-link`} className="rich-link">{styled}</span>);

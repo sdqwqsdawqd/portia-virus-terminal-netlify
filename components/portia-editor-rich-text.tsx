@@ -11,6 +11,8 @@ import type { RichTextDocument, RichTextStyle } from "@/lib/portia-content";
 import { applyRichTextStyle, fieldSelectionStep, rangeHasStyle, rangeIsPlain, removeRichTextStyleKeys, replaceRichTextRuns, resetRichTextStyle, resolveRange, richTextStyleAt, stylePresets, togglePreset, type FieldSelectionEvent, type FieldSelectionState } from "@/lib/rich-text-style";
 import { clipboardStyleKeys, insertRuns, PORTIA_RUNS_TYPE, runsForClipboard, runsFromClipboard } from "@/lib/rich-text-clipboard";
 import { continueList, listMarker, removeEmptyMarker, toggleList, type ListKind } from "@/lib/rich-text-lists";
+import { LINK_PAGE_APPS, linkPageApp, linkPageGroups, type LinkPage, type LinkPageApp } from "@/lib/link-pages";
+import { levelChipText } from "@/lib/info-index-filter";
 import { clampPanelOffset, clampPanelSize, initialPanelOffset, parsePanelPlacement, type PanelOffset, type PanelPlacement } from "@/lib/panel-position";
 
 export type FormatTarget = {
@@ -30,8 +32,10 @@ export type FormatTarget = {
   links?: FormatLinkPage[];
 };
 
-/** A page a link between articles may lead to: `value` is the stored link (lib/rich-link.ts), `group` and `label` are what the panel lists. */
-export type FormatLinkPage = { group: string; value: string; label: string };
+/** A page a link between articles may lead to (lib/link-pages.ts): `value` is the stored link (lib/rich-link.ts), the rest is what the panel lists. */
+export type FormatLinkPage = LinkPage;
+
+const linkAppNames: Record<LinkPageApp, string> = { info: "Информация", guide: "Справочник" };
 
 let gestureCounter = 0;
 
@@ -200,6 +204,12 @@ function nextBatch(last: { control: string; id: string; at: number } | null, con
 
 export function findFormatField(key: string) {
   return window.document.querySelector<HTMLElement>(`[data-format-key="${CSS.escape(key)}"]`);
+}
+
+/** The caret (the start of the selection) in the field of `key`, in characters of its text; null when the selection is not in that field. */
+export function formatFieldCaret(key: string): number | null {
+  const field = findFormatField(key);
+  return field ? selectionOffsets(field)?.start ?? null : null;
 }
 
 export function FormattedTextarea({ label, area, value, document, formatKey, onChange, onActivate, tall = false, hint, placeholder }: {
@@ -618,7 +628,12 @@ export function FloatingTextFormatPanel({ target, previewSurface, onPreviewSurfa
     setLinkOpen(false);
   };
   const pickLink = (event: React.MouseEvent<HTMLButtonElement>) => applyLink(event.currentTarget.value);
-  const linkGroups = links ? [...new Set(links.map((page) => page.group))].map((group) => [group, links.filter((page) => page.group === group)] as const) : [];
+  // Owner 2026-12-14 («длинный список сверху вниз, долго искать»): one tab per app, a search over the titles, the pages under their sections,
+  // the level each page needs beside it. The tab opens on the app of the link already set.
+  const [linkApp, setLinkApp] = useState<LinkPageApp | null>(null);
+  const [linkQuery, setLinkQuery] = useState("");
+  const shownApp: LinkPageApp = linkApp ?? linkPageApp(linkAt) ?? "info";
+  const linkGroups = links ? linkPageGroups(links, shownApp, linkQuery) : [];
 
   // D-02: the preset leaves when every fragment already carries it, else it is applied to every fragment.
   const togglePresetStyle = (name: string, preset: RichTextStyle) => {
@@ -821,11 +836,20 @@ export function FloatingTextFormatPanel({ target, previewSurface, onPreviewSurfa
         {linkAt && <button type="button" disabled={!hasTarget} onClick={() => applyLink(null)}>Убрать ссылку</button>}
       </div>}
     </div>}
-    {links && linkOpen && hasTarget && <div className="format-link-pages" role="group" aria-label="Страница для ссылки">
-      {linkGroups.length ? linkGroups.map(([group, list]) => <div key={group} className="format-link-group" role="group" aria-label={group}>
-        <span className="format-tools-label">{group}</span>
-        {list.map((page) => <button key={page.value} type="button" className="format-link-page" value={page.value} aria-pressed={linkAt === page.value} onClick={pickLink}>{page.label}</button>)}
-      </div>) : <p className="format-link-none">Нет страниц</p>}
+    {links && linkOpen && hasTarget && <div className="format-link-picker" role="group" aria-label="Страница для ссылки">
+      <div className="format-link-head">
+        <div className="format-link-apps format-choice-row" role="group" aria-label="Приложение">
+          {LINK_PAGE_APPS.map((app) => <button key={app} type="button" className={shownApp === app ? "selected" : ""} aria-pressed={shownApp === app} onClick={() => setLinkApp(app)}>{linkAppNames[app]} <small>{links.filter((page) => page.app === app).length}</small></button>)}
+        </div>
+        <input type="search" className="format-link-search" value={linkQuery} placeholder="Поиск страницы" aria-label="Поиск страницы" onChange={(event) => setLinkQuery(event.target.value)} />
+      </div>
+      <div className="format-link-pages">
+        {linkGroups.length ? linkGroups.map((group) => <div key={group.section} className="format-link-group" role="group" aria-label={group.section}>
+          {shownApp === "guide" && <span className="format-tools-label">{group.section}</span>}
+          {group.pages.map((page) => <button key={page.value} type="button" className={`format-link-page${page.sub ? " is-sub" : ""}${shownApp === "info" && !page.sub ? " is-section" : ""}`} value={page.value} aria-pressed={linkAt === page.value} onClick={pickLink}><span>{page.label}</span><small className="format-link-level" title={page.level > 1 ? `Откроется с уровня ${page.level}` : "Открыто всем"}>{levelChipText(page.level)}</small></button>)}
+        </div>) : <p className="format-link-none">{linkQuery.trim() ? "Ничего не найдено" : "Нет страниц"}</p>}
+      </div>
+      <p className="format-link-note">Без доступа к странице — просто слова</p>
     </div>}
     <div className="format-tabs format-choice-row" role="tablist" aria-label="Группы оформления">
       {([["color", "Цвет"], ["size", "Размер"], ["background", "Фон"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}>{label}</button>)}

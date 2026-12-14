@@ -286,7 +286,8 @@ export type InfoBlock =
   | { id: string; type: "heading"; text: string }
   | { id: string; type: "text"; text: string }
   | { id: string; type: "table"; rows: { id: string; key: string; value: string }[] }
-  | { id: string; type: "photo"; url: string; framing?: ImageFraming }
+  /** Owner 2026-12-14: `align` — where a lone photo stands: beside the text after it on the left or on the right, or alone in the middle. */
+  | { id: string; type: "photo"; url: string; framing?: ImageFraming; align?: "left" | "center" | "right" }
   | { id: string; type: "video"; videoId: string };
 
 export type InfoSubsection = {

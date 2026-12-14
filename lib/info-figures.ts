@@ -34,3 +34,13 @@ export function infoFrameRatio(size: { width: number; height: number }): string 
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null;
   return `${Math.round(width)} / ${Math.round(height)}`;
 }
+
+/**
+ * Owner 2026-12-14 («фото стоят криво: сверху слева, снизу вообще не по тексту»): where a lone photo of an article stands. The editor's choice
+ * (`align`) wins; without one, a photo followed by a text, a heading or a table stands on the left beside it (the text flows on its right), and
+ * a photo with no text after it stands alone in the middle of the column instead of hanging at its left edge.
+ */
+export function infoPhotoPlace(photo: { align?: "left" | "center" | "right" }, next: { type: string } | undefined): "left" | "center" | "right" {
+  if (photo.align === "left" || photo.align === "center" || photo.align === "right") return photo.align;
+  return next && (next.type === "text" || next.type === "heading" || next.type === "table") ? "left" : "center";
+}
