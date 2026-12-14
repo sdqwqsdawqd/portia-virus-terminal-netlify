@@ -33,7 +33,7 @@ import type { RetakeNotification } from "@/lib/portia-promotion-notifications";
 import { nextChanceNotice, parseSeenChances, promotionChance, PROMOTION_CHANCE_POLL_MS, PROMOTION_CHANCE_STORAGE_KEY, type PromotionChance } from "@/lib/portia-promotion-chance";
 import { EmbeddedDocument, GuideApp } from "@/components/portia-desktop-documents";
 import { BroadcastCard, BroadcastsHeader, InfoArticle, broadcastTabs } from "@/components/portia-desktop-info";
-import { FormattedText, LoadingState, RowBadges, ScientistDocument, VirusRecord } from "@/components/portia-desktop-dossier";
+import { FormattedText, RowBadges, ScientistDocument, VirusRecord } from "@/components/portia-desktop-dossier";
 import { TrashFileRow, TrashHeader, TrashListHead, TrashViewer } from "@/components/portia-desktop-trash";
 import { ArchiveSectionTabs, CombinationsBrowser } from "@/components/portia-desktop-combinations";
 import { archiveWords, sectionCount, sectionOfVirus, sectionPlaceholders, sectionViruses, type ArchiveSection } from "@/lib/virus-combinations";

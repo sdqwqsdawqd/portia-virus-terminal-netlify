@@ -33,7 +33,7 @@ import {
   MAX_COMBINATION_COUNT,
   VIRUS_SOURCES,
 } from "./portia-content.ts";
-import { CALC_PARAMS, CALC_RESETS, MAX_SECONDS, normalizeVirusCalc, percent, tenths, type VirusCalc } from "./virus-calc.ts";
+import { CALC_PARAMS, CALC_RESETS, normalizeVirusCalc, percent, type VirusCalc } from "./virus-calc.ts";
 import {
   MAX_COMBINATION_RULES, MAX_RULE_ACTIONS, MAX_RULE_OUTCOMES, MAX_RULE_PARTS, MAX_RULE_TEXT_LENGTH, MAX_RULE_WEIGHT, RULE_ACTION_KINDS,
   type CombinationRule, type RuleAction, type RuleDeath, type RuleOutcome, type RulePart,
@@ -145,13 +145,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(v
 const withoutNote = (record: Record<string, unknown>): Record<string, unknown> => {
   const rest = { ...record };
   delete rest.note;
-  return rest;
-};
-
-// D-63: the spreads of virus and mutation keep unknown keys, so a frame field is taken out of the spread and set again from normalized numbers.
-const withoutNoteAndKey = (record: Record<string, unknown>, key: string): Record<string, unknown> => {
-  const rest = withoutNote(record);
-  delete rest[key];
   return rest;
 };
 

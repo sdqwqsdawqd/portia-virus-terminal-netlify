@@ -10,7 +10,6 @@ import {
   type PromotionRosterEntry,
 } from "./portia-promotion.ts";
 
-const day = 24 * 60 * 60 * 1_000;
 
 test("canonical promotion transitions are derived from the eight-rank ladder", () => {
   assert.equal(ordinaryPromotionTransitions.length, 7);
